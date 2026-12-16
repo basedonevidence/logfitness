@@ -22,8 +22,21 @@ npm run db:seed
 npm run dev
 ```
 
-Open `http://127.0.0.1:4173`. De testaccounts zijn verzonnen; de inlogcodes komen aan in Mailpit op
-`http://127.0.0.1:54324`. Meer uitleg: [docs/local-development.md](docs/local-development.md).
+De eerste keer haalt Docker enkele gigabytes op. Open daarna `http://127.0.0.1:4173`. Er is geen echte mail nodig: de
+inlogcodes komen aan in Mailpit op `http://127.0.0.1:54324`. De testaccounts zijn verzonnen:
+
+| Rol | E-mailadres | Inlogpagina |
+| --- | --- | --- |
+| Klant | `alice@mdk.example.test` | `/app/login.html` |
+| Klant met Kompas | `kompas@mdk.example.test` | `/app/login.html` |
+| Coach | `coach.a@mdk.example.test` | `/coach/login.html` |
+| Beheerder | `admin@mdk.example.test` | `/coach/login.html` |
+
+Een coach of beheerder kiest de eerste keer "Inloggen met mailcode", stelt daarna een wachtwoord in en scant een QR-code
+met een app voor codes (bv. Google Authenticator of Apple Wachtwoorden).
+
+Draait er al een ander Supabase-project op je computer, stop dat dan eerst: de poorten 54321, 54322 en 54324 moeten vrij
+zijn. Meer uitleg: [docs/local-development.md](docs/local-development.md).
 
 Werk je met Claude Code, open dan deze map en vraag: "Lees de README en start de app lokaal."
 
@@ -32,7 +45,22 @@ Werk je met Claude Code, open dan deze map en vraag: "Lees de README en start de
 1. Maak een Supabase-project en voer de bestanden in `supabase/migrations/` uit, in volgorde.
 2. Maak een Vercel-project en zet de omgevingsvariabelen uit `.env.example`, met `MDK_MODE=staging`. De server heeft
    ook `MDK_SUPABASE_SERVICE_ROLE_KEY` nodig. Zet sleutels alleen in Vercel, nooit in de code.
-3. Vervang de voorbeeldadressen `app.example.com` en `info@example.com`, en schrijf een eigen `privacy.html`.
+3. Zet in Supabase bij Authentication nieuwe aanmeldingen uit, en zet bij Emails in het sjabloon "Magic Link" de inhoud
+   van `supabase/templates/magic_link.html`. Zonder die stap bevat de mail een link in plaats van een code. Stel daar ook
+   een eigen mailserver (SMTP) in.
+4. Maak je eigen account in Supabase (Authentication, Add user) en maak het beheerder in de SQL Editor:
+
+   ```sql
+   update public.profiles set role='admin' where email='jij@example.com';
+   ```
+
+   Meld je daarna aan op `/coach/login.html` met "Inloggen met mailcode".
+5. Vervang de voorbeeldadressen `app.example.com` en `info@example.com`, en schrijf een eigen `privacy.html`.
+6. Vervang de twee links naar MDK: de Skool-kaart in `assets/features/client/today.js` en het kookboek in
+   `assets/features/client/kookboek-model.js`.
+
+De stappen voor lokaal gebruik zijn nagelopen met een verse download en een lege databank (16/12/2026). De stappen
+om de app online te zetten zijn nog niet van begin tot einde getest.
 
 ## Wat anders is dan de app van MDK
 
@@ -49,7 +77,7 @@ npm run check
 npm run build
 ```
 
-Van de browsertesten (`npm run test:browser`) slaagden er 214 van de 221. De zeven andere verwachten een tekening waar nu een
+De browsertesten vragen eerst `npx playwright install webkit`. Van die testen (`npm run test:browser`) slaagden er 214 van de 221. De zeven andere verwachten een tekening waar nu een
 video staat, een oefening die niet in de open lijst zit, of een andere schrijfwijze of telling.
 
 ## Licentie: je mag dit gebruiken

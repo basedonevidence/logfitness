@@ -9,6 +9,8 @@ try { process.loadEnvFile(path.join(root, '.env.local')); } catch (error) { if (
 const config = runtimeConfig();
 const mime = { '.html': 'text/html; charset=utf-8', '.js':'text/javascript; charset=utf-8', '.mjs':'text/javascript; charset=utf-8', '.css':'text/css; charset=utf-8', '.json':'application/json', '.svg':'image/svg+xml', '.wasm':'application/wasm', '.png':'image/png', '.jpg':'image/jpeg', '.jpeg':'image/jpeg', '.gif':'image/gif', '.webp':'image/webp', '.woff2':'font/woff2', '.ttf':'font/ttf' };
 const server = http.createServer(async(req,res)=>{
+  // Een adres dat geen geldige URL is (bv. '//') krijgt een 400 en legt de server niet plat.
+  if(!URL.canParse(req.url,'http://localhost')){res.writeHead(400);res.end('Ongeldig adres');return;}
   res.setHeader('Cache-Control','no-store');
   res.setHeader('X-Content-Type-Options','nosniff');
   res.setHeader('X-Frame-Options','DENY');
@@ -34,7 +36,7 @@ const server = http.createServer(async(req,res)=>{
     const url = new URL(req.url,'http://localhost');
     if(url.pathname==='/runtime-config.json'){res.setHeader('Content-Type','application/json');res.end(JSON.stringify(config));return;}
     let pathname = decodeURIComponent(url.pathname);
-    if(!/^\/(?:index\.html|manifest\.json|sw\.js|app(?:\/|$)|coach(?:\/|$)|beheer(?:\/|$)|assets\/|data\/|favicon\.ico|)$/.test(pathname) && !/^\/(app|coach|beheer|assets|data)\//.test(pathname)){res.writeHead(404);res.end('Niet gevonden');return;}
+    if(!/^\/(?:index\.html|privacy\.html|manifest\.json|sw\.js|app(?:\/|$)|coach(?:\/|$)|beheer(?:\/|$)|assets\/|data\/|favicon\.ico|)$/.test(pathname) && !/^\/(app|coach|beheer|assets|data)\//.test(pathname)){res.writeHead(404);res.end('Niet gevonden');return;}
     if(pathname.split('/').some(p=>p==='..'||p.startsWith('.'))){res.writeHead(404);res.end();return;}
     if(pathname.endsWith('/'))pathname+='index.html';
     const filename=path.resolve(root,'.'+pathname);
