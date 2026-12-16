@@ -1,0 +1,359 @@
+<!doctype html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+  <title>Voeding — MDK Loggen</title>
+  <link rel="stylesheet" href="/assets/stijl.css">
+  <style>
+    /* --- macro-overzicht: cirkels, opmaak in nutrition.css ---------------- */
+    .vezels-regel { margin-top: 12px; color: var(--text-dim); font-size: 0.8rem; }
+
+    /* --- actieknoppen ---------------------------------------------------- */
+    .acties { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 16px; }
+    .acties .knop { margin-top: 0; }
+    .knop-sub { display: block; font-family: var(--font-body); font-weight: 400; text-transform: none; letter-spacing: 0; font-size: 0.7rem; opacity: 0.7; margin-top: 2px; }
+
+    /* dag-wissel: inhalen (verleden) of vooruit loggen (t/m morgen) */
+    .dag-kop { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .dag-kop h1 { min-width: 0; white-space: nowrap; }
+    .dag-nav { display: flex; gap: 8px; align-items: center; flex: 0 1 auto; min-width: 0; }
+    .dag-nav button:not(.dag-vandaag-knop) {
+      min-width: 44px; min-height: 44px; border-radius: 12px;
+      background: var(--input-bg); border: 1px solid var(--line);
+      color: var(--text); font-size: 1.45rem; line-height: 1; cursor: pointer; padding: 0 12px;
+    }
+    .dag-nav button:disabled { opacity: 0.35; cursor: default; }
+    /* Een heel smal scherm: de dagkiezer komt onder de titel in plaats van ernaast. */
+    @media (max-width: 350px) { .dag-kop { flex-wrap: wrap; } .dag-nav { margin-left: auto; } }
+    /* Terug naar vandaag: een echte knop, smal genoeg om naast de titel te passen (13/11). */
+    .dag-vandaag-knop {
+      min-height: 44px; padding: 0 10px; border-radius: 12px; cursor: pointer; flex: none;
+      background: var(--input-bg); border: 1px solid var(--line); color: var(--accent);
+      font: inherit; font-size: 0.78rem; white-space: nowrap;
+    }
+
+    /* --- maaltijdsecties ------------------------------------------------- */
+    .maaltijd-sectie { margin-top: 16px; }
+    .maaltijd-hoofd { display: flex; justify-content: space-between; align-items: baseline; }
+    .maaltijd-hoofd h2 { font-size: 1rem; }
+    .maaltijd-totaal { color: var(--text-dim); font-size: 0.8rem; }
+    .maaltijd-totaal.leeg { color: var(--text-dimmer); }
+    .item-rij { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid #1E1E1E; }
+    .item-rij:last-of-type { border-bottom: 0; }
+    .item-icoon {
+      width: 38px; height: 38px; flex: 0 0 38px; border-radius: 10px;
+      background: var(--input-bg); display: flex; align-items: center; justify-content: center; font-size: 1.1rem;
+    }
+    .item-info { flex: 1; min-width: 0; }
+    .item-naam { font-size: 0.9rem; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .item-meta { color: var(--text-dim); font-size: 0.75rem; margin-top: 2px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+    .bron-badge {
+      font-size: 0.65rem; text-transform: uppercase; letter-spacing: 0.06em;
+      border: 1px solid #2A2A2A; border-radius: 6px; padding: 1px 5px; color: var(--text-dim);
+    }
+    .bron-badge.mdk { border-color: var(--accent); color: var(--accent); }
+    .item-kcal { font-family: var(--font-display); font-weight: 600; font-size: 0.95rem; }
+    .item-del {
+      background: none; border: 0; color: var(--text-dimmer); font-size: 1rem;
+      cursor: pointer; padding: 8px 4px; line-height: 1;
+    }
+    .item-del:hover { color: var(--error); }
+    .item-del:disabled { opacity: 0.4; cursor: default; }
+    .maaltijd-toevoegen {
+      width: 100%; margin-top: 10px; padding: 10px; background: none;
+      border: 1px dashed #2A2A2A; border-radius: 10px; color: var(--text-dim);
+      font: inherit; font-size: 0.85rem; cursor: pointer;
+    }
+    .maaltijd-toevoegen:hover { border-color: var(--accent); color: var(--accent); }
+
+    /* --- modals ---------------------------------------------------------- */
+    .modal-achter {
+      position: fixed; inset: 0; background: rgba(0, 0, 0, 0.72);
+      display: none; align-items: flex-end; justify-content: center; z-index: 100;
+    }
+    .modal-achter.actief { display: flex; }
+    .modal {
+      background: var(--card); border: 1px solid #2A2A2A; border-radius: 16px 16px 0 0;
+      width: 100%; max-width: 480px; max-height: 86dvh; overflow-y: auto;
+      padding: 20px 20px 28px; position: relative;
+    }
+    @media (min-width: 640px) {
+      .modal-achter { align-items: center; padding: 20px; }
+      .modal { border-radius: 16px; }
+    }
+    .modal-sluit {
+      position: absolute; top: 10px; right: 12px; background: none; border: 0;
+      color: var(--text-dim); font-size: 1.3rem; cursor: pointer; padding: 6px; line-height: 1;
+    }
+    .modal-label { color: var(--text-dim); font-size: 0.8rem; margin: 14px 0 8px; }
+
+    /* zoekresultaten */
+    .zoek-rij {
+      display: flex; align-items: center; gap: 12px; padding: 10px 8px;
+      border-radius: 10px; cursor: pointer;
+    }
+    .zoek-rij:hover, .zoek-rij.gekozen { background: var(--input-bg); }
+    .zoek-info { flex: 1; min-width: 0; }
+    .zoek-naam { font-size: 0.9rem; font-weight: 500; }
+    .zoek-meta { color: var(--text-dim); font-size: 0.75rem; margin-top: 2px; }
+    .zoek-leeg { color: var(--text-dimmer); font-size: 0.85rem; text-align: center; padding: 24px 0; }
+
+    /* portie-editor */
+    .portie-kop { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+    .portie-kop h2 { font-size: 1.05rem; }
+    .portie-kcal { font-family: var(--font-display); font-weight: 700; font-size: 1.3rem; color: var(--accent); white-space: nowrap; }
+    .portie-meta { color: var(--text-dim); font-size: 0.8rem; margin-top: 4px; }
+    .portie-invoer { display: flex; align-items: center; gap: 12px; margin-top: 16px; }
+    .portie-invoer input[type="range"] { flex: 1; accent-color: var(--accent); padding: 0; }
+    .portie-invoer input[type="number"] { width: 84px; text-align: center; }
+    .portie-eenheid { color: var(--text-dim); font-size: 0.85rem; }
+    .pills { display: flex; gap: 8px; flex-wrap: wrap; }
+    .pill {
+      padding: 8px 14px; border: 1px solid #2A2A2A; border-radius: 99px;
+      color: var(--text-dim); font-size: 0.85rem; cursor: pointer; user-select: none;
+    }
+    .pill.actief { border-color: var(--accent); color: var(--accent); background: rgba(200, 168, 107, 0.08); }
+
+    /* Grijze plusknop onder het zoekveld: rustig, want zoeken blijft de eerste weg. */
+    .knop-eigen {
+      width: 100%; min-height: 48px; margin-top: 10px; padding: 12px;
+      background: var(--input-bg); border: 1px dashed var(--line); border-radius: 10px;
+      color: var(--text-dim); font-family: var(--font-display); font-size: 0.72rem;
+      letter-spacing: 0.12em; text-transform: uppercase; cursor: pointer;
+    }
+    .knop-eigen:hover { border-color: var(--accent); color: var(--accent); }
+    .eigen-raster { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px; margin-top: 10px; }
+    .eigen-raster label { font-size: 0.7rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-dim); align-self: end; }
+    .eigen-raster input { width: 100%; font-size: 16px; }
+    #modal-eigen .melding:empty { display: none; }
+
+    /* merkproducten (Open Food Facts) en streepjescode */
+    .zoek-kop { color: var(--text-dim); font-size: 0.75rem; letter-spacing: 0.08em; text-transform: uppercase; margin: 16px 8px 4px; }
+    .knop-merk {
+      width: 100%; min-height: 48px; margin-top: 12px; padding: 12px; background: none;
+      border: 1px solid var(--line); border-radius: 10px; color: var(--text); font: inherit; font-size: 0.85rem; cursor: pointer;
+    }
+    .knop-merk:hover { border-color: var(--accent); color: var(--accent); }
+    .merk-noot { color: var(--text-dimmer); font-size: 0.75rem; margin: 8px 8px 0; line-height: 1.5; }
+    .merk-melding { color: var(--text-dim); font-size: 0.85rem; text-align: center; padding: 16px 8px 0; }
+    .zoek-naam { overflow-wrap: anywhere; }
+    #modal-streepjescode .melding:empty { display: none; }
+    #streepjescode-foto { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+    /* --- maaltijd in opbouw (banner in de zoekmodal) ---------------------- */
+    .opbouw-banner { margin-top: 16px; padding: 14px 16px; border: 1px solid #f9d44199; border-radius: 13px; background: linear-gradient(110deg, #f9d4410d, #12121200); }
+    .opbouw-kop { font-weight: 600; font-size: 0.9rem; color: var(--accent); }
+    .opbouw-items { margin-top: 8px; }
+    .opbouw-item { display: flex; justify-content: space-between; gap: 12px; padding: 5px 0; color: var(--text); font-size: 0.85rem; border-bottom: 1px solid rgba(249,212,65,.18); }
+    .opbouw-item:last-child { border-bottom: 0; }
+    .opbouw-item-meta { color: var(--text-dim); white-space: nowrap; }
+    .opbouw-banner label { display: block; margin-top: 12px; }
+    .opbouw-banner .knop { margin-top: 12px; }
+  </style>
+  <link rel="stylesheet" href="/assets/features/client/photo.css">
+  <link rel="stylesheet" href="/assets/features/client/nutrition.css">
+  <link rel="stylesheet" href="/assets/features/client/kompas.css">
+  <link rel="stylesheet" href="/assets/features/client/zoek-blad.css">
+<!--klant-schil:kop--><link rel="manifest" href="/manifest.json"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="MDK"><link rel="apple-touch-icon" href="/assets/icons/apple-touch-icon.png"><script>window.__mdkConfig=fetch('/runtime-config.json',{cache:'no-store'}).then(function(r){if(!r.ok)throw Error('config');return r.json()}).then(function(c){try{var l=document.createElement('link');l.rel='preconnect';l.href=new URL(c.supabaseUrl).origin;l.crossOrigin='anonymous';document.head.appendChild(l)}catch(e){}return c});window.__mdkConfig.catch(function(){});window.__mdkInvoer=[];(function(){function n(e){var l=window.__mdkInvoer;if(l&&e&&e.target)l.push(e.target)}addEventListener('input',n,true);addEventListener('change',n,true);addEventListener('mdk:bewaard',function(){if(window.__mdkInvoer)window.__mdkInvoer.length=0},true)})();</script><link rel="preload" href="/assets/fonts/hanken-grotesk-variable.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="/assets/fonts/bebas-neue.ttf" as="font" type="font/woff2" crossorigin><link rel="modulepreload" href="/assets/vendor/supabase-js.mjs"><link rel="modulepreload" href="/assets/services/index.js"><link rel="modulepreload" href="/assets/services/core.js"><link rel="modulepreload" href="/assets/supabase.js"><link rel="modulepreload" href="/assets/services/session-core.js"><link rel="modulepreload" href="/assets/ui/shell.js"><link rel="modulepreload" href="/assets/ui/taal.js"><link rel="modulepreload" href="/assets/ui/vloei.js"><link rel="modulepreload" href="/assets/features/client/pagina-voeding.js"><link rel="modulepreload" href="/assets/features/client/voeding-offline-model.js"><link rel="modulepreload" href="/assets/features/catalog-items.js"><link rel="modulepreload" href="/assets/features/client/data-panel.js"><link rel="modulepreload" href="/assets/features/client/kompas-targets-model.js"><link rel="modulepreload" href="/assets/features/client/kompas-tekst.js"><link rel="modulepreload" href="/assets/features/client/photo-flow.js"><link rel="modulepreload" href="/assets/features/client/meal-text-flow.js"><link rel="modulepreload" href="/assets/features/client/photo-delete-confirmation.js"><link rel="modulepreload" href="/assets/services/media.js"><link rel="modulepreload" href="/assets/features/client/training-helpers.js"><link rel="modulepreload" href="/assets/services/voeding-rekenen.js"><link rel="modulepreload" href="/assets/features/client/start.js"><link rel="modulepreload" href="/assets/features/client/wachtrij.js"><link rel="modulepreload" href="/assets/services/meals.js"><link rel="modulepreload" href="/assets/features/client/food-search.js"><link rel="modulepreload" href="/assets/services/food.js"><link rel="modulepreload" href="/assets/features/client/barcode.js"><link rel="modulepreload" href="/assets/features/client/barcode-scan.js"><link rel="modulepreload" href="/assets/services/kookboek.js"><link rel="modulepreload" href="/assets/features/client/kookboek-loggen-model.js"><link rel="modulepreload" href="/assets/features/client/recept-portie.js"><link rel="modulepreload" href="/assets/features/client/mijn-maaltijden-flow.js"><link rel="modulepreload" href="/assets/features/client/zoek-blad.js"><link rel="modulepreload" href="/assets/features/client/vaste-tekst.js"><link rel="modulepreload" href="/assets/features/client/voedingslijst-taal.js"><link rel="modulepreload" href="/assets/services/kopie.js"><link rel="modulepreload" href="/assets/services/log-api.js"><link rel="modulepreload" href="/assets/services/taal-brug.js"><link rel="modulepreload" href="/assets/services/vraag.js"><link rel="modulepreload" href="/assets/services/account.js"><link rel="modulepreload" href="/assets/services/kenmerken.js"><link rel="modulepreload" href="/assets/services/voorkeuren.js"><link rel="modulepreload" href="/assets/services/outbox.js"><link rel="modulepreload" href="/assets/services/ai.js"><link rel="modulepreload" href="/assets/features/client/kompas-ai-aan.js"><link rel="modulepreload" href="/assets/features/client/kompas-advice-model.js"><link rel="modulepreload" href="/assets/features/client/kompas-model.js"><link rel="modulepreload" href="/assets/features/client/data-panel-model.js"><link rel="modulepreload" href="/assets/services/meal-model.js"><link rel="modulepreload" href="/assets/features/client/photo-model.js"><link rel="modulepreload" href="/assets/features/client/meal-review-model.js"><link rel="modulepreload" href="/assets/features/client/ai-toestemming.js"><link rel="modulepreload" href="/assets/features/client/meal-review.js"><link rel="modulepreload" href="/assets/features/client/sheet-keyboard.js"><link rel="modulepreload" href="/assets/services/media-core.js"><link rel="modulepreload" href="/assets/ui/pwa.js"><link rel="modulepreload" href="/assets/features/client/mijn-maaltijden-model.js"><link rel="modulepreload" href="/assets/features/client/zoek-blad-model.js"><link rel="modulepreload" href="/assets/services/login-state.js"><link rel="modulepreload" href="/assets/services/opslag-wissen.js"><link rel="modulepreload" href="/assets/services/doelen-rekenen.js"><link rel="modulepreload" href="/assets/features/client/kenmerken-model.js"><link rel="modulepreload" href="/assets/features/client/voorkeuren-model.js"><link rel="modulepreload" href="/assets/features/client/consent-model.js"><link rel="modulepreload" href="/assets/services/training-rekenen.js"><link rel="modulepreload" href="/assets/features/client/vraag-model.js"><link rel="modulepreload" href="/assets/features/client/progressie-model.js"><link rel="modulepreload" href="/assets/features/client/mdktje-voorstel.js"><link rel="modulepreload" href="/assets/features/client/mdktje-actie.js"><link rel="modulepreload" href="/assets/features/client/mdktje-foto.js"><link rel="modulepreload" href="/assets/features/coach/program-domain.js"><link rel="modulepreload" href="/assets/features/client/volume-model.js"><link rel="modulepreload" href="/assets/features/client/mdktje-scherm.js"><link rel="modulepreload" href="/assets/features/oefening-zoek.js"><style>@media (prefers-reduced-motion:no-preference){@view-transition{navigation:auto}}</style><link rel="stylesheet" href="/assets/ui/vloei.css"><script>(function(){var TABS=["/app/","/app/programma.html","/app/voeding.html","/app/progressie.html","/app/meer.html"],DIEP={"/app/workout.html":2,"/app/account.html":2,"/app/metingen.html":2,"/app/feedback.html":2,"/app/foto.html":2,"/app/weeklog.html":2,"/app/dagboek.html":2},ZONDER=["/app/login.html","/app/offline.html"];function plek(adres){
+ var delen=String(adres||'').split('#')[0].split('?'),pad=delen[0],vraag=delen[1]||'';
+ if(pad==='/app/index.html'||pad==='/app')pad='/app/';
+ return pad==='/app/programma.html'&&/(^|&)id=/.test(vraag)?pad+'?id':pad;
+}
+function overgangSoort(van,naar,terug=false,tabs=TABS,diep=DIEP,zonder=ZONDER){
+ van=plek(van);naar=plek(naar);
+ if(!van||!naar||van===naar||van.indexOf('/app/')!==0||naar.indexOf('/app/')!==0||zonder.indexOf(van)>=0||zonder.indexOf(naar)>=0)return '';
+ const a=tabs.indexOf(van),b=tabs.indexOf(naar);
+ if(a>=0&&b>=0)return b>a?'rechts':'links';
+ if(b>=0)return 'terug';
+ if(a>=0)return 'vooruit';
+ const da=diep[van]||1,db=diep[naar]||1;
+ if(da!==db)return db>da?'vooruit':'terug';
+ return terug?'terug':'vooruit';
+}
+var h=document.documentElement,hersteld=false;
+function hier(){return location.pathname+location.search}
+function richting(){var van='';try{van=sessionStorage.getItem("mdk-vorige")||''}catch(e){}
+var n=performance.getEntriesByType?performance.getEntriesByType('navigation')[0]:null;
+var s=overgangSoort(van,hier(),hersteld||!!(n&&n.type==='back_forward'));
+if(s)h.setAttribute('data-overgang',s);else h.removeAttribute('data-overgang');return s}
+var eerste=richting();
+addEventListener('pageshow',function(e){if(e.persisted)hersteld=true});
+addEventListener('pagereveal',function(e){var s=hersteld?richting():eerste;
+if(s&&e.viewTransition&&e.viewTransition.types)try{e.viewTransition.types.add(s)}catch(x){}});
+addEventListener('pagehide',function(){try{sessionStorage.setItem("mdk-vorige",hier())}catch(e){}});
+})();</script><script type="module" src="/assets/ui/vloei.js"></script><!--/klant-schil:kop--></head>
+<body class="mdk-shell--client nutrition-page"><!--klant-schil:balk--><header class="mdk-brandbar" data-statisch><a class="skip-link" href="#main-content">Naar inhoud</a><span class="brandbar-kant"></span><a class="mdk-wordmark" aria-label="MDK vandaag" href="/app/"><img src="/assets/icons/logo-mdk.png" alt="" width="167" height="120" class="mdk-logo"><span>PERSONAL COACHING</span></a><span class="brandbar-kant brandbar-kant--rechts"><span class="workspace-label">Jouw traject</span><span id="mdk-environment"></span></span></header><!--/klant-schil:balk-->
+  <main id="main-content" class="mdk-main scherm">
+    <header>
+      <p class="kicker"><a href="/app/" style="color:inherit; text-decoration:none;">&larr; Portal</a></p>
+      <div class="dag-kop">
+        <h1>Voeding</h1>
+        <div class="dag-nav">
+          <button type="button" id="dag-vandaag" class="dag-vandaag-knop" aria-label="Naar vandaag" hidden>Vandaag</button>
+          <button type="button" id="dag-terug" aria-label="Vorige dag">&lsaquo;</button>
+          <span class="dag-label" id="dag-titel">Vandaag</span>
+          <button type="button" id="dag-verder" aria-label="Volgende dag">&rsaquo;</button>
+        </div>
+      </div>
+      <p class="stil" id="ondertitel" style="margin-top: 4px;">Laden…</p>
+    </header>
+
+    <div class="melding" id="melding" role="status"></div>
+    <div class="melding melding--info" id="wachtrij" role="status" hidden></div>
+
+    <!-- Het Kookboek: bovenaan de voedingspagina, in de stijl van de kaft van het kookboek zelf (vraag van Maxime,
+         19/11/2026). Tot 18/11 een kaart op het beginscherm, daarna een knop onderaan deze pagina. De brugpagina
+         logt de klant automatisch in het kookboek in. -->
+    <a class="kookboek-knop" id="naar-kookboek" href="/app/kookboek.html"><span class="kookboek-knop-kaft"><span class="kookboek-knop-tag" aria-hidden="true">MDK</span><strong class="kookboek-knop-titel">Makkelijk doelgericht koken</strong></span><span class="kookboek-knop-ga">Kookboek</span></a>
+
+    <!-- Dagtotalen vs targets: grote kcal-ring met doel/gegeten, daaronder macro-balken
+         (opstelling van Max, 31/10). Kleur volgt alleen een echt ingesteld doel. -->
+    <section class="kaart voeding-top" id="totalen" aria-label="Dagtotalen">
+      <div class="kcal-kop">
+        <div class="kcal-dial" id="kcal-dial" data-tone="neutral" role="group" aria-label="Kcal">
+          <svg viewBox="0 0 120 120" aria-hidden="true" focusable="false"><circle class="kcal-track" cx="60" cy="60" r="52"/><circle class="kcal-vul" id="kcal-vul" cx="60" cy="60" r="52"/></svg>
+          <div class="kcal-center"><b id="kcal-groot">0</b><small id="kcal-label">kcal over</small></div>
+        </div>
+        <div class="kcal-info">
+          <p class="kcal-regel">Doel <b id="kcal-doel">…</b></p>
+          <p class="kcal-regel">Gegeten <b id="kcal-gegeten">0</b></p>
+          <button type="button" id="doelen-boven" hidden>Doelen aanpassen</button>
+        </div>
+      </div>
+      <div class="macro-balken">
+        <div class="balk" id="balk-eiwit" data-tone="neutral" role="group" aria-label="Eiwit"><div class="balk-kop"><span>Eiwit</span><b id="bt-eiwit">—</b></div><div class="balk-spoor"><i id="bv-eiwit"></i></div></div>
+        <div class="balk" id="balk-kh" data-tone="neutral" role="group" aria-label="Koolhydraten"><div class="balk-kop"><span>Koolhydraten</span><b id="bt-kh">—</b></div><div class="balk-spoor"><i id="bv-kh"></i></div></div>
+        <div class="balk" id="balk-vet" data-tone="neutral" role="group" aria-label="Vet"><div class="balk-kop"><span>Vet</span><b id="bt-vet">—</b></div><div class="balk-spoor"><i id="bv-vet"></i></div></div>
+        <div class="balk" id="balk-vezels" data-tone="neutral" role="group" aria-label="Vezels"><div class="balk-kop"><span>Vezels</span><b id="bt-vezels">—</b></div><div class="balk-spoor"><i id="bv-vezels"></i></div></div>
+      </div>
+    </section>
+
+    <div id="maaltijden"></div>
+    <a class="nutrition-library" href="/app/maaltijden.html"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 5h16v4H4zM4 11h16v4H4zM4 17h16v4H4z"/></svg> Mijn maaltijden</a>
+
+    <!-- Kompas only: "Mijn voeding-data" (dagkiezer, dagtotaal, per maaltijd, ruwe JSON,
+         eigen doelen en AI-advies). Mount blijft leeg voor een begeleidingsklant. -->
+    <div id="kompas-datapaneel"></div>
+  </main>
+
+  <!-- DOELEN-MODAL (Kompas) -->
+  <div class="modal-achter" id="modal-doelen" aria-hidden="true">
+    <div class="modal">
+      <button class="modal-sluit" data-sluit aria-label="Sluiten">&times;</button>
+      <p class="kicker">Kompas</p>
+      <h2>Voedingsdoelen aanpassen</h2>
+      <form id="kompas-targets-form" class="kompas-targets-form" novalidate>
+        <div class="kompas-targets-grid" id="kompas-targets-fields"></div>
+        <p class="kompas-targets-note">Leeg laten betekent geen doel voor dat onderdeel. Je coach ziet elke nieuwe versie; fase, focus en afspraken blijven bij je coach.</p>
+        <button class="knop" type="submit" id="kompas-targets-save">Doelen opslaan</button>
+        <p class="kompas-status" id="kompas-targets-status" role="status"></p>
+      </form>
+    </div>
+  </div>
+
+  <!-- ACTIES-MODAL: opent via de plus bij een maaltijd (opstelling Max, 31/10). -->
+  <div class="modal-achter" id="modal-acties" aria-hidden="true">
+    <div class="modal">
+      <button class="modal-sluit" data-sluit aria-label="Sluiten">&times;</button>
+      <p class="kicker" id="acties-titel">Toevoegen</p>
+      <div class="acties" aria-label="Maaltijd toevoegen">
+        <button class="knop" id="knop-foto" type="button" disabled><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 6h3l2-3h6l2 3h3v14H4z"/><circle cx="12" cy="13" r="4"/></svg> Foto toevoegen</button>
+        <button class="knop knop--stil" id="knop-zoek" type="button" disabled><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg> Zoeken</button>
+        <button class="knop knop--beschrijf" id="knop-beschrijf" type="button" disabled><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L18.5 9.5a2.12 2.12 0 0 0-3-3L5 17v3z"/><path d="M13.5 6.5l3 3"/></svg> Beschrijf je voeding</button>
+        <button class="knop knop--beschrijf" id="knop-maaltijden" type="button" disabled><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 5h16v4H4zM4 11h16v4H4zM4 17h16v4H4z"/></svg> Mijn maaltijden</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MIJN MAALTIJDEN: een bewaarde maaltijd kiezen en toevoegen aan de dag (11/11). Recepten uit het
+       MDK-kookboek staan sindsdien tussen de zoekresultaten en zijn van daaruit te bewaren in Mijn maaltijden. -->
+  <div class="modal-achter" id="modal-maaltijden" aria-hidden="true">
+    <div class="modal keuze-venster">
+      <button class="modal-sluit" data-sluit aria-label="Sluiten">&times;</button>
+      <p class="kicker">Mijn maaltijden</p>
+      <div id="maaltijden-inhoud"></div>
+    </div>
+  </div>
+
+  <!-- ZOEK-MODAL -->
+  <div class="modal-achter" id="modal-zoek" aria-hidden="true">
+    <div class="modal zoek-blad">
+      <button class="modal-sluit" data-sluit aria-label="Sluiten">&times;</button>
+      <p class="kicker">Zoek voeding</p>
+      <label for="zoek-invoer" class="zoek-blad-kop">Voedingsmiddel of recept zoeken</label>
+      <input type="text" id="zoek-invoer" placeholder="Bv. kipfilet, banaan, kip wrap…" autocomplete="off" style="margin-top: 10px;">
+      <div class="zoek-blad-lijst" id="zoek-lijst">
+        <button type="button" class="knop-eigen" id="knop-eigen-maaltijd">+ Eigen maaltijd toevoegen</button>
+        <button type="button" class="knop-eigen" id="knop-streepjescode">Streepjescode scannen of intypen</button>
+        <div class="opbouw-banner" id="opbouw-banner" hidden></div>
+        <div id="zoek-resultaten"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- EIGEN MAALTIJD: staat los van de zoekdatabank en blijft alleen bij deze klant. -->
+  <div class="modal-achter" id="modal-eigen" aria-hidden="true">
+    <div class="modal">
+      <button class="modal-sluit" data-sluit aria-label="Sluiten">&times;</button>
+      <p class="kicker">Eigen maaltijd</p>
+      <label for="eigen-naam">Naam</label>
+      <input type="text" id="eigen-naam" maxlength="200" placeholder="Bv. mama's lasagne" autocomplete="off">
+      <p class="stil" style="margin-top:14px;">Vul in wat voor één portie geldt. Staat het op de verpakking per 100 gram, neem dan 100 als portie. Staan er geen vezels op, laat het veld leeg; we rekenen dan met 0.</p>
+      <div class="eigen-raster">
+        <label for="eigen-gram">Portie (g)</label>
+        <label for="eigen-kcal">Kcal</label>
+        <input type="number" id="eigen-gram" inputmode="numeric" min="0" max="50000" step="1" placeholder="100">
+        <input type="number" id="eigen-kcal" inputmode="numeric" min="0" max="50000" step="1" placeholder="0">
+        <label for="eigen-eiwit">Eiwit (g)</label>
+        <label for="eigen-kh">Koolhydraten (g)</label>
+        <input type="number" id="eigen-eiwit" inputmode="decimal" min="0" max="50000" step="0.1" placeholder="0">
+        <input type="number" id="eigen-kh" inputmode="decimal" min="0" max="50000" step="0.1" placeholder="0">
+        <label for="eigen-vet">Vet (g)</label>
+        <label for="eigen-vezels">Vezels (g)</label>
+        <input type="number" id="eigen-vet" inputmode="decimal" min="0" max="50000" step="0.1" placeholder="0">
+        <input type="number" id="eigen-vezels" inputmode="decimal" min="0" max="50000" step="0.1" placeholder="">
+      </div>
+      <p class="melding" id="eigen-melding" role="status"></p>
+      <button class="knop" type="button" id="eigen-bewaar-log">Bewaren en loggen</button>
+      <button class="knop knop--stil" type="button" id="eigen-bewaar">Alleen bewaren in Mijn maaltijden</button>
+    </div>
+  </div>
+
+  <!-- STREEPJESCODE: foto lezen of cijfers intypen, opzoeken in Open Food Facts via de eigen server. -->
+  <div class="modal-achter" id="modal-streepjescode" aria-hidden="true">
+    <div class="modal">
+      <button class="modal-sluit" data-sluit aria-label="Sluiten">&times;</button>
+      <p class="kicker">Streepjescode</p>
+      <p class="stil" style="margin-top:10px;">Neem een scherpe foto van de streepjes, of typ de cijfers eronder over.</p>
+      <input type="file" id="streepjescode-foto" accept="image/*" capture="environment" tabindex="-1" aria-hidden="true">
+      <button class="knop" type="button" id="streepjescode-scan"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 6h3l2-3h6l2 3h3v14H4z"/><circle cx="12" cy="13" r="4"/></svg> Foto van de streepjescode</button>
+      <label for="streepjescode-invoer">Cijfers onder de streepjes</label>
+      <input type="text" id="streepjescode-invoer" inputmode="numeric" autocomplete="off" maxlength="20" placeholder="Bv. 5410000000000">
+      <button class="knop knop--stil" type="button" id="streepjescode-zoek">Product zoeken</button>
+      <p class="melding" id="streepjescode-melding" role="status"></p>
+      <button class="knop-eigen" type="button" id="streepjescode-eigen" hidden>+ Etiket zelf invullen</button>
+    </div>
+  </div>
+
+  <!-- PORTIE-MODAL -->
+  <div class="modal-achter" id="modal-portie" aria-hidden="true">
+    <div class="modal">
+      <button class="modal-sluit" data-sluit aria-label="Sluiten">&times;</button>
+      <div id="portie-inhoud"></div>
+    </div>
+  </div>
+
+  <!-- Deleting a photo meal always requires this explicit in-page final action. -->
+  <div class="modal-achter" id="modal-photo-delete" aria-hidden="true">
+    <div class="modal" aria-describedby="photo-delete-description">
+      <h2>Maaltijd en foto verwijderen?</h2>
+      <p id="photo-delete-description" style="margin-top:16px;line-height:1.7;"></p>
+      <p class="stil" style="margin-top:12px;">Deze dagregistratie en de bijbehorende foto worden verwijderd. Een kopie in Mijn maaltijden blijft bewaard.</p>
+      <button class="knop knop--stil" type="button" data-sluit id="photo-delete-cancel">Annuleren</button>
+      <button class="knop" type="button" id="photo-delete-confirm">Maaltijd en foto verwijderen</button>
+    </div>
+  </div>
+
+  <script type="module" src="/assets/features/client/pagina-voeding.js"></script>
+<!--klant-schil:menu--><nav class="mdk-navigation" aria-label="Hoofdnavigatie" data-statisch><a href="/app/" ><span class="nav-icon" aria-hidden="true">◉</span><span>Vandaag</span></a><a href="/app/programma.html" ><span class="nav-icon" aria-hidden="true">↗</span><span>Training</span></a><a href="/app/voeding.html" aria-current="page"><span class="nav-icon" aria-hidden="true">◔</span><span>Voeding</span></a><a href="/app/progressie.html" ><span class="nav-icon" aria-hidden="true">▥</span><span>Progressie</span></a><a href="/app/meer.html" ><span class="nav-icon" aria-hidden="true">⋯</span><span>Meer</span></a></nav><!--/klant-schil:menu--></body>
+</html>

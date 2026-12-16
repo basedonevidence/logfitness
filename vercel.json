@@ -1,0 +1,216 @@
+{
+  "regions": [
+    "dub1"
+  ],
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "git": {
+    "deploymentEnabled": false
+  },
+  "buildCommand": "npm run build",
+  "installCommand": "npm ci",
+  "outputDirectory": "dist",
+  "functions": {
+    "api/v2/media/*.js": {
+      "maxDuration": 60
+    },
+    "api/v2/ai/*.js": {
+      "maxDuration": 60
+    },
+    "api/v2/backup/*.js": {
+      "maxDuration": 60
+    },
+    "api/v2/coach/*.js": {
+      "maxDuration": 60
+    },
+    "api/v2/coach/report/*.js": {
+      "maxDuration": 60
+    },
+    "api/v2/food/*.js": {
+      "maxDuration": 15
+    },
+    "api/v2/account/*.js": {
+      "maxDuration": 30
+    },
+    "api/v2/beheer/*.js": {
+      "maxDuration": 30
+    },
+    "api/v2/kookboek/*.js": {
+      "maxDuration": 15
+    },
+    "api/v2/log/*.js": {
+      "maxDuration": 15
+    },
+    "api/v2/vraag/*.js": {
+      "maxDuration": 60
+    }
+  },
+  "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
+        {
+          "key": "X-Frame-Options",
+          "value": "DENY"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "same-origin"
+        },
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        },
+        {
+          "key": "Content-Security-Policy",
+          "value": "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://*.supabase.co; connect-src 'self' https://*.supabase.co wss://*.supabase.co; worker-src 'self' blob:; frame-src 'self' blob:; media-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests"
+        },
+        {
+          "key": "Content-Security-Policy-Report-Only",
+          "value": "script-src 'self' 'wasm-unsafe-eval' 'sha256-+H2YyTxF7u7pQ9rMsUCxAy0URVzqx8sWXUcdTG6Ns5M=' 'sha256-Ocqc/MXdo/q8sA8rXusnmN+VbFCRiX+0RWP239O4mmU='; report-uri /api/v2/csp-melding"
+        },
+        {
+          "key": "Permissions-Policy",
+          "value": "camera=(self), microphone=(), geolocation=(), payment=(), usb=()"
+        }
+      ]
+    },
+    {
+      "source": "/runtime-config.json",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-store"
+        }
+      ]
+    },
+    {
+      "source": "/sw.js",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache"
+        }
+      ]
+    },
+    {
+      "source": "/app/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-store"
+        }
+      ]
+    },
+    {
+      "source": "/coach/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-store"
+        }
+      ]
+    },
+    {
+      "source": "/beheer/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-store"
+        }
+      ]
+    }
+  ],
+  "redirects": [
+    {
+      "source": "/coach/klanten.html",
+      "destination": "/coach/",
+      "permanent": false
+    },
+    {
+      "source": "/coach.html",
+      "destination": "/coach/",
+      "permanent": false
+    },
+    {
+      "source": "/coach2.html",
+      "destination": "/coach/",
+      "permanent": false
+    },
+    {
+      "source": "/coach-test.html",
+      "destination": "/coach/",
+      "permanent": false
+    },
+    {
+      "source": "/admin.html",
+      "destination": "/beheer/",
+      "permanent": false
+    },
+    {
+      "source": "/schema-bouwen.html",
+      "destination": "/coach/programmas.html",
+      "permanent": false
+    },
+    {
+      "source": "/login.html",
+      "destination": "/app/login.html",
+      "permanent": false
+    },
+    {
+      "source": "/daglog.html",
+      "destination": "/app/daglog.html",
+      "permanent": false
+    },
+    {
+      "source": "/voeding.html",
+      "destination": "/app/voeding.html",
+      "permanent": false
+    },
+    {
+      "source": "/weeklog.html",
+      "destination": "/app/weeklog.html",
+      "permanent": false
+    },
+    {
+      "source": "/workout.html",
+      "destination": "/app/programma.html",
+      "permanent": false
+    },
+    {
+      "source": "/workouts.html",
+      "destination": "/app/programma.html",
+      "permanent": false
+    },
+    {
+      "source": "/program.html",
+      "destination": "/app/programma.html",
+      "permanent": false
+    },
+    {
+      "source": "/loggen.html",
+      "destination": "/app/",
+      "permanent": false
+    },
+    {
+      "source": "/consent.html",
+      "destination": "/app/account.html",
+      "permanent": false
+    },
+    {
+      "source": "/coach/admin.html",
+      "destination": "/beheer/zaken.html",
+      "permanent": false
+    }
+  ],
+  "crons": [
+    {
+      "path": "/api/v2/account/anonimiseer",
+      "schedule": "30 2 * * *"
+    }
+  ]
+}

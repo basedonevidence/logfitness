@@ -1,0 +1,15 @@
+/* Spierkaart: lichaamstekening van MuscleMap (MIT, zie data/spierkaart/LICENSE.md). Een spier kleurt naar het
+   aantal sets: niet, licht, gemiddeld of veel. Gedeeld door Progressie (de gekozen periode) en de workoutpagina
+   (het blad na een afgeronde workout, 16/11/2026). */
+.spierkaart{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.spierkaart-svg{display:block;width:100%;height:auto;max-height:360px}
+.spier-omtrek{fill:#1e1e1e}
+.spier{fill:#343434;transition:fill .2s ease,fill-opacity .2s ease}
+.spier--1,.spier--2,.spier--3{fill:var(--accent);cursor:pointer}
+.spier--1{fill-opacity:.3}
+.spier--2{fill-opacity:.62}
+.spier--3{fill-opacity:1}
+.spier-rij{gap:12px}
+.spier-balk{flex:0 0 76px;height:6px;border-radius:3px;background:var(--line);overflow:hidden}
+.spier-balk i{display:block;height:100%;border-radius:3px;background:var(--accent)}
+.spier-sets{flex:0 0 72px;text-align:right;font-size:12px;color:var(--text-dim);white-space:nowrap}

@@ -1,0 +1,43 @@
+{
+"code": "7622210713780",
+"status": "success",
+"result": {
+"id": "product_found",
+"lc_name": "Product found",
+"name": "Product found"
+},
+"errors": [],
+"product": {
+"brands": "LU",
+"code": "7622210713780",
+"countries_tags": [
+"en:belgium",
+"en:france",
+"en:guadeloupe",
+"en:luxembourg",
+"en:reunion",
+"en:switzerland"
+],
+"nutriments": {
+"carbohydrates_100g": 66,
+"energy-kcal_100g": 439,
+"energy-kj_100g": 1846,
+"energy_100g": 1846,
+"fat_100g": 14,
+"fiber_100g": 6.8,
+"proteins_100g": 7.9
+},
+"nutrition_data": "on",
+"nutrition_data_prepared_per": "100g",
+"product_name": "Belvita Petit Déjeuner Chocolat",
+"product_name_en": "belVita PETIT DÉJEUNER ONTBIJT CHOCOLAT CHOCOLADE",
+"product_name_fr": "Belvita Petit Déjeuner Chocolat",
+"product_name_nl": "",
+"product_quantity": 400,
+"product_quantity_unit": "g",
+"quantity": "400 g",
+"serving_quantity": 12.5,
+"serving_quantity_unit": "g",
+"serving_size": "12.5 g"
+}
+}

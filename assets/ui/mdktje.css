@@ -1,0 +1,402 @@
+/* Het MDK'tje (assets/ui/mdktje.js): een geel, dik cartoon-aapje in lagen. Geel uit het klantthema; maat via --mdktje.
+   Een stand is een combinatie van klassen op de lagen: mdktje-l-* (lijf), mdktje-o-* (ogen), mdktje-a-* (arm),
+   mdktje-b-* (been), mdktje-h-* (houding van het hele figuur). De standen zelf staan in mdktje-standen.js. */.mdktje{display:inline-flex;flex:0 0 auto;width:var(--mdktje,64px);height:var(--mdktje,64px);line-height:0}
+.mdktje svg{width:100%;height:100%;overflow:visible}
+.mdktje-vel{fill:var(--accent,#f9d441)}
+.mdktje-wit{fill:var(--mdktje-wit,#f4f1ea)}.mdktje-grijs{fill:#aaa497}.mdktje-licht{fill:#fff1a6}.mdktje-koffie{fill:#4a3320}
+.mdktje-lijn{fill:none;stroke:var(--mdktje-wit,#f4f1ea);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.mdktje-inkt{fill:none;stroke:#0f0f0f;stroke-width:1.2;stroke-linecap:round;stroke-linejoin:round}
+.mdktje-dik{stroke-width:1.9}
+.mdktje-straal{fill:none;stroke:#fff1a6;stroke-width:1.4;stroke-linecap:round}
+.mdktje-boog{fill:none;stroke:#0f0f0f;stroke-width:2.3;stroke-linecap:round}
+.mdktje-oog{fill:#0f0f0f}
+.mdktje-oog--l{transform-origin:28.8px 20.25px}.mdktje-oog--r{transform-origin:37.2px 20.25px}
+.mdktje-lijf{transform-origin:33px 58.5px}
+.mdktje-arm{transform-origin:0 0;--s:1}.mdktje-armR{--s:-1}
+/* houding van het hele figuur */
+.mdktje-houding.mdktje-h-lig{transform:translate(-1px,4px) rotate(90deg) scale(.92);transform-origin:33px 36px}
+/* lijf */
+.mdktje-l-adem{animation:mdktje-adem 3.6s ease-in-out infinite}
+.mdktje-l-slaap{animation:mdktje-slaap 4.6s ease-in-out infinite}
+.mdktje-l-hijg{animation:mdktje-hijg .95s ease-in-out infinite}
+.mdktje-l-veer{animation:mdktje-veer .9s ease-in-out infinite}
+.mdktje-l-spring{animation:mdktje-spring 1.1s cubic-bezier(.3,0,.4,1) infinite}
+.mdktje-l-hup{animation:mdktje-hup 3.2s ease-in-out infinite}
+.mdktje-l-wieg{animation:mdktje-wieg 1.3s ease-in-out infinite alternate}
+.mdktje-l-knikkebol{animation:mdktje-knikkebol 4.4s ease-in infinite}
+.mdktje-l-strek{animation:mdktje-strek 4.2s ease-in-out infinite}
+.mdktje-l-druk{animation:mdktje-druk 1.7s ease-in-out infinite}
+.mdktje-l-praat{animation:mdktje-praat 1.6s ease-in-out infinite}
+.mdktje-l-plat{animation:mdktje-plat 4.8s ease-in-out infinite}
+.mdktje-l-trots{animation:mdktje-trots 3s ease-in-out infinite}
+.mdktje-l-buig{animation:mdktje-buig 3s ease-in-out infinite}
+.mdktje-l-knik{animation:mdktje-knik 3s ease-in-out infinite}
+@keyframes mdktje-adem{0%,100%{transform:scale(1.008,.99)}50%{transform:scale(.992,1.04)}}
+@keyframes mdktje-slaap{0%,100%{transform:scale(1.05,.94)}50%{transform:scale(.98,1.045)}}
+@keyframes mdktje-hijg{0%,100%{transform:scale(1.025,.97)}50%{transform:scale(.99,1.035)}}
+@keyframes mdktje-veer{0%,100%{transform:scale(1.03,.96)}50%{transform:scale(.98,1.04)}}
+@keyframes mdktje-spring{0%,100%{transform:translateY(0) scale(1.06,.9)}18%{transform:translateY(0) scale(.97,1.05)}45%{transform:translateY(-11px) scale(.96,1.07)}72%{transform:translateY(0) scale(1.05,.93)}86%{transform:translateY(0) scale(1,1)}}
+@keyframes mdktje-hup{0%,22%,100%{transform:translateY(0) scale(1,1)}4%{transform:translateY(0) scale(1.05,.93)}11%{transform:translateY(-8px) scale(.97,1.06)}18%{transform:translateY(0) scale(1.04,.95)}}
+@keyframes mdktje-wieg{from{transform:translateX(-2px) rotate(-8deg)}to{transform:translateX(2px) rotate(8deg)}}
+@keyframes mdktje-knikkebol{0%{transform:rotate(0)}70%{transform:rotate(13deg) scale(1.02,.97)}76%{transform:rotate(-3deg) scale(.98,1.03)}84%,100%{transform:rotate(0)}}
+@keyframes mdktje-strek{0%,12%,78%,100%{transform:scale(1,1)}32%,58%{transform:scale(.955,1.085)}}
+@keyframes mdktje-druk{0%,100%{transform:scale(1.05,.9)}50%{transform:scale(.98,1.04)}}
+@keyframes mdktje-praat{0%,100%{transform:scale(1,1)}12%{transform:scale(1.02,.975)}25%{transform:scale(.99,1.02)}40%{transform:scale(1.015,.98)}55%{transform:scale(1,1.015)}70%{transform:scale(1.02,.975)}85%{transform:scale(.995,1.01)}}
+@keyframes mdktje-plat{0%,100%{transform:scale(1.12,.72)}50%{transform:scale(1.09,.76)}}
+@keyframes mdktje-trots{0%,100%{transform:scale(1.03,1)}50%{transform:scale(1.06,1.03)}}
+@keyframes mdktje-buig{0%,8%,60%,100%{transform:scale(1,1)}22%,34%{transform:scale(1.07,.84)}46%{transform:scale(.98,1.03)}}
+@keyframes mdktje-knik{0%,36%,100%{transform:scale(1,1)}9%,27%{transform:scale(1.045,.92)}18%{transform:scale(.99,1.02)}}
+/* armen: draaien rond de schouder; --s keert de richting om voor de rechterarm */
+.mdktje-a-hang{animation:mdktje-hang 3.6s ease-in-out infinite}
+.mdktje-a-wuif{animation:mdktje-wuif 4.4s ease-in-out infinite}
+.mdktje-a-zwaai{animation:mdktje-zwaai .55s ease-in-out infinite alternate}
+.mdktje-a-nip{animation:mdktje-nip 5.2s ease-in-out infinite}
+.mdktje-a-pomp{animation:mdktje-pomp 2.4s ease-in-out infinite}
+.mdktje-a-schud{animation:mdktje-schud 2.6s linear infinite}
+.mdktje-a-juich{animation:mdktje-juich .5s ease-in-out infinite alternate}
+.mdktje-a-wijs{animation:mdktje-wijs 1.3s ease-in-out infinite}
+.mdktje-a-ophaal{animation:mdktje-ophaal 3.2s ease-in-out infinite}
+.mdktje-a-rek{animation:mdktje-rek 4.2s ease-in-out infinite}
+.mdktje-a-toon{animation:mdktje-toon 1.5s ease-in-out infinite}
+.mdktje-a-curl{animation:mdktje-curl 1.5s ease-in-out infinite}
+.mdktje-a-gebaar{animation:mdktje-gebaar 1.6s ease-in-out infinite}
+.mdktje-a-groet-neer{animation:mdktje-groet-neer 6s ease-in-out infinite}
+.mdktje-a-groet-op{animation:mdktje-groet-op 6s ease-in-out infinite}
+@keyframes mdktje-hang{0%,100%{transform:rotate(calc(var(--s)*-4deg))}50%{transform:rotate(calc(var(--s)*6deg))}}
+@keyframes mdktje-wuif{0%,40%,100%{transform:rotate(0deg)}48%,64%,80%{transform:rotate(calc(var(--s)*-16deg))}56%,72%,88%{transform:rotate(calc(var(--s)*9deg))}}
+@keyframes mdktje-zwaai{from{transform:rotate(calc(var(--s)*-16deg))}to{transform:rotate(calc(var(--s)*10deg))}}
+@keyframes mdktje-nip{0%,50%,92%,100%{transform:translate(0,0) rotate(0deg)}62%,80%{transform:translate(calc(var(--s)*13px),0) rotate(calc(var(--s)*56deg))}}
+@keyframes mdktje-pomp{0%,40%,100%{transform:rotate(0deg) scale(1)}10%,30%{transform:rotate(calc(var(--s)*9deg)) scale(1.07)}20%{transform:rotate(calc(var(--s)*2deg)) scale(1)}}
+@keyframes mdktje-schud{0%,48%,100%{transform:rotate(0deg)}6%,18%,30%,42%{transform:rotate(calc(var(--s)*-10deg))}12%,24%,36%{transform:rotate(calc(var(--s)*9deg))}}
+@keyframes mdktje-juich{from{transform:rotate(calc(var(--s)*-9deg))}to{transform:rotate(calc(var(--s)*7deg))}}
+@keyframes mdktje-wijs{0%,100%{transform:translate(0,0)}50%{transform:translate(calc(var(--s)*-2.5px),0)}}
+@keyframes mdktje-ophaal{0%,20%,70%,100%{transform:translate(0,0) rotate(0deg)}35%,55%{transform:translate(0,-3.5px) rotate(calc(var(--s)*9deg))}}
+@keyframes mdktje-rek{0%,12%,78%,100%{transform:translate(0,0) rotate(calc(var(--s)*7deg))}32%,58%{transform:translate(0,-3px) rotate(calc(var(--s)*-8deg))}}
+@keyframes mdktje-toon{0%,100%{transform:rotate(calc(var(--s)*-8deg))}50%{transform:rotate(calc(var(--s)*8deg))}}
+@keyframes mdktje-curl{0%,100%{transform:translate(0,0) rotate(0deg)}50%{transform:translate(calc(var(--s)*8px),0) rotate(calc(var(--s)*48deg))}}
+@keyframes mdktje-gebaar{0%,100%{transform:rotate(calc(var(--s)*4deg))}30%{transform:rotate(calc(var(--s)*-10deg))}60%{transform:rotate(calc(var(--s)*8deg))}}
+@keyframes mdktje-groet-neer{0%{opacity:1;transform:rotate(0deg)}5%{opacity:1;transform:rotate(calc(var(--s)*52deg))}5.1%,54.9%{opacity:0;transform:rotate(calc(var(--s)*52deg))}55%{opacity:1;transform:rotate(calc(var(--s)*52deg))}61%,100%{opacity:1;transform:rotate(0deg)}}
+@keyframes mdktje-groet-op{0%,5%{opacity:0;transform:rotate(calc(var(--s)*-56deg))}5.1%{opacity:1;transform:rotate(calc(var(--s)*-56deg))}11%{opacity:1;transform:rotate(calc(var(--s)*6deg))}17%,29%,41%{opacity:1;transform:rotate(calc(var(--s)*-12deg))}23%,35%{opacity:1;transform:rotate(calc(var(--s)*8deg))}48%{opacity:1;transform:rotate(0deg)}54.9%{opacity:1;transform:rotate(calc(var(--s)*-56deg))}55%,100%{opacity:0;transform:rotate(calc(var(--s)*-56deg))}}
+/* ogen */
+.mdktje-o-open .mdktje-oog,.mdktje-o-rond .mdktje-oog,.mdktje-o-omlaag .mdktje-oog,.mdktje-o-omhoog .mdktje-oog,.mdktje-o-rechts .mdktje-oog,.mdktje-o-volg .mdktje-oog,.mdktje-o-peins .mdktje-oog,.mdktje-o-knipoog .mdktje-oog{animation:mdktje-knipper 4.2s infinite}
+.mdktje-o-rond{animation:mdktje-kijk 9s ease-in-out infinite}
+.mdktje-o-omlaag{transform:translateY(2.4px)}
+.mdktje-o-omhoog{transform:translateY(-2.2px)}
+.mdktje-o-rechts{transform:translateX(2.2px)}
+.mdktje-o-volg{animation:mdktje-volg 2.2s ease-in-out infinite}
+.mdktje-o-peins{animation:mdktje-peins 5s ease-in-out infinite}
+.mdktje-o-half .mdktje-oog{animation:mdktje-half 4.8s infinite}
+.mdktje-o-groot .mdktje-oog{transform:scale(1.18,1.1)}
+.mdktje-o-denk .mdktje-oog{animation:mdktje-wip .9s ease-in-out infinite}.mdktje-o-denk .mdktje-oog--r{animation-delay:.22s}
+.mdktje-o-ontwaak .mdktje-oog{animation:mdktje-ontwaak 5.2s ease-in-out infinite}
+.mdktje-o-dommel .mdktje-oog{animation:mdktje-dommel 4.4s ease-in infinite}
+@keyframes mdktje-knipper{0%,92%,100%{transform:scaleY(1)}95%{transform:scaleY(.08)}}
+@keyframes mdktje-kijk{0%,38%,62%,100%{transform:translateX(0)}44%,56%{transform:translateX(2px)}78%,88%{transform:translateX(-2px)}}
+@keyframes mdktje-volg{0%,100%{transform:translate(-2.2px,2.4px)}50%{transform:translate(2.2px,2.4px)}}
+@keyframes mdktje-peins{0%,40%,100%{transform:translate(-2px,-2.2px)}55%,85%{transform:translate(2px,-2.2px)}}
+@keyframes mdktje-half{0%,86%,100%{transform:scaleY(.5)}92%{transform:scaleY(.08)}}
+@keyframes mdktje-wip{0%,100%{transform:translateY(1.5px) scaleY(.6)}50%{transform:translateY(-2px) scaleY(.6)}}
+@keyframes mdktje-ontwaak{0%,35%,100%{transform:scaleY(.35)}45%,80%{transform:scaleY(1)}84%{transform:scaleY(.08)}88%,93%{transform:scaleY(1)}}
+@keyframes mdktje-dommel{0%{transform:scaleY(.6)}50%,70%{transform:scaleY(.1)}76%,88%{transform:scaleY(1.12)}100%{transform:scaleY(.6)}}
+/* dingen */
+.mdktje-stoom{animation:mdktje-stoom 2.4s ease-in-out infinite}.mdktje-stoom2{animation-delay:1.2s}
+@keyframes mdktje-stoom{0%{opacity:0;transform:translateY(2px)}40%{opacity:.9}100%{opacity:0;transform:translateY(-4px)}}
+.mdktje-zweet{animation:mdktje-zweet 1.9s ease-in infinite}
+@keyframes mdktje-zweet{0%{opacity:0;transform:translateY(-2px)}20%{opacity:1}100%{opacity:0;transform:translateY(8px)}}
+.mdktje-z{opacity:0;transform-origin:48.7px 5.8px;animation:mdktje-z 3s linear infinite}
+.mdktje-z:nth-of-type(2){animation-delay:1s}.mdktje-z:nth-of-type(3){animation-delay:2s}
+@keyframes mdktje-z{0%{opacity:0;transform:translate(0,0) scale(.5)}15%{opacity:1}70%{opacity:.85}100%{opacity:0;transform:translate(12px,-20px) scale(1.7)}}
+.mdktje-c{opacity:0;transform-origin:33px 8px;animation:mdktje-confetti 2.2s ease-out infinite}
+.mdktje-c:nth-child(1){--dx:-30px;--dy:-14px;--rot:140deg;animation-delay:0s}
+.mdktje-c:nth-child(2){--dx:-22px;--dy:-25px;--rot:-90deg;animation-delay:0.09s}
+.mdktje-c:nth-child(3){--dx:-11px;--dy:-31px;--rot:200deg;animation-delay:0.18s}
+.mdktje-c:nth-child(4){--dx:2px;--dy:-34px;--rot:-160deg;animation-delay:0.27s}
+.mdktje-c:nth-child(5){--dx:14px;--dy:-30px;--rot:120deg;animation-delay:0s}
+.mdktje-c:nth-child(6){--dx:25px;--dy:-23px;--rot:-220deg;animation-delay:0.09s}
+.mdktje-c:nth-child(7){--dx:32px;--dy:-12px;--rot:180deg;animation-delay:0.18s}
+.mdktje-c:nth-child(8){--dx:-34px;--dy:-2px;--rot:-120deg;animation-delay:0.27s}
+.mdktje-c:nth-child(9){--dx:35px;--dy:0px;--rot:90deg;animation-delay:0s}
+.mdktje-c:nth-child(10){--dx:-17px;--dy:-18px;--rot:260deg;animation-delay:0.09s}
+.mdktje-c:nth-child(11){--dx:19px;--dy:-17px;--rot:-200deg;animation-delay:0.18s}
+.mdktje-c:nth-child(12){--dx:-4px;--dy:-24px;--rot:150deg;animation-delay:0.27s}
+@keyframes mdktje-confetti{0%{opacity:0;transform:translate(0,0) rotate(0deg) scale(.4)}8%{opacity:1}35%{opacity:1;transform:translate(var(--dx),var(--dy)) rotate(var(--rot)) scale(1)}80%{opacity:1}100%{opacity:0;transform:translate(calc(var(--dx)*1.2),calc(var(--dy) + 26px)) rotate(calc(var(--rot)*2)) scale(.9)}}
+.mdktje-vink{transform-origin:33px -12px;animation:mdktje-plop 3.2s ease-in-out infinite}
+@keyframes mdktje-plop{0%{opacity:0;transform:scale(0)}10%{opacity:1;transform:scale(1.2)}16%,78%{opacity:1;transform:scale(1)}90%,100%{opacity:0;transform:scale(.6)}}
+.mdktje-vlam{transform-origin:0 5px;animation:mdktje-vlam .7s ease-in-out infinite alternate}
+@keyframes mdktje-vlam{0%{transform:scale(1,1) rotate(-3deg)}50%{transform:scale(.93,1.1) rotate(2deg)}100%{transform:scale(1.06,.95) rotate(4deg)}}
+.mdktje-bol{opacity:.25;animation:mdktje-bol 1.2s ease-in-out infinite}
+.mdktje-bol:nth-child(2){animation-delay:.2s}.mdktje-bol:nth-child(3){animation-delay:.4s}
+@keyframes mdktje-bol{0%,60%,100%{opacity:.25;transform:translateY(0)}30%{opacity:1;transform:translateY(-2px)}}
+.mdktje-ster{animation:mdktje-ster 1.6s ease-in-out infinite}
+.mdktje-sterren g:nth-child(2) .mdktje-ster{animation-delay:.4s}.mdktje-sterren g:nth-child(3) .mdktje-ster{animation-delay:.8s}.mdktje-sterren g:nth-child(4) .mdktje-ster{animation-delay:1.2s}
+@keyframes mdktje-ster{0%,100%{opacity:0;transform:scale(.2) rotate(0deg)}50%{opacity:1;transform:scale(1) rotate(45deg)}}
+.mdktje-golf{opacity:.2;animation:mdktje-golf 1.8s linear infinite}
+.mdktje-golf:nth-of-type(2){animation-delay:.3s}.mdktje-golf:nth-of-type(3){animation-delay:.6s}
+@keyframes mdktje-golf{0%,45%,100%{opacity:.2}15%,30%{opacity:1}}
+.mdktje-vraag{transform-origin:0 6px;animation:mdktje-vraag 2.6s ease-in-out infinite}
+@keyframes mdktje-vraag{0%,100%{transform:rotate(-9deg)}50%{transform:rotate(9deg)}}
+.mdktje-lamp{transform-origin:0 6px;animation:mdktje-lamp 3.2s ease-in-out infinite}
+@keyframes mdktje-lamp{0%{opacity:0;transform:scale(.3)}10%{opacity:1;transform:scale(1.15)}16%,82%{opacity:1;transform:scale(1)}92%,100%{opacity:0;transform:scale(.7)}}
+.mdktje-straal{animation:mdktje-straal 1s ease-in-out infinite alternate}
+@keyframes mdktje-straal{from{opacity:.25}to{opacity:1}}
+/* benen */
+.mdktje-been--l{transform-origin:27px 46px;--b:1}.mdktje-been--r{transform-origin:39px 46px;--b:-1}
+.mdktje-b-tik.mdktje-been--r{animation:mdktje-b-tik 7s ease-in-out infinite}
+.mdktje-b-stap{animation:mdktje-b-stap .8s ease-in-out infinite}.mdktje-b-stap.mdktje-been--r{animation-delay:-.4s}
+.mdktje-b-dans{animation:mdktje-b-dans 1.3s ease-in-out infinite alternate}.mdktje-b-dans.mdktje-been--r{animation-direction:alternate-reverse}
+.mdktje-b-spring{animation:mdktje-b-spring 1.1s cubic-bezier(.3,0,.4,1) infinite}
+.mdktje-b-hup{animation:mdktje-b-hup 3.2s ease-in-out infinite}
+.mdktje-b-teen{animation:mdktje-b-teen 1s ease-in-out infinite alternate}
+@keyframes mdktje-b-tik{0%,58%,64%,70%,100%{transform:translateY(0) scaleY(1)}61%,67%{transform:translateY(-2.2px) scaleY(.86)}}
+@keyframes mdktje-b-stap{0%,50%,100%{transform:translateY(0) scaleY(1)}25%{transform:translateY(-2.8px) scaleY(.84)}}
+@keyframes mdktje-b-dans{from{transform:translateY(-3px) scaleY(.82)}55%,to{transform:translateY(0) scaleY(1)}}
+@keyframes mdktje-b-spring{0%,18%,72%,100%{transform:rotate(0deg) scaleY(1)}45%{transform:rotate(calc(var(--b)*16deg)) scaleY(.84)}}
+@keyframes mdktje-b-hup{0%,4%,18%,100%{transform:rotate(0deg) scaleY(1)}11%{transform:rotate(calc(var(--b)*14deg)) scaleY(.86)}}
+@keyframes mdktje-b-teen{from{transform:scaleY(1)}to{transform:scaleY(1.12)}}
+/* houding van het hele figuur: extra beweging bovenop het lijf */
+.mdktje-houding{transform-origin:33px 58.5px}
+.mdktje-h-deins{animation:mdktje-deins 5.6s ease-in-out infinite}
+.mdktje-h-idle{animation:mdktje-gewicht 11s ease-in-out infinite}
+.mdktje-h-tol{transform-origin:33px 36px;animation:mdktje-tol 2.2s ease-in-out infinite}
+.mdktje-h-dommel{animation:mdktje-dommel-h 9s ease-in-out infinite}
+.mdktje-h-leun{animation:mdktje-leun 5.2s ease-in-out infinite}
+.mdktje-h-speur{animation:mdktje-speur-h 3s ease-in-out infinite}
+.mdktje-h-t-op{transform-origin:33px 36px;animation:mdktje-h-t-op var(--tduur,.46s) ease-in-out both}
+.mdktje-h-t-lig{transform-origin:33px 36px;animation:mdktje-h-t-op var(--tduur,.46s) ease-in-out both reverse}
+@keyframes mdktje-deins{0%,100%{transform:translateX(-.8px) rotate(-2deg)}50%{transform:translateX(.8px) rotate(2deg)}}
+@keyframes mdktje-gewicht{0%,100%{transform:translate(0,0) rotate(0deg)}16%,36%{transform:translate(-1.6px,0) rotate(-3deg)}48%{transform:translate(0,0) rotate(0deg)}60%,82%{transform:translate(1.6px,0) rotate(3deg)}90%{transform:translate(0,0) rotate(0deg)}93%{transform:translate(0,-3px) rotate(0deg)}96%{transform:translate(0,0) rotate(0deg)}}
+@keyframes mdktje-tol{0%,20%,100%{transform:scaleX(1)}40%{transform:scaleX(-1)}60%,80%{transform:scaleX(1)}}
+@keyframes mdktje-dommel-h{0%,100%{transform:rotate(-2deg)}50%{transform:rotate(5deg)}}
+@keyframes mdktje-leun{0%,52%,90%,100%{transform:rotate(0deg)}62%,80%{transform:rotate(5deg)}}
+@keyframes mdktje-speur-h{0%,100%{transform:rotate(0deg)}25%{transform:translateX(-2px) rotate(-6deg)}75%{transform:translateX(2px) rotate(6deg)}}
+@keyframes mdktje-h-t-op{from{transform:translate(-1px,4px) rotate(90deg) scale(.92)}to{transform:translate(0,0) rotate(0deg) scale(1)}}
+/* armen: de buitenste groep doet af en toe iets extra in rust */
+.mdktje-armbuiten{transform-origin:0 0;--s:1}.mdktje-armbuiten.mdktje-armR{--s:-1}
+.mdktje-ab-i1{animation:mdktje-i1 13s ease-in-out infinite}
+.mdktje-ab-i2{animation:mdktje-i2 17s ease-in-out infinite}
+@keyframes mdktje-i1{0%,30%,54%,100%{transform:rotate(0deg)}38%,46%{transform:rotate(calc(var(--s)*20deg))}42%{transform:rotate(calc(var(--s)*12deg))}}
+@keyframes mdktje-i2{0%,56%,80%,100%{transform:rotate(0deg)}61%,69%{transform:rotate(calc(var(--s)*26deg))}65%,73%{transform:rotate(calc(var(--s)*14deg))}}
+.mdktje-a-zwier{animation:mdktje-zwier .55s ease-in-out infinite alternate}
+.mdktje-a-losschud{animation:mdktje-losschud .2s ease-in-out infinite alternate}
+@keyframes mdktje-zwier{from{transform:rotate(calc(var(--s)*-10deg))}to{transform:rotate(calc(var(--s)*22deg))}}
+@keyframes mdktje-losschud{from{transform:rotate(calc(var(--s)*2deg))}to{transform:rotate(calc(var(--s)*18deg))}}
+/* lijf: extra's */
+.mdktje-l-teen{animation:mdktje-teen 1s ease-in-out infinite alternate}
+@keyframes mdktje-teen{from{transform:translateY(0) scale(1.02,.98)}to{transform:translateY(-3px) scale(.98,1.03)}}
+.mdktje-l-nip{animation:mdktje-l-nip 5.2s ease-in-out infinite}
+@keyframes mdktje-l-nip{0%,56%,100%{transform:scale(1,1)}25%{transform:scale(.992,1.03)}66%,78%{transform:scale(.97,1.05)}86%{transform:scale(1.06,.93)}92%{transform:scale(.98,1.03)}}
+/* ogen: extra's */
+.mdktje-o-leef .mdktje-oog{animation:mdktje-knipper2 6.3s infinite}
+.mdktje-o-leef{animation:mdktje-leef 12s ease-in-out infinite}
+@keyframes mdktje-knipper2{0%,60%,66%,72%,100%{transform:scaleY(1)}63%,69%{transform:scaleY(.08)}22%{transform:scaleY(1)}24%{transform:scaleY(.08)}26%{transform:scaleY(1)}}
+@keyframes mdktje-leef{0%,12%,100%{transform:translate(0,0)}18%,30%{transform:translate(2.4px,0)}36%,48%{transform:translate(-2.4px,.6px)}54%,62%{transform:translate(0,0)}68%,76%{transform:translate(1.2px,-2px)}82%,90%{transform:translate(-1px,2px)}}
+.mdktje-o-nip .mdktje-oog{animation:mdktje-o-nip 5.2s ease-in-out infinite}
+@keyframes mdktje-o-nip{0%,54%,100%{transform:scaleY(.55)}62%,80%{transform:scaleY(.1)}87%,95%{transform:scaleY(1.1)}}
+.mdktje-o-speur .mdktje-oog{transform:scale(1.15,1.08)}
+.mdktje-o-speur{animation:mdktje-speur-o 3s ease-in-out infinite}
+@keyframes mdktje-speur-o{0%,100%{transform:translateX(0)}25%{transform:translateX(-3px)}75%{transform:translateX(3px)}}
+.mdktje-o-knijp .mdktje-oog{animation:mdktje-knijp var(--tduur,.46s) ease-in-out both}
+@keyframes mdktje-knijp{0%,100%{transform:scaleY(1)}50%{transform:scaleY(.1)}}
+/* overgangen */
+.mdktje-l-t{animation:mdktje-l-t var(--tduur,.46s) ease-in-out both}
+@keyframes mdktje-l-t{0%{transform:var(--van,scale(1,1))}42%{transform:scale(1.09,.87)}74%{transform:scale(.97,1.05)}100%{transform:var(--naar,scale(1,1))}}
+.mdktje-t-uit{animation:mdktje-t-uit var(--tduur,.46s) ease-in-out both}
+.mdktje-t-in{animation:mdktje-t-in var(--tduur,.46s) ease-in-out both}
+@keyframes mdktje-t-uit{0%{opacity:1;transform:rotate(0deg)}50%{opacity:1;transform:rotate(calc(var(--s)*var(--h)))}50.1%,100%{opacity:0;transform:rotate(calc(var(--s)*var(--h)))}}
+@keyframes mdktje-t-in{0%,50%{opacity:0;transform:rotate(calc(var(--s)*var(--h)))}50.1%{opacity:1;transform:rotate(calc(var(--s)*var(--h)))}100%{opacity:1;transform:rotate(0deg)}}
+.mdktje-los{transform-origin:33px -2px}.mdktje-op{transform-origin:33px 8px}
+.mdktje-kom{animation:mdktje-groei .34s cubic-bezier(.3,1.5,.6,1) both}
+.mdktje-weg{animation:mdktje-krimp .22s ease-in both}
+.mdktje-hand-weg{animation:mdktje-krimp .2s ease-in both}
+.mdktje-hand-kom{animation:mdktje-groei .24s ease-out .23s both}
+@keyframes mdktje-groei{from{transform:scale(0);opacity:0}}
+@keyframes mdktje-krimp{to{transform:scale(0);opacity:0}}
+/* Feestdagen (25/11/2026): wat hij die dag draagt of bij zich heeft. Alleen deze dingen hebben kleur; het aapje blijft geel. */
+.mdktje-rood{fill:#e5484d}.mdktje-groen{fill:#46a758}.mdktje-oranje{fill:#f08c2e}.mdktje-paars{fill:#8e6ad8}.mdktje-donker{fill:#0f0f0f}.mdktje-geel{fill:#fdda24}
+.mdktje-s-rood,.mdktje-s-groen,.mdktje-s-goud,.mdktje-s-oranje,.mdktje-lint,.mdktje-rand,.mdktje-glans,.mdktje-kader{fill:none;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round}
+.mdktje-s-rood{stroke:#e5484d}.mdktje-s-groen{stroke:#46a758}.mdktje-s-goud{stroke:#ffd84a}.mdktje-s-oranje{stroke:#f08c2e}
+.mdktje-lint{stroke:var(--mdktje-wit,#f4f1ea);stroke-width:1.3}
+.mdktje-rand{stroke:var(--mdktje-wit,#f4f1ea);stroke-width:3.6}
+.mdktje-glans{stroke:var(--mdktje-wit,#f4f1ea);stroke-width:1;opacity:.75}
+.mdktje-kader{stroke:var(--mdktje-wit,#f4f1ea);stroke-width:.6}
+.mdktje-fijn{stroke-width:1}
+.mdktje-draagt,.mdktje-vast{pointer-events:none}
+.mdktje-knal{transform-origin:0 0;animation:mdktje-knal 1.5s ease-out infinite}
+.mdktje-vuurwerk g:nth-child(2) .mdktje-knal{animation-delay:.45s}.mdktje-vuurwerk g:nth-child(3) .mdktje-knal{animation-delay:.9s}
+@keyframes mdktje-knal{0%{opacity:0;transform:scale(.2)}25%{opacity:1;transform:scale(1.1)}60%{opacity:1;transform:scale(1.25)}100%{opacity:0;transform:scale(1.5)}}
+.mdktje-hartje{opacity:0;transform-origin:50px 6px;animation:mdktje-hartje 3s linear infinite}
+.mdktje-hartje:nth-of-type(2){animation-delay:1s}.mdktje-hartje:nth-of-type(3){animation-delay:2s}
+@keyframes mdktje-hartje{0%{opacity:0;transform:translate(0,0) scale(.5)}15%{opacity:1}70%{opacity:.9}100%{opacity:0;transform:translate(9px,-20px) scale(1.5)}}
+.mdktje-klop{transform-origin:0 0;animation:mdktje-klop 1.4s ease-in-out infinite}
+@keyframes mdktje-klop{0%,40%,100%{transform:scale(1)}15%{transform:scale(1.22)}28%{transform:scale(1.05)}}
+.mdktje-vlok{animation:mdktje-vlok 3.6s linear infinite}
+.mdktje-vlok:nth-child(2){animation-delay:-1.1s}.mdktje-vlok:nth-child(3){animation-delay:-2.3s}.mdktje-vlok:nth-child(4){animation-delay:-.6s}.mdktje-vlok:nth-child(5){animation-delay:-1.8s}.mdktje-vlok:nth-child(6){animation-delay:-2.9s}
+@keyframes mdktje-vlok{0%{opacity:0;transform:translate(0,0)}12%{opacity:.95}80%{opacity:.8}100%{opacity:0;transform:translate(-4px,64px)}}
+.mdktje-ballon{transform-origin:-3px 34px;animation:mdktje-ballon 4.2s ease-in-out infinite}
+@keyframes mdktje-ballon{0%,100%{transform:rotate(-4deg)}50%{transform:rotate(4deg) translateY(-2px)}}
+.mdktje-wapper{transform-origin:0 5px;animation:mdktje-wapper 1.6s ease-in-out infinite alternate}
+@keyframes mdktje-wapper{from{transform:skewY(-5deg)}to{transform:skewY(6deg)}}
+/* Alternatieven (26/11/2026): bij elke stand een tweede. Nieuwe lagen voor lijf, armen, ogen, benen en dingen. */
+/* lijf */
+.mdktje-l-squat{animation:mdktje-squat 2.2s ease-in-out infinite}
+.mdktje-l-schommel{animation:mdktje-schommel .8s ease-in-out infinite alternate}
+.mdktje-l-tril{animation:mdktje-tril .12s linear infinite alternate}
+.mdktje-l-zucht{animation:mdktje-zucht 4.8s ease-in-out infinite}
+.mdktje-l-draaf{animation:mdktje-draaf .4s ease-in-out infinite alternate}
+.mdktje-l-zweef{animation:mdktje-zweef 3.8s ease-in-out infinite}
+.mdktje-l-neig{animation:mdktje-neig 4s ease-in-out infinite}
+.mdktje-l-meeknik{animation:mdktje-meeknik 3.4s ease-in-out infinite}
+.mdktje-l-duik{animation:mdktje-duik 3s ease-in-out infinite}
+.mdktje-l-bob{animation:mdktje-bob .5s ease-in-out infinite alternate}
+@keyframes mdktje-squat{0%,8%,62%,100%{transform:scale(1,1)}28%,44%{transform:scale(1.1,.78)}54%{transform:scale(.97,1.05)}}
+@keyframes mdktje-schommel{from{transform:translateX(-3px) rotate(-5deg)}to{transform:translateX(3px) rotate(5deg)}}
+@keyframes mdktje-tril{from{transform:translateX(-.8px)}to{transform:translateX(.8px)}}
+@keyframes mdktje-zucht{0%,100%{transform:scale(1,1)}36%,52%{transform:scale(.955,1.085)}82%{transform:scale(1.06,.94)}}
+@keyframes mdktje-draaf{from{transform:translateY(0) scale(1.02,.98)}to{transform:translateY(-2.2px) scale(.99,1.02)}}
+@keyframes mdktje-zweef{0%,100%{transform:translateY(0) scale(1.02,.98)}45%,60%{transform:translateY(-5px) scale(.98,1.03)}}
+@keyframes mdktje-neig{0%,12%,88%,100%{transform:scale(1,1)}38%,66%{transform:scale(1.03,.92)}}
+@keyframes mdktje-meeknik{0%,100%{transform:scale(1.006,.992)}30%{transform:scale(.994,1.03)}58%,74%{transform:scale(1.04,.93)}66%{transform:scale(.995,1.015)}84%{transform:scale(.995,1.02)}}
+@keyframes mdktje-duik{0%,10%,84%,100%{transform:translateY(0) scale(1,1)}24%,52%{transform:translateY(0) scale(1.16,.58)}64%{transform:translateY(-7px) scale(.95,1.09)}74%{transform:translateY(0) scale(1.05,.94)}}
+@keyframes mdktje-bob{from{transform:scale(1.03,.955)}to{transform:scale(.99,1.025)}}
+/* armen */
+.mdktje-a-molen{animation:mdktje-molen 1.6s linear infinite}
+.mdktje-a-klap{animation:mdktje-klap .42s ease-in infinite alternate}
+.mdktje-a-boks{animation:mdktje-boks .7s ease-in-out infinite}.mdktje-armR.mdktje-a-boks{animation-delay:-.35s}
+.mdktje-a-jack{animation:mdktje-jack 1.1s cubic-bezier(.3,0,.4,1) infinite}
+.mdktje-a-poets{animation:mdktje-poets .26s ease-in-out infinite alternate}
+.mdktje-a-hap{animation:mdktje-hap 2.1s ease-in-out infinite}
+.mdktje-a-strooi{animation:mdktje-strooi 1s ease-in-out infinite}
+.mdktje-a-omhels{animation:mdktje-omhels 1.9s ease-in-out infinite}
+.mdktje-a-ademarm{animation:mdktje-ademarm 4.8s ease-in-out infinite}
+.mdktje-a-open{animation:mdktje-open 1.6s ease-in-out infinite}
+.mdktje-a-tikkin{animation:mdktje-tikkin 2.6s ease-in-out infinite}
+.mdktje-a-til{animation:mdktje-til .5s ease-in-out infinite alternate}
+.mdktje-a-werp{animation:mdktje-werp .6s ease-in-out infinite}.mdktje-armR.mdktje-a-werp{animation-delay:-.3s}
+.mdktje-a-balans{animation:mdktje-balans .8s ease-in-out infinite alternate}
+@keyframes mdktje-molen{from{transform:rotate(0deg)}to{transform:rotate(calc(var(--s)*360deg))}}
+@keyframes mdktje-klap{from{transform:rotate(calc(var(--s)*-4deg))}to{transform:rotate(calc(var(--s)*12.5deg))}}
+@keyframes mdktje-boks{0%,55%,100%{transform:translate(0,0)}25%{transform:translate(calc(var(--s)*-8px),-5px)}}
+@keyframes mdktje-jack{0%,18%,72%,100%{transform:rotate(calc(var(--s)*-48deg))}45%{transform:rotate(calc(var(--s)*52deg))}}
+@keyframes mdktje-poets{from{transform:translate(-1.6px,.6px)}to{transform:translate(1.6px,-.6px)}}
+@keyframes mdktje-hap{0%,34%,100%{transform:rotate(calc(var(--s)*-9deg))}12%,22%{transform:rotate(calc(var(--s)*8deg))}17%{transform:rotate(calc(var(--s)*3deg))}}
+@keyframes mdktje-strooi{0%,60%,100%{transform:rotate(calc(var(--s)*-14deg))}22%{transform:rotate(calc(var(--s)*22deg))}34%{transform:rotate(calc(var(--s)*-6deg))}}
+@keyframes mdktje-omhels{0%,100%{transform:rotate(calc(var(--s)*12deg))}45%,65%{transform:rotate(calc(var(--s)*-20deg))}}
+@keyframes mdktje-ademarm{0%,100%{transform:rotate(calc(var(--s)*-6deg))}36%,52%{transform:rotate(calc(var(--s)*26deg))}82%{transform:rotate(calc(var(--s)*-12deg))}}
+@keyframes mdktje-open{0%,100%{transform:rotate(calc(var(--s)*14deg))}40%,70%{transform:rotate(calc(var(--s)*-8deg))}}
+@keyframes mdktje-tikkin{0%,40%,100%{transform:translate(0,0)}48%,60%{transform:translate(0,-1.6px)}54%,66%{transform:translate(0,.4px)}}
+@keyframes mdktje-til{from{transform:translateY(0)}to{transform:translateY(-2.6px)}}
+@keyframes mdktje-werp{0%,100%{transform:rotate(calc(var(--s)*-6deg))}35%{transform:rotate(calc(var(--s)*9deg))}}
+@keyframes mdktje-balans{from{transform:rotate(calc(var(--s)*-12deg))}to{transform:rotate(calc(var(--s)*14deg))}}
+.mdktje-ab-i3{animation:mdktje-i3 15s ease-in-out infinite}
+.mdktje-ab-i4{animation:mdktje-i4 19s ease-in-out infinite}
+@keyframes mdktje-i3{0%,18%,40%,100%{transform:rotate(0deg)}24%,34%{transform:rotate(calc(var(--s)*32deg))}29%{transform:rotate(calc(var(--s)*24deg))}}
+@keyframes mdktje-i4{0%,48%,74%,100%{transform:rotate(0deg)}53%,63%{transform:rotate(calc(var(--s)*-10deg))}58%,68%{transform:rotate(calc(var(--s)*16deg))}}
+/* ogen */
+.mdktje-o-links .mdktje-oog,.mdktje-o-rol .mdktje-oog,.mdktje-o-lees .mdktje-oog,.mdktje-o-vlieg .mdktje-oog,.mdktje-o-volgbal .mdktje-oog{animation:mdktje-knipper 4.2s infinite}
+.mdktje-o-links{transform:translateX(-2.2px)}
+.mdktje-o-rol{animation:mdktje-rol 3.2s linear infinite}
+.mdktje-o-lees{animation:mdktje-lees 2.3s linear infinite}
+.mdktje-o-vlieg{animation:mdktje-vlieg 4s ease-in-out infinite}
+.mdktje-o-volgbal{animation:mdktje-volgbal .6s ease-in-out infinite alternate}
+.mdktje-oogster{fill:#0f0f0f;animation:mdktje-oogster .8s ease-in-out infinite alternate}
+.mdktje-o-leef2 .mdktje-oog{animation:mdktje-knipper3 5.1s infinite}
+.mdktje-o-leef2{animation:mdktje-leef2 14s ease-in-out infinite}
+@keyframes mdktje-rol{0%,100%{transform:translate(0,-2.2px)}25%{transform:translate(2.2px,0)}50%{transform:translate(0,2.2px)}75%{transform:translate(-2.2px,0)}}
+@keyframes mdktje-lees{0%{transform:translate(-3px,2.2px)}78%{transform:translate(-.4px,2.2px)}86%,100%{transform:translate(-3px,2.6px)}}
+@keyframes mdktje-vlieg{0%{transform:translate(2.6px,-1.4px)}30%{transform:translate(1px,-2.4px)}60%{transform:translate(-1.6px,-1.8px)}85%,100%{transform:translate(-2.8px,-.4px)}}
+@keyframes mdktje-volgbal{from{transform:translate(-1.2px,.6px)}to{transform:translate(1.2px,-2.4px)}}
+@keyframes mdktje-oogster{from{transform:scale(.82) rotate(-8deg)}to{transform:scale(1.12) rotate(8deg)}}
+@keyframes mdktje-knipper3{0%,40%,46%,84%,90%,100%{transform:scaleY(1)}43%,87%{transform:scaleY(.08)}}
+@keyframes mdktje-leef2{0%,10%,100%{transform:translate(0,0)}16%,28%{transform:translate(0,-2.4px)}34%,44%{transform:translate(-2.4px,-.6px)}50%,60%{transform:translate(0,0)}66%,76%{transform:translate(2.2px,1.6px)}82%,92%{transform:translate(1px,-1.2px)}}
+/* benen */
+.mdktje-b-tik2.mdktje-been--l{animation:mdktje-b-tik 9s ease-in-out infinite}
+.mdktje-b-snel.mdktje-been--r{animation:mdktje-b-snel .5s ease-in-out infinite}
+.mdktje-b-squat{animation:mdktje-b-squat 2.2s ease-in-out infinite}
+.mdktje-b-bengel{animation:mdktje-b-bengel 1.2s ease-in-out infinite alternate}.mdktje-b-bengel.mdktje-been--r{animation-delay:-.6s}
+.mdktje-b-hinkel.mdktje-been--l{transform:translateY(-3.6px) scaleY(.7)}
+@keyframes mdktje-b-snel{0%,100%{transform:translateY(0) scaleY(1)}45%{transform:translateY(-2.4px) scaleY(.84)}}
+@keyframes mdktje-b-squat{0%,8%,62%,100%{transform:rotate(0deg) scaleY(1)}28%,44%{transform:rotate(calc(var(--b)*9deg)) scaleY(.9)}}
+@keyframes mdktje-b-bengel{from{transform:rotate(-7deg)}to{transform:rotate(7deg)}}
+/* houding van het hele figuur */
+.mdktje-h-idle2{animation:mdktje-gewicht2 13s ease-in-out infinite}
+.mdktje-h-salto{transform-origin:33px 34px;animation:mdktje-salto 2.4s cubic-bezier(.4,0,.3,1) infinite}
+.mdktje-h-piep{animation:mdktje-piep 3.4s ease-in-out infinite}
+.mdktje-h-podium{transform:translateY(-8.5px)}
+.mdktje-h-t-af{animation:mdktje-h-t-af var(--tduur,.46s) ease-in both}
+.mdktje-h-t-opstap{animation:mdktje-h-t-af var(--tduur,.46s) ease-out both reverse}
+@keyframes mdktje-gewicht2{0%,100%{transform:translate(0,0) rotate(0deg)}12%,30%{transform:translate(1.4px,0) rotate(2.6deg)}40%{transform:translate(0,0) rotate(0deg)}44%,50%{transform:translate(0,-2.4px) rotate(0deg)}47%,53%{transform:translate(0,0) rotate(0deg)}64%,84%{transform:translate(-1.4px,0) rotate(-2.6deg)}92%{transform:translate(0,0) rotate(0deg)}}
+@keyframes mdktje-salto{0%,12%{transform:translateY(0) rotate(0deg)}22%{transform:translateY(3px) rotate(0deg)}52%{transform:translateY(-15px) rotate(-190deg)}78%{transform:translateY(0) rotate(-360deg)}84%{transform:translateY(2px) rotate(-360deg)}92%,100%{transform:translateY(0) rotate(-360deg)}}
+@keyframes mdktje-piep{0%,100%{transform:translateX(0) rotate(0deg)}18%,72%{transform:translateX(3px) rotate(10deg)}}
+@keyframes mdktje-h-t-af{from{transform:translateY(-8.5px)}to{transform:translateY(0)}}
+/* dingen in de hand en op het lijf */
+.mdktje-s-licht{fill:none;stroke:#fff1a6;stroke-width:1.5;stroke-linecap:round}
+.mdktje-stip{fill:#0f0f0f}
+.mdktje-potlood{animation:mdktje-potlood .34s ease-in-out infinite alternate}
+@keyframes mdktje-potlood{from{transform:translate(-.9px,.5px)}to{transform:translate(1px,-.5px)}}
+.mdktje-teken{stroke-dasharray:1;animation:mdktje-teken 3.4s ease-out infinite}
+@keyframes mdktje-teken{0%,22%{stroke-dashoffset:1}40%,100%{stroke-dashoffset:0}}
+.mdktje-touw{transform-origin:33px 46px;animation:mdktje-touw 1.1s linear infinite}
+@keyframes mdktje-touw{0%,100%{transform:scaleY(1)}50%{transform:scaleY(-.4)}}
+/* dingen naast of boven hem */
+.mdktje-zon{transform-origin:0 0;animation:mdktje-zon 9s ease-in-out infinite alternate}
+@keyframes mdktje-zon{from{transform:rotate(-12deg) scale(.94)}to{transform:rotate(18deg) scale(1.04)}}
+.mdktje-maan{transform-origin:2px 0;animation:mdktje-maan 5s ease-in-out infinite alternate}
+@keyframes mdktje-maan{from{transform:rotate(-6deg)}to{transform:rotate(5deg) translateY(-1px)}}
+.mdktje-wolkje{animation:mdktje-wolkje 3.6s ease-in-out infinite}
+.mdktje-wolk .mdktje-wolkje:nth-child(2){animation-delay:.25s}.mdktje-wolk .mdktje-wolkje:nth-child(3){animation-delay:.5s}
+@keyframes mdktje-wolkje{0%,100%{transform:translateY(0)}50%{transform:translateY(-1.4px)}}
+.mdktje-wolk .mdktje-stip{animation:mdktje-bol 1.2s ease-in-out infinite}
+.mdktje-wolk .mdktje-stip:nth-of-type(5){animation-delay:.2s}.mdktje-wolk .mdktje-stip:nth-of-type(6){animation-delay:.4s}
+.mdktje-praatballon{transform-origin:31px -1px;animation:mdktje-praatballon 3.4s ease-in-out infinite}
+@keyframes mdktje-praatballon{0%{opacity:0;transform:scale(.3)}9%{opacity:1;transform:scale(1.08)}14%,84%{opacity:1;transform:scale(1)}94%,100%{opacity:0;transform:scale(.7)}}
+.mdktje-regel{stroke-dasharray:1;animation:mdktje-regel 3.4s ease-out infinite}
+.mdktje-regel:nth-of-type(3){animation-name:mdktje-regel2}.mdktje-regel:nth-of-type(4){animation-name:mdktje-regel3}
+@keyframes mdktje-regel{0%,14%{stroke-dashoffset:1}30%,100%{stroke-dashoffset:0}}
+@keyframes mdktje-regel2{0%,30%{stroke-dashoffset:1}46%,100%{stroke-dashoffset:0}}
+@keyframes mdktje-regel3{0%,46%{stroke-dashoffset:1}58%,100%{stroke-dashoffset:0}}
+.mdktje-uitroep{transform-origin:0 6px;animation:mdktje-uitroep 2.8s ease-in-out infinite}
+@keyframes mdktje-uitroep{0%{opacity:0;transform:scale(.3)}10%{opacity:1;transform:scale(1.25)}16%,30%,44%{opacity:1;transform:scale(1) rotate(-7deg)}23%,37%{opacity:1;transform:scale(1) rotate(7deg)}52%,82%{opacity:1;transform:scale(1) rotate(0deg)}92%,100%{opacity:0;transform:scale(.7)}}
+.mdktje-sterplop{transform-origin:0 0;animation:mdktje-sterplop 2.8s ease-in-out infinite}
+@keyframes mdktje-sterplop{0%{opacity:0;transform:scale(0) rotate(-90deg)}14%{opacity:1;transform:scale(1.25) rotate(8deg)}22%,80%{opacity:1;transform:scale(1) rotate(0deg)}92%,100%{opacity:0;transform:scale(.6) rotate(20deg)}}
+.mdktje-spoor{fill:none;stroke:var(--mdktje-wit,#f4f1ea);stroke-width:2;opacity:.3}
+.mdktje-vul{fill:none;stroke:#fff1a6;stroke-width:2.3;stroke-linecap:round;stroke-dasharray:1;animation:mdktje-vul 3.5s ease-out infinite}
+.mdktje-ringvink{stroke-dasharray:1;animation:mdktje-ringvink 3.5s ease-out infinite}
+.mdktje-ring{transform-origin:0 0;animation:mdktje-ringpuls 3.5s ease-in-out infinite}
+@keyframes mdktje-vul{0%,6%{stroke-dashoffset:1}48%,100%{stroke-dashoffset:0}}
+@keyframes mdktje-ringvink{0%,50%{stroke-dashoffset:1}62%,100%{stroke-dashoffset:0}}
+@keyframes mdktje-ringpuls{0%,50%,66%,90%{opacity:1;transform:scale(1)}58%{opacity:1;transform:scale(1.18)}100%{opacity:0;transform:scale(.8)}}
+.mdktje-ringlijn{fill:none;stroke:#0f0f0f;stroke-width:1.3}
+.mdktje-roos{transform-origin:0 0;animation:mdktje-roos 3.6s ease-in-out infinite}
+.mdktje-pijltje{animation:mdktje-pijltje 3.6s ease-in infinite}
+@keyframes mdktje-roos{0%{opacity:0;transform:scale(.3)}8%{opacity:1;transform:scale(1.1)}12%,30%,40%,86%{opacity:1;transform:scale(1)}34%{opacity:1;transform:scale(1.14)}96%,100%{opacity:0;transform:scale(.7)}}
+@keyframes mdktje-pijltje{0%,18%{opacity:0;transform:translate(15px,-4.8px)}19%{opacity:1;transform:translate(15px,-4.8px)}32%,86%{opacity:1;transform:translate(0,0)}96%,100%{opacity:0;transform:translate(0,0)}}
+.mdktje-aan{animation:mdktje-aan .45s cubic-bezier(.3,1.5,.6,1) both}
+@keyframes mdktje-aan{from{opacity:0;transform:scale(.2)}}
+.mdktje-noot{animation:mdktje-noot 2.4s linear infinite;transform-origin:50px 6px}
+.mdktje-noot:nth-of-type(2){animation-delay:-1.2s}
+@keyframes mdktje-noot{0%{opacity:0;transform:translate(0,2px) scale(.6)}15%{opacity:1}75%{opacity:.9}100%{opacity:0;transform:translate(8px,-18px) scale(1.15) rotate(12deg)}}
+.mdktje-vlinder-pad{animation:mdktje-vlinder-pad 4s ease-in-out infinite}
+.mdktje-vlinder{transform-origin:0 1px;animation:mdktje-vlinder .22s ease-in-out infinite alternate}
+@keyframes mdktje-vlinder-pad{0%{opacity:0;transform:translate(8px,2px)}8%{opacity:1}30%{transform:translate(-8px,-9px)}60%{transform:translate(-30px,-4px)}85%{opacity:1}100%{opacity:0;transform:translate(-52px,6px)}}
+@keyframes mdktje-vlinder{from{transform:scaleX(1)}to{transform:scaleX(.25)}}
+.mdktje-bal-x{animation:mdktje-bal-x .6s linear infinite alternate}
+.mdktje-bal-y{animation:mdktje-bal-y .3s cubic-bezier(.2,.6,.5,1) infinite alternate}
+@keyframes mdktje-bal-x{from{transform:translateX(-26px)}to{transform:translateX(26px)}}
+@keyframes mdktje-bal-y{from{transform:translateY(0)}to{transform:translateY(-26px)}}
+.mdktje-tandwiel{transform-origin:0 0;animation:mdktje-tandwiel 1.9s ease-in-out infinite}
+@keyframes mdktje-tandwiel{0%,20%{transform:rotate(0deg)}40%,60%{transform:rotate(45deg)}80%,100%{transform:rotate(90deg)}}
+.mdktje-slinger{animation:mdktje-slinger 2.2s ease-in-out infinite}
+.mdktje-slinger:nth-child(2){animation-delay:-.7s}.mdktje-slinger:nth-child(3){animation-delay:-1.4s}
+@keyframes mdktje-slinger{0%{opacity:0;transform:translateY(-6px)}15%{opacity:1}80%{opacity:1}100%{opacity:0;transform:translateY(12px)}}
+.mdktje-pepernoot{animation:mdktje-pepernoot 1.5s ease-in infinite}
+.mdktje-pepernoot:nth-child(2){animation-delay:-.25s}.mdktje-pepernoot:nth-child(3){animation-delay:-.5s}.mdktje-pepernoot:nth-child(4){animation-delay:-.75s}.mdktje-pepernoot:nth-child(5){animation-delay:-1s}.mdktje-pepernoot:nth-child(6){animation-delay:-1.25s}
+@keyframes mdktje-pepernoot{0%{opacity:0;transform:translate(0,0)}12%{opacity:1}85%{opacity:1}100%{opacity:0;transform:translate(-5px,44px)}}
+.mdktje-spook{transform-origin:0 0;animation:mdktje-spook 2s ease-in-out infinite alternate}
+@keyframes mdktje-spook{from{transform:translate(-2px,2px) rotate(-6deg)}to{transform:translate(3px,-4px) rotate(6deg)}}
+.mdktje-vlieger{transform-origin:5px 17px;animation:mdktje-vlieger 2.6s ease-in-out infinite alternate}
+@keyframes mdktje-vlieger{from{transform:rotate(-9deg)}to{transform:rotate(8deg)}}
+.mdktje-strandbal{transform-origin:0 0;animation:mdktje-strandbal .55s cubic-bezier(.2,.6,.5,1) infinite alternate}
+@keyframes mdktje-strandbal{from{transform:translateY(3px) rotate(0deg)}to{transform:translateY(-9px) rotate(70deg)}}
+/* Minder beweging: het aapje staat stil. Van de zzz blijft er één staan; de confetti en de tweede arm van de groet blijven weg. */
+@media (prefers-reduced-motion:reduce){.mdktje *{animation:none!important}.mdktje-z{opacity:1}.mdktje-a-groet-op{opacity:0}}
+/* Op het beginscherm is het aapje het pictogram van zijn tegel; de maat staat in home-tegels.css (.home-tegel--mdktje). */

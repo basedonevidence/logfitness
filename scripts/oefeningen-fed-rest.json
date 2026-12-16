@@ -1,0 +1,1691 @@
+{
+ "toelichting": "De rekoefeningen en de cardio van free-exercise-db (github.com/yuhonas/free-exercise-db, publiek domein, alleen de tekst) die scripts/sync-oefeningen-fed.mjs overslaat. Ze staan alleen in de open oefenlijst (scripts/maak-open-oefenlijst.mjs). Per oefening eerst wat de bron zegt (naam, soort, materiaal, spieren, hulp) en dan de beslissing: zelfde = de lijst heeft de oefening al (het nummer); dubbel = dezelfde oefening als een andere van deze bron; anders komt ze erbij met beeld = haar tekening. en / nl = een duidelijkere naam dan die van de bron (publiek domein, dus vrij te wijzigen); groep = de spiergroep als het geen rekoefening is; duur = gelogd met minuten en kilometers; equipment = het materiaal in de woorden van de lijst als dat anders is dan de bron zegt.",
+ "bron": "https://github.com/yuhonas/free-exercise-db",
+ "bron_commit": "f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5",
+ "oefeningen": {
+  "90_90_Hamstring": {
+   "naam": "90/90 Hamstring",
+   "soort": "stretching",
+   "materiaal": "body only",
+   "spieren": [
+    "hamstrings"
+   ],
+   "hulp": [
+    "calves"
+   ],
+   "en": "90/90 Hamstring Stretch",
+   "beeld": "mdk-basis-rek-liggend"
+  },
+  "Adductor": {
+   "naam": "Adductor",
+   "soort": "stretching",
+   "materiaal": "foam roll",
+   "spieren": [
+    "adductors"
+   ],
+   "hulp": [],
+   "en": "Adductor Foam Roll",
+   "beeld": "mdk-basis-rollen-been"
+  },
+  "Adductor_Groin": {
+   "naam": "Adductor/Groin",
+   "soort": "stretching",
+   "materiaal": null,
+   "spieren": [
+    "adductors"
+   ],
+   "hulp": [],
+   "en": "Adductor and Groin Stretch",
+   "beeld": "mdk-basis-rek-spreid"
+  },
+  "All_Fours_Quad_Stretch": {
+   "naam": "All Fours Quad Stretch",
+   "soort": "stretching",
+   "materiaal": "body only",
+   "spieren": [
+    "quadriceps"
+   ],
+   "hulp": [
+    "quadriceps"
+   ],
+   "beeld": "mdk-basis-handen-en-knieen"
+  },
+  "Ankle_Circles": {
+   "naam": "Ankle Circles",
+   "soort": "stretching",
+   "materiaal": null,
+   "spieren": [
+    "calves"
+   ],
+   "hulp": [],
+   "beeld": "mdk-basis-zittend-voet"
+  },
+  "Ankle_On_The_Knee": {
+   "naam": "Ankle On The Knee",
+   "soort": "stretching",
+   "materiaal": null,
+   "spieren": [
+    "glutes"
+   ],
+   "hulp": [],
+   "en": "Ankle-on-Knee Glute Stretch",
+   "beeld": "mdk-basis-zittend-heup"
+  },
+  "Anterior_Tibialis-SMR": {
+   "naam": "Anterior Tibialis-SMR",
+   "soort": "stretching",
+   "materiaal": "other",
+   "spieren": [
+    "calves"
+   ],
+   "hulp": [],
+   "en": "Shin Foam Roll",
+   "equipment": "foam roller",
+   "beeld": "mdk-basis-rollen-been"
+  },
+  "Arm_Circles": {
+   "naam": "Arm Circles",
+   "soort": "stretching",
+   "materiaal": null,
+   "spieren": [
+    "shoulders"
+   ],
+   "hulp": [
+    "traps"
+   ],
+   "zelfde": "ex_325"
+  },
+  "Behind_Head_Chest_Stretch": {
+   "naam": "Behind Head Chest Stretch",
+   "soort": "stretching",
+   "materiaal": "other",
+   "spieren": [
+    "chest"
+   ],
+   "hulp": [
+    "shoulders"
+   ],
+   "beeld": "mdk-basis-rek-handen-achter"
+  },
+  "Bicycling": {
+   "naam": "Bicycling",
+   "soort": "cardio",
+   "materiaal": "other",
+   "spieren": [
+    "quadriceps"
+   ],
+   "hulp": [
+    "calves",
+    "glutes",
+    "hamstrings"
+   ],
+   "zelfde": "ex_340"
+  },
+  "Bicycling_Stationary": {
+   "naam": "Bicycling, Stationary",
+   "soort": "cardio",
+   "materiaal": "machine",
+   "spieren": [
+    "quadriceps"
+   ],
+   "hulp": [
+    "calves",
+    "glutes",
+    "hamstrings"
+   ],
+   "nl": "Fietsen (Hometrainer)",
+   "en": "Stationary Bike",
+   "duur": true,
+   "equipment": "fiets",
+   "beeld": "cycling"
+  },
+  "Brachialis-SMR": {
+   "naam": "Brachialis-SMR",
+   "soort": "stretching",
+   "materiaal": "foam roll",
+   "spieren": [
+    "biceps"
+   ],
+   "hulp": [],
+   "en": "Upper Arm Foam Roll",
+   "beeld": "mdk-basis-rollen"
+  },
+  "Calf_Stretch_Elbows_Against_Wall": {
+   "naam": "Calf Stretch Elbows Against Wall",
+   "soort": "stretching",
+   "materiaal": null,
+   "spieren": [
+    "calves"
+   ],
+   "hulp": [],
+   "beeld": "wall-calf-stretch"
+  },
+  "Calf_Stretch_Hands_Against_Wall": {
+   "naam": "Calf Stretch Hands Against Wall",
+   "soort": "stretching",
+   "materiaal": null,
+   "spieren": [
+    "calves"
+   ],
+   "hulp": [],
+   "zelfde": "ex_336"
+  },
+  "Calves-SMR": {
+   "naam": "Calves-SMR",
+   "soort": "stretching",
+   "materiaal": "foam roll",
+   "spieren": [
+    "calves"
+   ],
+   "hulp": [],
+   "en": "Calf Foam Roll",
+   "beeld": "mdk-basis-rollen-been"
+  },
+  "Cat_Stretch": {
+   "naam": "Cat Stretch",
+   "soort": "stretching",
+   "materiaal": null,
+   "spieren": [
+    "lower back"
+   ],
+   "hulp": [
+    "middle back",
+    "traps"
+   ],
+   "zelfde": "ex_324"
+  },
+  "Chair_Leg_Extended_Stretch": {
+   "naam": "Chair Leg Extended Stretch",
+   "soort": "stretching",
+   "materiaal": "other",
+   "spieren": [
+    "hamstrings"
+   ],
+   "hulp": [
+    "adductors"
+   ],
+   "beeld": "mdk-basis-rek-steun"
+  },
+  "Chair_Lower_Back_Stretch": {
+   "naam": "Chair Lower Back Stretch",
+   "soort": "stretching",
+   "materiaal": null,
+   "spieren": [
+    "lats"
+   ],
+   "hulp": [
+    "lower back"
+   ],
+   "equipment": "stoel",
+   "beeld": "mdk-basis-stoel-rug"
+  },
+  "Chair_Upper_Body_Stretch": {
+   "naam": "Chair Upper Body Stretch",
+   "soort": "stretching",
+   "materiaal": "other",
+   "spieren": [
+    "shoulders"
+   ],
+   "hulp": [
+    "biceps",
+    "chest"
+   ],
+   "equipment": "stoel",
+   "beeld": "mdk-basis-rek-steun"
+  },
+  "Chest_And_Front_Of_Shoulder_Stretch": {
+   "naam": "Chest And Front Of Shoulder Stretch",
+   "soort": "stretching",
+   "materiaal": "other",
+   "spieren": [
+    "chest"
+   ],
+   "hulp": [
+    "shoulders"
+   ],
+   "beeld": "mdk-basis-rek-handen-achter"
+  },
+  "Chest_Stretch_on_Stability_Ball": {
+   "naam": "Chest Stretch on Stability Ball",
+   "soort": "stretching",
+   "materiaal": "exercise ball",
+   "spieren": [
+    "chest"
+   ],
+   "hulp": [],
+   "beeld": "mdk-basis-bal-achterover"
+  },
+  "Childs_Pose": {
+   "naam": "Child's Pose",
+   "soort": "stretching",
+   "materiaal": null,
+   "spieren": [
+    "lower back"
+   ],
+   "hulp": [
+    "glutes",
+    "middle back"
+   ],
+   "zelfde": "ex_330"
+  },
+  "Chin_To_Chest_Stretch": {
+   "naam": "Chin To Chest Stretch",
+   "soort": "stretching",
+   "materiaal": null,
+   "spieren": [
+    "neck"
+   ],
+   "hulp": [
+    "traps"
+   ],
+   "beeld": "mdk-basis-rek-nek"
+  },
+  "Crossover_Reverse_Lunge": {
+   "naam": "Crossover Reverse Lunge",
+   "soort": "stretching",
+   "materiaal": null,
+   "spieren": [
+    "lower back"
+   ],
+   "hulp": [
+    "abdominals",
+    "abductors",
+    "glutes",
+    "hamstrings",
+    "quadriceps"
+   ],
+   "zelfde": "ex_263"
+  },
+  "Dancers_Stretch": {
+   "naam": "Dancer's Stretch",
+   "soort": "stretching",
+   "materiaal": null,
+   "spieren": [
+    "lower back"
+   ],
+   "hulp": [
+    "abductors",
+    "glutes"
+   ],
+   "beeld": "mdk-basis-zit-grond"
+  },
+  "Dynamic_Back_Stretch": {
+   "naam": "Dynamic Back Stretch",
+   "soort": "stretching",
+   "materiaal": null,
+   "spieren": [
+    "lats"
+   ],
+   "hulp": [],
+   "beeld": "mdk-basis-armen-omhoog"
+  },
+  "Dynamic_Chest_Stretch": {
+   "naam": "Dynamic Chest Stretch",
+   "soort": "stretching",
+   "materiaal": null,
+   "spieren": [
+    "chest"
+   ],
+   "hulp": [
+    "middle back"
+   ],
+   "beeld": "mdk-basis-armen-spreiden"
+  },
+  "Elbow_Circles": {
+   "naam": "Elbow Circles",
+   "soort": "stretching",
+   "materiaal": null,
+   "spieren": [
+    "shoulders"
+   ],
+   "hulp": [
+    "traps"
+   ],
+   "beeld": "mdk-basis-schouder-rotatie"
+  },
+  "Elbows_Back": {
+   "naam": "Elbows Back",
+   "soort": "stretching",
+   "materiaal": null,
+   "spieren": [
+    "chest"
+   ],
+   "hulp": [
+    "shoulders"
+   ],
+   "en": "Elbows-Back Chest Stretch",
+   "beeld": "mdk-basis-armen-achter"
+  },
+  "Elliptical_Trainer": {
+   "naam": "Elliptical Trainer",
+   "soort": "cardio",
+   "materiaal": "machine",
+   "spieren": [
+    "quadriceps"
+   ],
+   "hulp": [
+    "calves",
+    "glutes",
+    "hamstrings"
+   ],
+   "zelfde": "ex_343"
+  },
+  "Foot-SMR": {
+   "naam": "Foot-SMR",
+   "soort": "stretching",
+   "materiaal": "other",
+   "spieren": [
+    "calves"
+   ],
+   "hulp": [],
+   "en": "Foot Massage Ball Roll",
+   "equipment": "massagebal",
+   "beeld": "mdk-basis-zittend-voet"
+  },
+  "Frog_Hops": {
+   "naam": "Frog Hops",
+   "soort": "stretching",
+   "materiaal": null,
+   "spieren": [
+    "quadriceps"
+   ],
+   "hulp": [
+    "calves",
+    "glutes",
+    "hamstrings"
+   ],
+   "groep": "benen",
+   "beeld": "mdk-basis-sprong"
+  },
+  "Front_Leg_Raises": {
+   "naam": "Front Leg Raises",
+   "soort": "stretching",
+   "materiaal": "body only",
+   "spieren": [
+    "hamstrings"
+   ],
+   "hulp": [],
+   "beeld": "mdk-basis-been-heffen"
+  },
+  "Groin_and_Back_Stretch": {
+   "naam": "Groin and Back Stretch",
+   "soort": "stretching",
+   "materiaal": null,
+   "spieren": [
+    "adductors"
+   ],
+   "hulp": [],
+   "beeld": "mdk-basis-rek-zittend"
+  },
+  "Groiners": {
+   "naam": "Groiners",
+   "soort": "stretching",
+   "materiaal": "body only",
+   "spieren": [
+    "adductors"
+   ],
+   "hulp": [],
+   "beeld": "mountain-climber"
+  },
+  "Hamstring-SMR": {
+   "naam": "Hamstring-SMR",
+   "soort": "stretching",
+   "materiaal": "foam roll",
+   "spieren": [
+    "hamstrings"
+   ],
+   "hulp": [],
+   "en": "Hamstring Foam Roll",
+   "beeld": "mdk-basis-rollen-been"
+  },
+  "Hamstring_Stretch": {
+   "naam": "Hamstring Stretch",
+   "soort": "stretching",
+   "materiaal": null,
+   "spieren": [
+    "hamstrings"
+   ],
+   "hulp": [],
+   "zelfde": "ex_332"
+  },
+  "Hip_Circles_prone": {
+   "naam": "Hip Circles (prone)",
+   "soort": "stretching",
+   "materiaal": "body only",
+   "spieren": [
+    "abductors"
+   ],
+   "hulp": [
+    "adductors"
+   ],
+   "en": "Hip Circles (Prone)",
+   "beeld": "mdk-basis-heup-cirkel"
+  },
+  "Hug_A_Ball": {
+   "naam": "Hug A Ball",
+   "soort": "stretching",
+   "materiaal": "exercise ball",
+   "spieren": [
+    "lower back"
+   ],
+   "hulp": [
+    "calves",
+    "glutes"
+   ],
+   "en": "Stability Ball Hug Stretch",
+   "beeld": "mdk-basis-rug-bol"
+  },
+  "Hug_Knees_To_Chest": {
+   "naam": "Hug Knees To Chest",
+   "soort": "stretching",
+   "materiaal": null,
+   "spieren": [
+    "lower back"
+   ],
+   "hulp": [
+    "glutes"
+   ],
+   "en": "Knees-to-Chest Stretch",
+   "beeld": "mdk-basis-rek-liggend"
+  },
+  "IT_Band_and_Glute_Stretch": {
+   "naam": "IT Band and Glute Stretch",
+   "soort": "stretching",
+   "materiaal": "other",
+   "spieren": [
+    "abductors"
+   ],
+   "hulp": [],
+   "beeld": "mdk-basis-rek-zittend"
+  },
+  "Iliotibial_Tract-SMR": {
+   "naam": "Iliotibial Tract-SMR",
+   "soort": "stretching",
+   "materiaal": "foam roll",
+   "spieren": [
+    "abductors"
+   ],
+   "hulp": [],
+   "en": "IT Band Foam Roll",
+   "beeld": "mdk-basis-rollen-been"
+  },
+  "Inchworm": {
+   "naam": "Inchworm",
+   "soort": "stretching",
+   "materiaal": "body only",
+   "spieren": [
+    "hamstrings"
+   ],
+   "hulp": [],
+   "zelfde": "ex_308"
+  },
+  "Intermediate_Groin_Stretch": {
+   "naam": "Intermediate Groin Stretch",
+   "soort": "stretching",
+   "materiaal": "other",
+   "spieren": [
+    "hamstrings"
+   ],
+   "hulp": [],
+   "beeld": "mdk-basis-rek-spreid"
+  },
+  "Intermediate_Hip_Flexor_and_Quad_Stretch": {
+   "naam": "Intermediate Hip Flexor and Quad Stretch",
+   "soort": "stretching",
+   "materiaal": "other",
+   "spieren": [
+    "quadriceps"
+   ],
+   "hulp": [],
+   "beeld": "mdk-basis-rek-knielend"
+  },
+  "Iron_Crosses_stretch": {
+   "naam": "Iron Crosses (stretch)",
+   "soort": "stretching",
+   "materiaal": null,
+   "spieren": [
+    "quadriceps"
+   ],
+   "hulp": [],
+   "en": "Iron Cross Stretch",
+   "beeld": "mdk-basis-ruitenwisser"
+  },
+  "Jogging_Treadmill": {
+   "naam": "Jogging, Treadmill",
+   "soort": "cardio",
+   "materiaal": "machine",
+   "spieren": [
+    "quadriceps"
+   ],
+   "hulp": [
+    "glutes",
+    "hamstrings"
+   ],
+   "nl": "Joggen (Loopband)",
+   "en": "Treadmill Jogging",
+   "duur": true,
+   "equipment": "loopband",
+   "beeld": "running"
+  },
+  "Knee_Across_The_Body": {
+   "naam": "Knee Across The Body",
+   "soort": "stretching",
+   "materiaal": null,
+   "spieren": [
+    "glutes"
+   ],
+   "hulp": [
+    "abductors",
+    "lower back"
+   ],
+   "en": "Knee-Across-Body Stretch",
+   "beeld": "mdk-basis-ruitenwisser"
+  },
+  "Knee_Circles": {
+   "naam": "Knee Circles",
+   "soort": "stretching",
+   "materiaal": "body only",
+   "spieren": [
+    "calves"
+   ],
+   "hulp": [
+    "hamstrings",
+    "quadriceps"
+   ],
+   "beeld": "mdk-basis-staan"
+  },
+  "Kneeling_Forearm_Stretch": {
+   "naam": "Kneeling Forearm Stretch",
+   "soort": "stretching",
+   "materiaal": null,
+   "spieren": [
+    "forearms"
+   ],
+   "hulp": [],
+   "beeld": "mdk-basis-rek-pols"
+  },
+  "Kneeling_Hip_Flexor": {
+   "naam": "Kneeling Hip Flexor",
+   "soort": "stretching",
+   "materiaal": null,
+   "spieren": [
+    "quadriceps"
+   ],
+   "hulp": [
+    "quadriceps"
+   ],
+   "zelfde": "ex_331"
+  },
+  "Latissimus_Dorsi-SMR": {
+   "naam": "Latissimus Dorsi-SMR",
+   "soort": "stretching",
+   "materiaal": "foam roll",
+   "spieren": [
+    "lats"
+   ],
+   "hulp": [],
+   "en": "Lat Foam Roll",
+   "beeld": "mdk-basis-rollen"
+  },
+  "Leg-Up_Hamstring_Stretch": {
+   "naam": "Leg-Up Hamstring Stretch",
+   "soort": "stretching",
+   "materiaal": null,
+   "spieren": [
+    "hamstrings"
+   ],
+   "hulp": [],
+   "beeld": "mdk-basis-rek-steun"
+  },
+  "Looking_At_Ceiling": {
+   "naam": "Looking At Ceiling",
+   "soort": "stretching",
+   "materiaal": null,
+   "spieren": [
+    "quadriceps"
+   ],
+   "hulp": [],
+   "en": "Kneeling Lean-Back Quad Stretch",
+   "beeld": "mdk-basis-rek-achterover"
+  },
+  "Lower_Back-SMR": {
+   "naam": "Lower Back-SMR",
+   "soort": "stretching",
+   "materiaal": "foam roll",
+   "spieren": [
+    "lower back"
+   ],
+   "hulp": [],
+   "en": "Lower Back Foam Roll",
+   "beeld": "mdk-basis-rollen"
+  },
+  "Lower_Back_Curl": {
+   "naam": "Lower Back Curl",
+   "soort": "stretching",
+   "materiaal": "body only",
+   "spieren": [
+    "abdominals"
+   ],
+   "hulp": [],
+   "beeld": "mdk-basis-buik-liggend"
+  },
+  "Lying_Bent_Leg_Groin": {
+   "naam": "Lying Bent Leg Groin",
+   "soort": "stretching",
+   "materiaal": "other",
+   "spieren": [
+    "adductors"
+   ],
+   "hulp": [],
+   "en": "Lying Bent-Leg Groin Stretch",
+   "beeld": "mdk-basis-rek-liggend"
+  },
+  "Lying_Crossover": {
+   "naam": "Lying Crossover",
+   "soort": "stretching",
+   "materiaal": "body only",
+   "spieren": [
+    "abductors"
+   ],
+   "hulp": [],
+   "en": "Lying Crossover Stretch",
+   "beeld": "mdk-basis-ruitenwisser"
+  },
+  "Lying_Glute": {
+   "naam": "Lying Glute",
+   "soort": "stretching",
+   "materiaal": "body only",
+   "spieren": [
+    "glutes"
+   ],
+   "hulp": [
+    "abductors"
+   ],
+   "en": "Lying Glute Stretch",
+   "beeld": "mdk-basis-rek-liggend"
+  },
+  "Lying_Hamstring": {
+   "naam": "Lying Hamstring",
+   "soort": "stretching",
+   "materiaal": "other",
+   "spieren": [
+    "hamstrings"
+   ],
+   "hulp": [
+    "calves"
+   ],
+   "en": "Lying Hamstring Stretch",
+   "beeld": "mdk-basis-rek-liggend"
+  },
+  "Lying_Prone_Quadriceps": {
+   "naam": "Lying Prone Quadriceps",
+   "soort": "stretching",
+   "materiaal": "body only",
+   "spieren": [
+    "quadriceps"
+   ],
+   "hulp": [],
+   "en": "Prone Quad Stretch",
+   "beeld": "mdk-basis-buiklig-been"
+  },
+  "Middle_Back_Stretch": {
+   "naam": "Middle Back Stretch",
+   "soort": "stretching",
+   "materiaal": null,
+   "spieren": [
+    "middle back"
+   ],
+   "hulp": [
+    "abdominals",
+    "lats",
+    "lower back"
+   ],
+   "beeld": "mdk-basis-romp-draai"
+  },
+  "Neck-SMR": {
+   "naam": "Neck-SMR",
+   "soort": "stretching",
+   "materiaal": "other",
+   "spieren": [
+    "neck"
+   ],
+   "hulp": [],
+   "en": "Neck Foam Roll",
+   "equipment": "foam roller",
+   "beeld": "mdk-basis-nek-liggend"
+  },
+  "On-Your-Back_Quad_Stretch": {
+   "naam": "On-Your-Back Quad Stretch",
+   "soort": "stretching",
+   "materiaal": "other",
+   "spieren": [
+    "quadriceps"
+   ],
+   "hulp": [],
+   "en": "Supine Quad Stretch",
+   "beeld": "mdk-basis-rek-liggend"
+  },
+  "On_Your_Side_Quad_Stretch": {
+   "naam": "On Your Side Quad Stretch",
+   "soort": "stretching",
+   "materiaal": null,
+   "spieren": [
+    "quadriceps"
+   ],
+   "hulp": [],
+   "en": "Side-Lying Quad Stretch",
+   "beeld": "mdk-basis-zijlig-knie"
+  },
+  "One_Arm_Against_Wall": {
+   "naam": "One Arm Against Wall",
+   "soort": "stretching",
+   "materiaal": null,
+   "spieren": [
+    "lats"
+   ],
+   "hulp": [],
+   "en": "One-Arm Wall Lat Stretch",
+   "equipment": "muur",
+   "beeld": "mdk-basis-rek-steun"
+  },
+  "One_Half_Locust": {
+   "naam": "One Half Locust",
+   "soort": "stretching",
+   "materiaal": null,
+   "spieren": [
+    "quadriceps"
+   ],
+   "hulp": [
+    "abdominals",
+    "biceps",
+    "chest"
+   ],
+   "en": "Half Locust",
+   "beeld": "mdk-basis-rug-op-de-buik"
+  },
+  "One_Handed_Hang": {
+   "naam": "One Handed Hang",
+   "soort": "stretching",
+   "materiaal": "other",
+   "spieren": [
+    "lats"
+   ],
+   "hulp": [
+    "biceps"
+   ],
+   "equipment": "pull-up bar",
+   "beeld": "mdk-basis-hangen"
+  },
+  "One_Knee_To_Chest": {
+   "naam": "One Knee To Chest",
+   "soort": "stretching",
+   "materiaal": null,
+   "spieren": [
+    "glutes"
+   ],
+   "hulp": [
+    "hamstrings",
+    "lower back"
+   ],
+   "en": "Single Knee-to-Chest Stretch",
+   "beeld": "mdk-basis-rek-liggend"
+  },
+  "Overhead_Lat": {
+   "naam": "Overhead Lat",
+   "soort": "stretching",
+   "materiaal": "other",
+   "spieren": [
+    "lats"
+   ],
+   "hulp": [
+    "triceps"
+   ],
+   "en": "Overhead Lat Stretch",
+   "beeld": "mdk-basis-rek-zijwaarts"
+  },
+  "Overhead_Stretch": {
+   "naam": "Overhead Stretch",
+   "soort": "stretching",
+   "materiaal": null,
+   "spieren": [
+    "abdominals"
+   ],
+   "hulp": [
+    "chest",
+    "forearms",
+    "lats",
+    "triceps"
+   ],
+   "beeld": "mdk-basis-armen-omhoog"
+  },
+  "Overhead_Triceps": {
+   "naam": "Overhead Triceps",
+   "soort": "stretching",
+   "materiaal": "body only",
+   "spieren": [
+    "triceps"
+   ],
+   "hulp": [
+    "lats"
+   ],
+   "dubbel": "Triceps_Stretch"
+  },
+  "Pelvic_Tilt_Into_Bridge": {
+   "naam": "Pelvic Tilt Into Bridge",
+   "soort": "stretching",
+   "materiaal": null,
+   "spieren": [
+    "lower back"
+   ],
+   "hulp": [],
+   "beeld": "mdk-basis-heup-liggend"
+  },
+  "Peroneals-SMR": {
+   "naam": "Peroneals-SMR",
+   "soort": "stretching",
+   "materiaal": "foam roll",
+   "spieren": [
+    "calves"
+   ],
+   "hulp": [],
+   "en": "Peroneal Foam Roll",
+   "beeld": "mdk-basis-rollen-been"
+  },
+  "Peroneals_Stretch": {
+   "naam": "Peroneals Stretch",
+   "soort": "stretching",
+   "materiaal": "other",
+   "spieren": [
+    "calves"
+   ],
+   "hulp": [],
+   "en": "Peroneal Stretch",
+   "beeld": "mdk-basis-zittend-voet"
+  },
+  "Piriformis-SMR": {
+   "naam": "Piriformis-SMR",
+   "soort": "stretching",
+   "materiaal": "foam roll",
+   "spieren": [
+    "glutes"
+   ],
+   "hulp": [],
+   "en": "Piriformis Foam Roll",
+   "beeld": "mdk-basis-rollen-been"
+  },
+  "Posterior_Tibialis_Stretch": {
+   "naam": "Posterior Tibialis Stretch",
+   "soort": "stretching",
+   "materiaal": "other",
+   "spieren": [
+    "calves"
+   ],
+   "hulp": [],
+   "beeld": "mdk-basis-rek-kuit"
+  },
+  "Prowler_Sprint": {
+   "naam": "Prowler Sprint",
+   "soort": "cardio",
+   "materiaal": "other",
+   "spieren": [
+    "hamstrings"
+   ],
+   "hulp": [
+    "calves",
+    "chest",
+    "glutes",
+    "quadriceps",
+    "shoulders"
+   ],
+   "groep": "benen",
+   "beeld": "mdk-basis-slee-duwen"
+  },
+  "Pyramid": {
+   "naam": "Pyramid",
+   "soort": "stretching",
+   "materiaal": "exercise ball",
+   "spieren": [
+    "lower back"
+   ],
+   "hulp": [
+    "shoulders"
+   ],
+   "en": "Stability Ball Pyramid Stretch",
+   "beeld": "mdk-basis-rug-bol"
+  },
+  "Quad_Stretch": {
+   "naam": "Quad Stretch",
+   "soort": "stretching",
+   "materiaal": "other",
+   "spieren": [
+    "quadriceps"
+   ],
+   "hulp": [],
+   "zelfde": "ex_333"
+  },
+  "Quadriceps-SMR": {
+   "naam": "Quadriceps-SMR",
+   "soort": "stretching",
+   "materiaal": "foam roll",
+   "spieren": [
+    "quadriceps"
+   ],
+   "hulp": [],
+   "en": "Quad Foam Roll",
+   "beeld": "mdk-basis-rollen-been"
+  },
+  "Rear_Leg_Raises": {
+   "naam": "Rear Leg Raises",
+   "soort": "stretching",
+   "materiaal": "body only",
+   "spieren": [
+    "quadriceps"
+   ],
+   "hulp": [],
+   "beeld": "mdk-basis-heup-strekken"
+  },
+  "Recumbent_Bike": {
+   "naam": "Recumbent Bike",
+   "soort": "cardio",
+   "materiaal": "machine",
+   "spieren": [
+    "quadriceps"
+   ],
+   "hulp": [
+    "calves",
+    "glutes",
+    "hamstrings"
+   ],
+   "nl": "Ligfiets",
+   "en": "Recumbent Bike",
+   "duur": true,
+   "equipment": "fiets",
+   "beeld": "cycling"
+  },
+  "Rhomboids-SMR": {
+   "naam": "Rhomboids-SMR",
+   "soort": "stretching",
+   "materiaal": "foam roll",
+   "spieren": [
+    "middle back"
+   ],
+   "hulp": [
+    "traps"
+   ],
+   "en": "Rhomboid Foam Roll",
+   "beeld": "mdk-basis-rollen"
+  },
+  "Rope_Jumping": {
+   "naam": "Rope Jumping",
+   "soort": "cardio",
+   "materiaal": "other",
+   "spieren": [
+    "quadriceps"
+   ],
+   "hulp": [
+    "calves",
+    "hamstrings"
+   ],
+   "zelfde": "ex_345"
+  },
+  "Round_The_World_Shoulder_Stretch": {
+   "naam": "Round The World Shoulder Stretch",
+   "soort": "stretching",
+   "materiaal": "other",
+   "spieren": [
+    "shoulders"
+   ],
+   "hulp": [
+    "biceps",
+    "chest"
+   ],
+   "beeld": "mdk-basis-rek-arm"
+  },
+  "Rowing_Stationary": {
+   "naam": "Rowing, Stationary",
+   "soort": "cardio",
+   "materiaal": "machine",
+   "spieren": [
+    "quadriceps"
+   ],
+   "hulp": [
+    "biceps",
+    "calves",
+    "glutes",
+    "hamstrings",
+    "lower back",
+    "middle back"
+   ],
+   "zelfde": "ex_341"
+  },
+  "Runners_Stretch": {
+   "naam": "Runner's Stretch",
+   "soort": "stretching",
+   "materiaal": null,
+   "spieren": [
+    "hamstrings"
+   ],
+   "hulp": [
+    "calves"
+   ],
+   "beeld": "mdk-basis-rek-knielend"
+  },
+  "Running_Treadmill": {
+   "naam": "Running, Treadmill",
+   "soort": "cardio",
+   "materiaal": "machine",
+   "spieren": [
+    "quadriceps"
+   ],
+   "hulp": [
+    "calves",
+    "glutes",
+    "hamstrings"
+   ],
+   "nl": "Lopen (Loopband)",
+   "en": "Treadmill Running",
+   "duur": true,
+   "equipment": "loopband",
+   "beeld": "running"
+  },
+  "Scissor_Kick": {
+   "naam": "Scissor Kick",
+   "soort": "stretching",
+   "materiaal": "body only",
+   "spieren": [
+    "abdominals"
+   ],
+   "hulp": [],
+   "groep": "core",
+   "beeld": "flutter-kick"
+  },
+  "Seated_Biceps": {
+   "naam": "Seated Biceps",
+   "soort": "stretching",
+   "materiaal": "body only",
+   "spieren": [
+    "biceps"
+   ],
+   "hulp": [
+    "chest",
+    "shoulders"
+   ],
+   "en": "Seated Biceps Stretch",
+   "beeld": "mdk-basis-rek-handen-achter"
+  },
+  "Seated_Calf_Stretch": {
+   "naam": "Seated Calf Stretch",
+   "soort": "stretching",
+   "materiaal": null,
+   "spieren": [
+    "calves"
+   ],
+   "hulp": [
+    "hamstrings",
+    "lower back"
+   ],
+   "beeld": "mdk-basis-rek-zittend"
+  },
+  "Seated_Floor_Hamstring_Stretch": {
+   "naam": "Seated Floor Hamstring Stretch",
+   "soort": "stretching",
+   "materiaal": null,
+   "spieren": [
+    "hamstrings"
+   ],
+   "hulp": [
+    "calves"
+   ],
+   "zelfde": "ex_334"
+  },
+  "Seated_Front_Deltoid": {
+   "naam": "Seated Front Deltoid",
+   "soort": "stretching",
+   "materiaal": "body only",
+   "spieren": [
+    "shoulders"
+   ],
+   "hulp": [
+    "chest"
+   ],
+   "en": "Seated Front Deltoid Stretch",
+   "beeld": "mdk-basis-rek-handen-achter"
+  },
+  "Seated_Glute": {
+   "naam": "Seated Glute",
+   "soort": "stretching",
+   "materiaal": "body only",
+   "spieren": [
+    "glutes"
+   ],
+   "hulp": [
+    "adductors"
+   ],
+   "en": "Seated Glute Stretch",
+   "beeld": "mdk-basis-zittend-heup"
+  },
+  "Seated_Hamstring": {
+   "naam": "Seated Hamstring",
+   "soort": "stretching",
+   "materiaal": null,
+   "spieren": [
+    "hamstrings"
+   ],
+   "hulp": [
+    "calves"
+   ],
+   "en": "Seated Single-Leg Hamstring Stretch",
+   "beeld": "mdk-basis-rek-zittend"
+  },
+  "Seated_Hamstring_and_Calf_Stretch": {
+   "naam": "Seated Hamstring and Calf Stretch",
+   "soort": "stretching",
+   "materiaal": "other",
+   "spieren": [
+    "hamstrings"
+   ],
+   "hulp": [
+    "calves"
+   ],
+   "beeld": "mdk-basis-rek-zittend"
+  },
+  "Seated_Overhead_Stretch": {
+   "naam": "Seated Overhead Stretch",
+   "soort": "stretching",
+   "materiaal": null,
+   "spieren": [
+    "abdominals"
+   ],
+   "hulp": [],
+   "beeld": "mdk-basis-armen-omhoog"
+  },
+  "Shoulder_Circles": {
+   "naam": "Shoulder Circles",
+   "soort": "stretching",
+   "materiaal": null,
+   "spieren": [
+    "shoulders"
+   ],
+   "hulp": [
+    "traps"
+   ],
+   "beeld": "mdk-basis-schouder-rotatie"
+  },
+  "Shoulder_Raise": {
+   "naam": "Shoulder Raise",
+   "soort": "stretching",
+   "materiaal": null,
+   "spieren": [
+    "shoulders"
+   ],
+   "hulp": [
+    "lats"
+   ],
+   "en": "Shoulder Raise Stretch",
+   "beeld": "mdk-basis-rek-nek"
+  },
+  "Shoulder_Stretch": {
+   "naam": "Shoulder Stretch",
+   "soort": "stretching",
+   "materiaal": null,
+   "spieren": [
+    "shoulders"
+   ],
+   "hulp": [],
+   "zelfde": "ex_335"
+  },
+  "Side-Lying_Floor_Stretch": {
+   "naam": "Side-Lying Floor Stretch",
+   "soort": "stretching",
+   "materiaal": null,
+   "spieren": [
+    "lats"
+   ],
+   "hulp": [],
+   "en": "Side-Lying Lat Stretch",
+   "beeld": "mdk-basis-zijlig-arm-boven"
+  },
+  "Side_Leg_Raises": {
+   "naam": "Side Leg Raises",
+   "soort": "stretching",
+   "materiaal": "body only",
+   "spieren": [
+    "adductors"
+   ],
+   "hulp": [],
+   "beeld": "mdk-basis-been-zijwaarts"
+  },
+  "Side_Lying_Groin_Stretch": {
+   "naam": "Side Lying Groin Stretch",
+   "soort": "stretching",
+   "materiaal": null,
+   "spieren": [
+    "adductors"
+   ],
+   "hulp": [
+    "hamstrings"
+   ],
+   "beeld": "mdk-basis-zijlig-knie"
+  },
+  "Side_Neck_Stretch": {
+   "naam": "Side Neck Stretch",
+   "soort": "stretching",
+   "materiaal": null,
+   "spieren": [
+    "neck"
+   ],
+   "hulp": [],
+   "beeld": "mdk-basis-rek-nek"
+  },
+  "Side_Wrist_Pull": {
+   "naam": "Side Wrist Pull",
+   "soort": "stretching",
+   "materiaal": null,
+   "spieren": [
+    "shoulders"
+   ],
+   "hulp": [
+    "forearms",
+    "lats"
+   ],
+   "beeld": "mdk-basis-rek-zijwaarts"
+  },
+  "Sit_Squats": {
+   "naam": "Sit Squats",
+   "soort": "stretching",
+   "materiaal": null,
+   "spieren": [
+    "quadriceps"
+   ],
+   "hulp": [
+    "abductors",
+    "glutes",
+    "hamstrings"
+   ],
+   "zelfde": "ex_256"
+  },
+  "Skating": {
+   "naam": "Skating",
+   "soort": "cardio",
+   "materiaal": "other",
+   "spieren": [
+    "quadriceps"
+   ],
+   "hulp": [
+    "abductors",
+    "adductors",
+    "calves",
+    "glutes",
+    "hamstrings"
+   ],
+   "nl": "Schaatsen",
+   "en": "Skating",
+   "duur": true,
+   "beeld": "skater-hop"
+  },
+  "Spinal_Stretch": {
+   "naam": "Spinal Stretch",
+   "soort": "stretching",
+   "materiaal": null,
+   "spieren": [
+    "middle back"
+   ],
+   "hulp": [
+    "lats",
+    "lower back",
+    "neck",
+    "traps"
+   ],
+   "beeld": "mdk-basis-zit-grond"
+  },
+  "Split_Squats": {
+   "naam": "Split Squats",
+   "soort": "stretching",
+   "materiaal": null,
+   "spieren": [
+    "hamstrings"
+   ],
+   "hulp": [
+    "calves",
+    "glutes",
+    "quadriceps"
+   ],
+   "zelfde": "ex_187"
+  },
+  "Stairmaster": {
+   "naam": "Stairmaster",
+   "soort": "cardio",
+   "materiaal": "machine",
+   "spieren": [
+    "quadriceps"
+   ],
+   "hulp": [
+    "calves",
+    "glutes",
+    "hamstrings"
+   ],
+   "zelfde": "ex_342"
+  },
+  "Standing_Biceps_Stretch": {
+   "naam": "Standing Biceps Stretch",
+   "soort": "stretching",
+   "materiaal": "other",
+   "spieren": [
+    "biceps"
+   ],
+   "hulp": [
+    "chest",
+    "shoulders"
+   ],
+   "beeld": "mdk-basis-rek-handen-achter"
+  },
+  "Standing_Elevated_Quad_Stretch": {
+   "naam": "Standing Elevated Quad Stretch",
+   "soort": "stretching",
+   "materiaal": "other",
+   "spieren": [
+    "quadriceps"
+   ],
+   "hulp": [],
+   "beeld": "standing-quad-stretch"
+  },
+  "Standing_Gastrocnemius_Calf_Stretch": {
+   "naam": "Standing Gastrocnemius Calf Stretch",
+   "soort": "stretching",
+   "materiaal": null,
+   "spieren": [
+    "calves"
+   ],
+   "hulp": [
+    "hamstrings"
+   ],
+   "beeld": "mdk-basis-rek-kuit"
+  },
+  "Standing_Hamstring_and_Calf_Stretch": {
+   "naam": "Standing Hamstring and Calf Stretch",
+   "soort": "stretching",
+   "materiaal": "other",
+   "spieren": [
+    "hamstrings"
+   ],
+   "hulp": [],
+   "beeld": "mdk-basis-rek-voorover"
+  },
+  "Standing_Hip_Circles": {
+   "naam": "Standing Hip Circles",
+   "soort": "stretching",
+   "materiaal": "body only",
+   "spieren": [
+    "abductors"
+   ],
+   "hulp": [
+    "adductors"
+   ],
+   "beeld": "mdk-basis-heup-cirkel"
+  },
+  "Standing_Hip_Flexors": {
+   "naam": "Standing Hip Flexors",
+   "soort": "stretching",
+   "materiaal": null,
+   "spieren": [
+    "quadriceps"
+   ],
+   "hulp": [],
+   "en": "Standing Hip Flexor Stretch",
+   "beeld": "mdk-basis-uitval"
+  },
+  "Standing_Lateral_Stretch": {
+   "naam": "Standing Lateral Stretch",
+   "soort": "stretching",
+   "materiaal": null,
+   "spieren": [
+    "abdominals"
+   ],
+   "hulp": [],
+   "beeld": "mdk-basis-rek-zijwaarts"
+  },
+  "Standing_Pelvic_Tilt": {
+   "naam": "Standing Pelvic Tilt",
+   "soort": "stretching",
+   "materiaal": null,
+   "spieren": [
+    "lower back"
+   ],
+   "hulp": [
+    "glutes"
+   ],
+   "beeld": "mdk-basis-staan"
+  },
+  "Standing_Soleus_And_Achilles_Stretch": {
+   "naam": "Standing Soleus And Achilles Stretch",
+   "soort": "stretching",
+   "materiaal": null,
+   "spieren": [
+    "calves"
+   ],
+   "hulp": [],
+   "beeld": "mdk-basis-rek-kuit"
+  },
+  "Standing_Toe_Touches": {
+   "naam": "Standing Toe Touches",
+   "soort": "stretching",
+   "materiaal": null,
+   "spieren": [
+    "hamstrings"
+   ],
+   "hulp": [
+    "calves"
+   ],
+   "beeld": "mdk-basis-rek-voorover"
+  },
+  "Step_Mill": {
+   "naam": "Step Mill",
+   "soort": "cardio",
+   "materiaal": "machine",
+   "spieren": [
+    "quadriceps"
+   ],
+   "hulp": [
+    "calves",
+    "glutes",
+    "hamstrings"
+   ],
+   "zelfde": "ex_342"
+  },
+  "Stomach_Vacuum": {
+   "naam": "Stomach Vacuum",
+   "soort": "stretching",
+   "materiaal": "body only",
+   "spieren": [
+    "abdominals"
+   ],
+   "hulp": [],
+   "groep": "core",
+   "beeld": "mdk-basis-staan"
+  },
+  "Superman": {
+   "naam": "Superman",
+   "soort": "stretching",
+   "materiaal": "body only",
+   "spieren": [
+    "lower back"
+   ],
+   "hulp": [
+    "glutes",
+    "hamstrings"
+   ],
+   "zelfde": "ex_149"
+  },
+  "The_Straddle": {
+   "naam": "The Straddle",
+   "soort": "stretching",
+   "materiaal": null,
+   "spieren": [
+    "hamstrings"
+   ],
+   "hulp": [
+    "adductors",
+    "calves"
+   ],
+   "en": "Seated Straddle Stretch",
+   "beeld": "mdk-basis-rek-spreid"
+  },
+  "Toe_Touchers": {
+   "naam": "Toe Touchers",
+   "soort": "stretching",
+   "materiaal": "body only",
+   "spieren": [
+    "abdominals"
+   ],
+   "hulp": [],
+   "zelfde": "ex_301"
+  },
+  "Torso_Rotation": {
+   "naam": "Torso Rotation",
+   "soort": "stretching",
+   "materiaal": "exercise ball",
+   "spieren": [
+    "abdominals"
+   ],
+   "hulp": [],
+   "en": "Seated Torso Rotation (Stability Ball)",
+   "beeld": "mdk-basis-romp-draai"
+  },
+  "Trail_Running_Walking": {
+   "naam": "Trail Running/Walking",
+   "soort": "cardio",
+   "materiaal": null,
+   "spieren": [
+    "quadriceps"
+   ],
+   "hulp": [
+    "calves",
+    "glutes",
+    "hamstrings"
+   ],
+   "nl": "Trailrunning",
+   "en": "Trail Running",
+   "duur": true,
+   "beeld": "running"
+  },
+  "Tricep_Side_Stretch": {
+   "naam": "Tricep Side Stretch",
+   "soort": "stretching",
+   "materiaal": null,
+   "spieren": [
+    "triceps"
+   ],
+   "hulp": [
+    "shoulders"
+   ],
+   "beeld": "mdk-basis-rek-triceps"
+  },
+  "Triceps_Stretch": {
+   "naam": "Triceps Stretch",
+   "soort": "stretching",
+   "materiaal": null,
+   "spieren": [
+    "triceps"
+   ],
+   "hulp": [
+    "lats"
+   ],
+   "beeld": "mdk-basis-rek-triceps"
+  },
+  "Upper_Back-Leg_Grab": {
+   "naam": "Upper Back-Leg Grab",
+   "soort": "stretching",
+   "materiaal": null,
+   "spieren": [
+    "hamstrings"
+   ],
+   "hulp": [
+    "lower back",
+    "middle back"
+   ],
+   "en": "Upper Back Leg-Grab Stretch",
+   "beeld": "mdk-basis-rug-bol"
+  },
+  "Upper_Back_Stretch": {
+   "naam": "Upper Back Stretch",
+   "soort": "stretching",
+   "materiaal": null,
+   "spieren": [
+    "middle back"
+   ],
+   "hulp": [
+    "middle back"
+   ],
+   "beeld": "mdk-basis-handen-samen"
+  },
+  "Upward_Stretch": {
+   "naam": "Upward Stretch",
+   "soort": "stretching",
+   "materiaal": null,
+   "spieren": [
+    "shoulders"
+   ],
+   "hulp": [
+    "chest",
+    "lats"
+   ],
+   "dubbel": "Overhead_Stretch"
+  },
+  "Walking_Treadmill": {
+   "naam": "Walking, Treadmill",
+   "soort": "cardio",
+   "materiaal": "machine",
+   "spieren": [
+    "quadriceps"
+   ],
+   "hulp": [
+    "calves",
+    "glutes",
+    "hamstrings"
+   ],
+   "nl": "Wandelen (Loopband)",
+   "en": "Treadmill Walking",
+   "duur": true,
+   "equipment": "loopband",
+   "beeld": "walking"
+  },
+  "Windmills": {
+   "naam": "Windmills",
+   "soort": "stretching",
+   "materiaal": null,
+   "spieren": [
+    "abductors"
+   ],
+   "hulp": [
+    "glutes",
+    "hamstrings",
+    "lower back"
+   ],
+   "beeld": "mdk-basis-romp-draai"
+  },
+  "Worlds_Greatest_Stretch": {
+   "naam": "World's Greatest Stretch",
+   "soort": "stretching",
+   "materiaal": null,
+   "spieren": [
+    "hamstrings"
+   ],
+   "hulp": [
+    "calves",
+    "glutes",
+    "quadriceps"
+   ],
+   "zelfde": "ex_326"
+  },
+  "Wrist_Circles": {
+   "naam": "Wrist Circles",
+   "soort": "stretching",
+   "materiaal": "body only",
+   "spieren": [
+    "forearms"
+   ],
+   "hulp": [],
+   "beeld": "mdk-basis-pols"
+  }
+ }
+}

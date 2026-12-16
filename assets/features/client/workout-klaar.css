@@ -1,0 +1,94 @@
+/* Het blad na een afgeronde workout (16/11/2026): de lichaamsfiguur van Progressie, gekleurd naar deze workout.
+   Sinds 18/11 gedeeld door de workoutpagina van de klant en het coachportaal (na "Workout opslaan"), met onder de
+   figuur de nieuwe records en een korte confetti, en dan pas de sets per spier. De figuur zelf staat in
+   spierkaart.css. */
+.klaar-blad .titel { margin-right: 40px; }
+.klaar-aantal { margin: 6px 0 0; font-size: 0.85rem; color: var(--text-dim); }
+.klaar-blad .spierkaart { margin-top: 14px; }
+.klaar-blad .spierkaart-svg { max-height: 36vh; }
+.klaar-blad .spier { cursor: default; }
+/* Klant-app: onder de figuur dezelfde kleine keuze Man / Vrouw als op Progressie (19/11/2026). Het coachportaal
+   heeft zijn eigen keuze, verderop bij dialog.klaar-venster. De keuze neemt 54 px (44 px knop, 10 px marge); de
+   figuur is hier precies zoveel lager, zodat het blad even hoog blijft als voorheen en op één scherm past. */
+.modal.klaar-blad .spierkaart-svg { max-height: calc(36vh - 54px); }
+.modal.klaar-blad .klaar-lichaam { display: flex; justify-content: center; gap: 8px; margin-top: 10px; }
+.modal.klaar-blad .klaar-lichaam button { appearance: none; min-height: 44px; padding: 0 14px; border: 1px solid var(--line); border-radius: 30px; background: transparent; color: var(--text-dim); font: inherit; font-size: 13px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.modal.klaar-blad .klaar-lichaam button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+.modal.klaar-blad .klaar-lichaam button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.klaar-rijen { margin-top: 12px; }
+.klaar-rij { display: flex; align-items: center; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--line); font-size: 0.9rem; }
+.klaar-rij .klaar-spier { flex: 1 1 auto; min-width: 0; }
+/* De knop Klaar staat vast onderaan het blad (1/12/2026, wens van Maxime): met een record erbij is het blad hoger
+   dan een iPhone 13 en viel de knop onder de rand. De voet blijft onderaan het schuivende blad staan en de rijen
+   schuiven eronder door, zoals de balk Bewaren van het fotoblad (photo.css). De ruimte onder de knop zit daarom
+   in de voet en niet meer in het blad zelf; het blad is even hoog als voorheen. De bovenste 10 px van de voet
+   lopen zacht uit, zodat een regel die eronder schuift niet hard wordt doorgesneden. */
+.klaar-voet { position: sticky; bottom: 0; z-index: 1; padding-top: 18px; background: linear-gradient(180deg, transparent 0, var(--card) 10px); }
+.klaar-blad .knop { margin-top: 0; }
+.modal.klaar-blad { padding-bottom: 0; }
+.modal.klaar-blad .klaar-voet { padding-bottom: calc(24px + env(safe-area-inset-bottom)); }
+/* Wie met het toetsenbord door het blad gaat, ziet de keuze die focus heeft: ze schuift tot boven de voet (18 px
+   ruimte, de knop van 58 px en de ruimte eronder) en verdwijnt er niet achter. */
+.klaar-blad .klaar-lichaam button { scroll-margin-bottom: calc(100px + env(safe-area-inset-bottom)); }
+/* De spieren lichten op zodra het blad staat. */
+@keyframes klaar-licht { from { fill: #343434; fill-opacity: 1; } }
+.klaar-blad :is(.spier--1, .spier--2, .spier--3) { animation: klaar-licht .5s ease-out .28s both; }
+
+/* Nieuwe records: tussen de figuur en de sets. */
+.klaar-records { position: relative; margin-top: 14px; padding: 12px 14px; border: 1px solid var(--accent); border-radius: 12px; display: grid; gap: 8px; animation: klaar-record-in .34s cubic-bezier(.2,.8,.2,1) .5s both; }
+.klaar-records-kop { margin: 0; font-family: var(--font-display); font-size: 0.62rem; letter-spacing: 0.2em; text-transform: uppercase; color: var(--accent); }
+.klaar-record { display: grid; gap: 2px; font-size: 0.9rem; line-height: 1.45; }
+.klaar-record strong { font-weight: 600; overflow-wrap: anywhere; }
+.klaar-record-regel { color: var(--text); }
+.klaar-record-regel b { font-weight: 500; color: var(--text-dim); margin-right: 4px; }
+.klaar-record-regel small { font-size: 0.78rem; color: var(--text-dim); white-space: nowrap; }
+.klaar-records-meer { margin: 0; font-size: 0.8rem; color: var(--text-dim); }
+@keyframes klaar-record-in { from { opacity: 0; transform: translateY(8px) scale(.98); } }
+/* Kleine confetti: veertien stukjes springen één keer uit het midden van de bovenrand en vallen weg. */
+.klaar-confetti { position: absolute; left: 50%; top: 0; width: 0; height: 0; pointer-events: none; }
+.klaar-confetti i { position: absolute; left: -3px; top: -3px; width: 6px; height: 6px; border-radius: 1.5px; background: var(--accent); opacity: 0; animation: klaar-confetti 1.25s cubic-bezier(.2,.7,.3,1) .62s both; }
+.klaar-confetti i:nth-child(3n+2) { background: #f4f1ea; }
+.klaar-confetti i:nth-child(3n) { border-radius: 50%; width: 5px; height: 5px; }
+.klaar-confetti i:nth-child(4n) { opacity: 0; filter: brightness(1.25); }
+.klaar-confetti i:nth-child(1) { --dx: -118px; --dy: -34px; --rot: 220deg; }
+.klaar-confetti i:nth-child(2) { --dx: -92px; --dy: -62px; --rot: -160deg; animation-delay: .66s; }
+.klaar-confetti i:nth-child(3) { --dx: -70px; --dy: -30px; --rot: 120deg; animation-delay: .7s; }
+.klaar-confetti i:nth-child(4) { --dx: -52px; --dy: -78px; --rot: -240deg; }
+.klaar-confetti i:nth-child(5) { --dx: -30px; --dy: -48px; --rot: 180deg; animation-delay: .68s; }
+.klaar-confetti i:nth-child(6) { --dx: -14px; --dy: -86px; --rot: -120deg; animation-delay: .72s; }
+.klaar-confetti i:nth-child(7) { --dx: 0px; --dy: -58px; --rot: 260deg; }
+.klaar-confetti i:nth-child(8) { --dx: 16px; --dy: -84px; --rot: -200deg; animation-delay: .7s; }
+.klaar-confetti i:nth-child(9) { --dx: 32px; --dy: -46px; --rot: 140deg; animation-delay: .66s; }
+.klaar-confetti i:nth-child(10) { --dx: 54px; --dy: -76px; --rot: -260deg; }
+.klaar-confetti i:nth-child(11) { --dx: 72px; --dy: -32px; --rot: 200deg; animation-delay: .72s; }
+.klaar-confetti i:nth-child(12) { --dx: 94px; --dy: -60px; --rot: -140deg; animation-delay: .68s; }
+.klaar-confetti i:nth-child(13) { --dx: 120px; --dy: -36px; --rot: 240deg; }
+.klaar-confetti i:nth-child(14) { --dx: 40px; --dy: -22px; --rot: -180deg; animation-delay: .74s; }
+@keyframes klaar-confetti {
+  0% { opacity: 0; transform: translate(0, 0) rotate(0deg) scale(.4); }
+  10% { opacity: 1; }
+  45% { opacity: 1; transform: translate(var(--dx), var(--dy)) rotate(var(--rot)) scale(1); }
+  100% { opacity: 0; transform: translate(calc(var(--dx) * 1.15), calc(var(--dy) + 46px)) rotate(calc(var(--rot) * 1.8)) scale(.85); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .klaar-records { animation: none; }
+  .klaar-confetti { display: none; }
+}
+
+/* Coachportaal: hetzelfde blad in een venster, na "Workout opslaan". */
+dialog.klaar-venster { margin: auto; width: min(520px, calc(100vw - 32px)); max-height: calc(100dvh - 48px); overflow-y: auto; border: 1px solid var(--line); border-radius: 18px; padding: 24px 24px 0; background: var(--card); color: var(--text); }
+dialog.klaar-venster .klaar-voet { padding-bottom: 24px; }
+dialog.klaar-venster::backdrop { background: #000b; backdrop-filter: blur(4px); }
+dialog.klaar-venster .titel { font-size: 1.5rem; line-height: 1.1; margin: 4px 0 0; }
+dialog.klaar-venster .klaar-lichaam { display: flex; justify-content: center; gap: 8px; margin-top: 12px; }
+dialog.klaar-venster .klaar-lichaam button { min-height: 36px; padding: 0 14px; border: 1px solid var(--line); border-radius: 99px; background: none; color: var(--text-dim); font-size: 0.78rem; cursor: pointer; }
+dialog.klaar-venster .klaar-lichaam button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+dialog.klaar-venster .knop { width: 100%; }
+/* Na een keuze van het lichaam wordt het blad opnieuw getekend: dan zonder de opkomst en zonder confetti. */
+.klaar-venster--stil .klaar-records, .klaar-venster--stil .klaar-confetti i, .klaar-venster--stil :is(.spier--1, .spier--2, .spier--3) { animation: none; }
+/* Het totale volume van de workout (24/11/2026), onder het aantal oefeningen. */
+.klaar-volume { margin: 4px 0 0; font-size: 0.85rem; color: var(--text-dim); }
+.klaar-volume strong { color: var(--accent); font-weight: 600; font-variant-numeric: tabular-nums; }
+/* Met de regel van het volume is de figuur precies zoveel lager, zodat het blad op één scherm blijft passen. */
+.klaar-blad .klaar-volume ~ .spierkaart .spierkaart-svg { max-height: calc(36vh - 24px); }
+.modal.klaar-blad .klaar-volume ~ .spierkaart .spierkaart-svg { max-height: calc(36vh - 78px); }

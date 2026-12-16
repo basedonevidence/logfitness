@@ -1,0 +1,143 @@
+/* MDK shared system. Legacy form selectors retained. */
+:root{--bg:#101112;--card:#181a1c;--input-bg:#202325;--accent:#e5f067;--text:#f3f4ed;--text-dim:#a6aba5;--text-dimmer:#969c96;--line:#303430;--error:#ff989a;--success:#94dbaa;--warning:#eac27b;--radius:14px;--font-body:'Inter',system-ui,sans-serif;--font-display:'Geist',system-ui,sans-serif;--font-editorial:'Geist',system-ui,sans-serif}
+*{box-sizing:border-box;margin:0;padding:0}body{background:var(--bg);color:var(--text);font-family:var(--font-body);min-height:100dvh;line-height:1.5;-webkit-font-smoothing:antialiased}a{color:inherit}button{font:inherit}a,button,input,select,textarea{-webkit-tap-highlight-color:transparent}button:not(.schaal button){min-height:44px}a:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-offset:5px}.scherm{max-width:480px;margin:0 auto;padding:24px 20px 100px}.scherm--breed{max-width:1100px}h1,h2{font-family:var(--font-display);font-weight:700}h1{font-size:1.5rem;letter-spacing:-.02em}h2{font-size:1.1rem}.kicker{color:var(--accent);letter-spacing:.14em;font-size:.9rem;text-transform:uppercase}.kaart{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:20px;margin-top:16px}label{display:block;color:var(--text-dim);font-size:.85rem;margin:14px 0 6px}input,select,textarea{width:100%;background:var(--input-bg);border:1px solid var(--line);border-radius:10px;color:var(--text);font:inherit;padding:12px 14px}input:focus,select:focus,textarea:focus{outline:1px solid var(--accent);border-color:var(--accent)}textarea{min-height:96px}input[type=checkbox],input[type=radio]{width:auto}.knop{display:inline-block;width:100%;margin-top:18px;padding:14px 18px;border:0;border-radius:10px;background:var(--accent);color:#141414;font-family:var(--font-display);font-weight:700;font-size:.95rem;cursor:pointer;text-decoration:none;text-align:center}.knop:disabled{opacity:.5;cursor:default}.knop--stil{background:transparent;color:var(--text);border:1px solid var(--line)}.melding{margin-top:14px;padding:12px 14px;border-radius:10px;font-size:.9rem;display:none}.melding--fout{display:block;border:1px solid var(--error);color:var(--error);background:#e5484d14}.melding--ok{display:block;border:1px solid var(--success);color:var(--success);background:#4ade8014}.melding--info{display:block;border:1px solid var(--line);color:var(--text-dim)}.stil{color:var(--text-dim);font-size:.9rem}.midden{text-align:center}
+.mdk-brandbar{height:calc(88px + env(safe-area-inset-top));padding:env(safe-area-inset-top) 5vw 0;display:flex;align-items:center;gap:20px;border-bottom:1px solid var(--line);background:var(--bg)}.brandbar-kant{flex:1 1 0;min-width:0;display:flex;align-items:center;gap:14px}.brandbar-kant--rechts{justify-content:flex-end;overflow:hidden}.mdk-wordmark{display:flex;align-items:center;gap:18px;font-size:32px;font-weight:800;letter-spacing:-2px;text-decoration:none}.mdk-logo{height:46px;width:auto;display:block}.mdk-logo--relief{width:64px;height:46px}.mdk-wordmark span{font-size:9px;line-height:1.3;letter-spacing:2px;max-width:100px;font-weight:500}.workspace-label{color:var(--text-dim);font-size:12px;white-space:nowrap}#mdk-environment{font-size:10px;letter-spacing:1px;color:var(--accent)}.demo-banner{padding:8px 5vw;background:#252b18;color:#d7e6ad;font-size:11px}.offline-balk{padding:10px 5vw;background:#2b2618;color:#ecdca6;font-size:13px;line-height:1.4;border-bottom:1px solid var(--line)}.offline-balk-knop{font:inherit;color:inherit;background:none;border:0;padding:0;text-decoration:underline;text-underline-offset:4px;min-height:24px;cursor:pointer}.mdk-main{padding-top:40px}.mdk-shell--client .mdk-main{max-width:760px}.mdk-shell--client .scherm--breed{max-width:1120px}.mdk-main>header{margin-bottom:30px}.mdk-main h1{font-size:clamp(1.8rem,4vw,2.7rem);line-height:1.12;letter-spacing:-.045em}.mdk-main .kicker,.eyebrow{font-size:10px;letter-spacing:.16em;font-weight:600;text-transform:uppercase;margin-bottom:12px;color:var(--text-dim)}.mdk-navigation{display:flex;position:fixed;bottom:0;left:0;right:0;z-index:50;background:#141617f5;backdrop-filter:blur(18px);border-top:1px solid var(--line);justify-content:center;padding:8px max(12px,env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom))}.mdk-navigation a{display:flex;flex-direction:column;align-items:center;justify-content:center;text-decoration:none;gap:3px;min-height:52px;max-width:130px;flex:1;font-size:11px;color:var(--text-dim);border-radius:10px}.mdk-navigation a[aria-current]{color:var(--accent);background:#e5f00908}.nav-icon{font-size:20px;line-height:24px}.section-heading{display:flex;justify-content:space-between;gap:12px;align-items:center;margin:32px 0 8px}.section-heading h2{font-size:16px}.action-link{font-size:12px;color:var(--accent);text-underline-offset:5px;display:inline-flex;align-items:center;min-height:44px}.data-row{display:flex;align-items:center;gap:20px;padding:22px 0;border-bottom:1px solid var(--line);text-decoration:none}.row-main{flex:1;min-width:0}.row-title{font-size:15px;font-weight:600}.row-detail{font-size:12px;color:var(--text-dim);margin-top:5px}.status-pill{font-size:10px;border:1px solid var(--line);border-radius:30px;padding:5px 10px;white-space:nowrap;color:var(--text-dim)}.status-pill--done{color:#b5daba;border-color:#426e47}.empty-state{padding:28px 0;color:var(--text-dim);font-size:13px}.empty-state strong{color:var(--text);font-size:15px}.empty-state p{margin-top:7px}.error-state{padding:16px;border:1px solid #8c4b48;background:#351d1c;border-radius:10px;color:#ffb8ad;font-size:14px}.skip-link{position:absolute;top:-200px;background:var(--accent);color:#101112;padding:10px;z-index:100}.skip-link:focus{top:8px}.toast{background:#293326;border:1px solid #789867;border-radius:12px;padding:14px 20px;max-width:440px;font-size:14px;box-shadow:0 12px 50px #0005}.toast--error{background:#351d1c;border-color:#a45450}#mdk-toasts{position:fixed;right:20px;bottom:100px;z-index:100;display:grid;gap:8px}.mdk-main form .kaart{border:0;border-top:1px solid var(--line);border-radius:0;padding:24px 0;background:none;margin-top:24px}.mdk-main form .sectietitel{border:0;padding-bottom:2px}.mdk-main .schaal{flex-wrap:wrap}.mdk-main .schaal button{flex:0 0 44px;width:44px;max-width:44px;height:44px;min-height:44px}.mdk-main .schaal-labels,.mdk-main .schaal-uitleg{margin-top:10px}
+@media(min-width:1000px){.mdk-shell--coach .mdk-navigation{top:calc(88px + env(safe-area-inset-top));bottom:0;right:auto;width:220px;display:flex;flex-direction:column;justify-content:flex-start;padding:38px 20px;border-right:1px solid var(--line);border-top:0;gap:8px}.mdk-shell--coach .mdk-navigation a{flex:none;max-width:none;flex-direction:row;justify-content:flex-start;gap:16px;padding:12px 18px;font-size:13px;width:100%}.mdk-shell--coach .mdk-main{margin-left:220px;max-width:1500px;padding:44px 4vw 80px}.mdk-shell--coach .demo-banner{padding-left:calc(220px + 4vw)}}
+@media(max-width:600px){.mdk-brandbar{height:calc(72px + env(safe-area-inset-top));padding:env(safe-area-inset-top) 20px 0;gap:10px}.mdk-wordmark{font-size:28px;gap:10px}.mdk-logo{height:40px}.mdk-logo--relief{width:56px;height:40px}.mdk-wordmark span{font-size:7px;max-width:80px}.workspace-label{display:none}#mdk-environment{margin-left:0;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}.demo-banner{padding:8px 20px;font-size:10px}.offline-balk{padding:10px 20px}.mdk-main{padding:28px 20px 112px}.mdk-main>header{margin-bottom:22px}.data-row{gap:12px}.status-pill{font-size:9px;padding:4px 7px}#mdk-toasts{left:20px;right:20px}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
+/* Keep native hidden state authoritative over component display rules. */
+[hidden] { display: none !important; }
+
+/* MDK reference: warm gold, quiet surfaces, silver condensed headings. */
+@font-face{font-family:'MDK Display';src:url('/assets/fonts/bebas-neue.ttf') format('truetype');font-weight:400;font-style:normal;font-display:swap}
+@font-face{font-family:'Bebas Neue';src:url('/assets/fonts/bebas-neue.ttf') format('truetype');font-weight:400;font-style:normal;font-display:swap}
+@font-face{font-family:'Hanken Grotesk';src:url('/assets/fonts/hanken-grotesk-variable.woff2') format('woff2');font-weight:100 900;font-style:normal;font-display:swap}
+:root{--bg:#090909;--card:#111112;--input-bg:#181818;--accent:#c8aa67;--text:#eeeeee;--text-dim:#959595;--text-dimmer:#858585;--line:#292827;--radius:18px;--font-editorial:'MDK Display','Arial Narrow',sans-serif}
+body{background:radial-gradient(ellipse at 0 34%,#8c672a16,transparent 52%),var(--bg);isolation:isolate}
+.mdk-atmosphere{position:fixed;inset:0;z-index:-1;pointer-events:none;overflow:hidden;background:radial-gradient(ellipse at 5% 70%,#bd8e3020,transparent 55%)}
+.mdk-atmosphere i{position:absolute;bottom:-20px;left:var(--x);width:2px;height:2px;border-radius:50%;background:#eac974;box-shadow:0 0 6px 1px #e8b84b88;animation:mdk-rise var(--duration) linear infinite;animation-delay:var(--delay);opacity:0}
+@keyframes mdk-rise{0%{transform:translate3d(0,0,0);opacity:0}12%{opacity:.55}80%{opacity:.24}100%{transform:translate3d(25px,-110vh,0);opacity:0}}
+.mdk-main h1{font-family:var(--font-editorial);font-size:clamp(3rem,8vw,4.5rem);font-weight:400;line-height:1.02;letter-spacing:.005em;text-transform:uppercase;background:linear-gradient(180deg,#fff 5%,#aaa 78%,#777);color:#ddd;-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;margin:8px 0 12px}
+.mdk-main .kicker,.eyebrow{letter-spacing:.22em;font-size:10px}
+.mdk-main>header>.stil{font-size:13px;line-height:1.8;margin-top:12px}
+.mdk-brandbar{background:#090909a8;border-color:#252119;height:calc(72px + env(safe-area-inset-top))}.mdk-wordmark{font-family:var(--font-editorial);font-weight:400;letter-spacing:.06em}.mdk-wordmark span{font-family:var(--font-body)}#mdk-environment{font-size:8px;letter-spacing:.12em;color:#8a7952}.mdk-navigation{background:#0e0e0eeb;border-color:#302819}.mdk-navigation a[aria-current]{background:#c8aa670a}
+.knop{background:linear-gradient(100deg,#c8aa670e,#c8aa6707);border:1px solid #c8aa6799;color:var(--accent);font-weight:600;font-size:12px;letter-spacing:.12em;text-transform:uppercase;border-radius:13px;padding:16px 18px}.knop:hover:not(:disabled){background:#c8aa6720;border-color:var(--accent)}.knop--stil{border-color:var(--line);color:#d4d4d4;background:transparent}
+input,select,textarea{border-radius:13px}input[type=range],input[type=checkbox],input[type=radio]{accent-color:var(--accent)}
+.remember-meal{display:flex;align-items:center;gap:10px;color:var(--text-dim);font-size:12px}.remember-meal input{height:20px;width:20px}
+.modal-achtergrond{backdrop-filter:blur(6px)}.modal{box-shadow:0 -20px 80px #0008}.modal:before,.meal-dialog:before{content:'';display:block;width:38px;height:4px;background:#555;border-radius:10px;margin:-7px auto 20px}.modal .titel,.portie-kop h2{font-family:var(--font-editorial);font-size:2.4rem!important;font-weight:400;letter-spacing:.02em}.demo-kader img{object-fit:contain!important;background:#f8f8f8}.exercise-image-note{font-size:11px;color:var(--text-dim);margin-top:7px}.modal-sluit{font-size:28px!important}
+.home-heading{text-align:center;padding:2px 0 0}.home-heading h1{font-size:clamp(3.4rem,10vw,5rem)}.mdk-main>.home-heading{margin-bottom:18px}.home-coach{border:1px solid #3b3427;border-radius:17px;padding:16px 20px 14px;margin:0 0 14px;background:linear-gradient(110deg,#c8aa670a,#121212)}.home-coach-kop{display:flex;justify-content:space-between;align-items:center;gap:12px}.home-coach-kop .eyebrow{margin:0;color:var(--accent)}.home-coach-kop .action-link{min-height:44px;margin:-4px 0;white-space:nowrap}.home-coach-tekst{margin-top:8px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:15px;line-height:1.6;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}.home-coach.open .home-coach-tekst{display:block;-webkit-line-clamp:unset;overflow:visible}.home-coach-meer{background:none;border:0;color:var(--accent);font:inherit;font-size:13px;padding:0;min-height:44px;cursor:pointer;text-underline-offset:5px;text-decoration:underline}.home-coach .coach-action{margin-top:10px;padding:8px 14px;font-size:13px}.home-coach .coach-action strong{display:block;margin-bottom:2px}.home-coach .coach-action-tekst{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;white-space:pre-wrap;overflow-wrap:anywhere}.home-coach.open .coach-action-tekst{display:block;-webkit-line-clamp:unset;overflow:visible}.home-coach--leeg{color:var(--text-dim);font-size:13px;padding:14px 20px}.home-coach--leeg .eyebrow{margin-bottom:6px}.kookboek-brug .kookboek-acties{display:grid;gap:12px;margin-top:22px;max-width:340px}.kookboek-brug .kookboek-uitleg{margin-top:0}
+.home-cards{display:grid;gap:12px}.home-card{display:flex;align-items:center;justify-content:space-between;padding:24px;border:1px solid #3b3427;border-radius:17px;background:linear-gradient(110deg,#c8aa6705,#121212);text-decoration:none}.home-card strong{font-size:17px;font-weight:600}.home-card small{display:block;margin-top:7px;color:var(--text-dim);font-size:10px;letter-spacing:.13em;text-transform:uppercase;line-height:1.6}.home-card .home-arrow{color:var(--accent);font-size:22px}.home-card:hover{border-color:var(--accent)}.home-workout-confirmed{border:1px solid var(--accent);padding:14px 18px;border-radius:14px;color:var(--accent);margin-bottom:20px;font-size:13px}.home-footer{font-size:11px;color:var(--text-dimmer);margin:28px auto;text-align:center;letter-spacing:.06em}.mdk-shell--client .mdk-home{max-width:560px}.mdk-home .client-columns{display:block}
+@media(max-width:600px){.mdk-brandbar{height:calc(58px + env(safe-area-inset-top))}.mdk-main{padding-top:25px}.mdk-main h1{font-size:3.35rem}.mdk-home .home-heading h1{font-size:2.7rem;line-height:1.05}.home-card{padding:8px 18px}.home-cards{gap:8px}.home-card strong{font-size:18px}.home-card small{margin-top:5px;font-size:10.5px;line-height:1.4;letter-spacing:.1em}.home-card .home-arrow{font-size:22px}.home-coach{padding:8px 16px 4px;margin-bottom:7px}.home-coach-kop .action-link{margin:-6px 0}.home-coach-tekst{margin-top:3px;font-size:14px;line-height:1.4}.home-coach .coach-action{margin-top:5px;padding:4px 10px;font-size:12px;display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden}.home-coach .coach-action strong{display:inline;margin:0 5px 0 0}.home-coach .coach-action strong:after{content:':'}.home-coach .coach-action-tekst{display:inline;-webkit-line-clamp:unset;overflow:visible}.home-coach.open .coach-action{display:block;-webkit-line-clamp:unset;overflow:visible}.home-coach-meer{margin:-8px 0 -8px}.home-footer{display:none}.mdk-main>header{margin-bottom:28px}.mdk-main>.home-heading{margin-bottom:6px}.modal{max-width:100%}.mdk-shell--client .mdk-home{padding-top:4px;display:flex;flex-direction:column;min-height:calc(100vh - 58px - env(safe-area-inset-top));min-height:calc(100dvh - 58px - env(safe-area-inset-top))}.mdk-home #content{flex:1 1 auto;display:flex;flex-direction:column;min-height:0}.mdk-home .home-cards{flex:1 1 auto;display:flex;flex-direction:column;gap:8px}.mdk-home .home-card{flex:1 1 0;max-height:132px}}
+@media(min-width:1000px){.mdk-shell--coach .mdk-navigation{top:72px}}
+@media(prefers-reduced-motion:reduce){.mdk-atmosphere i{animation:none;bottom:var(--x);opacity:.25}}
+
+/* Keep form focus at the page scale on iOS; preserve user pinch zoom. */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+a,button,input,select,textarea,summary,[role=button]{touch-action:manipulation}
+input:not([type=range]):not([type=checkbox]):not([type=radio]),select,textarea{font-size:16px!important;max-width:100%;min-width:0}
+.mdk-main,form,fieldset,.modal,.meal-dialog,dialog{min-width:0;max-width:100%}
+.mdk-main{overflow-wrap:anywhere}
+@media(max-width:600px){.scherm{padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))}.modal{padding-bottom:calc(24px + env(safe-area-inset-bottom))}dialog{max-height:92dvh}}
+
+/* iOS-mobielfixes (16/10): 1) datumvelden hebben op iOS een eigen intrinsieke
+   breedte en negeren daarbij soms width/max-width — de native appearance uit
+   zetten maakt er gewone volle-breedte velden van (de picker blijft gewoon
+   openen). Lege datumvelden renderen zonder appearance op 0 hoogte, vandaar de
+   min-height. 2) Geen enkel element mag de pagina zijwaarts laten scrollen;
+   brede tabellen horen in hun eigen overflow-x:auto-container. */
+input[type=date],input[type=time],input[type=datetime-local]{-webkit-appearance:none;appearance:none;display:block;width:100%;min-width:0;max-width:100%;min-height:48px;text-align:left}
+input[type=date]::-webkit-date-and-time-value,input[type=time]::-webkit-date-and-time-value,input[type=datetime-local]::-webkit-date-and-time-value{text-align:left}
+html,body{overflow-x:clip}
+/* Tik-animaties op het hoofdmenu (wens Max, 31/10): voelbare respons bij elke kaart en knop. */
+.home-card{transition:transform .16s ease,border-color .16s ease,background-color .16s ease}
+.home-card:active{transform:scale(.97);border-color:#c8aa6799;background:#c8aa670a}
+.home-card .home-arrow{transition:transform .16s ease}
+.home-card:active .home-arrow{transform:translateX(5px)}
+.mdk-navigation a{transition:transform .14s ease,color .14s ease}
+.mdk-navigation a:active{transform:scale(.9)}
+.knop{transition:transform .14s ease,filter .14s ease}
+.knop:active:not(:disabled){transform:scale(.97);filter:brightness(1.12)}
+@media (prefers-reduced-motion:reduce){.home-card,.home-card .home-arrow,.mdk-navigation a,.knop{transition:none}.home-card:active,.mdk-navigation a:active,.knop:active:not(:disabled){transform:none}}
+
+/* Websitestijl klant-app (keuze Max 31/10): tokens van mdkpersonalcoaching.com.
+   Alleen de klant-schil; de coach-kant houdt de gouden :root hierboven. */
+.mdk-shell--client{--bg:#0f0f0f;--card:#161616;--input-bg:#2b2b2b;--accent:#f9d441;--text:#ffffff;--text-dim:#a6a6a6;--text-dimmer:#8c8c8c;--line:rgba(255,255,255,.18);--radius:12px;--font-body:'Hanken Grotesk',system-ui,sans-serif;--font-display:'Hanken Grotesk',system-ui,sans-serif;--font-editorial:'Bebas Neue','Arial Narrow',sans-serif;background:var(--bg);color:var(--text)}
+.mdk-shell--client .knop{font-family:'Bebas Neue','Arial Narrow',sans-serif;font-weight:400;font-size:20px;letter-spacing:.02em;border-radius:8px;border:1px solid transparent;background:var(--accent);color:#0f0f0f;padding:13px 22px}
+.mdk-shell--client .knop--stil{background:transparent;border-color:var(--line);color:var(--text)}
+.mdk-shell--client .knop:active:not(:disabled){filter:brightness(1.08)}
+.mdk-shell--client .knop-eigen,.mdk-shell--client .knop-merk{font-family:'Hanken Grotesk',system-ui,sans-serif}
+.mdk-shell--client .home-card{border:1px solid rgba(255,255,255,.12);background:var(--card);border-radius:12px}
+.mdk-shell--client .home-card:active{border-color:rgba(249,212,65,.6);background:#1a1a1a}
+.mdk-shell--client .home-coach{border-color:rgba(255,255,255,.14);background:var(--card)}
+.mdk-shell--client .mdk-navigation{background:rgba(15,15,15,.96)}
+.mdk-shell--client .mdk-navigation a[aria-current]{color:var(--accent);background:rgba(249,212,65,.06)}
+.mdk-shell--client .mdk-main h1,.mdk-shell--client .home-heading h1{font-family:var(--font-editorial);letter-spacing:.01em;font-weight:400}
+/* Beweging in de klant-app (11/11): elke tik geeft een korte indruk, en vensters, meldingen en chatberichten
+   komen zacht in beeld. Alles staat onder .mdk-shell--client; de coach-kant en de gedeelde regels hierboven
+   blijven zoals ze zijn. De klassen tik en tik-los en de klasse tik-aan op <html> komen van assets/ui/tik.js.
+   `scale` en `translate` laten een bestaande transform met rust. De dubbele klasse (.tik.tik) wint van
+   de overgang die een knop zelf al heeft. Minder beweging: de algemene regel bovenaan zet overgangen en
+   animaties uit; hieronder staat wat die regel niet raakt. */
+.mdk-shell--client .tik.tik{scale:.96;filter:brightness(1.12);transition:scale .09s ease-out,filter .09s ease-out}
+.mdk-shell--client .tik-los.tik-los{transition:scale .22s cubic-bezier(.2,.9,.3,1.25),filter .22s ease-out}
+.mdk-shell--client .mdk-navigation a.tik.tik{scale:.9}
+.mdk-shell--client :is(.modal-sluit,.photo-close,.item-del,.vraag-stuur,.set-verwijder,.mdk-dp-advies-x).tik.tik{scale:.88}
+.mdk-shell--client :is(.home-card,.workout-kaart,.oefening-kaart,.zoek-rij).tik.tik{scale:.98}
+.mdk-shell--client .zoek-rij.tik{background:var(--input-bg)}
+.tik-aan .mdk-shell--client :is(.home-card,.mdk-navigation a,.knop):active{transform:none}
+.mdk-shell--client :is(.pill,.photo-meal,.mdk-dp-btn,.mdk-dp-toggle button,.photo-action,.knop-eigen,.knop-merk,.maaltijd-toevoegen){transition:border-color .15s ease,background-color .15s ease,color .15s ease}
+.mdk-shell--client .inlog .knop{transition:border-color .3s cubic-bezier(.16,1,.3,1),box-shadow .3s cubic-bezier(.16,1,.3,1),transform .14s ease,filter .14s ease}
+/* De gouden hover-tint van de gedeelde stijl maakt de gele klantknop onleesbaar (donkere tekst op een donker vlak),
+   en op een telefoon blijft hover na een tik hangen. In de klant-app houdt een knop daarom zijn kleur bij hover;
+   de indruk hierboven is de respons. Het venster "Toevoegen" en het inlogscherm hebben eigen knoppen. */
+.mdk-shell--client .knop:not(.knop--stil):not(.acties .knop):not(.inlog .knop):hover:not(:disabled){background:var(--accent);border-color:transparent}
+@media (hover:hover){.mdk-shell--client .knop:not(.knop--stil):not(.acties .knop):not(.inlog .knop):hover:not(:disabled){filter:brightness(1.06)}}
+@media (hover:none){.mdk-shell--client .knop--stil:not(.acties .knop):not(.inlog .knop):hover:not(:disabled){background:transparent;border-color:var(--line)}}
+@keyframes mdk-kl-doof{from{opacity:0}to{opacity:1}}
+@keyframes mdk-kl-in{from{opacity:0;translate:0 10px}to{opacity:1;translate:0 0}}
+@keyframes mdk-kl-blad{from{opacity:0;translate:0 22px}to{opacity:1;translate:0 0}}
+.mdk-shell--client :is(.modal-achter,.modal-achtergrond).actief{animation:mdk-kl-doof .18s ease-out}
+.mdk-shell--client :is(.modal-achter,.modal-achtergrond).actief>.modal{animation:mdk-kl-blad .26s cubic-bezier(.2,.8,.2,1)}
+.mdk-shell--client dialog[open],.mdk-shell--client dialog[open]::backdrop{animation:mdk-kl-doof .2s ease-out}
+.mdk-shell--client .toast,.mdk-shell--client [class*="melding--"],.mdk-shell--client .vraag-bericht--nieuw{animation:mdk-kl-in .22s cubic-bezier(.2,.8,.2,1)}
+@media (prefers-reduced-motion:reduce){.mdk-shell--client .tik.tik{scale:none}.mdk-shell--client dialog[open]::backdrop{animation:none}}
+/* Eerste beeld (11/11): de klantpagina's dragen .mdk-shell--client al in de HTML, zodat ze niet eerst in de
+   coach-stijl verschijnen. De kop krijgt hier zijn lettertype al voor de schil er staat (de regel met .mdk-main
+   hierboven geldt pas daarna). Het inlogscherm heeft een eigen titel. */
+.mdk-shell--client main:not(.inlog) h1{font-family:var(--font-editorial);letter-spacing:.01em;font-weight:400}
+/* Paginawissel (11/11): balk en menu staan al in de HTML van elke klantpagina (scripts/sync-klant-schil.mjs) en
+   blijven bij een wissel staan; alleen de inhoud vloeit over. De overgang zelf wordt in de kop van elke
+   klantpagina aangezet, en alleen als het toestel niet om minder beweging vraagt. Het platte logo is grijs
+   zoals het draaiende logo dat het even later vervangt, zodat het bij elke pagina niet van geel naar zilver springt. */
+.mdk-shell--client .mdk-brandbar{view-transition-name:mdk-balk}
+.mdk-shell--client .mdk-navigation{view-transition-name:mdk-menu}
+.mdk-shell--client img.mdk-logo{filter:grayscale(1) brightness(1.75)}
+@keyframes mdk-kl-pagina{from{opacity:0;translate:0 8px}to{opacity:1;translate:0 0}}
+:root:has(.mdk-shell--client)::view-transition-old(root){animation-duration:.14s}
+:root:has(.mdk-shell--client)::view-transition-new(root){animation:mdk-kl-pagina .22s cubic-bezier(.2,.8,.2,1) both}
+.mdk-shell--client .home-card,.mdk-shell--client .mdk-dp{animation:mdk-kl-in .26s cubic-bezier(.2,.8,.2,1) both}
+.mdk-shell--client .home-card:nth-child(2){animation-delay:.03s}
+.mdk-shell--client .home-card:nth-child(3){animation-delay:.06s}
+.mdk-shell--client .home-card:nth-child(4){animation-delay:.09s}
+.mdk-shell--client .home-card:nth-child(n+5){animation-delay:.12s}
+/* Na een workout: de nieuwe records van die training, als link naar Progressie. */
+.mdk-shell--client .home-workout-records{display:grid;gap:8px;margin:-8px 0 20px;padding:12px 18px;border:1px solid rgba(255,255,255,.12);border-radius:14px;background:var(--card);font-size:13px;line-height:1.4;text-decoration:none;color:var(--text)}
+.mdk-shell--client .home-workout-records strong{display:block;font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--accent)}
+/* Taalkeuze rechtsboven in de balk (19/11/2026): twee korte knoppen, NL en EN; de gekozen taal is aangeduid. De schil
+   zet ze bij het starten in het rechtervak (assets/ui/taalknop.js); het inlogscherm van de klant draagt ze in zijn
+   HTML. Het tikvlak is 44 px hoog, het zichtbare vakje kleiner. Tot de knoppen er staan, tekent de stijl dezelfde
+   twee letterparen op dezelfde plaats, zodat de balk bij elke pagina hetzelfde blijft. */
+.mdk-shell--client .taalknop{flex:0 1 auto;min-width:0;display:inline-flex;align-items:center;height:44px}
+.mdk-shell--client .taalknop[hidden]{display:none}
+.mdk-shell--client .taalknop button,.mdk-shell--client .brandbar-kant--rechts:not(:has(.taalknop))::before,.mdk-shell--client .brandbar-kant--rechts:not(:has(.taalknop))::after{flex:0 1 auto;width:36px;min-width:26px;box-sizing:border-box;height:44px;min-height:44px;padding:0;margin:0;border:0;background:none;color:var(--text-dim);font-size:11px;font-weight:600;letter-spacing:.08em;text-indent:.08em;line-height:44px;text-align:center}
+.mdk-shell--client .brandbar-kant--rechts:not(:has(.taalknop))::before{content:"NL";order:98}
+.mdk-shell--client .brandbar-kant--rechts:not(:has(.taalknop))::after{content:"EN";order:99;margin-left:-14px}
+.mdk-shell--client .taalknop button{position:relative;cursor:pointer}
+.mdk-shell--client .taalknop button::before{content:"";position:absolute;inset:9px 1px;border:1px solid transparent;border-radius:999px;transition:border-color .15s ease,background-color .15s ease}
+.mdk-shell--client .taalknop button[aria-pressed="true"]{color:var(--accent)}
+.mdk-shell--client .taalknop button[aria-pressed="true"]::before{border-color:var(--line);border-color:color-mix(in srgb,var(--accent) 55%,transparent);background:color-mix(in srgb,var(--accent) 9%,transparent)}
+.mdk-shell--client .taalknop button:focus-visible{outline:0}
+.mdk-shell--client .taalknop button:focus-visible::before{outline:2px solid var(--accent);outline-offset:1px}
+.mdk-shell--client .taalknop[aria-busy="true"]{opacity:.6}
+.mdk-shell--client #mdk-environment:empty{display:none}
+.mdk-shell--client .workspace-label{flex:0 100 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}

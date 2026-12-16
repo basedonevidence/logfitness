@@ -1,0 +1,140 @@
+/* Progressie: records, oefeningen met hun verloop, en het venster per oefening. Alleen voor deze pagina. */
+.oefening-rij{appearance:none;width:100%;border:0;border-bottom:1px solid var(--line);background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;min-height:44px;-webkit-tap-highlight-color:transparent}
+.oefening-rij .row-title,.oefening-rij .row-detail{display:block}
+.oefening-rij:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;border-radius:8px}
+.status-pill--sterker{color:#b5daba;border-color:#426e47}
+.status-pill--plateau{color:#f3d98b;border-color:#7d6a2c}
+.status-pill--terugval{color:#f0a9a0;border-color:#7d3a33}
+.status-pill--record{color:var(--accent);border-color:var(--accent)}
+.oefeningen-meer{margin-top:16px}
+
+.progress-dialog{margin:auto auto 0;width:min(100%,540px);max-height:90dvh;overflow:auto;border:1px solid var(--line);border-radius:24px 24px 0 0;padding:32px 24px calc(24px + env(safe-area-inset-bottom));color:var(--text);background:var(--card)}
+.progress-dialog::backdrop{background:#000a;backdrop-filter:blur(7px)}
+.progress-dialog:before{content:'';display:block;width:38px;height:4px;background:#555;border-radius:10px;margin:-7px auto 20px}
+.progress-dialog h2{font-family:var(--font-editorial);font-size:30px;line-height:1.05;margin-right:44px}
+.dialog-sluit{position:absolute;top:18px;right:14px;width:44px;height:44px;border:0;background:none;color:var(--text-dim);font-size:28px;line-height:1;cursor:pointer}
+.verloop-regel{display:flex;align-items:center;gap:10px;margin-top:14px;font-size:14px;color:var(--text-dim)}
+.verloop-grafiek{margin:20px 0 0}
+.verloop-grafiek svg{display:block;width:100%;height:96px}
+.verloop-staaf{fill:var(--line)}
+.verloop-staaf--laatste{fill:var(--accent)}
+.verloop-grafiek figcaption{display:flex;justify-content:space-between;margin-top:6px;font-size:11px;color:var(--text-dim)}
+.record-tabel{width:100%;margin-top:22px;border-collapse:collapse;font-size:14px}
+.record-tabel th,.record-tabel td{padding:11px 0;border-bottom:1px solid var(--line);text-align:left;vertical-align:top;font-weight:400}
+.record-tabel thead th{font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--text-dim);padding-top:0}
+.record-tabel tbody th{color:var(--text-dim);padding-right:10px}
+.record-tabel td{width:31%}
+.record-tabel strong{display:block;font-weight:600}
+.record-tabel small{display:block;margin-top:3px;font-size:11px;color:var(--text-dim)}
+
+/* Spierkaart: de keuzes van periode en lichaam. De figuur zelf staat in spierkaart.css, dat ook de workoutpagina
+   laadt (het blad na een afgeronde workout). */
+.keuzes{display:flex;gap:8px}
+.keuzes--midden{justify-content:center;margin:10px 0 6px}
+.keuze{appearance:none;min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:30px;background:transparent;color:var(--text-dim);font:inherit;font-size:13px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.keuze.actief{border-color:var(--accent);color:var(--accent)}
+.keuze:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.record-tabel--smal td{width:34%;text-align:right}
+
+/* Deelkaarten: de afbeelding in het venster, met de knoppen om te delen of te bewaren. */
+.keuzes--ruim{flex-wrap:wrap;margin-top:4px}
+.deelkaart{display:block;width:100%;height:auto;margin-top:16px;border:1px solid var(--line);border-radius:14px;background:#0f0f0f}
+.deel-knoppen{display:grid;gap:10px;margin-top:16px}
+
+/* Opbouw van 24/11/2026: eerst de cijfers en de twee verlopen (gewicht, trainingen per week), dan het detail.
+   Lange lijsten tonen hun eerste rijen; de rest komt achter een knop. */
+.progress-kop{margin:24px 0 0}
+.progress-kop+.progress-summary{margin-top:10px}
+.lijst-meer{margin-top:16px}
+.training-sets{font-size:12px;white-space:nowrap}
+
+/* Gewicht: het laatste gewicht met het verschil, de lijn, en eronder vetpercentage en spiermassa. */
+.gewicht-kop{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px}
+.gewicht-nu strong{display:block;font-size:34px;line-height:1.1;letter-spacing:-.04em}
+.gewicht-nu small{font-size:15px;font-weight:500;letter-spacing:0;color:var(--text-dim)}
+.gewicht-nu span{display:block;margin-top:4px;font-size:13px;color:var(--text-dim)}
+.gewicht-grafiek{margin:20px 0 0}
+.gewicht-vlak{position:relative;height:150px;margin:0 7px}
+.gewicht-vlak svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.gewicht-lijn{fill:none;stroke:var(--accent);stroke-width:2;vector-effect:non-scaling-stroke;stroke-linejoin:round;stroke-linecap:round}
+.gewicht-veld{fill:var(--accent);opacity:.07}
+.gewicht-punt{position:absolute;width:5px;height:5px;margin:-2.5px 0 0 -2.5px;border-radius:50%;background:var(--accent);opacity:.6}
+.gewicht-punt--laatste{width:11px;height:11px;margin:-5.5px 0 0 -5.5px;opacity:1;box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 20%,transparent)}
+.gewicht-as{position:absolute;left:-7px;right:-7px;border-top:1px dashed var(--line);pointer-events:none}
+.gewicht-as b{position:absolute;left:0;bottom:4px;font-size:10px;font-weight:500;color:var(--text-dim)}
+.gewicht-as--onder b{bottom:auto;top:4px}
+.gewicht-grafiek figcaption,.week-grafiek figcaption{display:flex;justify-content:space-between;gap:8px;margin-top:8px;font-size:11px;color:var(--text-dim)}
+.samenstelling{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin-top:18px;padding:16px 0;border-block:1px solid var(--line)}
+.samenstelling strong{display:block;font-size:22px;letter-spacing:-.03em}
+.samenstelling small{font-size:12px;font-weight:500;letter-spacing:0;color:var(--text-dim)}
+.samenstelling span,.samenstelling em{display:block;font-size:12px;font-style:normal;color:var(--text-dim)}
+.samenstelling em{margin-top:2px}
+
+/* Trainingen per week: één staaf per week, de lopende week in de accentkleur. */
+.week-grafiek{margin:4px 0 6px}
+.week-titel{margin-bottom:10px;font-size:12px;color:var(--text-dim)}
+.week-staven{display:flex;align-items:flex-end;gap:6px;height:118px}
+.week{flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:5px}
+.week b{font-size:12px;font-weight:600;line-height:16px;color:var(--text-dim)}
+.week i{display:block;width:100%;max-width:36px;min-height:3px;border-radius:5px 5px 2px 2px;background:#4a4d47}
+.week--nu b{color:var(--accent)}
+.week--nu i{background:var(--accent)}
+/* Het totale volume van de laatste 30 dagen (24/11/2026), onder de weekstaven. */
+.volume-regel{margin:10px 0 4px;font-size:13px;color:var(--text-dim)}
+.volume-regel strong{color:var(--text);font-variant-numeric:tabular-nums}
+
+/* Doelen en doellijnen (11/12/2026, vraag van Maxime). Elk soort doel en elke reeks heeft een eigen kleur; dezelfde
+   kleuren staan op de kaart van het beginscherm (home-tegels.css). Een doel is altijd een stippellijn. */
+.mdk-shell--client{--doel-gewicht:#f9d441;--doel-vet:#ff9f6b;--doel-spier:#5fd4c0;--doel-oefening:#b79cff;--doel-workouts:#6fb3ff;--doel-stappen:#8fe08a;--doel-voeding:#ff8fb1;--doel-onderhoud:#c9c9c9}
+.doelen-knop{background:none;border:0;padding:0;min-height:44px;font:inherit;cursor:pointer}
+.doelen-lijst{display:grid;gap:10px}
+.doel-rij{padding:12px 14px;border:1px solid var(--line);border-left:3px solid var(--kleur,var(--accent));border-radius:10px;background:var(--card)}
+.doel-rij--gewicht{--kleur:var(--doel-gewicht)}.doel-rij--vet{--kleur:var(--doel-vet)}.doel-rij--spier{--kleur:var(--doel-spier)}.doel-rij--oefening{--kleur:var(--doel-oefening)}.doel-rij--workouts{--kleur:var(--doel-workouts)}.doel-rij--stappen{--kleur:var(--doel-stappen)}
+.doel-hoofd{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.doel-hoofd strong{font-size:14px;font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.doel-wanneer{flex:none;font-size:11px;color:var(--text-dim)}
+.doel-cijfers{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-top:4px}
+.doel-cijfers b{font-size:26px;font-weight:700;letter-spacing:-.03em;line-height:1.15;color:var(--kleur,var(--accent));font-variant-numeric:tabular-nums}
+.doel-cijfers span{font-size:13px;color:var(--text-dim);white-space:nowrap}
+.doel-balk{height:6px;margin-top:8px;border-radius:3px;background:#2c2e2b;overflow:hidden}
+.doel-balk i{display:block;height:100%;border-radius:3px;background:var(--kleur,var(--accent))}
+.doel-rest{margin-top:6px;font-size:12px;color:var(--text-dim)}
+.doelen-noot{margin-top:10px;font-size:12px}
+.doelen-form{display:grid;gap:12px;margin-top:6px}
+.doelen-form label{display:grid;gap:5px;font-size:13px;color:var(--text-dim)}
+.doelen-form input{width:100%;min-height:46px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--input-bg);color:var(--text);font:inherit;font-size:16px}
+.doelen-form .knop{min-height:48px}
+.doelen-status{min-height:18px;font-size:13px;color:var(--text-dim)}
+.doelen-status[data-error="true"]{color:var(--error)}
+/* Het doelgewicht in de gewichtsgrafiek: een witte stippellijn naast de gele lijn van het gewicht zelf. */
+.gewicht-as.gewicht-doel{border-top:1.5px dashed var(--text);opacity:.85}
+.gewicht-as.gewicht-doel b{left:auto;right:0;color:var(--text);font-weight:600}
+/* Staven met een lijn erdoor: de afspraak bij de trainingen, het doel en het onderhoud bij de voeding. */
+.week-staven,.voeding-staven{position:relative}
+.staaf-lijn{position:absolute;left:0;right:0;height:0;border-top:1.5px dashed var(--text);pointer-events:none}
+.staaf-lijn b{position:absolute;right:0;bottom:3px;padding:0 3px;font-size:10px;font-weight:600;color:var(--text);background:var(--bg)}
+.staaf-lijn--doel{border-color:var(--accent)}
+.staaf-lijn--onderhoud{border-color:var(--doel-onderhoud);border-top-style:dotted;border-top-width:2px}
+.week-grafiek--aantal .week i{background:color-mix(in srgb,var(--doel-workouts) 45%,#2c2e2b)}
+.week-grafiek--aantal .week--nu b{color:var(--doel-workouts)}.week-grafiek--aantal .week--nu i{background:var(--doel-workouts)}
+.week-grafiek--aantal .staaf-lijn--doel{border-color:var(--text)}
+.week-grafiek .week-titel{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.week-afspraak{display:flex;align-items:center;gap:6px;color:var(--text)}
+.week-afspraak::before{content:"";width:14px;border-top:1.5px dashed var(--text)}
+.week-grafiek--volume{margin-top:18px}
+.week-grafiek--volume .week b{font-size:10.5px}
+.week-grafiek--volume .week i{background:color-mix(in srgb,var(--doel-oefening) 45%,#2c2e2b)}
+.week-grafiek--volume .week--nu b{color:var(--doel-oefening)}.week-grafiek--volume .week--nu i{background:var(--doel-oefening)}
+.voeding-grafiek{margin:12px 0 0}
+.voeding-grafiek figcaption{display:flex;justify-content:space-between;gap:8px;margin-top:8px;font-size:11px;color:var(--text-dim)}
+.voeding-staven{display:flex;align-items:flex-end;gap:3px;height:150px}
+.voeding-staven .dag{flex:1;height:100%;display:flex;align-items:flex-end}
+.voeding-staven .dag i{display:block;width:100%;border-radius:3px 3px 1px 1px;background:color-mix(in srgb,var(--doel-voeding) 55%,#2c2e2b)}
+.voeding-staven .dag--nu i{background:var(--doel-voeding)}
+.voeding-staven .dag--leeg i{min-height:2px;background:#2c2e2b}
+.grafiek-legende{display:flex;flex-wrap:wrap;gap:6px 14px;margin:12px 0 0;padding:0;list-style:none;font-size:12px;color:var(--text-dim)}
+.grafiek-legende li{display:flex;align-items:center;gap:6px}
+.grafiek-legende li::before{content:"";flex:none;width:14px;height:0;border-top:2px dashed var(--kleur)}
+.legende--voeding{--kleur:var(--doel-voeding)}.legende--voeding::before{height:8px!important;border:0!important;border-radius:2px;background:var(--doel-voeding)}
+.legende--doel{--kleur:var(--accent)}.legende--onderhoud{--kleur:var(--doel-onderhoud)}.legende--onderhoud::before{border-top-style:dotted!important}
+

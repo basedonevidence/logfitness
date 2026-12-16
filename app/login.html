@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title data-t>Welkom — MDK</title><meta name="theme-color" content="#101112"><link rel="stylesheet" href="/assets/stijl.css"><link rel="stylesheet" href="/assets/ui/login.css"><!--app-kop--><link rel="manifest" href="/manifest.json"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="MDK"><link rel="apple-touch-icon" href="/assets/icons/apple-touch-icon.png"><!--/app-kop--></head>
+<body class="inlog-body mdk-shell--client">
+<canvas id="sterrenveld" aria-hidden="true"></canvas>
+<main class="scherm inlog">
+<span class="taalknop taalknop--inlog" role="group" aria-label="Taal"><button type="button" data-taal="nl" lang="nl" title="Nederlands" aria-label="Nederlands (NL)" aria-pressed="true">NL</button><button type="button" data-taal="en" lang="en" title="English" aria-label="English (EN)" aria-pressed="false">EN</button></span>
+<div class="inlog-inhoud">
+<img class="inlog-merk" src="/assets/icons/logo-mdk.png" alt="MDK Personal Coaching" width="167" height="120">
+<p class="inlog-merknaam">Meer Dan Krachttraining</p>
+<h1 class="inlog-titel" data-t>Welkom</h1>
+<p class="inlog-uitleg" id="inlog-intro" data-t-html>Vul je e-mailadres in om toegang te krijgen tot je persoonlijke portaal. Je krijgt een <strong>inlogcode</strong> per mail, een wachtwoord heb je niet nodig.</p>
+
+<section id="stap-email" data-step><label for="email" data-t>E-mailadres</label><input id="email" type="email" autocomplete="email" inputmode="email" placeholder="jouw@email.be" data-t-attr="placeholder" required><button class="knop" id="knop-code" data-t disabled>Doorgaan</button><button class="knop knop--stil" id="knop-naar-wachtwoord" data-t>Inloggen met wachtwoord</button></section>
+
+<section id="stap-wachtwoord" data-step hidden><p class="inlog-uitleg" style="margin:0 auto 14px;font-size:13px" data-t-html>Inloggen als <strong id="ww-email"></strong></p><label for="wachtwoord" data-t>Wachtwoord</label><input id="wachtwoord" type="password" autocomplete="current-password" maxlength="72" required><button class="knop" id="knop-wachtwoord" data-t>Inloggen</button><button class="knop knop--stil" id="knop-naar-code" data-t>Inloggen met een code</button></section>
+
+<section id="stap-kies-wachtwoord" data-step hidden><p class="inlog-uitleg" id="kies-uitleg"></p><label for="nieuw-wachtwoord" data-t>Nieuw wachtwoord</label><input id="nieuw-wachtwoord" type="password" autocomplete="new-password" minlength="8" maxlength="72" required><label for="herhaal-wachtwoord" data-t>Herhaal je wachtwoord</label><input id="herhaal-wachtwoord" type="password" autocomplete="new-password" minlength="8" maxlength="72" required><button class="knop" id="knop-bewaar-wachtwoord" data-t>Wachtwoord bewaren</button><button class="knop knop--stil" id="knop-niet-nu" data-t hidden>Terug naar de app</button></section>
+
+<section id="stap-code" data-step hidden><label for="code" data-t>Code uit je mail</label><input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="8" pattern="[0-9]{6,8}" placeholder="••••••"><button class="knop" id="knop-verifieer" data-t>Inloggen</button><button class="knop knop--stil" id="knop-terug" data-t>Ander e-mailadres</button><p class="inlog-uitleg" style="margin:18px auto 0;font-size:13px" data-t-html>We stuurden een code naar <strong id="code-email"></strong></p></section>
+
+<div class="melding" id="melding" role="status" aria-live="polite" data-t>Inlogpagina laden…</div>
+<button class="knop knop--stil" id="knop-uitloggen" data-t hidden>Uitloggen / ander account</button>
+<p class="inlog-uitleg inlog-tip" id="icoon-tip" hidden></p>
+<p class="inlog-voet"><a href="/coach/login.html" data-t>Inloggen als coach</a></p>
+<noscript>Schakel JavaScript in om veilig in te loggen.</noscript>
+</div>
+</main>
+<script type="module" src="/assets/ui/inlog-decor.js"></script>
+<script type="module" src="/assets/features/auth/login.js?v=20261124-wachtwoord"></script>
+</body></html>

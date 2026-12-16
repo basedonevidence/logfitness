@@ -1,0 +1,71 @@
+// Eigen oefeningen van MDK: borst. Zie ../motor.mjs voor de schrijfwijze.
+import {fam,rij,los} from '../motor.mjs';
+const HOEK=['','incline','decline'];
+
+export default [
+ fam('bench-press','Bench Press','borst','borst > triceps schouders','bench-press',[
+  rij('barbell',[HOEK,['','wide','reverse','pause']],{niet:['decline+reverse','decline+pause','decline+wide'],tekeningen:{incline:'incline-bench-press',decline:'decline-bench-press'}}),
+  rij('barbell',[['','incline'],['close']],{sleutel:'barbell-smal',groep:'armen',spieren:'triceps > borst schouders',tekening:'close-grip-bench-press'}),
+  rij('smith',[HOEK,['','close']],{niet:['decline+close'],tekening:'smith-machine-bench-press'}),
+  rij('dumbbell',[HOEK,['','neutral','single-arm','alternating']],{tekening:'dumbbell-bench-press',tekeningen:{incline:'incline-dumbbell-press',decline:'decline-dumbbell-press'}}),
+  rij('kettlebell',[['','incline'],['','single-arm']],{tekening:'dumbbell-bench-press',tekeningen:{incline:'incline-dumbbell-press'}}),
+  rij('band'),
+  los('spoto','Spoto Press','barbell'),
+  los('pin','Pin Press','barbell'),
+  los('voeten-omhoog',['Bench Press (Barbell, Feet Up)','Feet-Up Barbell Bench Press'],'barbell',{materiaalNaam:''}),
+  los('squeeze','Squeeze Press','dumbbell',{tekening:'dumbbell-bench-press'}),
+  los('squeeze-incline',['Incline Squeeze Press','Incline Squeeze Press'],'dumbbell',{tekening:'incline-dumbbell-press'}),
+ ]),
+ fam('floor-press','Floor Press','borst','borst > triceps schouders','bench-press',[
+  rij('barbell',[['','close']]),
+  rij('dumbbell',[['','neutral','single-arm']],{tekening:'dumbbell-bench-press'}),
+  rij('kettlebell',[['','single-arm']],{tekening:'dumbbell-bench-press'}),
+ ]),
+ fam('chest-press','Chest Press','borst','borst > triceps schouders','machine-chest-press',[
+  rij('machine',[HOEK,['','single-arm']]),
+  rij('cable',[['standing','seated'],['','single-arm']],{tekening:'mdk-basis-druk-vooruit'}),
+  rij('band',[['standing'],['','single-arm']],{tekening:'mdk-basis-druk-vooruit'}),
+ ]),
+ fam('push-up',['Push-up','Push-Up'],'borst','borst > triceps schouders buik','push-up',[
+  rij('bodyweight',[['wide','close','weighted','banded','deficit','feet-elevated','hands-elevated','pause','eccentric','single-arm']],{tekeningen:{wide:'wide-push-up',close:'diamond-push-up','feet-elevated':'decline-push-up','hands-elevated':'incline-push-up',weighted:'weighted-push-up'}}),
+  los('archer',['Archer Push-up','Archer Push-Up'],'bodyweight',{tekening:'archer-push-up'}),
+  los('spiderman',['Spiderman Push-up','Spiderman Push-Up']),
+  los('pseudo-planche',['Pseudo Planche Push-up','Pseudo Planche Push-Up'],'bodyweight',{spieren:'schouders borst > triceps buik'}),
+  los('staggered',['Push-up (Staggered Hands)','Staggered-Hand Push-Up']),
+  los('t',['T Push-up','T Push-Up'],'bodyweight',{spieren:'borst > triceps schouders schuine-buik'}),
+  los('dive-bomber',['Dive Bomber Push-up','Dive Bomber Push-Up'],'bodyweight',{tekening:'hindu-push-up',spieren:'schouders borst > triceps'}),
+  los('sphinx',['Sphinx Push-up','Sphinx Push-Up'],'bodyweight',{groep:'armen',spieren:'triceps > schouders buik'}),
+  los('knuckle',['Push-up (Knuckles)','Knuckle Push-Up']),
+  los('fingertip',['Push-up (Fingertips)','Fingertip Push-Up'],'bodyweight',{spieren:'borst > triceps schouders onderarmen'}),
+  los('trx',['Push-up','Push-Up'],'trx'),
+  los('rings',['Push-up','Push-Up'],'rings'),
+  los('medball',['Push-up','Push-Up'],'medball',{tekening:'diamond-push-up'}),
+  los('medball-wissel',['Push-up (Medicine Ball, Alternating)','Alternating Medicine Ball Push-Up'],'medball',{materiaalNaam:''}),
+  los('bal-handen',['Push-up (Hands on Stability Ball)','Stability Ball Push-Up'],'ball',{materiaalNaam:''}),
+  los('bal-voeten',['Push-up (Feet on Stability Ball)','Feet-on-Ball Push-Up'],'ball',{materiaalNaam:'',tekening:'decline-push-up'}),
+  los('dumbbell',['Push-up (Dumbbell Handles)','Dumbbell-Handle Push-Up'],'dumbbell',{materiaalNaam:''}),
+  los('lateraal',['Lateral Walking Push-up','Lateral Walking Push-Up']),
+  los('plus',['Push-up Plus','Push-Up Plus'],'bodyweight',{tekening:'scapular-push-up',spieren:'borst > schouders triceps'}),
+  los('hold',['Push-up Hold (Bottom)','Bottom Push-Up Hold'],'bodyweight',{materiaalNaam:''}),
+ ]),
+ fam('fly','Fly','borst','borst > schouders','dumbbell-fly',[
+  rij('dumbbell',[HOEK,['','single-arm']]),
+  rij('cable',[['','high-to-low','low-to-high'],['','single-arm']],{tekening:'cable-fly'}),
+  rij('cable',[['incline','decline','lying']],{sleutel:'kabel-bank',tekening:'incline-cable-fly'}),
+  rij('band',[['standing'],['','single-arm']],{tekening:'cable-fly'}),
+  rij('trx',[],{tekening:'mdk-basis-armen-spreiden'}),
+  rij('rings',[],{tekening:'mdk-basis-armen-spreiden'}),
+  los('pec-deck-enkel',['Pec Deck (Single Arm)','Single-Arm Pec Deck'],'machine',{materiaalNaam:'',tekening:'pec-deck'}),
+  los('floor',['Floor Fly','Floor Fly'],'dumbbell'),
+ ]),
+ fam('pullover','Pullover','borst','borst > lats triceps','mdk-basis-pullover',[
+  rij('dumbbell',[['','decline']]),
+  rij('barbell'),rij('ez'),rij('kettlebell'),rij('plate'),
+  rij('cable',[['lying']]),
+ ]),
+ fam('dip','Dip','borst','borst > triceps schouders','chest-dip',[
+  rij('rings',[['','weighted']],{tekening:'dip'}),
+  rij('bodyweight',[['eccentric','pause']],{tekening:'dip'}),
+  los('band-hulp',['Assisted Dip (Band)','Band-Assisted Dip'],'band',{materiaalNaam:'',tekening:'assisted-dip'}),
+ ]),
+];

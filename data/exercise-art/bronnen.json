@@ -1,0 +1,2118 @@
+{
+ "licentie": "CC BY-SA 4.0",
+ "licentie_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+ "maker": "Bryl Lim",
+ "bron": "https://github.com/bryllim/workout-guide",
+ "naar": "Everkinetic, https://github.com/everkinetic/data",
+ "eigen_figuren": "Tekeningen met eigen: true (de naam begint met mdk-) zijn eigen werk van MDK Personal Coaching, gemaakt door scripts/maak-oefenfiguren.mjs. Ze zijn niet afgeleid van Workout Guide en vallen niet onder de licentie hierboven.",
+ "tekeningen": {
+  "ab-mat-sit-up": {
+   "naam": "Sit-up (Ab-mat)",
+   "bewerking": {
+    "naar": "weighted-crunch",
+    "wijziging": "Schijf en achterste hand weggehaald, de lijn van hals en buik erbij getekend en een matje onder de onderrug gelegd."
+   }
+  },
+  "ab-wheel": {
+   "naam": "Ab Wheel Rollout",
+   "everkinetic": "https://github.com/everkinetic/data/blob/main/dist/svg/0285-tension.svg"
+  },
+  "arnold-press": {
+   "naam": "Arnold Press"
+  },
+  "assisted-chin-up": {
+   "naam": "Assisted Chin-up"
+  },
+  "assisted-dip": {
+   "naam": "Assisted Dip",
+   "everkinetic": "https://github.com/everkinetic/data/blob/main/dist/svg/0171-tension.svg"
+  },
+  "assisted-pistol-squat": {
+   "naam": "Assisted Pistol Squat"
+  },
+  "back-extension": {
+   "naam": "Back Extension",
+   "everkinetic": "https://github.com/everkinetic/data/blob/main/dist/svg/0103-tension.svg"
+  },
+  "band-pull-apart": {
+   "naam": "Band Pull-Apart"
+  },
+  "banded-kickback": {
+   "naam": "Banded Kickback"
+  },
+  "banded-lat-pulldown": {
+   "naam": "Banded Lat Pulldown"
+  },
+  "banded-pallof-press": {
+   "naam": "Banded Pallof Press"
+  },
+  "banded-row": {
+   "naam": "Banded Row"
+  },
+  "banded-squat": {
+   "naam": "Banded Squat"
+  },
+  "barbell-glute-bridge": {
+   "naam": "Barbell Glute Bridge"
+  },
+  "barbell-row": {
+   "naam": "Barbell Row",
+   "everkinetic": "https://github.com/everkinetic/data/blob/main/dist/svg/0026-tension.svg"
+  },
+  "battle-ropes": {
+   "naam": "Battle Ropes"
+  },
+  "bear-crawl": {
+   "naam": "Bear Crawl"
+  },
+  "bear-plank": {
+   "naam": "Bear Plank"
+  },
+  "belt-squat": {
+   "naam": "Belt Squat"
+  },
+  "bench-dip": {
+   "naam": "Bench Dip",
+   "everkinetic": "https://github.com/everkinetic/data/blob/main/dist/svg/0162-tension.svg"
+  },
+  "bench-press": {
+   "naam": "Bench Press",
+   "everkinetic": "https://github.com/everkinetic/data/blob/main/dist/svg/0042-tension.svg"
+  },
+  "bent-over-rear-delt-raise": {
+   "naam": "Bent-Over Rear Delt Raise"
+  },
+  "bicep-curl": {
+   "naam": "Bicep Curl",
+   "everkinetic": "https://github.com/everkinetic/data/blob/main/dist/svg/0224-tension.svg"
+  },
+  "bicycle-crunch": {
+   "naam": "Bicycle Crunch",
+   "everkinetic": "https://github.com/everkinetic/data/blob/main/dist/svg/0284-tension.svg"
+  },
+  "bird-dog": {
+   "naam": "Bird Dog"
+  },
+  "bodyweight-squat": {
+   "naam": "Bodyweight Squat"
+  },
+  "bulgarian-split-squat": {
+   "naam": "Bulgarian Split Squat"
+  },
+  "burpee": {
+   "naam": "Burpee"
+  },
+  "cable-crunch": {
+   "naam": "Cable Crunch",
+   "everkinetic": "https://github.com/everkinetic/data/blob/main/dist/svg/0288-tension.svg"
+  },
+  "cable-curl": {
+   "naam": "Cable Curl",
+   "everkinetic": "https://github.com/everkinetic/data/blob/main/dist/svg/0212-tension.svg"
+  },
+  "cable-fly": {
+   "naam": "Cable Fly",
+   "everkinetic": "https://github.com/everkinetic/data/blob/main/dist/svg/0048-tension.svg"
+  },
+  "cable-front-raise": {
+   "naam": "Cable Front Raise",
+   "everkinetic": "https://github.com/everkinetic/data/blob/main/dist/svg/0008-tension.svg"
+  },
+  "cable-kickback": {
+   "naam": "Cable Kickback",
+   "everkinetic": "https://github.com/everkinetic/data/blob/main/dist/svg/0112-tension.svg"
+  },
+  "cable-lateral-raise": {
+   "naam": "Cable Lateral Raise"
+  },
+  "cable-pull-through": {
+   "naam": "Cable Pull-Through"
+  },
+  "cable-rear-delt-fly": {
+   "naam": "Cable Rear Delt Fly"
+  },
+  "cable-standing-hip-abduction": {
+   "naam": "Cable Standing Hip Abduction"
+  },
+  "cable-standing-hip-adduction": {
+   "naam": "Cable Standing Hip Adduction"
+  },
+  "cable-woodchop": {
+   "naam": "Cable Woodchop"
+  },
+  "calf-raise": {
+   "naam": "Calf Raise"
+  },
+  "captains-chair-knee-raise": {
+   "naam": "Captain's Chair Knee Raise"
+  },
+  "chest-dip": {
+   "naam": "Chest Dip",
+   "everkinetic": "https://github.com/everkinetic/data/blob/main/dist/svg/0054-tension.svg"
+  },
+  "chest-supported-row": {
+   "naam": "Chest Supported Row"
+  },
+  "childs-pose": {
+   "naam": "Child's Pose"
+  },
+  "chin-up": {
+   "naam": "Chin-up",
+   "everkinetic": "https://github.com/everkinetic/data/blob/main/dist/svg/0090-tension.svg"
+  },
+  "close-grip-bench-press": {
+   "naam": "Close-Grip Bench Press",
+   "everkinetic": "https://github.com/everkinetic/data/blob/main/dist/svg/0049-tension.svg"
+  },
+  "close-grip-lat-pulldown": {
+   "naam": "Close-Grip Lat Pulldown",
+   "everkinetic": "https://github.com/everkinetic/data/blob/main/dist/svg/0096-tension.svg"
+  },
+  "concentration-curl": {
+   "naam": "Concentration Curl",
+   "everkinetic": "https://github.com/everkinetic/data/blob/main/dist/svg/0220-tension.svg"
+  },
+  "cossack-squat": {
+   "naam": "Cossack Squat"
+  },
+  "crunch": {
+   "naam": "Crunch",
+   "everkinetic": "https://github.com/everkinetic/data/blob/main/dist/svg/0291-tension.svg"
+  },
+  "curtsy-lunge": {
+   "naam": "Curtsy Lunge"
+  },
+  "cycling": {
+   "naam": "Cycling"
+  },
+  "dead-bug": {
+   "naam": "Dead Bug"
+  },
+  "dead-hang": {
+   "naam": "Dead Hang"
+  },
+  "deadlift": {
+   "naam": "Deadlift",
+   "everkinetic": "https://github.com/everkinetic/data/blob/main/dist/svg/0099-tension.svg"
+  },
+  "decline-bench-press": {
+   "naam": "Decline Bench Press",
+   "everkinetic": "https://github.com/everkinetic/data/blob/main/dist/svg/0051-tension.svg"
+  },
+  "decline-dumbbell-press": {
+   "naam": "Decline Dumbbell Press",
+   "everkinetic": "https://github.com/everkinetic/data/blob/main/dist/svg/0052-tension.svg"
+  },
+  "decline-push-up": {
+   "naam": "Decline Push-up"
+  },
+  "decline-sit-up": {
+   "naam": "Decline Sit-Up"
+  },
+  "deficit-reverse-lunge": {
+   "naam": "Deficit Reverse Lunge"
+  },
+  "diamond-push-up": {
+   "naam": "Diamond Push-up"
+  },
+  "dip": {
+   "naam": "Dip",
+   "everkinetic": "https://github.com/everkinetic/data/blob/main/dist/svg/0172-tension.svg"
+  },
+  "donkey-kick": {
+   "naam": "Donkey Kick"
+  },
+  "drag-curl": {
+   "naam": "Drag Curl",
+   "everkinetic": "https://github.com/everkinetic/data/blob/main/dist/svg/0222-tension.svg"
+  },
+  "dumbbell-bench-press": {
+   "naam": "Dumbbell Bench Press",
+   "everkinetic": "https://github.com/everkinetic/data/blob/main/dist/svg/0055-tension.svg"
+  },
+  "dumbbell-bent-over-row": {
+   "naam": "Dumbbell Bent Over Row"
+  },
+  "dumbbell-fly": {
+   "naam": "Dumbbell Fly",
+   "everkinetic": "https://github.com/everkinetic/data/blob/main/dist/svg/0056-tension.svg"
+  },
+  "dumbbell-glute-bridge": {
+   "naam": "Dumbbell Glute Bridge"
+  },
+  "dumbbell-hip-thrust": {
+   "naam": "Dumbbell Hip Thrust"
+  },
+  "dumbbell-overhead-tricep-extension": {
+   "naam": "Dumbbell Overhead Tricep Extension",
+   "everkinetic": "https://github.com/everkinetic/data/blob/main/dist/svg/0194-tension.svg"
+  },
+  "dumbbell-romanian-deadlift": {
+   "naam": "Dumbbell Romanian Deadlift"
+  },
+  "dumbbell-shrug": {
+   "naam": "Dumbbell Shrug",
+   "everkinetic": "https://github.com/everkinetic/data/blob/main/dist/svg/0005-tension.svg"
+  },
+  "dumbbell-side-bend": {
+   "naam": "Dumbbell Side Bend"
+  },
+  "dumbbell-skull-crusher": {
+   "naam": "Two Dumbbell Skullcrusher",
+   "everkinetic": "https://github.com/everkinetic/data/blob/main/dist/svg/0181-tension.svg"
+  },
+  "dumbbell-sumo-deadlift": {
+   "naam": "Dumbbell Sumo Deadlift"
+  },
+  "dumbbell-sumo-squat": {
+   "naam": "Dumbbell Sumo Squat"
+  },
+  "explosive-push-up": {
+   "naam": "Explosive Push-up"
+  },
+  "ez-bar-curl": {
+   "naam": "EZ-Bar Curl",
+   "everkinetic": "https://github.com/everkinetic/data/blob/main/dist/svg/0226-tension.svg"
+  },
+  "face-pull": {
+   "naam": "Face Pull"
+  },
+  "farmer-carry": {
+   "naam": "Farmer Carry"
+  },
+  "fast-feet": {
+   "naam": "Fast Feet"
+  },
+  "fire-hydrant": {
+   "naam": "Fire Hydrant"
+  },
+  "flutter-kick": {
+   "naam": "Flutter Kick"
+  },
+  "forward-lunge": {
+   "naam": "Forward Lunge"
+  },
+  "frog-pump": {
+   "naam": "Frog Pump"
+  },
+  "front-raise": {
+   "naam": "Front Raise",
+   "everkinetic": "https://github.com/everkinetic/data/blob/main/dist/svg/0033-tension.svg"
+  },
+  "front-squat": {
+   "naam": "Front Squat",
+   "everkinetic": "https://github.com/everkinetic/data/blob/main/dist/svg/0138-tension.svg"
+  },
+  "glute-bridge": {
+   "naam": "Glute Bridge",
+   "everkinetic": "https://github.com/everkinetic/data/blob/main/dist/svg/0109-tension.svg"
+  },
+  "glute-bridge-march": {
+   "naam": "Glute Bridge March"
+  },
+  "goblet-squat": {
+   "naam": "Goblet Squat"
+  },
+  "good-morning": {
+   "naam": "Good Morning",
+   "everkinetic": "https://github.com/everkinetic/data/blob/main/dist/svg/0101-tension.svg"
+  },
+  "hack-squat": {
+   "naam": "Hack Squat",
+   "everkinetic": "https://github.com/everkinetic/data/blob/main/dist/svg/0123-tension.svg"
+  },
+  "half-kneeling-pallof-press": {
+   "naam": "Half-Kneeling Pallof Press"
+  },
+  "hammer-curl": {
+   "naam": "Hammer Curl",
+   "everkinetic": "https://github.com/everkinetic/data/blob/main/dist/svg/0227-tension.svg"
+  },
+  "handstand-push-up": {
+   "naam": "Handstand Push-up"
+  },
+  "hanging-knee-raise": {
+   "naam": "Hanging Knee Raise"
+  },
+  "hanging-leg-raise": {
+   "naam": "Hanging Leg Raise"
+  },
+  "heel-elevated-goblet-squat": {
+   "naam": "Heel-Elevated Goblet Squat"
+  },
+  "high-knees": {
+   "naam": "High Knees"
+  },
+  "hindu-push-up": {
+   "naam": "Hindu Push-up"
+  },
+  "hip-abduction-machine": {
+   "naam": "Hip Abduction Machine"
+  },
+  "hip-adduction-machine": {
+   "naam": "Hip Adduction Machine"
+  },
+  "hip-thrust": {
+   "naam": "Hip Thrust"
+  },
+  "hollow-body-hold": {
+   "naam": "Hollow Body Hold"
+  },
+  "inchworm": {
+   "naam": "Inchworm"
+  },
+  "incline-bench-press": {
+   "naam": "Incline Bench Press",
+   "everkinetic": "https://github.com/everkinetic/data/blob/main/dist/svg/0043-tension.svg"
+  },
+  "incline-cable-fly": {
+   "naam": "Incline Cable Fly",
+   "everkinetic": "https://github.com/everkinetic/data/blob/main/dist/svg/0060-tension.svg"
+  },
+  "incline-dumbbell-curl": {
+   "naam": "Incline Dumbbell Curl",
+   "everkinetic": "https://github.com/everkinetic/data/blob/main/dist/svg/0214-tension.svg"
+  },
+  "incline-dumbbell-press": {
+   "naam": "Incline Dumbbell Press",
+   "everkinetic": "https://github.com/everkinetic/data/blob/main/dist/svg/0061-tension.svg"
+  },
+  "incline-push-up": {
+   "naam": "Incline Push-up"
+  },
+  "inverted-row": {
+   "naam": "Inverted Row",
+   "everkinetic": "https://github.com/everkinetic/data/blob/main/dist/svg/0086-tension.svg"
+  },
+  "jump-rope": {
+   "naam": "Jump Rope"
+  },
+  "jump-squat": {
+   "naam": "Jump Squat"
+  },
+  "jumping-jack": {
+   "naam": "Jumping Jack"
+  },
+  "kettlebell-romanian-deadlift": {
+   "naam": "Kettlebell Romanian Deadlift"
+  },
+  "kettlebell-swing": {
+   "naam": "Kettlebell Swing"
+  },
+  "knee-push-up": {
+   "naam": "Knee Push-up"
+  },
+  "landmine-press": {
+   "naam": "Landmine Press"
+  },
+  "landmine-romanian-deadlift": {
+   "naam": "Landmine Romanian Deadlift"
+  },
+  "lat-pulldown": {
+   "naam": "Lat Pulldown",
+   "everkinetic": "https://github.com/everkinetic/data/blob/main/dist/svg/0093-tension.svg"
+  },
+  "lateral-lunge": {
+   "naam": "Lateral Lunge"
+  },
+  "lateral-raise": {
+   "naam": "Lateral Raise",
+   "everkinetic": "https://github.com/everkinetic/data/blob/main/dist/svg/0018-tension.svg"
+  },
+  "lateral-shuffle": {
+   "naam": "Lateral Shuffle"
+  },
+  "leg-curl": {
+   "naam": "Leg Curl",
+   "everkinetic": "https://github.com/everkinetic/data/blob/main/dist/svg/0117-tension.svg"
+  },
+  "leg-extension": {
+   "naam": "Leg Extension",
+   "everkinetic": "https://github.com/everkinetic/data/blob/main/dist/svg/0142-tension.svg"
+  },
+  "leg-press": {
+   "naam": "Leg Press",
+   "everkinetic": "https://github.com/everkinetic/data/blob/main/dist/svg/0127-tension.svg"
+  },
+  "leg-press-calf-raise": {
+   "naam": "Leg Press Calf Raise",
+   "everkinetic": "https://github.com/everkinetic/data/blob/main/dist/svg/0273-tension.svg"
+  },
+  "leg-swings-stretch": {
+   "naam": "Leg Swings"
+  },
+  "lying-leg-curl": {
+   "naam": "Lying Leg Curl",
+   "everkinetic": "https://github.com/everkinetic/data/blob/main/dist/svg/0117-tension.svg"
+  },
+  "lying-leg-raise": {
+   "naam": "Lying Leg Raise"
+  },
+  "machine-chest-press": {
+   "naam": "Machine Chest Press",
+   "everkinetic": "https://github.com/everkinetic/data/blob/main/dist/svg/0066-tension.svg"
+  },
+  "machine-lateral-raise": {
+   "naam": "Machine Lateral Raise"
+  },
+  "machine-row": {
+   "naam": "Machine Row"
+  },
+  "machine-shoulder-press": {
+   "naam": "Machine Shoulder Press"
+  },
+  "mdk-3-4-sit-up": {
+   "naam": "3/4 Sit-Up",
+   "eigen": true
+  },
+  "mdk-ab-crunch-machine": {
+   "naam": "Ab Crunch Machine",
+   "eigen": true
+  },
+  "mdk-advanced-kettlebell-windmill": {
+   "naam": "Advanced Kettlebell Windmill",
+   "eigen": true
+  },
+  "mdk-alternate-leg-diagonal-bound": {
+   "naam": "Alternate Leg Diagonal Bound",
+   "eigen": true
+  },
+  "mdk-alternating-cable-shoulder-press": {
+   "naam": "Alternating Cable Shoulder Press",
+   "eigen": true
+  },
+  "mdk-alternating-floor-press": {
+   "naam": "Alternating Floor Press",
+   "eigen": true
+  },
+  "mdk-alternating-hang-clean": {
+   "naam": "Alternating Hang Clean",
+   "eigen": true
+  },
+  "mdk-alternating-kettlebell-press": {
+   "naam": "Alternating Kettlebell Press",
+   "eigen": true
+  },
+  "mdk-alternating-kettlebell-row": {
+   "naam": "Alternating Kettlebell Row",
+   "eigen": true
+  },
+  "mdk-alternating-renegade-row": {
+   "naam": "Alternating Renegade Row",
+   "eigen": true
+  },
+  "mdk-anti-gravity-press": {
+   "naam": "Anti-Gravity Press",
+   "eigen": true
+  },
+  "mdk-around-the-worlds": {
+   "naam": "Around The Worlds",
+   "eigen": true
+  },
+  "mdk-atlas-stone-trainer": {
+   "naam": "Atlas Stone Trainer",
+   "eigen": true
+  },
+  "mdk-atlas-stones": {
+   "naam": "Atlas Stones",
+   "eigen": true
+  },
+  "mdk-backward-drag": {
+   "naam": "Backward Drag",
+   "eigen": true
+  },
+  "mdk-backward-medicine-ball-throw": {
+   "naam": "Backward Medicine Ball Throw",
+   "eigen": true
+  },
+  "mdk-balance-board": {
+   "naam": "Balance Board",
+   "eigen": true
+  },
+  "mdk-barbell-hack-squat": {
+   "naam": "Barbell Hack Squat",
+   "eigen": true
+  },
+  "mdk-barbell-rollout-from-bench": {
+   "naam": "Barbell Rollout from Bench",
+   "eigen": true
+  },
+  "mdk-basis-armen-achter": {
+   "naam": "Basisfiguur: armen achter",
+   "eigen": true
+  },
+  "mdk-basis-armen-omhoog": {
+   "naam": "Basisfiguur: armen omhoog",
+   "eigen": true
+  },
+  "mdk-basis-armen-spreiden": {
+   "naam": "Basisfiguur: armen spreiden",
+   "eigen": true
+  },
+  "mdk-basis-armen-w": {
+   "naam": "Basisfiguur: armen w",
+   "eigen": true
+  },
+  "mdk-basis-bal-achterover": {
+   "naam": "Basisfiguur: bal achterover",
+   "eigen": true
+  },
+  "mdk-basis-bal-muur": {
+   "naam": "Basisfiguur: bal muur",
+   "eigen": true
+  },
+  "mdk-basis-been-heffen": {
+   "naam": "Basisfiguur: been heffen",
+   "eigen": true
+  },
+  "mdk-basis-been-zijwaarts": {
+   "naam": "Basisfiguur: been zijwaarts",
+   "eigen": true
+  },
+  "mdk-basis-benen-liggend": {
+   "naam": "Basisfiguur: benen liggend",
+   "eigen": true
+  },
+  "mdk-basis-buik-liggend": {
+   "naam": "Basisfiguur: buik liggend",
+   "eigen": true
+  },
+  "mdk-basis-buiklig-been": {
+   "naam": "Basisfiguur: buiklig been",
+   "eigen": true
+  },
+  "mdk-basis-cobra": {
+   "naam": "Basisfiguur: cobra",
+   "eigen": true
+  },
+  "mdk-basis-door-de-knieen": {
+   "naam": "Basisfiguur: door de knieen",
+   "eigen": true
+  },
+  "mdk-basis-dragen": {
+   "naam": "Basisfiguur: dragen",
+   "eigen": true
+  },
+  "mdk-basis-druk-omhoog": {
+   "naam": "Basisfiguur: druk omhoog",
+   "eigen": true
+  },
+  "mdk-basis-druk-vooruit": {
+   "naam": "Basisfiguur: druk vooruit",
+   "eigen": true
+  },
+  "mdk-basis-duif": {
+   "naam": "Basisfiguur: duif",
+   "eigen": true
+  },
+  "mdk-basis-evenwicht": {
+   "naam": "Basisfiguur: evenwicht",
+   "eigen": true
+  },
+  "mdk-basis-halo": {
+   "naam": "Basisfiguur: halo",
+   "eigen": true
+  },
+  "mdk-basis-hand-achter-rug": {
+   "naam": "Basisfiguur: hand achter rug",
+   "eigen": true
+  },
+  "mdk-basis-handen-en-knieen": {
+   "naam": "Basisfiguur: handen en knieen",
+   "eigen": true
+  },
+  "mdk-basis-handen-samen": {
+   "naam": "Basisfiguur: handen samen",
+   "eigen": true
+  },
+  "mdk-basis-hangen": {
+   "naam": "Basisfiguur: hangen",
+   "eigen": true
+  },
+  "mdk-basis-heup-cirkel": {
+   "naam": "Basisfiguur: heup cirkel",
+   "eigen": true
+  },
+  "mdk-basis-heup-liggend": {
+   "naam": "Basisfiguur: heup liggend",
+   "eigen": true
+  },
+  "mdk-basis-heup-strekken": {
+   "naam": "Basisfiguur: heup strekken",
+   "eigen": true
+  },
+  "mdk-basis-hoofdstand": {
+   "naam": "Basisfiguur: hoofdstand",
+   "eigen": true
+  },
+  "mdk-basis-knielen-op": {
+   "naam": "Basisfiguur: knielen op",
+   "eigen": true
+  },
+  "mdk-basis-kraai": {
+   "naam": "Basisfiguur: kraai",
+   "eigen": true
+  },
+  "mdk-basis-lopen": {
+   "naam": "Basisfiguur: lopen",
+   "eigen": true
+  },
+  "mdk-basis-muur-leunen": {
+   "naam": "Basisfiguur: muur leunen",
+   "eigen": true
+  },
+  "mdk-basis-nek": {
+   "naam": "Basisfiguur: nek",
+   "eigen": true
+  },
+  "mdk-basis-nek-liggend": {
+   "naam": "Basisfiguur: nek liggend",
+   "eigen": true
+  },
+  "mdk-basis-onderarm-draaien": {
+   "naam": "Basisfiguur: onderarm draaien",
+   "eigen": true
+  },
+  "mdk-basis-opstaan-liggend": {
+   "naam": "Basisfiguur: opstaan liggend",
+   "eigen": true
+  },
+  "mdk-basis-pols": {
+   "naam": "Basisfiguur: pols",
+   "eigen": true
+  },
+  "mdk-basis-pullover": {
+   "naam": "Basisfiguur: pullover",
+   "eigen": true
+  },
+  "mdk-basis-rek-achterover": {
+   "naam": "Basisfiguur: rek achterover",
+   "eigen": true
+  },
+  "mdk-basis-rek-arm": {
+   "naam": "Basisfiguur: rek arm",
+   "eigen": true
+  },
+  "mdk-basis-rek-handen-achter": {
+   "naam": "Basisfiguur: rek handen achter",
+   "eigen": true
+  },
+  "mdk-basis-rek-knielend": {
+   "naam": "Basisfiguur: rek knielend",
+   "eigen": true
+  },
+  "mdk-basis-rek-kuit": {
+   "naam": "Basisfiguur: rek kuit",
+   "eigen": true
+  },
+  "mdk-basis-rek-liggend": {
+   "naam": "Basisfiguur: rek liggend",
+   "eigen": true
+  },
+  "mdk-basis-rek-nek": {
+   "naam": "Basisfiguur: rek nek",
+   "eigen": true
+  },
+  "mdk-basis-rek-pols": {
+   "naam": "Basisfiguur: rek pols",
+   "eigen": true
+  },
+  "mdk-basis-rek-spreid": {
+   "naam": "Basisfiguur: rek spreid",
+   "eigen": true
+  },
+  "mdk-basis-rek-steun": {
+   "naam": "Basisfiguur: rek steun",
+   "eigen": true
+  },
+  "mdk-basis-rek-triceps": {
+   "naam": "Basisfiguur: rek triceps",
+   "eigen": true
+  },
+  "mdk-basis-rek-voorover": {
+   "naam": "Basisfiguur: rek voorover",
+   "eigen": true
+  },
+  "mdk-basis-rek-zijwaarts": {
+   "naam": "Basisfiguur: rek zijwaarts",
+   "eigen": true
+  },
+  "mdk-basis-rek-zittend": {
+   "naam": "Basisfiguur: rek zittend",
+   "eigen": true
+  },
+  "mdk-basis-rollen": {
+   "naam": "Basisfiguur: rollen",
+   "eigen": true
+  },
+  "mdk-basis-rollen-been": {
+   "naam": "Basisfiguur: rollen been",
+   "eigen": true
+  },
+  "mdk-basis-romp-draai": {
+   "naam": "Basisfiguur: romp draai",
+   "eigen": true
+  },
+  "mdk-basis-rug-bol": {
+   "naam": "Basisfiguur: rug bol",
+   "eigen": true
+  },
+  "mdk-basis-rug-op-de-buik": {
+   "naam": "Basisfiguur: rug op de buik",
+   "eigen": true
+  },
+  "mdk-basis-rug-rol": {
+   "naam": "Basisfiguur: rug rol",
+   "eigen": true
+  },
+  "mdk-basis-rugligging": {
+   "naam": "Basisfiguur: rugligging",
+   "eigen": true
+  },
+  "mdk-basis-ruitenwisser": {
+   "naam": "Basisfiguur: ruitenwisser",
+   "eigen": true
+  },
+  "mdk-basis-schouder-rotatie": {
+   "naam": "Basisfiguur: schouder rotatie",
+   "eigen": true
+  },
+  "mdk-basis-schouder-rotatie-hoog": {
+   "naam": "Basisfiguur: schouder rotatie hoog",
+   "eigen": true
+  },
+  "mdk-basis-slee-duwen": {
+   "naam": "Basisfiguur: slee duwen",
+   "eigen": true
+  },
+  "mdk-basis-sprong": {
+   "naam": "Basisfiguur: sprong",
+   "eigen": true
+  },
+  "mdk-basis-staan": {
+   "naam": "Basisfiguur: staan",
+   "eigen": true
+  },
+  "mdk-basis-steunen": {
+   "naam": "Basisfiguur: steunen",
+   "eigen": true
+  },
+  "mdk-basis-stoel-rug": {
+   "naam": "Basisfiguur: stoel rug",
+   "eigen": true
+  },
+  "mdk-basis-stoot": {
+   "naam": "Basisfiguur: stoot",
+   "eigen": true
+  },
+  "mdk-basis-strekken-arm": {
+   "naam": "Basisfiguur: strekken arm",
+   "eigen": true
+  },
+  "mdk-basis-tenen-heffen": {
+   "naam": "Basisfiguur: tenen heffen",
+   "eigen": true
+  },
+  "mdk-basis-tillen": {
+   "naam": "Basisfiguur: tillen",
+   "eigen": true
+  },
+  "mdk-basis-trap": {
+   "naam": "Basisfiguur: trap",
+   "eigen": true
+  },
+  "mdk-basis-trekken": {
+   "naam": "Basisfiguur: trekken",
+   "eigen": true
+  },
+  "mdk-basis-uitval": {
+   "naam": "Basisfiguur: uitval",
+   "eigen": true
+  },
+  "mdk-basis-v-zit": {
+   "naam": "Basisfiguur: v zit",
+   "eigen": true
+  },
+  "mdk-basis-werpen": {
+   "naam": "Basisfiguur: werpen",
+   "eigen": true
+  },
+  "mdk-basis-yoga": {
+   "naam": "Basisfiguur: yoga",
+   "eigen": true
+  },
+  "mdk-basis-zijlig": {
+   "naam": "Basisfiguur: zijlig",
+   "eigen": true
+  },
+  "mdk-basis-zijlig-arm-boven": {
+   "naam": "Basisfiguur: zijlig arm boven",
+   "eigen": true
+  },
+  "mdk-basis-zijlig-arm-buigen": {
+   "naam": "Basisfiguur: zijlig arm buigen",
+   "eigen": true
+  },
+  "mdk-basis-zijlig-arm-heffen": {
+   "naam": "Basisfiguur: zijlig arm heffen",
+   "eigen": true
+  },
+  "mdk-basis-zijlig-knie": {
+   "naam": "Basisfiguur: zijlig knie",
+   "eigen": true
+  },
+  "mdk-basis-zijlig-romp": {
+   "naam": "Basisfiguur: zijlig romp",
+   "eigen": true
+  },
+  "mdk-basis-zit-grond": {
+   "naam": "Basisfiguur: zit grond",
+   "eigen": true
+  },
+  "mdk-basis-zittend-been": {
+   "naam": "Basisfiguur: zittend been",
+   "eigen": true
+  },
+  "mdk-basis-zittend-heup": {
+   "naam": "Basisfiguur: zittend heup",
+   "eigen": true
+  },
+  "mdk-basis-zittend-voet": {
+   "naam": "Basisfiguur: zittend voet",
+   "eigen": true
+  },
+  "mdk-bear-crawl-sled-drags": {
+   "naam": "Bear Crawl Sled Drags",
+   "eigen": true
+  },
+  "mdk-bench-jump": {
+   "naam": "Bench Jump",
+   "eigen": true
+  },
+  "mdk-bench-sprint": {
+   "naam": "Bench Sprint",
+   "eigen": true
+  },
+  "mdk-bent-press": {
+   "naam": "Bent Press",
+   "eigen": true
+  },
+  "mdk-body-tricep-press": {
+   "naam": "Body Tricep Press",
+   "eigen": true
+  },
+  "mdk-body-up": {
+   "naam": "Body-Up",
+   "eigen": true
+  },
+  "mdk-bodyweight-flyes": {
+   "naam": "Bodyweight Flyes",
+   "eigen": true
+  },
+  "mdk-bosu-ball-cable-crunch-with-side-bends": {
+   "naam": "Bosu Ball Cable Crunch With Side Bends",
+   "eigen": true
+  },
+  "mdk-bottoms-up-clean-from-the-hang-position": {
+   "naam": "Bottoms-Up Clean From The Hang Position",
+   "eigen": true
+  },
+  "mdk-box-jump-multiple-response": {
+   "naam": "Box Jump (Multiple Response)",
+   "eigen": true
+  },
+  "mdk-box-skip": {
+   "naam": "Box Skip",
+   "eigen": true
+  },
+  "mdk-butt-ups": {
+   "naam": "Butt-Ups",
+   "eigen": true
+  },
+  "mdk-cable-incline-pushdown": {
+   "naam": "Cable Incline Pushdown",
+   "eigen": true
+  },
+  "mdk-cable-incline-triceps-extension": {
+   "naam": "Cable Incline Triceps Extension",
+   "eigen": true
+  },
+  "mdk-cable-internal-rotation": {
+   "naam": "Cable Internal Rotation",
+   "eigen": true
+  },
+  "mdk-cable-iron-cross": {
+   "naam": "Cable Iron Cross",
+   "eigen": true
+  },
+  "mdk-cable-russian-twists": {
+   "naam": "Cable Russian Twists",
+   "eigen": true
+  },
+  "mdk-calf-raise-on-a-dumbbell": {
+   "naam": "Calf Raise On A Dumbbell",
+   "eigen": true
+  },
+  "mdk-car-deadlift": {
+   "naam": "Car Deadlift",
+   "eigen": true
+  },
+  "mdk-carioca-quick-step": {
+   "naam": "Carioca Quick Step",
+   "eigen": true
+  },
+  "mdk-catch-and-overhead-throw": {
+   "naam": "Catch and Overhead Throw",
+   "eigen": true
+  },
+  "mdk-chest-push-from-3-point-stance": {
+   "naam": "Chest Push from 3 point stance",
+   "eigen": true
+  },
+  "mdk-chest-push-multiple-response": {
+   "naam": "Chest Push (multiple response)",
+   "eigen": true
+  },
+  "mdk-chest-push-single-response": {
+   "naam": "Chest Push (single response)",
+   "eigen": true
+  },
+  "mdk-chest-push-with-run-release": {
+   "naam": "Chest Push with Run Release",
+   "eigen": true
+  },
+  "mdk-circus-bell": {
+   "naam": "Circus Bell",
+   "eigen": true
+  },
+  "mdk-clean": {
+   "naam": "Clean",
+   "eigen": true
+  },
+  "mdk-clean-and-jerk": {
+   "naam": "Clean and Jerk",
+   "eigen": true
+  },
+  "mdk-clean-and-press": {
+   "naam": "Clean and Press",
+   "eigen": true
+  },
+  "mdk-clean-from-blocks": {
+   "naam": "Clean from Blocks",
+   "eigen": true
+  },
+  "mdk-clean-pull": {
+   "naam": "Clean Pull",
+   "eigen": true
+  },
+  "mdk-clean-shrug": {
+   "naam": "Clean Shrug",
+   "eigen": true
+  },
+  "mdk-cocoons": {
+   "naam": "Cocoons",
+   "eigen": true
+  },
+  "mdk-conans-wheel": {
+   "naam": "Conan's Wheel",
+   "eigen": true
+  },
+  "mdk-crucifix": {
+   "naam": "Crucifix",
+   "eigen": true
+  },
+  "mdk-crunch-hands-overhead": {
+   "naam": "Crunch - Hands Overhead",
+   "eigen": true
+  },
+  "mdk-cuban-press": {
+   "naam": "Cuban Press",
+   "eigen": true
+  },
+  "mdk-decline-dumbbell-triceps-extension": {
+   "naam": "Decline Dumbbell Triceps Extension",
+   "eigen": true
+  },
+  "mdk-depth-jump-leap": {
+   "naam": "Depth Jump Leap",
+   "eigen": true
+  },
+  "mdk-double-kettlebell-alternating-hang-clean": {
+   "naam": "Double Kettlebell Alternating Hang Clean",
+   "eigen": true
+  },
+  "mdk-double-kettlebell-jerk": {
+   "naam": "Double Kettlebell Jerk",
+   "eigen": true
+  },
+  "mdk-double-kettlebell-push-press": {
+   "naam": "Double Kettlebell Push Press",
+   "eigen": true
+  },
+  "mdk-double-kettlebell-snatch": {
+   "naam": "Double Kettlebell Snatch",
+   "eigen": true
+  },
+  "mdk-double-kettlebell-windmill": {
+   "naam": "Double Kettlebell Windmill",
+   "eigen": true
+  },
+  "mdk-double-leg-butt-kick": {
+   "naam": "Double Leg Butt Kick",
+   "eigen": true
+  },
+  "mdk-downward-facing-balance": {
+   "naam": "Downward Facing Balance",
+   "eigen": true
+  },
+  "mdk-drop-push": {
+   "naam": "Drop Push",
+   "eigen": true
+  },
+  "mdk-dumbbell-clean": {
+   "naam": "Dumbbell Clean",
+   "eigen": true
+  },
+  "mdk-dumbbell-lying-pronation": {
+   "naam": "Dumbbell Lying Pronation",
+   "eigen": true
+  },
+  "mdk-dumbbell-lying-supination": {
+   "naam": "Dumbbell Lying Supination",
+   "eigen": true
+  },
+  "mdk-dumbbell-seated-box-jump": {
+   "naam": "Dumbbell Seated Box Jump",
+   "eigen": true
+  },
+  "mdk-dumbbell-squat-to-a-bench": {
+   "naam": "Dumbbell Squat To A Bench",
+   "eigen": true
+  },
+  "mdk-exercise-ball-crunch": {
+   "naam": "Exercise Ball Crunch",
+   "eigen": true
+  },
+  "mdk-exercise-ball-pull-in": {
+   "naam": "Exercise Ball Pull-In",
+   "eigen": true
+  },
+  "mdk-extended-range-one-arm-kettlebell-floor-press": {
+   "naam": "Extended Range One-Arm Kettlebell Floor Press",
+   "eigen": true
+  },
+  "mdk-external-rotation": {
+   "naam": "External Rotation",
+   "eigen": true
+  },
+  "mdk-external-rotation-with-band": {
+   "naam": "External Rotation with Band",
+   "eigen": true
+  },
+  "mdk-external-rotation-with-cable": {
+   "naam": "External Rotation with Cable",
+   "eigen": true
+  },
+  "mdk-fast-skipping": {
+   "naam": "Fast Skipping",
+   "eigen": true
+  },
+  "mdk-flat-bench-leg-pull-in": {
+   "naam": "Flat Bench Leg Pull-In",
+   "eigen": true
+  },
+  "mdk-forward-drag-with-press": {
+   "naam": "Forward Drag with Press",
+   "eigen": true
+  },
+  "mdk-frog-sit-ups": {
+   "naam": "Frog Sit-Ups",
+   "eigen": true
+  },
+  "mdk-front-box-jump": {
+   "naam": "Front Box Jump",
+   "eigen": true
+  },
+  "mdk-front-cone-hops-or-hurdle-hops": {
+   "naam": "Front Cone Hops (or hurdle hops)",
+   "eigen": true
+  },
+  "mdk-front-raise-and-pullover": {
+   "naam": "Front Raise And Pullover",
+   "eigen": true
+  },
+  "mdk-front-squats-with-two-kettlebells": {
+   "naam": "Front Squats With Two Kettlebells",
+   "eigen": true
+  },
+  "mdk-hang-clean": {
+   "naam": "Hang Clean",
+   "eigen": true
+  },
+  "mdk-hang-clean-below-the-knees": {
+   "naam": "Hang Clean - Below the Knees",
+   "eigen": true
+  },
+  "mdk-hang-snatch": {
+   "naam": "Hang Snatch",
+   "eigen": true
+  },
+  "mdk-hang-snatch-below-knees": {
+   "naam": "Hang Snatch - Below Knees",
+   "eigen": true
+  },
+  "mdk-heaving-snatch-balance": {
+   "naam": "Heaving Snatch Balance",
+   "eigen": true
+  },
+  "mdk-heavy-bag-thrust": {
+   "naam": "Heavy Bag Thrust",
+   "eigen": true
+  },
+  "mdk-hip-flexion-with-band": {
+   "naam": "Hip Flexion with Band",
+   "eigen": true
+  },
+  "mdk-hurdle-hops": {
+   "naam": "Hurdle Hops",
+   "eigen": true
+  },
+  "mdk-incline-push-up-depth-jump": {
+   "naam": "Incline Push-Up Depth Jump",
+   "eigen": true
+  },
+  "mdk-internal-rotation-with-band": {
+   "naam": "Internal Rotation with Band",
+   "eigen": true
+  },
+  "mdk-iron-cross": {
+   "naam": "Iron Cross",
+   "eigen": true
+  },
+  "mdk-isometric-chest-squeezes": {
+   "naam": "Isometric Chest Squeezes",
+   "eigen": true
+  },
+  "mdk-isometric-neck-exercise-front-and-back": {
+   "naam": "Isometric Neck Exercise - Front And Back",
+   "eigen": true
+  },
+  "mdk-isometric-neck-exercise-sides": {
+   "naam": "Isometric Neck Exercise - Sides",
+   "eigen": true
+  },
+  "mdk-jefferson-squats": {
+   "naam": "Jefferson Squats",
+   "eigen": true
+  },
+  "mdk-jerk-balance": {
+   "naam": "Jerk Balance",
+   "eigen": true
+  },
+  "mdk-jerk-dip-squat": {
+   "naam": "Jerk Dip Squat",
+   "eigen": true
+  },
+  "mdk-keg-load": {
+   "naam": "Keg Load",
+   "eigen": true
+  },
+  "mdk-kettlebell-dead-clean": {
+   "naam": "Kettlebell Dead Clean",
+   "eigen": true
+  },
+  "mdk-kettlebell-figure-8": {
+   "naam": "Kettlebell Figure 8",
+   "eigen": true
+  },
+  "mdk-kettlebell-halo": {
+   "naam": "Kettlebell Halo",
+   "eigen": true
+  },
+  "mdk-kettlebell-halo-with-overhead-extension": {
+   "naam": "Kettlebell Halo with Overhead Extension",
+   "eigen": true
+  },
+  "mdk-kettlebell-hang-clean": {
+   "naam": "Kettlebell Hang Clean",
+   "eigen": true
+  },
+  "mdk-kettlebell-overhead-triceps-extension": {
+   "naam": "Kettlebell Overhead Triceps Extension",
+   "eigen": true
+  },
+  "mdk-kettlebell-pass-between-the-legs": {
+   "naam": "Kettlebell Pass Between The Legs",
+   "eigen": true
+  },
+  "mdk-kettlebell-pirate-ships": {
+   "naam": "Kettlebell Pirate Ships",
+   "eigen": true
+  },
+  "mdk-kettlebell-seesaw-press": {
+   "naam": "Kettlebell Seesaw Press",
+   "eigen": true
+  },
+  "mdk-kettlebell-sumo-high-pull": {
+   "naam": "Kettlebell Sumo High Pull",
+   "eigen": true
+  },
+  "mdk-kettlebell-thruster": {
+   "naam": "Kettlebell Thruster",
+   "eigen": true
+  },
+  "mdk-kettlebell-turkish-get-up-lunge-style": {
+   "naam": "Kettlebell Turkish Get-Up (Lunge style)",
+   "eigen": true
+  },
+  "mdk-kettlebell-turkish-get-up-squat-style": {
+   "naam": "Kettlebell Turkish Get-Up (Squat style)",
+   "eigen": true
+  },
+  "mdk-kettlebell-windmill": {
+   "naam": "Kettlebell Windmill",
+   "eigen": true
+  },
+  "mdk-kipping-muscle-up": {
+   "naam": "Kipping Muscle Up",
+   "eigen": true
+  },
+  "mdk-knee-tuck-jump": {
+   "naam": "Knee Tuck Jump",
+   "eigen": true
+  },
+  "mdk-kneeling-arm-drill": {
+   "naam": "Kneeling Arm Drill",
+   "eigen": true
+  },
+  "mdk-kneeling-jump-squat": {
+   "naam": "Kneeling Jump Squat",
+   "eigen": true
+  },
+  "mdk-kneeling-squat": {
+   "naam": "Kneeling Squat",
+   "eigen": true
+  },
+  "mdk-landmine-180s": {
+   "naam": "Landmine 180's",
+   "eigen": true
+  },
+  "mdk-lateral-box-jump": {
+   "naam": "Lateral Box Jump",
+   "eigen": true
+  },
+  "mdk-lateral-cone-hops": {
+   "naam": "Lateral Cone Hops",
+   "eigen": true
+  },
+  "mdk-leg-lift": {
+   "naam": "Leg Lift",
+   "eigen": true
+  },
+  "mdk-leg-over-floor-press": {
+   "naam": "Leg-Over Floor Press",
+   "eigen": true
+  },
+  "mdk-leg-pull-in": {
+   "naam": "Leg Pull-In",
+   "eigen": true
+  },
+  "mdk-linear-3-part-start-technique": {
+   "naam": "Linear 3-Part Start Technique",
+   "eigen": true
+  },
+  "mdk-linear-acceleration-wall-drill": {
+   "naam": "Linear Acceleration Wall Drill",
+   "eigen": true
+  },
+  "mdk-linear-depth-jump": {
+   "naam": "Linear Depth Jump",
+   "eigen": true
+  },
+  "mdk-log-lift": {
+   "naam": "Log Lift",
+   "eigen": true
+  },
+  "mdk-london-bridges": {
+   "naam": "London Bridges",
+   "eigen": true
+  },
+  "mdk-lunge-pass-through": {
+   "naam": "Lunge Pass Through",
+   "eigen": true
+  },
+  "mdk-lying-cable-curl": {
+   "naam": "Lying Cable Curl",
+   "eigen": true
+  },
+  "mdk-lying-cambered-barbell-row": {
+   "naam": "Lying Cambered Barbell Row",
+   "eigen": true
+  },
+  "mdk-lying-close-grip-bar-curl-on-high-pulley": {
+   "naam": "Lying Close-Grip Bar Curl On High Pulley",
+   "eigen": true
+  },
+  "mdk-lying-face-down-plate-neck-resistance": {
+   "naam": "Lying Face Down Plate Neck Resistance",
+   "eigen": true
+  },
+  "mdk-lying-face-up-plate-neck-resistance": {
+   "naam": "Lying Face Up Plate Neck Resistance",
+   "eigen": true
+  },
+  "mdk-lying-one-arm-lateral-raise": {
+   "naam": "Lying One-Arm Lateral Raise",
+   "eigen": true
+  },
+  "mdk-lying-supine-dumbbell-curl": {
+   "naam": "Lying Supine Dumbbell Curl",
+   "eigen": true
+  },
+  "mdk-machine-triceps-extension": {
+   "naam": "Machine Triceps Extension",
+   "eigen": true
+  },
+  "mdk-medicine-ball-chest-pass": {
+   "naam": "Medicine Ball Chest Pass",
+   "eigen": true
+  },
+  "mdk-medicine-ball-full-twist": {
+   "naam": "Medicine Ball Full Twist",
+   "eigen": true
+  },
+  "mdk-medicine-ball-scoop-throw": {
+   "naam": "Medicine Ball Scoop Throw",
+   "eigen": true
+  },
+  "mdk-moving-claw-series": {
+   "naam": "Moving Claw Series",
+   "eigen": true
+  },
+  "mdk-muscle-snatch": {
+   "naam": "Muscle Snatch",
+   "eigen": true
+  },
+  "mdk-muscle-up": {
+   "naam": "Muscle Up",
+   "eigen": true
+  },
+  "mdk-one-arm-floor-press": {
+   "naam": "One Arm Floor Press",
+   "eigen": true
+  },
+  "mdk-one-arm-incline-lateral-raise": {
+   "naam": "One-Arm Incline Lateral Raise",
+   "eigen": true
+  },
+  "mdk-one-arm-kettlebell-clean": {
+   "naam": "One-Arm Kettlebell Clean",
+   "eigen": true
+  },
+  "mdk-one-arm-kettlebell-clean-and-jerk": {
+   "naam": "One-Arm Kettlebell Clean and Jerk",
+   "eigen": true
+  },
+  "mdk-one-arm-kettlebell-floor-press": {
+   "naam": "One-Arm Kettlebell Floor Press",
+   "eigen": true
+  },
+  "mdk-one-arm-kettlebell-jerk": {
+   "naam": "One-Arm Kettlebell Jerk",
+   "eigen": true
+  },
+  "mdk-one-arm-kettlebell-military-press-to-the-side": {
+   "naam": "One-Arm Kettlebell Military Press To The Side",
+   "eigen": true
+  },
+  "mdk-one-arm-kettlebell-para-press": {
+   "naam": "One-Arm Kettlebell Para Press",
+   "eigen": true
+  },
+  "mdk-one-arm-kettlebell-push-press": {
+   "naam": "One-Arm Kettlebell Push Press",
+   "eigen": true
+  },
+  "mdk-one-arm-kettlebell-snatch": {
+   "naam": "One-Arm Kettlebell Snatch",
+   "eigen": true
+  },
+  "mdk-one-arm-kettlebell-split-jerk": {
+   "naam": "One-Arm Kettlebell Split Jerk",
+   "eigen": true
+  },
+  "mdk-one-arm-kettlebell-split-snatch": {
+   "naam": "One-Arm Kettlebell Split Snatch",
+   "eigen": true
+  },
+  "mdk-one-arm-medicine-ball-slam": {
+   "naam": "One-Arm Medicine Ball Slam",
+   "eigen": true
+  },
+  "mdk-one-arm-open-palm-kettlebell-clean": {
+   "naam": "One-Arm Open Palm Kettlebell Clean",
+   "eigen": true
+  },
+  "mdk-one-arm-overhead-kettlebell-squats": {
+   "naam": "One-Arm Overhead Kettlebell Squats",
+   "eigen": true
+  },
+  "mdk-one-arm-pronated-dumbbell-triceps-extension": {
+   "naam": "One Arm Pronated Dumbbell Triceps Extension",
+   "eigen": true
+  },
+  "mdk-one-arm-side-deadlift": {
+   "naam": "One-Arm Side Deadlift",
+   "eigen": true
+  },
+  "mdk-one-arm-supinated-dumbbell-triceps-extension": {
+   "naam": "One Arm Supinated Dumbbell Triceps Extension",
+   "eigen": true
+  },
+  "mdk-open-palm-kettlebell-clean": {
+   "naam": "Open Palm Kettlebell Clean",
+   "eigen": true
+  },
+  "mdk-otis-up": {
+   "naam": "Otis-Up",
+   "eigen": true
+  },
+  "mdk-overhead-cable-curl": {
+   "naam": "Overhead Cable Curl",
+   "eigen": true
+  },
+  "mdk-overhead-slam": {
+   "naam": "Overhead Slam",
+   "eigen": true
+  },
+  "mdk-overhead-squat": {
+   "naam": "Overhead Squat",
+   "eigen": true
+  },
+  "mdk-physioball-hip-bridge": {
+   "naam": "Physioball Hip Bridge",
+   "eigen": true
+  },
+  "mdk-plate-pinch": {
+   "naam": "Plate Pinch",
+   "eigen": true
+  },
+  "mdk-platform-hamstring-slides": {
+   "naam": "Platform Hamstring Slides",
+   "eigen": true
+  },
+  "mdk-plyo-kettlebell-pushups": {
+   "naam": "Plyo Kettlebell Pushups",
+   "eigen": true
+  },
+  "mdk-power-clean": {
+   "naam": "Power Clean",
+   "eigen": true
+  },
+  "mdk-power-clean-from-blocks": {
+   "naam": "Power Clean from Blocks",
+   "eigen": true
+  },
+  "mdk-power-jerk": {
+   "naam": "Power Jerk",
+   "eigen": true
+  },
+  "mdk-power-snatch": {
+   "naam": "Power Snatch",
+   "eigen": true
+  },
+  "mdk-power-snatch-from-blocks": {
+   "naam": "Power Snatch from Blocks",
+   "eigen": true
+  },
+  "mdk-power-stairs": {
+   "naam": "Power Stairs",
+   "eigen": true
+  },
+  "mdk-press-sit-up": {
+   "naam": "Press Sit-Up",
+   "eigen": true
+  },
+  "mdk-quick-leap": {
+   "naam": "Quick Leap",
+   "eigen": true
+  },
+  "mdk-rack-delivery": {
+   "naam": "Rack Delivery",
+   "eigen": true
+  },
+  "mdk-return-push-from-stance": {
+   "naam": "Return Push from Stance",
+   "eigen": true
+  },
+  "mdk-rickshaw-carry": {
+   "naam": "Rickshaw Carry",
+   "eigen": true
+  },
+  "mdk-rickshaw-deadlift": {
+   "naam": "Rickshaw Deadlift",
+   "eigen": true
+  },
+  "mdk-rocket-jump": {
+   "naam": "Rocket Jump",
+   "eigen": true
+  },
+  "mdk-rope-climb": {
+   "naam": "Rope Climb",
+   "eigen": true
+  },
+  "mdk-sandbag-load": {
+   "naam": "Sandbag Load",
+   "eigen": true
+  },
+  "mdk-scissors-jump": {
+   "naam": "Scissors Jump",
+   "eigen": true
+  },
+  "mdk-seated-barbell-twist": {
+   "naam": "Seated Barbell Twist",
+   "eigen": true
+  },
+  "mdk-seated-head-harness-neck-resistance": {
+   "naam": "Seated Head Harness Neck Resistance",
+   "eigen": true
+  },
+  "mdk-see-saw-press-alternating-side-press": {
+   "naam": "See-Saw Press (Alternating Side Press)",
+   "eigen": true
+  },
+  "mdk-side-hop-sprint": {
+   "naam": "Side Hop-Sprint",
+   "eigen": true
+  },
+  "mdk-side-jackknife": {
+   "naam": "Side Jackknife",
+   "eigen": true
+  },
+  "mdk-side-standing-long-jump": {
+   "naam": "Side Standing Long Jump",
+   "eigen": true
+  },
+  "mdk-side-to-side-box-shuffle": {
+   "naam": "Side to Side Box Shuffle",
+   "eigen": true
+  },
+  "mdk-single-cone-sprint-drill": {
+   "naam": "Single-Cone Sprint Drill",
+   "eigen": true
+  },
+  "mdk-single-leg-butt-kick": {
+   "naam": "Single Leg Butt Kick",
+   "eigen": true
+  },
+  "mdk-single-leg-hop-progression": {
+   "naam": "Single-Leg Hop Progression",
+   "eigen": true
+  },
+  "mdk-single-leg-lateral-hop": {
+   "naam": "Single-Leg Lateral Hop",
+   "eigen": true
+  },
+  "mdk-single-leg-push-off": {
+   "naam": "Single Leg Push-off",
+   "eigen": true
+  },
+  "mdk-single-leg-stride-jump": {
+   "naam": "Single-Leg Stride Jump",
+   "eigen": true
+  },
+  "mdk-sled-drag-harness": {
+   "naam": "Sled Drag - Harness",
+   "eigen": true
+  },
+  "mdk-sled-overhead-backward-walk": {
+   "naam": "Sled Overhead Backward Walk",
+   "eigen": true
+  },
+  "mdk-sled-overhead-triceps-extension": {
+   "naam": "Sled Overhead Triceps Extension",
+   "eigen": true
+  },
+  "mdk-sled-push": {
+   "naam": "Sled Push",
+   "eigen": true
+  },
+  "mdk-sled-reverse-flye": {
+   "naam": "Sled Reverse Flye",
+   "eigen": true
+  },
+  "mdk-sled-row": {
+   "naam": "Sled Row",
+   "eigen": true
+  },
+  "mdk-sledgehammer-swings": {
+   "naam": "Sledgehammer Swings",
+   "eigen": true
+  },
+  "mdk-smith-machine-hang-power-clean": {
+   "naam": "Smith Machine Hang Power Clean",
+   "eigen": true
+  },
+  "mdk-smith-machine-hip-raise": {
+   "naam": "Smith Machine Hip Raise",
+   "eigen": true
+  },
+  "mdk-smith-machine-leg-press": {
+   "naam": "Smith Machine Leg Press",
+   "eigen": true
+  },
+  "mdk-smith-machine-reverse-calf-raises": {
+   "naam": "Smith Machine Reverse Calf Raises",
+   "eigen": true
+  },
+  "mdk-snatch": {
+   "naam": "Snatch",
+   "eigen": true
+  },
+  "mdk-snatch-balance": {
+   "naam": "Snatch Balance",
+   "eigen": true
+  },
+  "mdk-snatch-from-blocks": {
+   "naam": "Snatch from Blocks",
+   "eigen": true
+  },
+  "mdk-snatch-pull": {
+   "naam": "Snatch Pull",
+   "eigen": true
+  },
+  "mdk-snatch-shrug": {
+   "naam": "Snatch Shrug",
+   "eigen": true
+  },
+  "mdk-spell-caster": {
+   "naam": "Spell Caster",
+   "eigen": true
+  },
+  "mdk-split-clean": {
+   "naam": "Split Clean",
+   "eigen": true
+  },
+  "mdk-split-jerk": {
+   "naam": "Split Jerk",
+   "eigen": true
+  },
+  "mdk-split-jump": {
+   "naam": "Split Jump",
+   "eigen": true
+  },
+  "mdk-split-snatch": {
+   "naam": "Split Snatch",
+   "eigen": true
+  },
+  "mdk-squat-jerk": {
+   "naam": "Squat Jerk",
+   "eigen": true
+  },
+  "mdk-standing-leg-curl": {
+   "naam": "Standing Leg Curl",
+   "eigen": true
+  },
+  "mdk-standing-long-jump": {
+   "naam": "Standing Long Jump",
+   "eigen": true
+  },
+  "mdk-standing-olympic-plate-hand-squeeze": {
+   "naam": "Standing Olympic Plate Hand Squeeze",
+   "eigen": true
+  },
+  "mdk-standing-overhead-barbell-triceps-extension": {
+   "naam": "Standing Overhead Barbell Triceps Extension",
+   "eigen": true
+  },
+  "mdk-standing-towel-triceps-extension": {
+   "naam": "Standing Towel Triceps Extension",
+   "eigen": true
+  },
+  "mdk-standing-two-arm-overhead-throw": {
+   "naam": "Standing Two-Arm Overhead Throw",
+   "eigen": true
+  },
+  "mdk-star-jump": {
+   "naam": "Star Jump",
+   "eigen": true
+  },
+  "mdk-straight-raises-on-incline-bench": {
+   "naam": "Straight Raises on Incline Bench",
+   "eigen": true
+  },
+  "mdk-stride-jump-crossover": {
+   "naam": "Stride Jump Crossover",
+   "eigen": true
+  },
+  "mdk-supine-chest-throw": {
+   "naam": "Supine Chest Throw",
+   "eigen": true
+  },
+  "mdk-supine-one-arm-overhead-throw": {
+   "naam": "Supine One-Arm Overhead Throw",
+   "eigen": true
+  },
+  "mdk-supine-two-arm-overhead-throw": {
+   "naam": "Supine Two-Arm Overhead Throw",
+   "eigen": true
+  },
+  "mdk-suspended-fallout": {
+   "naam": "Suspended Fallout",
+   "eigen": true
+  },
+  "mdk-suspended-reverse-crunch": {
+   "naam": "Suspended Reverse Crunch",
+   "eigen": true
+  },
+  "mdk-tate-press": {
+   "naam": "Tate Press",
+   "eigen": true
+  },
+  "mdk-tire-flip": {
+   "naam": "Tire Flip",
+   "eigen": true
+  },
+  "mdk-two-arm-kettlebell-clean": {
+   "naam": "Two-Arm Kettlebell Clean",
+   "eigen": true
+  },
+  "mdk-two-arm-kettlebell-jerk": {
+   "naam": "Two-Arm Kettlebell Jerk",
+   "eigen": true
+  },
+  "mdk-two-arm-kettlebell-military-press": {
+   "naam": "Two-Arm Kettlebell Military Press",
+   "eigen": true
+  },
+  "mdk-vertical-swing": {
+   "naam": "Vertical Swing",
+   "eigen": true
+  },
+  "mdk-weighted-ball-hyperextension": {
+   "naam": "Weighted Ball Hyperextension",
+   "eigen": true
+  },
+  "mdk-weighted-ball-side-bend": {
+   "naam": "Weighted Ball Side Bend",
+   "eigen": true
+  },
+  "mdk-wide-grip-decline-barbell-pullover": {
+   "naam": "Wide-Grip Decline Barbell Pullover",
+   "eigen": true
+  },
+  "mdk-wrist-roller": {
+   "naam": "Wrist Roller",
+   "eigen": true
+  },
+  "mdk-wrist-rotations-with-straight-bar": {
+   "naam": "Wrist Rotations with Straight Bar",
+   "eigen": true
+  },
+  "mdk-yoke-walk": {
+   "naam": "Yoke Walk",
+   "eigen": true
+  },
+  "mdk-zercher-squats": {
+   "naam": "Zercher Squats",
+   "eigen": true
+  },
+  "meadows-row": {
+   "naam": "Meadows Row"
+  },
+  "mountain-climber": {
+   "naam": "Mountain Climber"
+  },
+  "neutral-grip-pull-up": {
+   "naam": "Neutral-Grip Pull-up",
+   "everkinetic": "https://github.com/everkinetic/data/blob/main/dist/svg/0090-tension.svg"
+  },
+  "nordic-hamstring-curl": {
+   "naam": "Nordic Hamstring Curl"
+  },
+  "one-arm-dumbbell-row": {
+   "naam": "One-Arm Dumbbell Row"
+  },
+  "overhead-press": {
+   "naam": "Overhead Press"
+  },
+  "overhead-tricep-extension": {
+   "naam": "Overhead Tricep Extension"
+  },
+  "pallof-press": {
+   "naam": "Pallof Press"
+  },
+  "pec-deck": {
+   "naam": "Pec Deck"
+  },
+  "pendlay-row": {
+   "naam": "Pendlay Row"
+  },
+  "pike-push-up": {
+   "naam": "Pike Push-up"
+  },
+  "pistol-squat": {
+   "naam": "Pistol Squat"
+  },
+  "plank": {
+   "naam": "Plank"
+  },
+  "plate-front-raise": {
+   "naam": "Plate Front Raise"
+  },
+  "preacher-curl": {
+   "naam": "Preacher Curl",
+   "everkinetic": "https://github.com/everkinetic/data/blob/main/dist/svg/0236-tension.svg"
+  },
+  "prone-t-raise": {
+   "naam": "Prone T Raise"
+  },
+  "prone-y-raise": {
+   "naam": "Prone Y Raise"
+  },
+  "pull-up": {
+   "naam": "Pull-up",
+   "everkinetic": "https://github.com/everkinetic/data/blob/main/dist/svg/0087-tension.svg"
+  },
+  "push-press": {
+   "naam": "Push Press"
+  },
+  "push-up": {
+   "naam": "Push-up",
+   "everkinetic": "https://github.com/everkinetic/data/blob/main/dist/svg/0077-tension.svg"
+  },
+  "rack-pull": {
+   "naam": "Rack Pull"
+  },
+  "rear-delt-fly": {
+   "naam": "Rear Delt Fly"
+  },
+  "reverse-crunch": {
+   "naam": "Reverse Crunch",
+   "everkinetic": "https://github.com/everkinetic/data/blob/main/dist/svg/0287-tension.svg"
+  },
+  "reverse-curl": {
+   "naam": "Reverse Curl"
+  },
+  "reverse-hyperextension": {
+   "naam": "Reverse Hyperextension"
+  },
+  "reverse-lunge": {
+   "naam": "Reverse Lunge",
+   "everkinetic": "https://github.com/everkinetic/data/blob/main/dist/svg/0129-tension.svg"
+  },
+  "reverse-pec-deck": {
+   "naam": "Reverse Pec Deck"
+  },
+  "romanian-deadlift": {
+   "naam": "Romanian Deadlift",
+   "everkinetic": "https://github.com/everkinetic/data/blob/main/dist/svg/0118-tension.svg"
+  },
+  "rope-hammer-curl": {
+   "naam": "Rope Hammer Curl",
+   "everkinetic": "https://github.com/everkinetic/data/blob/main/dist/svg/0216-tension.svg"
+  },
+  "rope-tricep-pushdown": {
+   "naam": "Rope Tricep Pushdown",
+   "everkinetic": "https://github.com/everkinetic/data/blob/main/dist/svg/0206-tension.svg"
+  },
+  "rowing": {
+   "naam": "Rowing"
+  },
+  "running": {
+   "naam": "Running"
+  },
+  "scapular-push-up": {
+   "naam": "Scapular Push-up"
+  },
+  "seated-calf-raise": {
+   "naam": "Seated Calf Raise",
+   "everkinetic": "https://github.com/everkinetic/data/blob/main/dist/svg/0279-tension.svg"
+  },
+  "seated-dumbbell-press": {
+   "naam": "Dumbbell Seated Shoulder Press"
+  },
+  "seated-knee-tuck": {
+   "naam": "Seated Knee Tuck"
+  },
+  "seated-leg-curl": {
+   "naam": "Seated Leg Curl",
+   "everkinetic": "https://github.com/everkinetic/data/blob/main/dist/svg/0119-tension.svg"
+  },
+  "seated-row": {
+   "naam": "Seated Cable Row",
+   "everkinetic": "https://github.com/everkinetic/data/blob/main/dist/svg/0025-tension.svg"
+  },
+  "shrug": {
+   "naam": "Barbell Shrug"
+  },
+  "side-plank": {
+   "naam": "Side Plank",
+   "everkinetic": "https://github.com/everkinetic/data/blob/main/dist/svg/0113-tension.svg"
+  },
+  "single-arm-cable-row": {
+   "naam": "Single-Arm Cable Row"
+  },
+  "single-arm-dumbbell-tricep-extension": {
+   "naam": "Single Arm Dumbbell Tricep Extension"
+  },
+  "single-dumbbell-skullcrusher": {
+   "naam": "Single Dumbbell Skullcrusher"
+  },
+  "single-leg-box-squat": {
+   "naam": "Single-Leg Box Squat"
+  },
+  "single-leg-calf-raise": {
+   "naam": "Single-Leg Calf Raise"
+  },
+  "single-leg-glute-bridge": {
+   "naam": "Single-Leg Glute Bridge"
+  },
+  "single-leg-romanian-deadlift": {
+   "naam": "Single-Leg Romanian Deadlift"
+  },
+  "sissy-squat": {
+   "naam": "Sissy Squat"
+  },
+  "skater-hop": {
+   "naam": "Skater Hop"
+  },
+  "skierg": {
+   "naam": "SkiErg"
+  },
+  "skull-crusher": {
+   "naam": "Skull Crusher",
+   "everkinetic": "https://github.com/everkinetic/data/blob/main/dist/svg/0183-tension.svg"
+  },
+  "smith-machine-bench-press": {
+   "naam": "Smith Machine Bench Press",
+   "everkinetic": "https://github.com/everkinetic/data/blob/main/dist/svg/0078-tension.svg"
+  },
+  "smith-machine-romanian-deadlift": {
+   "naam": "Smith Machine Romanian Deadlift"
+  },
+  "smith-machine-split-squat": {
+   "naam": "Smith Machine Split Squat"
+  },
+  "smith-machine-squat": {
+   "naam": "Smith Machine Squat",
+   "everkinetic": "https://github.com/everkinetic/data/blob/main/dist/svg/0124-tension.svg"
+  },
+  "spider-curl": {
+   "naam": "Spider Curl",
+   "everkinetic": "https://github.com/everkinetic/data/blob/main/dist/svg/0245-tension.svg"
+  },
+  "split-squat": {
+   "naam": "Split Squat"
+  },
+  "squat": {
+   "naam": "Squat",
+   "everkinetic": "https://github.com/everkinetic/data/blob/main/dist/svg/0122-tension.svg"
+  },
+  "stability-ball-hamstring-curl": {
+   "naam": "Stability Ball Hamstring Curl"
+  },
+  "stair-climber": {
+   "naam": "Stair Climber"
+  },
+  "standing-calf-raise": {
+   "naam": "Standing Calf Raise",
+   "everkinetic": "https://github.com/everkinetic/data/blob/main/dist/svg/0282-tension.svg"
+  },
+  "standing-dumbbell-press": {
+   "naam": "Standing Dumbbell Press"
+  },
+  "standing-quad-stretch": {
+   "naam": "Standing Quad Stretch"
+  },
+  "step-down": {
+   "naam": "Step-Down"
+  },
+  "step-up": {
+   "naam": "Step-Up",
+   "everkinetic": "https://github.com/everkinetic/data/blob/main/dist/svg/0137-tension.svg"
+  },
+  "straight-arm-pulldown": {
+   "naam": "Straight-Arm Pulldown",
+   "everkinetic": "https://github.com/everkinetic/data/blob/main/dist/svg/0092-tension.svg"
+  },
+  "sumo-deadlift": {
+   "naam": "Sumo Deadlift"
+  },
+  "superman": {
+   "naam": "Superman"
+  },
+  "svend-press": {
+   "naam": "Svend Press",
+   "bewerking": {
+    "naar": "pallof-press",
+    "wijziging": "Kabel en toestel weggehaald, de elleboog afgerond en een schijf tussen de handen getekend."
+   }
+  },
+  "swimming": {
+   "naam": "Swimming"
+  },
+  "t-bar-row": {
+   "naam": "T-Bar Row",
+   "everkinetic": "https://github.com/everkinetic/data/blob/main/dist/svg/0029-tension.svg"
+  },
+  "towel-hamstring-curl": {
+   "naam": "Towel Hamstring Curl"
+  },
+  "trap-bar-deadlift": {
+   "naam": "Trap Bar Deadlift"
+  },
+  "tricep-kickback": {
+   "naam": "Tricep Kickback",
+   "everkinetic": "https://github.com/everkinetic/data/blob/main/dist/svg/0204-tension.svg"
+  },
+  "tricep-pushdown": {
+   "naam": "Tricep Pushdown",
+   "everkinetic": "https://github.com/everkinetic/data/blob/main/dist/svg/0205-tension.svg"
+  },
+  "typewriter-push-up": {
+   "naam": "Typewriter Push-up"
+  },
+  "upright-row": {
+   "naam": "Upright Row",
+   "everkinetic": "https://github.com/everkinetic/data/blob/main/dist/svg/0014-tension.svg"
+  },
+  "v-up": {
+   "naam": "V-Up"
+  },
+  "walking": {
+   "naam": "Walking"
+  },
+  "walking-lunge": {
+   "naam": "Walking Lunge",
+   "everkinetic": "https://github.com/everkinetic/data/blob/main/dist/svg/0121-tension.svg"
+  },
+  "wall-calf-stretch": {
+   "naam": "Wall Calf Stretch"
+  },
+  "wall-handstand-push-up": {
+   "naam": "Wall Handstand Push-up"
+  },
+  "wall-sit": {
+   "naam": "Wall Sit"
+  },
+  "weighted-crunch": {
+   "naam": "Weighted Crunch"
+  },
+  "weighted-russian-twist": {
+   "naam": "Weighted Russian Twist"
+  },
+  "wide-grip-lat-pulldown": {
+   "naam": "Wide-Grip Lat Pulldown"
+  },
+  "wide-push-up": {
+   "naam": "Wide Push-up"
+  },
+  "wrist-curl": {
+   "naam": "Wrist Curl"
+  },
+  "wrist-extension": {
+   "naam": "Wrist Extension"
+  }
+ }
+}

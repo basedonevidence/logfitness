@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+  <title data-t>Metingen — MDK Loggen</title>
+  <link rel="stylesheet" href="/assets/stijl.css">
+  <style>
+    .veldrij { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .veldrij label { margin-top: 14px; }
+    .sectiekop {
+      font-family: var(--font-editorial); color: var(--accent);
+      letter-spacing: 0.1em; text-transform: uppercase; font-size: 0.95rem;
+      margin-top: 22px;
+    }
+    .sectie-sub { color: var(--text-dimmer); font-size: 0.8rem; margin-top: 2px; }
+    details.extra { margin-top: 18px; }
+    details.extra summary {
+      cursor: pointer; color: var(--text-dim); font-size: 0.85rem;
+      list-style: none;
+    }
+    details.extra summary::before { content: '+ '; color: var(--accent); }
+    details.extra[open] summary::before { content: '− '; }
+
+    .meting-rij {
+      display: flex; justify-content: space-between; align-items: baseline;
+      gap: 12px; padding: 12px 0; border-bottom: 1px solid #222;
+    }
+    .meting-rij:last-child { border-bottom: 0; }
+    .meting-rij--wacht { opacity: .72; }
+    .meting-datum { color: var(--text-dim); font-size: 0.8rem; }
+    .meting-gewicht { font-family: var(--font-display); font-weight: 700; font-size: 1.05rem; }
+    .meting-sub { color: var(--text-dim); font-size: 0.8rem; margin-top: 2px; }
+    .delta {
+      display: inline-block; margin-left: 6px; padding: 1px 7px;
+      border: 1px solid #2A2A2A; border-radius: 999px;
+      color: var(--text-dim); font-size: 0.72rem; font-family: var(--font-body); font-weight: 500;
+      white-space: nowrap;
+    }
+  </style>
+<!--klant-schil:kop--><link rel="manifest" href="/manifest.json"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="MDK"><link rel="apple-touch-icon" href="/assets/icons/apple-touch-icon.png"><script>window.__mdkConfig=fetch('/runtime-config.json',{cache:'no-store'}).then(function(r){if(!r.ok)throw Error('config');return r.json()}).then(function(c){try{var l=document.createElement('link');l.rel='preconnect';l.href=new URL(c.supabaseUrl).origin;l.crossOrigin='anonymous';document.head.appendChild(l)}catch(e){}return c});window.__mdkConfig.catch(function(){});window.__mdkInvoer=[];(function(){function n(e){var l=window.__mdkInvoer;if(l&&e&&e.target)l.push(e.target)}addEventListener('input',n,true);addEventListener('change',n,true);addEventListener('mdk:bewaard',function(){if(window.__mdkInvoer)window.__mdkInvoer.length=0},true)})();</script><link rel="preload" href="/assets/fonts/hanken-grotesk-variable.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="/assets/fonts/bebas-neue.ttf" as="font" type="font/woff2" crossorigin><link rel="modulepreload" href="/assets/vendor/supabase-js.mjs"><link rel="modulepreload" href="/assets/services/index.js"><link rel="modulepreload" href="/assets/services/core.js"><link rel="modulepreload" href="/assets/supabase.js"><link rel="modulepreload" href="/assets/services/session-core.js"><link rel="modulepreload" href="/assets/ui/shell.js"><link rel="modulepreload" href="/assets/ui/taal.js"><link rel="modulepreload" href="/assets/ui/vloei.js"><link rel="modulepreload" href="/assets/features/client/pagina-metingen.js"><link rel="modulepreload" href="/assets/features/client/metingen-offline-model.js"><link rel="modulepreload" href="/assets/features/client/wachtrij.js"><link rel="modulepreload" href="/assets/features/client/start.js"><link rel="modulepreload" href="/assets/services/login-state.js"><link rel="modulepreload" href="/assets/services/opslag-wissen.js"><link rel="modulepreload" href="/assets/services/kopie.js"><link rel="modulepreload" href="/assets/services/log-api.js"><link rel="modulepreload" href="/assets/services/taal-brug.js"><link rel="modulepreload" href="/assets/services/food.js"><link rel="modulepreload" href="/assets/services/vraag.js"><link rel="modulepreload" href="/assets/services/account.js"><link rel="modulepreload" href="/assets/services/kenmerken.js"><link rel="modulepreload" href="/assets/services/voorkeuren.js"><link rel="modulepreload" href="/assets/services/outbox.js"><link rel="modulepreload" href="/assets/ui/pwa.js"><link rel="modulepreload" href="/assets/features/client/kompas-targets-model.js"><link rel="modulepreload" href="/assets/services/doelen-rekenen.js"><link rel="modulepreload" href="/assets/features/client/kenmerken-model.js"><link rel="modulepreload" href="/assets/features/client/voorkeuren-model.js"><link rel="modulepreload" href="/assets/features/client/progressie-model.js"><link rel="modulepreload" href="/assets/services/training-rekenen.js"><link rel="modulepreload" href="/assets/services/voeding-rekenen.js"><style>@media (prefers-reduced-motion:no-preference){@view-transition{navigation:auto}}</style><link rel="stylesheet" href="/assets/ui/vloei.css"><script>(function(){var TABS=["/app/","/app/programma.html","/app/voeding.html","/app/progressie.html","/app/meer.html"],DIEP={"/app/workout.html":2,"/app/account.html":2,"/app/metingen.html":2,"/app/feedback.html":2,"/app/foto.html":2,"/app/weeklog.html":2,"/app/dagboek.html":2},ZONDER=["/app/login.html","/app/offline.html"];function plek(adres){
+ var delen=String(adres||'').split('#')[0].split('?'),pad=delen[0],vraag=delen[1]||'';
+ if(pad==='/app/index.html'||pad==='/app')pad='/app/';
+ return pad==='/app/programma.html'&&/(^|&)id=/.test(vraag)?pad+'?id':pad;
+}
+function overgangSoort(van,naar,terug=false,tabs=TABS,diep=DIEP,zonder=ZONDER){
+ van=plek(van);naar=plek(naar);
+ if(!van||!naar||van===naar||van.indexOf('/app/')!==0||naar.indexOf('/app/')!==0||zonder.indexOf(van)>=0||zonder.indexOf(naar)>=0)return '';
+ const a=tabs.indexOf(van),b=tabs.indexOf(naar);
+ if(a>=0&&b>=0)return b>a?'rechts':'links';
+ if(b>=0)return 'terug';
+ if(a>=0)return 'vooruit';
+ const da=diep[van]||1,db=diep[naar]||1;
+ if(da!==db)return db>da?'vooruit':'terug';
+ return terug?'terug':'vooruit';
+}
+var h=document.documentElement,hersteld=false;
+function hier(){return location.pathname+location.search}
+function richting(){var van='';try{van=sessionStorage.getItem("mdk-vorige")||''}catch(e){}
+var n=performance.getEntriesByType?performance.getEntriesByType('navigation')[0]:null;
+var s=overgangSoort(van,hier(),hersteld||!!(n&&n.type==='back_forward'));
+if(s)h.setAttribute('data-overgang',s);else h.removeAttribute('data-overgang');return s}
+var eerste=richting();
+addEventListener('pageshow',function(e){if(e.persisted)hersteld=true});
+addEventListener('pagereveal',function(e){var s=hersteld?richting():eerste;
+if(s&&e.viewTransition&&e.viewTransition.types)try{e.viewTransition.types.add(s)}catch(x){}});
+addEventListener('pagehide',function(){try{sessionStorage.setItem("mdk-vorige",hier())}catch(e){}});
+})();</script><script type="module" src="/assets/ui/vloei.js"></script><!--/klant-schil:kop--></head>
+<body class="mdk-shell--client"><!--klant-schil:balk--><header class="mdk-brandbar" data-statisch><a class="skip-link" href="#main-content">Naar inhoud</a><span class="brandbar-kant"></span><a class="mdk-wordmark" aria-label="MDK vandaag" href="/app/"><img src="/assets/icons/logo-mdk.png" alt="" width="167" height="120" class="mdk-logo"><span>PERSONAL COACHING</span></a><span class="brandbar-kant brandbar-kant--rechts"><span class="workspace-label">Jouw traject</span><span id="mdk-environment"></span></span></header><!--/klant-schil:balk-->
+  <main id="main-content" class="mdk-main scherm">
+    <header>
+      <p class="kicker"><a href="/app/" style="color:inherit; text-decoration:none;" data-t>← Terug</a></p>
+      <h1 data-t>Metingen</h1>
+      <p class="stil" style="margin-top: 6px;" data-t>Gewicht en Tanita-scan. Eén meting per dag — opnieuw opslaan overschrijft.</p>
+    </header>
+
+    <div id="start-fout" hidden></div>
+
+    <form class="kaart" id="formulier" novalidate>
+      <label for="datum" data-t>Datum van de meting</label>
+      <input id="datum" type="date" required>
+
+      <label for="gewicht" data-t>Gewicht (kg)</label>
+      <input id="gewicht" type="text" inputmode="decimal" placeholder="76,5" data-t-attr="placeholder" autocomplete="off">
+
+      <p class="sectiekop" data-t>Tanita-scan</p>
+      <p class="sectie-sub" data-t>Enkel gewicht is ook goed — vul in wat je weegschaal toont.</p>
+
+      <div class="veldrij">
+        <div>
+          <label for="vet" data-t>Vet (%)</label>
+          <input id="vet" type="text" inputmode="decimal" placeholder="15,2" data-t-attr="placeholder" autocomplete="off">
+        </div>
+        <div>
+          <label for="spier" data-t>Spiermassa (kg)</label>
+          <input id="spier" type="text" inputmode="decimal" placeholder="62,1" data-t-attr="placeholder" autocomplete="off">
+        </div>
+      </div>
+      <div class="veldrij">
+        <div>
+          <label for="water" data-t>Lichaamswater (%)</label>
+          <input id="water" type="text" inputmode="decimal" placeholder="58" autocomplete="off">
+        </div>
+        <div>
+          <label for="visceraal" data-t>Visceraal vet</label>
+          <input id="visceraal" type="text" inputmode="decimal" placeholder="5" autocomplete="off">
+        </div>
+      </div>
+
+      <details class="extra" id="extra">
+        <summary data-t>Extra Tanita-velden (BMR, metabolische leeftijd, botmassa)</summary>
+        <div class="veldrij">
+          <div>
+            <label for="bmr" data-t>BMR (kcal)</label>
+            <input id="bmr" type="text" inputmode="numeric" placeholder="1800" autocomplete="off">
+          </div>
+          <div>
+            <label for="metleeftijd" data-t>Metabolische leeftijd</label>
+            <input id="metleeftijd" type="text" inputmode="numeric" placeholder="28" autocomplete="off">
+          </div>
+        </div>
+        <label for="botmassa" data-t>Botmassa (kg)</label>
+        <input id="botmassa" type="text" inputmode="decimal" placeholder="3,1" data-t-attr="placeholder" autocomplete="off">
+      </details>
+
+      <button class="knop" id="knop-opslaan" type="submit" data-t>Meting opslaan</button>
+      <div class="melding" id="melding"></div>
+      <div class="melding melding--info" id="wachtrij" role="status" hidden></div>
+    </form>
+
+    <section class="kaart">
+      <h2 data-t>Laatste metingen</h2>
+      <p class="stil" style="margin-top: 4px;" data-t>Verschil telkens t.o.v. je vorige meting.</p>
+      <div id="lijst" style="margin-top: 10px;"><p class="stil" data-t>Laden…</p></div>
+    </section>
+  </main>
+
+  <script type="module" src="/assets/features/client/pagina-metingen.js"></script>
+<!--klant-schil:menu--><nav class="mdk-navigation" aria-label="Hoofdnavigatie" data-statisch><a href="/app/" ><span class="nav-icon" aria-hidden="true">◉</span><span>Vandaag</span></a><a href="/app/programma.html" ><span class="nav-icon" aria-hidden="true">↗</span><span>Training</span></a><a href="/app/voeding.html" ><span class="nav-icon" aria-hidden="true">◔</span><span>Voeding</span></a><a href="/app/progressie.html" ><span class="nav-icon" aria-hidden="true">▥</span><span>Progressie</span></a><a href="/app/meer.html" aria-current="page"><span class="nav-icon" aria-hidden="true">⋯</span><span>Meer</span></a></nav><!--/klant-schil:menu--></body>
+</html>

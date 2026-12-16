@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="nl">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Klanten — Beheer — MDK</title><link rel="stylesheet" href="/assets/stijl.css"><link rel="stylesheet" href="/assets/features/coach/coach.css"><link rel="stylesheet" href="/assets/features/coach/admin.css"><link rel="stylesheet" href="/assets/features/beheer/klanten.css"></head>
+<body><main class="scherm">
+<header><p class="eyebrow">Beheer</p><h1>Klanten.</h1></header>
+<div id="klanten-toegang" role="status">Je toegang controleren…</div>
+<section id="klanten-werkblad" hidden aria-label="Klanten toewijzen">
+<form id="klanten-filter" class="coach-toolbar"><label>Zoek op naam of e-mail<input id="klanten-zoek" type="search" maxlength="120" autocomplete="off"></label><label id="klanten-zaak-label">Zaak<select id="klanten-zaak"></select></label><label>Coach<select id="klanten-coach"></select></label></form>
+<div class="klanten-balk"><label class="klanten-vink"><input id="klanten-alles" type="checkbox"> Alles aanvinken</label><p id="klanten-telling" role="status" aria-live="polite"></p><button class="knop" id="klanten-toewijzen" type="button" disabled>Toewijzen</button></div>
+<div id="klanten-lijst" aria-busy="true"></div>
+</section>
+
+<dialog id="toewijs-venster" class="beheer-venster" aria-labelledby="toewijs-titel"><form id="toewijs-form" class="coach-form"><h2 id="toewijs-titel">Klanten toewijzen</h2><p id="toewijs-wie" class="coach-help"></p>
+<label id="toewijs-zaak-label">Zaak<select id="toewijs-zaak"></select></label>
+<label>Eigen coach<select id="toewijs-hoofdcoach"></select></label>
+<fieldset id="toewijs-extra" class="toewijs-extra"><legend>Extra coaches</legend><p class="coach-help">Een extra coach ziet en begeleidt de klant net als de eigen coach.</p><div id="toewijs-extra-lijst"></div></fieldset>
+<p id="toewijs-hulp" class="coach-help"></p>
+<p id="toewijs-beschrijving" class="coach-help"></p>
+<p id="toewijs-status" role="status" aria-live="polite"></p>
+<div class="coach-actions"><button class="knop" id="toewijs-bewaar" type="submit">Toewijzing bewaren</button><button class="knop knop--stil" id="toewijs-annuleer" type="button">Annuleren</button></div>
+</form></dialog>
+</main><script type="module" src="/assets/features/beheer/klanten.js?v=20261127-klanten"></script></body></html>

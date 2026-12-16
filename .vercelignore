@@ -1,0 +1,14 @@
+.git
+.local
+.env
+.env.*
+work
+node_modules
+dist
+test-results
+playwright-report
+tests
+supabase
+docs
+vraag-proef-uitvoer
+ios

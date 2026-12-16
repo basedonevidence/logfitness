@@ -1,0 +1,66 @@
+/* Vloeiende overgangen in de klant-app (13/11/2026). Wens van Maxime: "transitie animaties wanneer mensen op een
+   knop klikken zodat de app als een vloeiend geheel is". Dit blad wordt alleen door de klantpagina's geladen
+   (scripts/sync-klant-schil.mjs zet het in hun kop); de coach-kant kent het niet. Alles beweegt met doorzichtigheid
+   en verschuiving, wat een telefoon vlot tekent. Vraagt het toestel om minder beweging, dan zet de algemene
+   regel bovenaan assets/stijl.css elke overgang en animatie uit.
+
+   1. Paginawissel met richting. De kop van de pagina zegt welke kant het op gaat (assets/ui/overgang.js):
+      vooruit = naar een pagina die dieper ligt, terug = weer omhoog, rechts en links = tussen de tabs.
+      Balk en menu blijven staan (ze hebben een eigen naam in assets/stijl.css). */
+@keyframes mdk-vl-weg-links{to{opacity:.2;translate:-26% 0}}
+@keyframes mdk-vl-kom-rechts{from{translate:100% 0}}
+@keyframes mdk-vl-weg-rechts{to{translate:100% 0}}
+@keyframes mdk-vl-kom-links{from{opacity:.2;translate:-26% 0}}
+@keyframes mdk-vl-tab-weg-links{to{opacity:0;translate:-34px 0}}
+@keyframes mdk-vl-tab-kom-rechts{from{opacity:0;translate:34px 0}}
+@keyframes mdk-vl-tab-weg-rechts{to{opacity:0;translate:34px 0}}
+@keyframes mdk-vl-tab-kom-links{from{opacity:0;translate:-34px 0}}
+:root:has(.mdk-shell--client):active-view-transition-type(vooruit)::view-transition-old(root){animation:mdk-vl-weg-links .34s cubic-bezier(.32,.72,0,1) both}
+:root:has(.mdk-shell--client):active-view-transition-type(vooruit)::view-transition-new(root){animation:mdk-vl-kom-rechts .34s cubic-bezier(.32,.72,0,1) both}
+:root:has(.mdk-shell--client):active-view-transition-type(terug)::view-transition-old(root){animation:mdk-vl-weg-rechts .32s cubic-bezier(.32,.72,0,1) both;z-index:1}
+:root:has(.mdk-shell--client):active-view-transition-type(terug)::view-transition-new(root){animation:mdk-vl-kom-links .32s cubic-bezier(.32,.72,0,1) both}
+:root:has(.mdk-shell--client):active-view-transition-type(rechts)::view-transition-old(root){animation:mdk-vl-tab-weg-links .16s ease-in both}
+:root:has(.mdk-shell--client):active-view-transition-type(rechts)::view-transition-new(root){animation:mdk-vl-tab-kom-rechts .26s cubic-bezier(.2,.8,.2,1) both}
+:root:has(.mdk-shell--client):active-view-transition-type(links)::view-transition-old(root){animation:mdk-vl-tab-weg-rechts .16s ease-in both}
+:root:has(.mdk-shell--client):active-view-transition-type(links)::view-transition-new(root){animation:mdk-vl-tab-kom-links .26s cubic-bezier(.2,.8,.2,1) both}
+
+/* 2. Geen overgang van de browser (een ouder toestel, de eerste keer openen, herladen): de pagina staat er gewoon.
+      Ze vervaagt zelf niet, want dat knippert bij elke lading; de inhoud verschijnt wel zacht (4). */
+
+/* 3. Een venster verdwijnt zoals het kwam: het blad zakt weg en de achtergrond dooft. Het venster blijft tot het
+      einde van die beweging getekend (allow-discrete) en vangt intussen geen tikken meer. Het verschijnen staat
+      in assets/stijl.css. */
+.mdk-shell--client :is(.modal-achter,.modal-achtergrond){transition:opacity .2s ease,display .2s allow-discrete}
+.mdk-shell--client :is(.modal-achter,.modal-achtergrond)>.modal{transition:translate .22s cubic-bezier(.4,0,.8,.4),opacity .2s ease}
+.mdk-shell--client :is(.modal-achter,.modal-achtergrond):not(.actief){opacity:0;pointer-events:none}
+.mdk-shell--client :is(.modal-achter,.modal-achtergrond):not(.actief)>.modal{translate:0 32px;opacity:0}
+
+/* 3b. Een venster dat de plaats inneemt van een blad dat net sloot (Voeding: een ingrediënt toevoegen aan de lijst na
+      een foto, 30/11/2026). De achtergrond staat er meteen en het venster is meteen dekkend: het schuift alleen nog
+      op zijn plaats. Zo is er tussen het blad en het venster geen ogenblik waarop de pagina erachter te zien is. */
+@keyframes mdk-vl-blad-op{from{translate:0 22px}}
+.mdk-shell--client .modal-achter.actief.na-blad{animation-name:none}
+.mdk-shell--client .modal-achter.actief.na-blad>.modal{animation-name:mdk-vl-blad-op}
+
+/* 4. Inhoud die na het laden op de pagina komt, verschijnt zacht en na elkaar (assets/ui/vloei.js zet de klasse, de
+      volgorde en hoeveel van de beweging er al voorbij is). Een houder beweegt alleen de eerste keer dat hij gevuld
+      wordt. */
+@keyframes mdk-vl-in{from{opacity:0;translate:0 12px}}
+.mdk-shell--client .vloei{animation:mdk-vl-in .34s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--vloei-n,0)*40ms - var(--vloei-al,0ms))}
+
+/* 5. Wisselen binnen een pagina (een andere dag): de nieuwe inhoud komt van de kant waar de klant naartoe gaat.
+      Een blok dat zichtbaar wordt en een uitklapper die opengaat, komen zacht omhoog. */
+@keyframes mdk-vl-van-rechts{from{opacity:0;translate:28px 0}}
+@keyframes mdk-vl-van-links{from{opacity:0;translate:-28px 0}}
+@keyframes mdk-vl-ververs{from{opacity:0;translate:0 8px}}
+.mdk-shell--client .vloei-rechts{animation:mdk-vl-van-rechts .28s cubic-bezier(.2,.8,.2,1) both}
+.mdk-shell--client .vloei-links{animation:mdk-vl-van-links .28s cubic-bezier(.2,.8,.2,1) both}
+.mdk-shell--client .vloei-ververs{animation:mdk-vl-ververs .26s cubic-bezier(.2,.8,.2,1) both}
+
+/* 5b. Wachten op wat er komt (een dag waarvan nog niets bekend is): de oude inhoud blijft gedimd staan. */
+.mdk-shell--client [data-vloei-wacht]{transition:opacity .18s ease}
+.mdk-shell--client [data-vloei-wacht="aan"]{opacity:.4;pointer-events:none}
+
+/* 6. Wat de klant net toevoegde of afwerkte, licht even op: de kaart blijft staan en kleurt kort geel. */
+@keyframes mdk-vl-nieuw{from{background-color:rgba(249,212,65,.2);border-color:rgba(249,212,65,.75)}}
+.mdk-shell--client .vloei-nieuw{animation:mdk-vl-nieuw .8s ease-out both}

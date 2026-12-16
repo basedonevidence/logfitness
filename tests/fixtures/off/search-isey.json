@@ -1,0 +1,859 @@
+{
+"count": 10000,
+"page_size": 50,
+"hits": [
+{
+"code": "5690845002755",
+"brands": [
+"Isey Skyr"
+],
+"countries_tags": [
+"en:netherlands"
+],
+"nutriments": {
+"carbohydrates_100g": 3.8,
+"energy-kcal_100g": 71,
+"fat_100g": 2.1,
+"proteins_100g": 9.2
+},
+"product_name": "Isey Skyr Vanille",
+"product_name_en": "Isey Skyr Vanille"
+},
+{
+"code": "05394403",
+"countries_tags": [
+"en:belgium"
+],
+"nutriments": {
+"proteins_100g": 9.7,
+"fat_100g": 0.2,
+"energy-kcal_100g": 55,
+"carbohydrates_100g": 3.6
+},
+"product_name": "Isey skyr vanille",
+"product_name_fr": "Isey skyr vanille"
+},
+{
+"code": "5690845002885",
+"brands": [
+"Ysey"
+],
+"countries_tags": [
+"en:belgium"
+],
+"nutriments": {
+"carbohydrates_100g": 3.8,
+"energy-kcal_100g": 56,
+"fat_100g": 0.2,
+"proteins_100g": 9.8
+},
+"product_name": "Isey skyr vanille",
+"product_name_nl": "Isey skyr vanille"
+},
+{
+"code": "9421943300094",
+"brands": [
+"Isey"
+],
+"countries_tags": [
+"en:new-zealand"
+],
+"nutriments": {
+"fat_100g": 0.30000001192092896,
+"proteins_100g": 16.700000762939453,
+"energy-kcal_100g": 101,
+"carbohydrates_100g": 7.5
+},
+"product_name": "Isey skyr",
+"product_name_en": "Isey skyr"
+},
+{
+"code": "0044444336660",
+"brands": [
+"Isey skyr"
+],
+"countries_tags": [
+"en:united-states"
+],
+"nutriments": {
+"energy-kcal_100g": 47.3,
+"carbohydrates_100g": 2.5300000000000002,
+"fat_100g": 1.47,
+"proteins_100g": 6
+},
+"product_name": "Isey skyr",
+"product_name_en": "Isey skyr"
+},
+{
+"code": "3424853378005",
+"brands": [
+"The original Icelandic recipe"
+],
+"countries_tags": [
+"en:france"
+],
+"nutriments": {
+"carbohydrates_100g": 4.099999904632568,
+"energy-kcal_100g": 57,
+"proteins_100g": 9.800000190734863,
+"fat_100g": 0.20000000298023224
+},
+"product_name": "Isey skyr",
+"product_name_en": "Isey skyr"
+},
+{
+"code": "11288992",
+"brands": [
+"Skyr wanhanajan vanilja"
+],
+"countries_tags": [
+"en:finland"
+],
+"nutriments": {
+"carbohydrates_100g": 3.8,
+"energy-kcal_100g": 71,
+"fat_100g": 2.1,
+"fiber_100g": 0,
+"proteins_100g": 9.2
+},
+"product_name": "Isey skyr",
+"product_name_en": "Isey skyr"
+},
+{
+"code": "5690845001239",
+"brands": [
+"isey skyr",
+" Isey"
+],
+"quantity": "2 x 150 g",
+"countries_tags": [
+"en:france"
+],
+"nutriments": {
+"carbohydrates_100g": 3.7,
+"energy-kcal_100g": 55,
+"energy-kj_100g": 234,
+"fat_100g": 0.2,
+"fiber_100g": 0,
+"proteins_100g": 9.6
+},
+"product_name": "Caramel beurre salé",
+"product_name_fr": "Caramel beurre salé"
+},
+{
+"code": "9421906640021",
+"brands": [
+"Blueberry"
+],
+"countries_tags": [
+"en:new-zealand"
+],
+"nutriments": {
+"carbohydrates_100g": 10,
+"energy-kcal_100g": 81.8,
+"energy-kj_100g": 342,
+"fat_100g": 0.176,
+"proteins_100g": 9.82
+},
+"product_name": "Isey Skyr",
+"product_name_en": "Isey Skyr"
+},
+{
+"code": "9421906640014",
+"countries_tags": [
+"en:new-zealand"
+],
+"product_name": "isey skyr",
+"product_name_en": "isey skyr"
+},
+{
+"code": "9690835000552",
+"brands": [
+"Skyr"
+],
+"countries_tags": [
+"en:ireland"
+],
+"nutriments": {
+"proteins_100g": 9.899999618530273,
+"fiber_100g": 0.20000000298023224,
+"fat_100g": 0.20000000298023224,
+"energy-kcal_100g": 58,
+"carbohydrates_100g": 4.199999809265137
+},
+"product_name": "Isey skyr",
+"product_name_en": "Isey skyr"
+},
+{
+"code": "0334666562429",
+"brands": [
+"Isry"
+],
+"countries_tags": [
+"en:france"
+],
+"nutriments": {
+"proteins_100g": 9.800000190734863,
+"carbohydrates_100g": 4.300000190734863,
+"energy-kcal_100g": 60,
+"fat_100g": 0.20000000298023224
+},
+"product_name": "Isey Skyr",
+"product_name_en": "Isey Skyr"
+},
+{
+"code": "5690845001321",
+"brands": [
+"Isey"
+],
+"quantity": "400 g",
+"countries_tags": [
+"en:netherlands"
+],
+"nutriments": {
+"carbohydrates_100g": 5.2,
+"energy-kcal_100g": 62,
+"energy-kj_100g": 263,
+"fat_100g": 0.3,
+"fiber_100g": 0,
+"proteins_100g": 9.6
+},
+"product_name": "Isey Skyr",
+"product_name_en": "Isey Skyr",
+"product_name_nl": "Isey Skyr"
+},
+{
+"code": "5690845000683",
+"countries_tags": [
+"en:iceland"
+],
+"nutriments": {
+"carbohydrates_100g": 10,
+"energy-kcal_100g": 80,
+"fat_100g": 0.200000002980232,
+"proteins_100g": 9.60000038146973
+},
+"product_name": "Isey Skyr",
+"product_name_en": "Isey Skyr"
+},
+{
+"code": "5690527530309",
+"countries_tags": [
+"en:france"
+],
+"nutriments": {
+"fat_100g": 0,
+"proteins_100g": 9.7,
+"energy-kcal_100g": 86,
+"carbohydrates_100g": 0
+},
+"product_name": "Isey Skyr",
+"product_name_fr": "Isey Skyr"
+},
+{
+"code": "6569052791310",
+"brands": [
+"Isey"
+],
+"countries_tags": [
+"en:france"
+],
+"nutriments": {
+"proteins_100g": 11,
+"fat_100g": 0.2,
+"energy-kcal_100g": 60,
+"carbohydrates_100g": 3.5
+},
+"product_name": "Isey skyr",
+"product_name_fr": "Isey skyr"
+},
+{
+"code": "5690845000836",
+"brands": [
+"Isey"
+],
+"countries_tags": [
+"en:france"
+],
+"nutriments": {
+"carbohydrates_100g": 4.1,
+"energy-kcal_100g": 54,
+"fat_100g": 0.2,
+"fiber_100g": 0,
+"proteins_100g": 8.9
+},
+"product_name": "Isey skyr",
+"product_name_fr": "Isey skyr"
+},
+{
+"code": "5690845000591",
+"brands": [
+"Isey"
+],
+"quantity": "500 Gramm",
+"countries_tags": [
+"en:france"
+],
+"nutriments": {
+"carbohydrates_100g": 11,
+"energy-kcal_100g": 84,
+"fat_100g": 0.2,
+"proteins_100g": 9.6
+},
+"product_name": "Isey SKYR",
+"product_name_fr": "Isey SKYR"
+},
+{
+"code": "5690845000966",
+"brands": [
+"Isey skyr"
+],
+"quantity": "150 g",
+"countries_tags": [
+"en:france"
+],
+"nutriments": {
+"carbohydrates_100g": 4,
+"energy-kcal_100g": 77,
+"energy-kj_100g": 322,
+"fat_100g": 2.4,
+"fiber_100g": 0,
+"proteins_100g": 9.5
+},
+"product_name": "Isey skyr",
+"product_name_fr": "Isey skyr"
+},
+{
+"code": "5690527994101",
+"brands": [
+"Isey"
+],
+"countries_tags": [
+"en:belgium"
+],
+"nutriments": {
+"energy-kcal_100g": 79,
+"fat_100g": 0.2,
+"proteins_100g": 9.4,
+"carbohydrates_100g": 9.9
+},
+"product_name": "Isey skyr",
+"product_name_fr": "Isey skyr"
+},
+{
+"code": "5690527443401",
+"countries_tags": [
+"en:france"
+],
+"nutriments": {
+"carbohydrates_100g": 4.0999999046326,
+"fat_100g": 0.20000000298023,
+"energy-kcal_100g": 57,
+"proteins_100g": 9.8000001907349
+},
+"product_name": "Isey skyr",
+"product_name_fr": "Isey skyr"
+},
+{
+"code": "5690527917803",
+"brands": [
+"Isey"
+],
+"countries_tags": [
+"en:france"
+],
+"nutriments": {
+"carbohydrates_100g": 3.7,
+"energy-kcal_100g": 56,
+"fat_100g": 0.2,
+"proteins_100g": 9.8
+},
+"product_name": "Isey skyr",
+"product_name_en": "Skyr Vanilla",
+"product_name_fr": "Isey skyr",
+"product_name_nl": "Skyr Perzik"
+},
+{
+"code": "5690527993203",
+"brands": [
+"Isey"
+],
+"countries_tags": [
+"en:france"
+],
+"nutriments": {
+"proteins_100g": 9,
+"fat_100g": 0.2,
+"energy-kcal_100g": 69,
+"carbohydrates_100g": 8.8
+},
+"product_name": "Isey skyr",
+"product_name_fr": "Isey skyr"
+},
+{
+"code": "5690527995207",
+"brands": [
+"Isey"
+],
+"countries_tags": [
+"en:belgium"
+],
+"nutriments": {
+"carbohydrates_100g": 3.5,
+"energy-kcal_100g": 90,
+"fat_100g": 4,
+"proteins_100g": 10
+},
+"product_name": "Isey skyr",
+"product_name_fr": "Isey skyr"
+},
+{
+"code": "5690516742003",
+"countries_tags": [
+"en:iceland"
+],
+"nutriments": {
+"carbohydrates_100g": 8.5,
+"energy-kcal_100g": 84,
+"fat_100g": 2,
+"proteins_100g": 8.2
+},
+"product_name": "Isey Skyr",
+"product_name_fr": "Isey Skyr"
+},
+{
+"code": "5690845000652",
+"brands": [
+"Isey"
+],
+"quantity": "400 g",
+"countries_tags": [
+"en:france"
+],
+"nutriments": {
+"carbohydrates_100g": 4,
+"energy-kcal_100g": 77,
+"fat_100g": 2,
+"proteins_100g": 9.5
+},
+"product_name": "Isey Skyr",
+"product_name_fr": "Isey Skyr"
+},
+{
+"code": "5690527679008",
+"brands": [
+"Hreint"
+],
+"quantity": "500 g",
+"countries_tags": [
+"en:france"
+],
+"nutriments": {
+"carbohydrates_100g": 3.7,
+"energy-kcal_100g": 61,
+"fat_100g": 0.2,
+"proteins_100g": 11
+},
+"product_name": "Isey skyr",
+"product_name_fr": "Isey skyr"
+},
+{
+"code": "5690845000317",
+"brands": [
+"Isey"
+],
+"countries_tags": [
+"en:luxembourg"
+],
+"nutriments": {
+"fiber_100g": 2.7,
+"proteins_100g": 9.4,
+"fat_100g": 2.1,
+"energy-kcal_100g": 90,
+"carbohydrates_100g": 8.3
+},
+"product_name": "Isey skyr",
+"product_name_fr": "Isey skyr"
+},
+{
+"code": "5690845001925",
+"brands": [
+"Isey"
+],
+"quantity": "400 g",
+"countries_tags": [
+"en:finland"
+],
+"nutriments": {
+"carbohydrates_100g": 3.7,
+"energy-kcal_100g": 70,
+"energy-kj_100g": 294,
+"fat_100g": 2.1,
+"proteins_100g": 9
+},
+"product_name": "Skyr toffee",
+"product_name_fr": "Isey Skyr"
+},
+{
+"code": "5690516995607",
+"countries_tags": [
+"en:france"
+],
+"nutriments": {
+"carbohydrates_100g": 3.9000000953674,
+"energy-kcal_100g": 73,
+"fat_100g": 2.2000000476837,
+"proteins_100g": 9
+},
+"product_name": "Isey skyr",
+"product_name_fr": "Isey skyr"
+},
+{
+"code": "5690527910804",
+"brands": [
+"Skyr"
+],
+"quantity": "170g",
+"countries_tags": [
+"en:france",
+"en:united-kingdom"
+],
+"nutriments": {
+"carbohydrates_100g": 10,
+"energy-kcal_100g": 80,
+"fat_100g": 0.2,
+"proteins_100g": 9.5
+},
+"product_name": "Isey Skyr Strawberry",
+"product_name_en": "Isey Skyr Strawberry",
+"product_name_fr": "Icelandic Skyr Strawberry"
+},
+{
+"code": "5690845000690",
+"countries_tags": [
+"en:ireland"
+],
+"nutriments": {
+"fat_100g": 0.2,
+"proteins_100g": 3.6,
+"energy-kcal_100g": 55,
+"carbohydrates_100g": 9.7
+},
+"product_name": "Isey skyr vanilla",
+"product_name_en": "Isey skyr vanilla"
+},
+{
+"code": "0694845000242",
+"brands": [
+"Isey"
+],
+"countries_tags": [
+"en:ireland"
+],
+"nutriments": {
+"carbohydrates_100g": 3.79999995231628,
+"energy-kcal_100g": 71,
+"fat_100g": 2.20000004768372,
+"proteins_100g": 9
+},
+"product_name": "Isey SKYR Stracciatella",
+"product_name_en": "Isey SKYR Stracciatella"
+},
+{
+"code": "5690845002908",
+"countries_tags": [
+"en:iceland"
+],
+"nutriments": {
+"carbohydrates_100g": 4.6,
+"energy-kcal_100g": 45,
+"fat_100g": 0.1,
+"proteins_100g": 6.4
+},
+"product_name": "Isey skyr drink",
+"product_name_en": "Isey skyr drink"
+},
+{
+"code": "5690845000676",
+"brands": [
+"Ísey"
+],
+"countries_tags": [
+"en:ireland"
+],
+"nutriments": {
+"carbohydrates_100g": 10,
+"energy-kcal_100g": 79,
+"fat_100g": 0.2,
+"proteins_100g": 9.3
+},
+"product_name": "isey skyr strawberry",
+"product_name_en": "isey skyr strawberry"
+},
+{
+"code": "5690845001635",
+"brands": [
+"Isey"
+],
+"countries_tags": [
+"en:iceland"
+],
+"nutriments": {
+"fat_100g": 4,
+"proteins_100g": 8.5,
+"carbohydrates_100g": 3.799999952316284,
+"energy-kcal_100g": 86
+},
+"product_name": "Isey skyr stracciatella",
+"product_name_en": "Isey skyr stracciatella"
+},
+{
+"code": "5690845001987",
+"brands": [
+"Skyr",
+" Isey Skyr"
+],
+"quantity": "170 g",
+"countries_tags": [
+"en:germany",
+"en:iceland",
+"en:switzerland"
+],
+"nutriments": {
+"carbohydrates_100g": 4.6,
+"energy-kcal_100g": 79,
+"energy-kj_100g": 333,
+"fat_100g": 2.2,
+"proteins_100g": 9.5
+},
+"product_name": "Skyr Moka",
+"product_name_en": "Skyr mokka",
+"product_name_fr": "Skyr Moka"
+},
+{
+"code": "5690527981804",
+"brands": [
+"Isey"
+],
+"countries_tags": [
+"en:finland"
+],
+"product_name": "isey skyr - vanilla",
+"product_name_en": "isey skyr - vanilla"
+},
+{
+"code": "0369866462019",
+"brands": [
+"Isey skyr"
+],
+"countries_tags": [
+"en:france"
+],
+"nutriments": {
+"carbohydrates_100g": 3.5,
+"energy-kcal_100g": 69,
+"fat_100g": 2.29999995231628,
+"proteins_100g": 8.60000038146973
+},
+"product_name": "Skyr sea salt caramel",
+"product_name_en": "Skyr sea salt caramel"
+},
+{
+"code": "5690845002526",
+"brands": [
+"Isey Skyr"
+],
+"countries_tags": [
+"en:united-kingdom"
+],
+"nutriments": {
+"carbohydrates_100g": 9.9,
+"energy-kcal_100g": 94,
+"fat_100g": 2.2,
+"proteins_100g": 8.5
+},
+"product_name": "Strawberry Lime Mousse",
+"product_name_en": "Strawberry Lime Mousse"
+},
+{
+"code": "9421906640045",
+"brands": [
+"Isey Skyr"
+],
+"quantity": "170 g",
+"countries_tags": [
+"en:new-zealand"
+],
+"nutriments": {
+"carbohydrates_100g": 4.41,
+"energy-kcal_100g": 59.4,
+"fat_100g": 0.176,
+"proteins_100g": 9.82
+},
+"product_name": "Isey Skyr Baked Apple Yoghurt",
+"product_name_en": "Isey Skyr Baked Apple Yoghurt"
+},
+{
+"code": "5690516997304",
+"brands": [
+"Isey Skyr"
+],
+"quantity": "140 gram",
+"countries_tags": [
+"en:netherlands"
+],
+"nutriments": {
+"carbohydrates_100g": 3.6,
+"energy-kcal_100g": 71,
+"energy-kj_100g": 297,
+"fat_100g": 2.1,
+"proteins_100g": 9.3
+},
+"product_name": "isey SKYR on-the-go Vanille",
+"product_name_fr": "isey SKYR on-the-go Vanille"
+},
+{
+"code": "5690845002786",
+"brands": [
+"Isey Skyr"
+],
+"countries_tags": [
+"en:finland"
+],
+"nutriments": {
+"carbohydrates_100g": 8.7,
+"energy-kcal_100g": 96,
+"fat_100g": 2.8,
+"proteins_100g": 8.9
+},
+"product_name": "Kookos-sitruuna Skyr"
+},
+{
+"code": "5690845002588",
+"brands": [
+"Isey Skyr"
+],
+"countries_tags": [
+"en:iceland"
+],
+"nutriments": {
+"carbohydrates_100g": 5.2,
+"energy-kcal_100g": 62,
+"energy-kj_100g": 259,
+"fat_100g": 0.5,
+"proteins_100g": 9.6
+},
+"product_name": "Skyr  blueberry pie",
+"product_name_en": "Skyr  blueberry pie"
+},
+{
+"code": "5690845002229",
+"brands": [
+"Isey Skyr"
+],
+"quantity": "125",
+"countries_tags": [
+"en:netherlands"
+],
+"nutriments": {
+"carbohydrates_100g": 5,
+"energy-kcal_100g": 74,
+"energy-kj_100g": 314,
+"fat_100g": 2.2,
+"proteins_100g": 8.5
+},
+"product_name": "Air Banana Toffee",
+"product_name_en": "Air Banana Toffee"
+},
+{
+"code": "9421906640052",
+"brands": [
+"Isey Skyr"
+],
+"quantity": "170 g",
+"countries_tags": [
+"en:new-zealand"
+],
+"nutriments": {
+"carbohydrates_100g": 4,
+"energy-kcal_100g": 79,
+"fat_100g": 2,
+"proteins_100g": 10
+},
+"product_name": "Creme Burlee",
+"product_name_en": "Creme Burlee"
+},
+{
+"code": "0637845002144",
+"brands": [
+"Isey skyr"
+],
+"countries_tags": [
+"en:ireland"
+],
+"nutriments": {
+"energy-kcal_100g": 75,
+"carbohydrates_100g": 4.300000190734863,
+"proteins_100g": 9.399999618530273,
+"fat_100g": 2.200000047683716
+},
+"product_name": "Skyr noisette",
+"product_name_en": "Skyr noisette"
+},
+{
+"code": "0624845000270",
+"brands": [
+"Isey skyr"
+],
+"countries_tags": [
+"en:libya"
+],
+"nutriments": {
+"energy-kcal_100g": 55,
+"carbohydrates_100g": 3.5999999046325684,
+"proteins_100g": 9.699999809265137,
+"fat_100g": 0.20000000298023224
+},
+"product_name": "Vanille",
+"product_name_en": "Vanille"
+},
+{
+"code": "5690845000621",
+"brands": [
+"isey skyr"
+],
+"quantity": "400 g",
+"countries_tags": [
+"en:france"
+],
+"nutriments": {
+"carbohydrates_100g": 3.8,
+"energy-kcal_100g": 71,
+"fat_100g": 2.2,
+"proteins_100g": 9
+},
+"product_name": "Skyr Stracciatella",
+"product_name_en": "Skyr Stracciatella",
+"product_name_fr": "Skyr Stracciatella"
+},
+{
+"code": "5690527994408",
+"brands": [
+"Isey Skyr"
+],
+"quantity": "170 g",
+"countries_tags": [
+"en:finland"
+],
+"nutriments": {
+"carbohydrates_100g": 3.7,
+"energy-kcal_100g": 55,
+"energy-kj_100g": 230,
+"fat_100g": 0.2,
+"proteins_100g": 9.6
+},
+"product_name": "Isey Skyr Salted caramel",
+"product_name_en": "Isey Skyr Salted caramel"
+}
+]
+}

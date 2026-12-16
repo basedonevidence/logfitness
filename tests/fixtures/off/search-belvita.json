@@ -1,0 +1,934 @@
+{
+"count": 616,
+"page_size": 50,
+"hits": [
+{
+"code": "0044000046026",
+"brands": [
+"Belvita"
+],
+"countries_tags": [
+"en:french-polynesia"
+],
+"nutriments": {
+"carbohydrates_100g": 36,
+"proteins_100g": 3,
+"energy-kcal_100g": 230,
+"fat_100g": 9
+},
+"product_name": "BelVita Sandwich",
+"product_name_en": "BelVita Sandwich",
+"product_name_fr": "BelVita Sandwich"
+},
+{
+"code": "7622210155740",
+"brands": [
+"Belvita"
+],
+"countries_tags": [
+"en:netherlands"
+],
+"nutriments": {
+"carbohydrates_100g": 66,
+"energy-kcal_100g": 435,
+"fat_100g": 14,
+"proteins_100g": 7.8
+},
+"product_name": "Belvita breakfast",
+"product_name_en": "Belvita breakfast",
+"product_name_nl": "Belvita breakfast"
+},
+{
+"code": "7622300774905",
+"brands": [
+"Belvita"
+],
+"countries_tags": [
+"en:france",
+"en:united-states"
+],
+"nutriments": {
+"proteins_100g": 7.9,
+"energy-kcal_100g": 430,
+"carbohydrates_100g": 67,
+"fat_100g": 13.5,
+"fiber_100g": 6.5
+},
+"product_name": "Belvita biscuits-breakfast cranberry",
+"product_name_fr": "Belvita breakfast",
+"product_name_en": "Belvita biscuits-breakfast cranberry"
+},
+{
+"code": "7622210289995",
+"brands": [
+"Belvita",
+"Mondelez"
+],
+"quantity": "300g",
+"countries_tags": [
+"en:france",
+"en:poland",
+"en:romania"
+],
+"nutriments": {
+"carbohydrates_100g": 67,
+"energy-kcal_100g": 442,
+"energy-kj_100g": 1856,
+"fat_100g": 15,
+"fiber_100g": 4.9,
+"proteins_100g": 7.4
+},
+"product_name": "Belvita Muesli",
+"product_name_en": "Belvita Muesli",
+"product_name_fr": "Belvita breakfast"
+},
+{
+"code": "7622210787576",
+"brands": [
+"Belvita"
+],
+"quantity": "200 g (4 x 50 g)",
+"countries_tags": [
+"en:france",
+"en:germany"
+],
+"nutriments": {
+"carbohydrates_100g": 63,
+"energy-kcal_100g": 385,
+"fat_100g": 12,
+"proteins_100g": 5.9
+},
+"product_name": "Belvita Soft,5 céréales complètes",
+"product_name_fr": "Belvita Soft,5 céréales complètes"
+},
+{
+"code": "7622210691194",
+"brands": [
+"LU",
+"Belvita"
+],
+"quantity": "270 g (6 x 3 biscuits)",
+"countries_tags": [
+"en:belgium",
+"en:france"
+],
+"nutriments": {
+"carbohydrates_100g": 66,
+"energy-kcal_100g": 441,
+"energy-kj_100g": 1853,
+"fat_100g": 14,
+"fiber_100g": 7,
+"proteins_100g": 8.4
+},
+"product_name": "BELVITA Graine et fruits Myrtilles Graines de lin",
+"product_name_en": "Belvita myrtilles et graines de lin",
+"product_name_fr": "BELVITA Graine et fruits Myrtilles Graines de lin"
+},
+{
+"code": "5410041371000",
+"brands": [
+"Lu",
+"Belvita"
+],
+"quantity": "300 g",
+"countries_tags": [
+"en:belgium",
+"en:france",
+"en:luxembourg"
+],
+"nutriments": {
+"carbohydrates_100g": 67,
+"energy-kcal_100g": 441,
+"fat_100g": 15,
+"fiber_100g": 5.7,
+"proteins_100g": 7.7
+},
+"product_name": "BelVita petit déjeuner Multi Céréales",
+"product_name_en": "Belvita Petit déjeuner Multi Céréales",
+"product_name_fr": "BelVita petit déjeuner Multi Céréales",
+"product_name_nl": "Belvita Petit déjeuner Multi Céréales"
+},
+{
+"code": "7622210691309",
+"brands": [
+"Belvita"
+],
+"countries_tags": [
+"en:france"
+],
+"nutriments": {
+"carbohydrates_100g": 60,
+"energy-kcal_100g": 400,
+"energy-kj_100g": 1670,
+"fat_100g": 14.4,
+"fiber_100g": 6.8,
+"proteins_100g": 5.8
+},
+"product_name": "Belvita breakfast pepites de chocolat",
+"product_name_fr": "Belvita breakfast pepites de chocolat",
+"product_name_nl": "Belvita Soft Bakes"
+},
+{
+"code": "0044000028268",
+"brands": [
+"Belvita",
+" Mondelez"
+],
+"quantity": "1.76 oz",
+"countries_tags": [
+"en:france",
+"en:united-states"
+],
+"nutriments": {
+"carbohydrates_100g": 70,
+"energy-kcal_100g": 460,
+"fat_100g": 16,
+"fiber_100g": 4,
+"proteins_100g": 8
+},
+"product_name": "Belvita Breakfast",
+"product_name_en": "Belvita Breakfast",
+"product_name_fr": "Belvita Breakfast Biscuits - Golden Oat"
+},
+{
+"code": "7622210247827",
+"brands": [
+"Belvita"
+],
+"quantity": "300 g",
+"countries_tags": [
+"en:france",
+"en:united-states"
+],
+"nutriments": {
+"fat_100g": 12,
+"fiber_100g": 12,
+"proteins_100g": 8.7,
+"energy-kcal_100g": 419,
+"carbohydrates_100g": 63
+},
+"product_name": "Belvita biscuits-breakfast hazelnut",
+"product_name_fr": "Belvita Breakfast Biscuits Crunchy Hazelnuts",
+"product_name_en": "Belvita biscuits-breakfast hazelnut"
+},
+{
+"code": "7622300992798",
+"brands": [
+"Belvita"
+],
+"countries_tags": [
+"en:switzerland"
+],
+"nutriments": {
+"carbohydrates_100g": 32.9000015258789,
+"energy-kcal_100g": 227.300003051758,
+"fat_100g": 7.80000019073486,
+"fiber_100g": 3.79999995231628,
+"proteins_100g": 3.90000009536743
+},
+"product_name": "Belvita",
+"product_name_en": "Belvita"
+},
+{
+"code": "56193213",
+"brands": [
+"Belvita"
+],
+"countries_tags": [
+"en:united-states"
+],
+"nutriments": {
+"fat_100g": 16,
+"fiber_100g": 4,
+"proteins_100g": 8,
+"energy-kcal_100g": 460,
+"carbohydrates_100g": 72
+},
+"product_name": "Belvita",
+"product_name_en": "Belvita"
+},
+{
+"code": "9310034000459",
+"brands": [
+"Belvita"
+],
+"countries_tags": [
+"en:australia"
+],
+"product_name": "belvita",
+"product_name_en": "belvita"
+},
+{
+"code": "7622210614742",
+"brands": [
+"Belvita"
+],
+"quantity": "50 g",
+"countries_tags": [
+"en:france",
+"en:united-states"
+],
+"nutriments": {
+"carbohydrates_100g": 60,
+"energy-kcal_100g": 400,
+"fat_100g": 14,
+"fiber_100g": 7,
+"proteins_100g": 5.9
+},
+"product_name": "Belvita Soft Bakes Choc Chip",
+"product_name_en": "Belvita Soft Bakes Choc Chip",
+"product_name_fr": "Belvita Soft Bakes Choc Chip"
+},
+{
+"code": "7622300715267",
+"brands": [
+"Belvita"
+],
+"quantity": "300 g",
+"countries_tags": [
+"en:france",
+"en:united-states"
+],
+"nutriments": {
+"proteins_100g": 7.5,
+"energy-kcal_100g": 450,
+"carbohydrates_100g": 68,
+"fat_100g": 16,
+"fiber_100g": 4.6
+},
+"product_name": "Belvita biscuits-breakfast forest fruit",
+"product_name_fr": "Belvita Forest Fruits Biscuits 300G",
+"product_name_en": "Belvita biscuits-breakfast forest fruit"
+},
+{
+"code": "7622210516893",
+"brands": [
+"Belvita"
+],
+"nutriments": {
+"proteins_100g": 5.2,
+"fat_100g": 12,
+"carbohydrates_100g": 62,
+"energy-kcal_100g": 382
+},
+"product_name": "Belvita",
+"product_name_en": "Belvita"
+},
+{
+"code": "0325000110000",
+"brands": [
+"BelVita"
+],
+"countries_tags": [
+"en:france"
+],
+"nutriments": {
+"carbohydrates_100g": 36,
+"energy-kcal_100g": 230,
+"fat_100g": 8,
+"fiber_100g": 2,
+"proteins_100g": 3
+},
+"product_name": "BelVita",
+"product_name_en": "BelVita"
+},
+{
+"code": "0044000069667",
+"brands": [
+"Belvita"
+],
+"countries_tags": [
+"en:united-states"
+],
+"nutriments": {
+"energy-kcal_100g": 460,
+"carbohydrates_100g": 72,
+"fat_100g": 16,
+"proteins_100g": 8
+},
+"product_name": "Belvita",
+"product_name_en": "Belvita"
+},
+{
+"code": "7622210296085",
+"brands": [
+"Belvita"
+],
+"countries_tags": [
+"en:united-states"
+],
+"nutriments": {
+"carbohydrates_100g": 70,
+"energy-kcal_100g": 444,
+"fat_100g": 14,
+"fiber_100g": 4.3,
+"proteins_100g": 6.9
+},
+"product_name": "Belvita",
+"product_name_en": "Belvita"
+},
+{
+"code": "15514257",
+"brands": [
+"Belvita"
+],
+"countries_tags": [
+"en:united-states"
+],
+"nutriments": {
+"proteins_100g": 8,
+"fiber_100g": 4,
+"fat_100g": 16,
+"energy-kcal_100g": 460,
+"carbohydrates_100g": 72
+},
+"product_name": "belvita",
+"product_name_en": "belvita"
+},
+{
+"code": "0044444415587",
+"brands": [
+"Belvita"
+],
+"countries_tags": [
+"en:united-states"
+],
+"nutriments": {
+"carbohydrates_100g": 2400,
+"energy-kcal_100g": 13000,
+"fiber_100g": 200,
+"proteins_100g": 200
+},
+"product_name": "Belvita",
+"product_name_en": "Belvita"
+},
+{
+"code": "83569456",
+"brands": [
+"Belvita"
+],
+"countries_tags": [
+"en:united-states"
+],
+"nutriments": {
+"carbohydrates_100g": 72,
+"energy-kcal_100g": 460,
+"fat_100g": 16,
+"fiber_100g": 4,
+"proteins_100g": 8
+},
+"product_name": "Belvita",
+"product_name_en": "Belvita"
+},
+{
+"code": "7622210953032",
+"brands": [
+"Belvita"
+],
+"quantity": "5 x 45 g",
+"countries_tags": [
+"en:spain"
+],
+"nutriments": {
+"carbohydrates_100g": 67,
+"energy-kcal_100g": 446,
+"fat_100g": 15,
+"proteins_100g": 7.5
+},
+"product_name": "Belvita",
+"product_name_en": "Belvita"
+},
+{
+"code": "73929451",
+"brands": [
+"Belvita"
+],
+"countries_tags": [
+"en:france"
+],
+"nutriments": {
+"fat_100g": 12,
+"energy-kcal_100g": 413,
+"proteins_100g": 8,
+"carbohydrates_100g": 62
+},
+"product_name": "Belvita",
+"product_name_fr": "Belvita"
+},
+{
+"code": "57611136",
+"brands": [
+"Belvita"
+],
+"countries_tags": [
+"en:france"
+],
+"nutriments": {
+"proteins_100g": 7.7,
+"energy-kcal_100g": 433,
+"fat_100g": 14,
+"carbohydrates_100g": 65
+},
+"product_name": "Belvita",
+"product_name_fr": "Belvita"
+},
+{
+"code": "69638343",
+"brands": [
+"Belvita"
+],
+"countries_tags": [
+"en:france"
+],
+"nutriments": {
+"proteins_100g": 9,
+"energy-kcal_100g": 4,
+"carbohydrates_100g": 0,
+"fat_100g": 5
+},
+"product_name": "Belvita",
+"product_name_fr": "Belvita"
+},
+{
+"code": "6628459713780",
+"brands": [
+"Belvita"
+],
+"countries_tags": [
+"en:france"
+],
+"nutriments": {
+"fat_100g": 14,
+"proteins_100g": 7.7,
+"energy-kcal_100g": 433,
+"carbohydrates_100g": 65
+},
+"product_name": "Belvita",
+"product_name_fr": "Belvita"
+},
+{
+"code": "7622210170774",
+"brands": [
+"Belvita"
+],
+"quantity": "6 x 50 g",
+"countries_tags": [
+"en:france"
+],
+"nutriments": {
+"proteins_100g": 7.5,
+"energy-kcal_100g": 440,
+"fat_100g": 14.5,
+"carbohydrates_100g": 67
+},
+"product_name": "Belvita",
+"product_name_fr": "Belvita"
+},
+{
+"code": "75726645",
+"brands": [
+"Belvita"
+],
+"countries_tags": [
+"en:france"
+],
+"nutriments": {
+"fat_100g": 14,
+"fiber_100g": 7,
+"proteins_100g": 8.4,
+"energy-kcal_100g": 441,
+"carbohydrates_100g": 66
+},
+"product_name": "Belvita",
+"product_name_fr": "Belvita"
+},
+{
+"code": "0044000040604",
+"brands": [
+"Belvita"
+],
+"quantity": "4 cookies. 50g",
+"countries_tags": [
+"en:france",
+"en:united-states"
+],
+"nutriments": {
+"carbohydrates_100g": 72,
+"energy-kcal_100g": 460,
+"fat_100g": 16,
+"fiber_100g": 4,
+"proteins_100g": 6
+},
+"product_name": "Belvita cookies cranberry orange 1x1.76 oz",
+"product_name_en": "Belvita cookies cranberry orange 1x1.76 oz",
+"product_name_fr": "Belvita Breakfast Biscuits Cranberry Orange 1."
+},
+{
+"code": "7622210695963",
+"brands": [
+"Belvita"
+],
+"countries_tags": [
+"en:france"
+],
+"product_name": "Belvita",
+"product_name_fr": "Belvita"
+},
+{
+"code": "17877374",
+"brands": [
+"Belvita"
+],
+"countries_tags": [
+"en:belgium"
+],
+"nutriments": {
+"fiber_100g": 6.8,
+"proteins_100g": 7.9,
+"fat_100g": 14,
+"energy-kcal_100g": 439,
+"carbohydrates_100g": 66
+},
+"product_name": "Belvita",
+"product_name_fr": "Belvita"
+},
+{
+"code": "7622210390714",
+"brands": [
+"Belvita"
+],
+"countries_tags": [
+"en:france"
+],
+"nutriments": {
+"fat_100g": 15,
+"energy-kcal_100g": 408,
+"carbohydrates_100g": 62,
+"proteins_100g": 5.3
+},
+"product_name": "Belvita",
+"product_name_fr": "Belvita"
+},
+{
+"code": "7622210721952",
+"brands": [
+"Belvita"
+],
+"countries_tags": [
+"en:georgia"
+],
+"nutriments": {
+"carbohydrates_100g": 67,
+"energy-kcal_100g": 455,
+"fat_100g": 16,
+"proteins_100g": 8
+},
+"product_name": "Belvita",
+"product_name_fr": "Belvita"
+},
+{
+"code": "7622210946607",
+"brands": [
+"Belvita"
+],
+"quantity": "250 g",
+"countries_tags": [
+"en:france"
+],
+"nutriments": {
+"carbohydrates_100g": 65,
+"energy-kcal_100g": 433,
+"fat_100g": 14,
+"proteins_100g": 7.7
+},
+"product_name": "Belvita",
+"product_name_fr": "Belvita"
+},
+{
+"code": "990530101034132368",
+"brands": [
+"Belvita"
+],
+"countries_tags": [
+"en:france"
+],
+"nutriments": {
+"fat_100g": 14,
+"carbohydrates_100g": 66,
+"energy-kcal_100g": 442,
+"proteins_100g": 7.9
+},
+"product_name": "Belvita",
+"product_name_fr": "Belvita"
+},
+{
+"code": "83317668",
+"brands": [
+"Belvita"
+],
+"countries_tags": [
+"en:france"
+],
+"nutriments": {
+"proteins_100g": 4.8,
+"carbohydrates_100g": 62,
+"energy-kcal_100g": 364,
+"fat_100g": 10
+},
+"product_name": "Belvita",
+"product_name_fr": "Belvita"
+},
+{
+"code": "4622374726223",
+"brands": [
+"Belvita"
+],
+"countries_tags": [
+"en:france"
+],
+"nutriments": {
+"carbohydrates_100g": 66,
+"fat_100g": 14,
+"energy-kcal_100g": 438,
+"proteins_100g": 7.8
+},
+"product_name": "Belvita",
+"product_name_fr": "Belvita"
+},
+{
+"code": "01760385",
+"brands": [
+"Belvita"
+],
+"countries_tags": [
+"en:france"
+],
+"nutriments": {
+"proteins_100g": 0.52,
+"energy-kcal_100g": 446,
+"carbohydrates_100g": 67,
+"fat_100g": 15,
+"fiber_100g": 7.4
+},
+"product_name": "Belvita",
+"product_name_fr": "Belvita"
+},
+{
+"code": "0044000034238",
+"brands": [
+"Belvita"
+],
+"countries_tags": [
+"en:france",
+"en:united-states"
+],
+"nutriments": {
+"carbohydrates_100g": 64,
+"energy-kcal_100g": 400,
+"fat_100g": 16,
+"fiber_100g": 8,
+"proteins_100g": 6
+},
+"product_name": "Belvita cookies chocolate oat 1x1.76 oz",
+"product_name_en": "Belvita cookies chocolate oat 1x1.76 oz",
+"product_name_fr": "Belvita Soft Baked Breakfast Biscuit Oats & Chocolate"
+},
+{
+"code": "0044000075569",
+"brands": [
+"Belvita"
+],
+"countries_tags": [
+"en:united-states"
+],
+"nutriments": {
+"carbohydrates_100g": 68.75,
+"energy-kcal_100g": 375,
+"fat_100g": 14.0625,
+"fiber_100g": 9.375,
+"proteins_100g": 6.25
+},
+"product_name": "Belvita bites",
+"product_name_en": "Belvita bites"
+},
+{
+"code": "30453623",
+"brands": [
+"Belvita"
+],
+"countries_tags": [
+"en:united-kingdom"
+],
+"nutriments": {
+"fat_100g": 14,
+"proteins_100g": 7.8,
+"fiber_100g": 6.8,
+"carbohydrates_100g": 66,
+"energy-kcal_100g": 435
+},
+"product_name": "Belvita breakfast",
+"product_name_en": "Belvita breakfast"
+},
+{
+"code": "15725868",
+"brands": [
+"Belvita"
+],
+"countries_tags": [
+"en:united-states"
+],
+"nutriments": {
+"fat_100g": 16,
+"fiber_100g": 4,
+"proteins_100g": 8,
+"carbohydrates_100g": 72,
+"energy-kcal_100g": 460
+},
+"product_name": "Breakfast belvita",
+"product_name_en": "Breakfast belvita"
+},
+{
+"code": "7622210445841",
+"brands": [
+"Belvita Breakfast"
+],
+"countries_tags": [
+"en:switzerland"
+],
+"nutriments": {
+"energy-kcal_100g": 400,
+"carbohydrates_100g": 60,
+"fat_100g": 14,
+"proteins_100g": 5.9,
+"fiber_100g": 6.9
+},
+"product_name": "Belvita",
+"product_name_en": "Belvita"
+},
+{
+"code": "7622300382193",
+"brands": [
+"Belvita"
+],
+"quantity": "50 grame",
+"countries_tags": [
+"en:france",
+"en:romania"
+],
+"nutriments": {
+"carbohydrates_100g": 67,
+"energy-kcal_100g": 442,
+"energy-kj_100g": 1856,
+"fat_100g": 15,
+"fiber_100g": 4.9,
+"proteins_100g": 7.4
+},
+"product_name": "Belvita Breakfast",
+"product_name_en": "Belvita Breakfast"
+},
+{
+"code": "7622210039453",
+"brands": [
+"Belvita"
+],
+"countries_tags": [
+"en:switzerland"
+],
+"nutriments": {
+"carbohydrates_100g": 272,
+"energy-kcal_100g": 456,
+"fat_100g": 16,
+"fiber_100g": 15.6000003814697,
+"proteins_100g": 29.2000007629395
+},
+"product_name": "Belvita yaourt",
+"product_name_en": "Belvita yaourt"
+},
+{
+"code": "7622300771577",
+"brands": [
+"Belvita"
+],
+"quantity": "300 g",
+"countries_tags": [
+"en:austria",
+"en:france"
+],
+"nutriments": {
+"carbohydrates_100g": 67,
+"energy-kcal_100g": 440,
+"fat_100g": 14.5,
+"fiber_100g": 6.5,
+"proteins_100g": 7.9
+},
+"product_name": "BelVita Frühstück",
+"product_name_en": "BelVita Frühstück"
+},
+{
+"code": "7622210713780",
+"brands": [
+"LU",
+"Mondelez"
+],
+"quantity": "400 g",
+"countries_tags": [
+"en:belgium",
+"en:france",
+"en:guadeloupe",
+"en:luxembourg",
+"en:belgique",
+"en:la-reunion",
+"en:suisse"
+],
+"nutriments": {
+"carbohydrates_100g": 66,
+"energy-kcal_100g": 439,
+"energy-kj_100g": 1846,
+"fat_100g": 14,
+"fiber_100g": 6.8,
+"proteins_100g": 7.9
+},
+"product_name": "Belvita Petit Déjeuner Chocolat",
+"product_name_en": "belvita",
+"product_name_fr": "Belvita Petit Déjeuner Chocolat"
+},
+{
+"code": "0044000053109",
+"brands": [
+"Belvita"
+],
+"countries_tags": [
+"en:france",
+"en:united-states"
+],
+"nutriments": {
+"carbohydrates_100g": 44,
+"energy-kcal_100g": 400,
+"fat_100g": 16,
+"fiber_100g": 6,
+"proteins_100g": 20
+},
+"product_name": "BELVITA PROTEIN BISCUITS Oats Honey & Chocolate 1X1.76 OZ",
+"product_name_en": "BELVITA PROTEIN BISCUITS Oats Honey & Chocolate 1X1.76 OZ",
+"product_name_fr": "Belvita 1.76Z BLV PRTN SFT Oats Hny 64"
+},
+{
+"code": "62659727",
+"brands": [
+"Belvita"
+],
+"countries_tags": [
+"en:united-states"
+],
+"nutriments": {
+"energy-kcal_100g": 460,
+"carbohydrates_100g": 72,
+"fiber_100g": 6,
+"proteins_100g": 6,
+"fat_100g": 18
+},
+"product_name": "Belvita sandwich",
+"product_name_en": "Belvita sandwich"
+}
+]
+}

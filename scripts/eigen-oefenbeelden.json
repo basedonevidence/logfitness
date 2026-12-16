@@ -1,0 +1,17 @@
+{
+  "toelichting": "Eigen bewerkingen van oefentekeningen: tekeningen die Workout Guide niet heeft en die afgeleid zijn van een tekening die het wel heeft (basis). Gemaakt door scripts/maak-eigen-oefenbeelden.mjs en gelezen door scripts/sync-oefenbeelden.mjs. vingerafdruk = de eerste 16 tekens van de sha256 van data/exercise-art/<basis>.json waarop het recept gemaakt is: verandert de basis, dan moet het recept nagekeken worden. De bewerkingen vallen onder CC BY-SA 4.0, zoals de tekeningen waar ze van afgeleid zijn (data/exercise-art/ATTRIBUTION.md).",
+  "tekeningen": {
+    "svend-press": {
+      "naam": "Svend Press",
+      "basis": "pallof-press",
+      "vingerafdruk": "84a7ce9cab0f54dd",
+      "wijziging": "Kabel en toestel weggehaald, de elleboog afgerond en een schijf tussen de handen getekend."
+    },
+    "ab-mat-sit-up": {
+      "naam": "Sit-up (Ab-mat)",
+      "basis": "weighted-crunch",
+      "vingerafdruk": "c5b273b6add801e9",
+      "wijziging": "Schijf en achterste hand weggehaald, de lijn van hals en buik erbij getekend en een matje onder de onderrug gelegd."
+    }
+  }
+}

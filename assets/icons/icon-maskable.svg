@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg width="512" height="512" viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg">
+  <rect width="512" height="512" fill="#101112"/><g transform="translate(51.2 51.2) scale(0.8)"><defs>
+    <radialGradient id="glow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#E5F067" stop-opacity="0.15"/>
+      <stop offset="100%" stop-color="#E5F067" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="text" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#E5F067"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="96" fill="#101112"/>
+  <circle cx="256" cy="256" r="256" fill="url(#glow)"/>
+  <text x="256" y="300"
+        font-family="'Bebas Neue', 'Impact', sans-serif"
+        font-size="200"
+        font-weight="400"
+        letter-spacing="6"
+        text-anchor="middle"
+        fill="url(#text)">MDK</text>
+  <line x1="186" y1="340" x2="326" y2="340" stroke="#E5F067" stroke-width="3" stroke-linecap="round"/>
+</g></svg>

@@ -1,0 +1,20 @@
+/* Zoekvenster (12/11): oefening wisselen, voeding zoeken en zoeken in Mijn maaltijden.
+   Een vast hoog blad met het zoekvak bovenaan; alleen de lijst eronder scrolt, zodat het zoekvak niet verspringt
+   terwijl de resultaten veranderen. Wordt er getypt op een iPhone, dan legt zoek-blad.js de laag exact op het
+   zichtbare deel boven het toetsenbord (.toetsenbord): het blad houdt zijn bovenkant en eindigt op het
+   toetsenbord. Op een breed scherm zonder toetsenbord blijft het venster zoals het was. */
+@media(max-width:639px){
+.modal.zoek-blad{display:flex;flex-direction:column;height:92vh;height:min(92dvh,calc(100dvh - env(safe-area-inset-top) - 12px));max-height:none;overflow:hidden}
+.zoek-blad:before,.zoek-blad>*,.zoek-blad-kolom>*{flex:0 0 auto}
+.zoek-blad>.zoek-blad-kolom{display:flex;flex-direction:column;flex:1 1 0;min-height:0}
+.zoek-blad .zoek-blad-lijst{flex:1 1 0;min-height:0;max-height:none;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+}
+.toetsenbord>.modal.zoek-blad{display:flex;flex-direction:column;height:calc(100% - 8vh);height:calc(100% - max(8dvh,env(safe-area-inset-top) + 12px));max-height:none;overflow:hidden;padding-bottom:8px}
+.toetsenbord>.zoek-blad:before,.toetsenbord>.zoek-blad>*,.toetsenbord .zoek-blad-kolom>*{flex:0 0 auto}
+.toetsenbord>.zoek-blad>.zoek-blad-kolom{display:flex;flex-direction:column;flex:1 1 0;min-height:0}
+.toetsenbord .zoek-blad .zoek-blad-lijst{flex:1 1 0;min-height:0;max-height:none;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+/* Tijdens het typen wijkt de bijtekst onder de titel voor de resultaten; op een kleine telefoon ook de titel. */
+.zoek-typt .zoek-blad-bij,.toetsenbord--krap .zoek-blad-kop{display:none}
+/* Heel weinig hoogte (telefoon op zijn kant): het blad vult het hele zichtbare deel, zonder greep. */
+.toetsenbord--laag>.modal.zoek-blad{height:100%;padding-top:calc(12px + env(safe-area-inset-top));border-radius:0}
+.toetsenbord--laag>.modal.zoek-blad:before{display:none}

@@ -1,0 +1,101 @@
+/* Kompas: self-service schemas and advice in the dark MDK style. */
+.kompas-page .mdk-main{max-width:820px}.kompas-gate{padding:24px;border:1px solid var(--line);border-radius:16px;background:var(--card);line-height:1.7}.kompas-gate p{margin:0 0 10px;font-size:14px}
+.kompas-section{margin-top:28px}.kompas-section>.section-heading{margin:0 0 12px}.kompas-section>.section-heading h2{font-size:17px}
+.kompas-card{display:grid;gap:10px;padding:18px;border:1px solid rgba(255,255,255,.14);border-radius:16px;background:linear-gradient(135deg,#1a1a1a,#161616 55%);margin-top:12px}.kompas-card-head{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}.kompas-card-head strong{font-size:16px}.kompas-card small{color:var(--text-dim);font-size:12px;line-height:1.6}.kompas-card .status-pill[data-status=actief]{color:#b5daba;border-color:#426e47}.kompas-card .status-pill[data-status=concept]{color:var(--accent);border-color:#f9d44166}
+.kompas-actions{display:flex;gap:8px;flex-wrap:wrap}.kompas-actions .knop,.kompas-actions a.knop{width:auto;margin:0;font-size:11px;padding:12px 14px;min-height:44px;display:inline-flex;align-items:center;justify-content:center}
+.kompas-new{margin-top:14px;display:grid;gap:10px}.kompas-new .knop{margin:0}
+.kompas-form{display:grid;gap:16px;margin-top:6px}.kompas-form label{display:grid;gap:7px;margin:0;font-size:13px;color:var(--text)}.kompas-form select,.kompas-form input,.kompas-form textarea{margin:0}.kompas-form textarea{min-height:76px}.kompas-two{display:grid;grid-template-columns:1fr 1fr;gap:14px}.kompas-equipment{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.kompas-equipment label{display:flex;align-items:center;gap:10px;min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:12px;font-size:13px;cursor:pointer}.kompas-equipment input{width:20px;height:20px;margin:0}.kompas-equipment label:has(input:checked){border-color:var(--accent);color:var(--accent)}
+.kompas-form-actions{display:flex;gap:10px;flex-wrap:wrap}.kompas-form-actions .knop{width:auto;margin:0;flex:1}.kompas-status{min-height:22px;font-size:13px;color:var(--accent)}.kompas-status[data-error]{color:#ffada6}
+.kompas-banner{padding:12px 16px;border:1px solid #f9d44166;border-radius:12px;background:#f9d4410e;font-size:13px;line-height:1.6;margin-bottom:14px}
+.kompas-editor .program-workout{margin:16px 0;padding:16px}.kompas-editor .program-meta{grid-template-columns:1fr 1fr;gap:12px}.kompas-editor .program-meta label{display:grid;gap:7px;font-size:13px;margin:0}.kompas-editor .program-meta input,.kompas-editor .program-meta select{margin:0}.kompas-editor .exercise-editor{margin-top:14px;border:1px solid var(--line);border-radius:12px;padding:14px}.kompas-editor .builder-prescription{grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin:12px 0 0}.kompas-editor .builder-prescription label{font-size:11px;display:grid;gap:6px;margin:0}.kompas-editor .builder-prescription input{margin:0;padding:10px 6px;text-align:center;min-width:0}.kompas-editor .builder-inline-actions button{min-width:44px}.kompas-editor .builder-danger{padding:10px 0}.kompas-editor .knop{width:auto;margin:0}.kompas-editor .builder-save-bar{margin:24px 0 8px}.kompas-editor .section-heading{margin:20px 0 8px}.kompas-editor .section-heading h3{font-size:15px}
+.kompas-advice{display:grid;gap:12px}.kompas-advice textarea{min-height:90px;margin:0}.kompas-answer{padding:18px;border:1px solid var(--line);border-radius:16px;background:var(--card);display:grid;gap:12px;font-size:14px;line-height:1.7}.kompas-answer h3{font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--accent);margin:0}.kompas-answer p{margin:0;white-space:pre-wrap}.kompas-answer ul{margin:0;padding-left:18px;color:var(--text-dim);font-size:13px}.kompas-answer .kompas-caution{color:#ffb8ad}.kompas-answer small{color:var(--text-dim);font-size:11px}
+@media(max-width:600px){.kompas-two{grid-template-columns:1fr}.kompas-editor .builder-prescription{grid-template-columns:repeat(3,minmax(0,1fr))}.kompas-editor .program-meta{grid-template-columns:1fr}.kompas-form-actions .knop{flex-basis:100%}}
+/* Section advice panel (dagboek, voeding, training) and own nutrition targets. */
+.kompas-section-answer{margin-top:10px}
+.kompas-targets-form{display:grid;gap:12px;margin-top:14px}.kompas-targets-form label{display:grid;gap:6px;margin:0;font-size:13px;color:var(--text)}.kompas-targets-form input{margin:0}.kompas-targets-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.kompas-targets-note{font-size:12px;color:var(--text-dim);line-height:1.6;margin:0}
+.kompas-targets-open{display:inline-flex;align-items:center;min-height:44px;color:var(--accent);background:none;border:0;padding:0;font:inherit;font-size:.85rem;cursor:pointer;text-decoration:underline}
+@media(max-width:600px){.kompas-targets-grid{grid-template-columns:1fr}}
+#kompas-doelen[hidden]{display:none}#kompas-doelen .knop{margin-top:14px}
+
+/* Client data panels (Loggen 1 "Mijn ...-data"), rebuilt on the Loggen 2 tokens.
+   Used on Voeding, Programma's and de dagelijkse check-in; Kompas clients only. */
+.mdk-dp{margin:28px 0 8px}
+.mdk-dp-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px;flex-wrap:wrap}
+.mdk-dp-picker{margin-bottom:10px}
+.mdk-dp-title{font-family:var(--font-display);font-size:12px;letter-spacing:.15em;text-transform:uppercase;color:var(--text-dim)}
+.mdk-dp-actions{display:flex;gap:8px;flex-wrap:wrap}
+.mdk-dp-btn{min-height:44px;background:rgba(249,212,65,.12);border:1px solid var(--accent);color:var(--accent);border-radius:12px;padding:9px 14px;font-family:var(--font-display);font-size:12px;font-weight:600;letter-spacing:.04em;cursor:pointer}
+.mdk-dp-btn:hover:not(:disabled){background:rgba(249,212,65,.22)}
+.mdk-dp-btn:disabled{opacity:.55;cursor:default}
+.mdk-dp-btn.ghost{background:transparent;border-color:var(--line);color:var(--text-dim)}
+.mdk-dp-link{display:inline-flex;align-items:center;text-decoration:none;margin-top:10px}
+.mdk-dp-vraag{display:inline-flex;align-items:center;text-decoration:none}
+/* Grote variant: de schema-bouwknop als volwaardige actie (whiteboard 31/10). */
+.mdk-dp-link--groot{display:flex;justify-content:center;width:100%;min-height:52px;font-size:13px;letter-spacing:.08em;text-transform:uppercase}
+.mdk-dp-card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:16px 18px;margin-bottom:12px}
+.mdk-dp-scroll{overflow-x:auto}
+.mdk-dp-row{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px solid var(--line);font-size:14px}
+.mdk-dp-row:last-child{border-bottom:none}
+.mdk-dp-row .lbl{color:var(--text-dim);word-break:break-word}
+.mdk-dp-row .val{color:var(--text);text-align:right;font-weight:500;overflow-wrap:anywhere;min-width:0}
+.mdk-dp-badge{display:inline-block;min-width:44px;text-align:center;border-radius:6px;padding:2px 8px;font-size:12px;font-weight:600;margin-left:8px}
+.mdk-dp-badge.ok{background:rgba(148,219,170,.15);color:#94dbaa}
+.mdk-dp-badge.warn{background:rgba(234,194,123,.15);color:#eac27b}
+.mdk-dp-badge.bad{background:rgba(255,152,154,.15);color:#ff989a}
+.mdk-dp-sub{font-size:12px;color:var(--text-dim);margin:2px 0 10px}
+.mdk-dp-group{color:var(--accent);font-weight:600;font-size:13px;margin:8px 0 4px}
+.mdk-dp-empty{color:var(--text-dim);font-size:13px;padding:10px 0}
+.mdk-dp-note{font-size:12px;color:var(--text-dim);line-height:1.5;margin-top:8px}
+.mdk-dp-block{margin-top:22px}
+.mdk-dp-select{background:var(--input-bg);border:1px solid var(--line);color:var(--text);border-radius:12px;padding:8px 10px;font-family:var(--font-body);font-size:16px;min-height:44px;max-width:100%}
+.mdk-dp-advies{border-color:var(--accent);position:relative;padding-right:40px}
+.mdk-dp-advies-x{position:absolute;top:6px;right:6px;min-width:36px;min-height:36px;border:0;background:transparent;color:var(--text-dim);font-size:22px;line-height:1;cursor:pointer}
+.mdk-dp-advies-x:hover{color:var(--text)}
+.mdk-dp-advies h4{font-family:var(--font-display);font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--accent);margin:12px 0 6px}
+.mdk-dp-advies h4:first-child{margin-top:0}
+.mdk-dp-advies ul{margin:0 0 4px;padding-left:18px}
+.mdk-dp-advies li{font-size:14px;line-height:1.55;margin-bottom:4px;color:var(--text)}
+.mdk-dp-advies .aanm{font-size:14px;line-height:1.55;color:var(--text);font-style:italic;margin-top:12px}
+.mdk-dp-cmp{display:grid;grid-template-columns:1fr auto 1fr;gap:6px 10px;align-items:center;font-size:13px}
+.mdk-dp-cmp .exn{grid-column:1/-1;color:var(--accent);font-weight:600;margin-top:10px;font-size:13px}
+.mdk-dp-cmp .v{color:var(--text);overflow-wrap:anywhere;min-width:0}
+.mdk-dp-cmp .v.last{text-align:right}
+.mdk-dp-cmp .v.head{color:var(--text-dim)}
+.mdk-dp-cmp .vol{color:var(--text-dim)}
+.mdk-dp-cmp .d{text-align:center;font-weight:600;font-size:12px}
+.mdk-dp-cmp .d.up{color:#94dbaa}
+.mdk-dp-cmp .d.down{color:#ff989a}
+.mdk-dp-cmp .d.eq,.mdk-dp-cmp .d.none{color:var(--text-dim)}
+.mdk-dp-spin{display:inline-block;width:12px;height:12px;border:2px solid rgba(255,255,255,.3);border-top-color:var(--accent);border-radius:50%;animation:mdkdpspin .8s linear infinite;vertical-align:middle;margin-right:6px}
+@keyframes mdkdpspin{to{transform:rotate(360deg)}}
+
+.mdk-dp-group{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.mdk-dp-group-tot{color:var(--text-dim);font-weight:500;font-size:12px;white-space:nowrap}
+.mdk-dp-doelenlink{display:inline-flex;align-items:center;margin-top:10px;text-decoration:none}
+/* Whiteboard 31/10: in het dagboek-paneel staat de doelen-knop bovenaan. */
+.mdk-dp-doelenlink--boven{margin:2px 0 12px}
+
+.kompas-page .page-heading h1{font-size:2rem;line-height:1.1}
+.kompas-page .page-heading{margin-bottom:14px}
+.kompas-beperkingen summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var(--text-dim);font-size:13px}
+.kompas-beperkingen summary::marker{color:var(--accent)}
+.kompas-beperkingen textarea{margin-top:6px}
+/* Whiteboard 30/10, blok 4: volumegrafiek en de oefening-vergelijker. */
+.mdk-dp-bars{padding:8px 0 2px;overflow-x:auto}
+.mdk-dp-bars-inner{position:relative;display:flex;align-items:flex-end;gap:6px;width:100%;min-width:max-content}
+.mdk-dp-bar{flex:1 1 0;min-width:30px;display:grid;gap:4px;justify-items:center;align-content:end}
+.mdk-dp-bar .val{font-size:10px;color:var(--text-dim)}
+.mdk-dp-bar .staaf{width:100%;max-width:34px;background:linear-gradient(180deg,var(--accent),rgba(249,212,65,.45));border-radius:4px 4px 0 0}
+.mdk-dp-bar .dag{font-size:10px;color:var(--text-dim);white-space:nowrap;height:14px;line-height:14px}
+/* Lijngrafiek over de staaftoppen (whiteboard 31/10): zelfde 72px-geometrie als de staven. */
+.mdk-dp-bars-inner .lijn{position:absolute;left:0;bottom:18px;width:100%;height:72px;pointer-events:none}
+.mdk-dp-bars-inner .lijn polyline{fill:none;stroke:rgba(236,230,216,.8);stroke-width:2;vector-effect:non-scaling-stroke;stroke-linejoin:round;stroke-linecap:round}
+.mdk-dp-toggle{display:flex;gap:6px;margin:10px 0}
+.mdk-dp-toggle button{flex:1;min-height:38px;padding:8px 10px;font:inherit;font-size:12px;color:var(--text-dim);background:transparent;border:1px solid var(--line);border-radius:9px;cursor:pointer}
+.mdk-dp-toggle button[aria-pressed=true]{color:var(--accent);border-color:var(--accent);background:rgba(249,212,65,.08)}
+.mdk-dp-row .vol{color:var(--text-dim);font-weight:400}
+.mdk-dp-delta{display:inline-block;margin-left:8px;font-size:12px;font-weight:600}
+.mdk-dp-delta.up{color:#94dbaa}
+.mdk-dp-delta.down{color:#ff989a}
+.mdk-dp-delta.eq,.mdk-dp-delta.none{color:var(--text-dim)}
+.kompas-ai-aan{display:flex;flex-direction:column;align-items:flex-start;gap:10px;padding:14px 0}.kompas-ai-aan p{margin:0}.kompas-ai-scope{font-size:15px;color:var(--text)}.kompas-ai-tekst{font-size:13px;line-height:1.55;color:var(--text-dim)}.kompas-ai-aan .knop{min-height:44px}.kompas-ai-fout{font-size:13px;color:#ff989a}

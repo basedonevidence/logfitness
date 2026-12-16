@@ -1,0 +1,27 @@
+/* Klantenpagina van het beheer (27/11/2026): aanvinken en in één keer toewijzen. */
+#klanten-werkblad[hidden],#klanten-zaak-label[hidden],#toewijs-zaak-label[hidden],#toewijs-extra[hidden]{display:none}
+.klanten-balk{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin:24px 0 8px;position:sticky;top:0;z-index:2;background:var(--bg);padding:12px 0;border-bottom:1px solid var(--line)}
+.klanten-balk p{margin:0;flex:1 1 160px;color:var(--text-dim);font-size:.9rem}
+.klanten-balk .knop{width:auto;flex:0 0 auto;margin-top:0;min-height:44px}
+.klanten-vink{display:flex;align-items:center;gap:12px;min-height:44px;cursor:pointer}
+.klanten-vink input[type=checkbox],.klant-rij input[type=checkbox]{width:22px;height:22px;min-height:0;flex:0 0 22px;margin:0;padding:0;border:0;box-shadow:none;background:none;appearance:auto;-webkit-appearance:checkbox;accent-color:var(--accent)}
+.klant-rij{display:grid;grid-template-columns:44px minmax(0,2fr) minmax(0,1.2fr) minmax(0,1.4fr);gap:12px;padding:12px 0;border-top:1px solid var(--line);align-items:center;cursor:pointer}
+.klant-rij:first-child{border-top:0}
+.klant-rij p{margin:2px 0;overflow-wrap:anywhere}
+.klant-rij small{display:block;color:var(--text-dim);overflow-wrap:anywhere}
+.klant-rij .klant-vak{display:flex;align-items:center;justify-content:center;min-height:44px}
+.klant-rij[data-gekozen=true]{background:color-mix(in srgb,var(--accent) 8%,transparent)}
+.toewijs-extra{border:1px solid var(--line);border-radius:12px;padding:16px;display:grid;gap:12px;min-width:0}
+.toewijs-extra legend{padding:0 6px}
+.toewijs-extra-rij{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;align-items:center}
+.toewijs-extra-rij span{overflow-wrap:anywhere}
+.toewijs-extra-rij select{font-size:16px;min-height:44px;width:100%;box-sizing:border-box}
+#toewijs-beschrijving{color:var(--text)}
+@media(max-width:700px){
+ .klanten-balk{gap:8px 12px;margin-top:16px;padding:8px 0}
+ .klanten-balk p{flex:1 1 90px;text-align:right}
+ .klanten-balk .knop{flex:1 1 100%}
+ .klant-rij{grid-template-columns:44px minmax(0,1fr);gap:4px 12px}
+ .klant-rij>div:nth-child(n+3){grid-column:2}
+ .toewijs-extra-rij{grid-template-columns:1fr;gap:6px}
+}

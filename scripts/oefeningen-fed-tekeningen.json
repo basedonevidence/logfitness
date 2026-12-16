@@ -1,0 +1,1375 @@
+{
+ "toelichting": "Welke tekening elke oefening van free-exercise-db in Loggen 2 draagt. De sleutel is het id bij free-exercise-db (bron_id in data/exercises.json). 'tekening' = de tekening van Workout Guide (data/exercise-art/<naam>.json) toont deze oefening. 'variant' = de tekening toont de basisbeweging of een variant; de notitie zegt wat de klant anders doet en komt als image_note bij de oefening. 'figuur' = een eigen figuur, gemaakt door scripts/maak-oefenfiguren.mjs uit de beschrijving in scripts/oefenfiguur/oefeningen/; het bestand heet mdk-<id in kleine letters met streepjes>.json. Elke oefening staat precies één keer in dit bestand: scripts/sync-oefeningen-fed.mjs stopt als er een ontbreekt of dubbel staat. Opgesteld op 12/11/2026: de tekeningen van Workout Guide zijn bekeken voor ze gekoppeld werden (hun naam zegt niet altijd wat ze tonen), en bij twijfel is de uitvoering in de bron gelezen.",
+ "tekening": {
+  "Alternate_Hammer_Curl": "hammer-curl",
+  "Bench_Press_-_Powerlifting": "bench-press",
+  "Bent-Knee_Hip_Raise": "reverse-crunch",
+  "Bent_Over_One-Arm_Long_Bar_Row": "meadows-row",
+  "Bent_Over_Two-Dumbbell_Row_With_Palms_In": "dumbbell-bent-over-row",
+  "Bodyweight_Walking_Lunge": "walking-lunge",
+  "Calf_Press": "leg-press-calf-raise",
+  "Close-Grip_Front_Lat_Pulldown": "close-grip-lat-pulldown",
+  "Dumbbell_Alternate_Bicep_Curl": "bicep-curl",
+  "Dumbbell_Lunges": "split-squat",
+  "Dumbbell_Lying_Rear_Lateral_Raise": "prone-t-raise",
+  "Front_Squat_Clean_Grip": "front-squat",
+  "Hip_Extension_with_Bands": "banded-kickback",
+  "Isometric_Wipers": "typewriter-push-up",
+  "Knee_Hip_Raise_On_Parallel_Bars": "seated-knee-tuck",
+  "Lateral_Bound": "skater-hop",
+  "Leverage_Iso_Row": "machine-row",
+  "Lying_Rear_Delt_Raise": "prone-t-raise",
+  "Lying_T-Bar_Row": "chest-supported-row",
+  "Lying_Triceps_Press": "skull-crusher",
+  "One-Arm_Long_Bar_Row": "meadows-row",
+  "Reverse_Barbell_Curl": "reverse-curl",
+  "Seated_Triceps_Press": "dumbbell-overhead-tricep-extension",
+  "Single-Arm_Linear_Jammer": "landmine-press",
+  "Single-Leg_High_Box_Squat": "single-leg-box-squat",
+  "Smith_Machine_Calf_Raise": "standing-calf-raise",
+  "Squats_-_With_Bands": "banded-squat",
+  "Standing_Barbell_Calf_Raise": "standing-calf-raise",
+  "Reverse_Flyes": "prone-t-raise"
+ },
+ "variant": {
+  "Alternate_Incline_Dumbbell_Curl": [
+   "incline-dumbbell-curl",
+   "Basisbeweging getoond; buig je armen om de beurt."
+  ],
+  "Alternating_Deltoid_Raise": [
+   "lateral-raise",
+   "Zijwaartse heffing afgebeeld; wissel af met een heffing naar voren."
+  ],
+  "Axle_Deadlift": [
+   "deadlift",
+   "Basisbeweging getoond; gebruik de dikke stang (axle)."
+  ],
+  "Back_Flyes_-_With_Bands": [
+   "band-pull-apart",
+   "Band tussen de handen afgebeeld; maak de band voor je vast en trek de uiteinden naar achteren."
+  ],
+  "Band_Assisted_Pull-Up": [
+   "pull-up",
+   "Basisbeweging getoond; hang een band aan de stang en zet je knie of voet erin."
+  ],
+  "Band_Good_Morning": [
+   "good-morning",
+   "Stang afgebeeld; zet de band onder je voeten en achter je nek."
+  ],
+  "Band_Good_Morning_Pull_Through": [
+   "good-morning",
+   "Stang afgebeeld; de band zit laag achter je vast en loopt om je nek."
+  ],
+  "Band_Hip_Adductions": [
+   "cable-standing-hip-adduction",
+   "Kabel afgebeeld; gebruik een band om je enkel."
+  ],
+  "Band_Skull_Crusher": [
+   "skull-crusher",
+   "Stang afgebeeld; gebruik een band die achter je hoofd vastzit."
+  ],
+  "Barbell_Ab_Rollout": [
+   "ab-wheel",
+   "Ab-wheel afgebeeld; gebruik een stang met schijven."
+  ],
+  "Barbell_Ab_Rollout_-_On_Knees": [
+   "ab-wheel",
+   "Ab-wheel afgebeeld; gebruik een stang met schijven en steun op je knieën."
+  ],
+  "Barbell_Curls_Lying_Against_An_Incline": [
+   "incline-dumbbell-curl",
+   "Dumbbells afgebeeld; gebruik een stang."
+  ],
+  "Barbell_Full_Squat": [
+   "squat",
+   "Basisbeweging getoond; zak zo diep als je kunt."
+  ],
+  "Barbell_Guillotine_Bench_Press": [
+   "bench-press",
+   "Basisbeweging getoond; laat de stang naar je hals zakken."
+  ],
+  "Barbell_Incline_Shoulder_Raise": [
+   "incline-bench-press",
+   "Basisbeweging getoond; hou je armen gestrekt en duw alleen je schouders omhoog."
+  ],
+  "Barbell_Lunge": [
+   "forward-lunge",
+   "Zonder gewicht afgebeeld; leg de stang op je schouders."
+  ],
+  "Barbell_Rear_Delt_Row": [
+   "barbell-row",
+   "Basisbeweging getoond; trek de stang met brede ellebogen naar je borst."
+  ],
+  "Barbell_Seated_Calf_Raise": [
+   "seated-calf-raise",
+   "Machine afgebeeld; leg de stang op je knieën."
+  ],
+  "Barbell_Shrug_Behind_The_Back": [
+   "shrug",
+   "Basisbeweging getoond; hou de stang achter je lichaam."
+  ],
+  "Barbell_Side_Bend": [
+   "dumbbell-side-bend",
+   "Dumbbell afgebeeld; leg een stang op je schouders."
+  ],
+  "Barbell_Side_Split_Squat": [
+   "lateral-lunge",
+   "Zonder gewicht afgebeeld; leg de stang op je schouders."
+  ],
+  "Barbell_Squat_To_A_Bench": [
+   "squat",
+   "Basisbeweging getoond; zak tot je de bank raakt."
+  ],
+  "Barbell_Step_Ups": [
+   "step-up",
+   "Dumbbells afgebeeld; leg de stang op je schouders."
+  ],
+  "Barbell_Walking_Lunge": [
+   "walking-lunge",
+   "Zonder gewicht afgebeeld; leg de stang op je schouders."
+  ],
+  "Bench_Press_-_With_Bands": [
+   "bench-press",
+   "Basisbeweging getoond; de banden lopen van de stang naar de grond."
+  ],
+  "Bench_Press_with_Chains": [
+   "bench-press",
+   "Basisbeweging getoond; aan de stang hangen kettingen."
+  ],
+  "Bent-Arm_Barbell_Pullover": [
+   "dumbbell-skull-crusher",
+   "Dumbbell afgebeeld; gebruik een stang en hou je ellebogen gebogen."
+  ],
+  "Bent-Arm_Dumbbell_Pullover": [
+   "dumbbell-skull-crusher",
+   "Basisbeweging getoond; hou je ellebogen gebogen."
+  ],
+  "Bent_Over_Dumbbell_Rear_Delt_Raise_With_Head_On_Bench": [
+   "bent-over-rear-delt-raise",
+   "Basisbeweging getoond; laat je voorhoofd op een bank rusten."
+  ],
+  "Bent_Over_Low-Pulley_Side_Lateral": [
+   "bent-over-rear-delt-raise",
+   "Dumbbells afgebeeld; gebruik de lage katrol, één arm tegelijk."
+  ],
+  "Bent_Over_Two-Arm_Long_Bar_Row": [
+   "t-bar-row",
+   "T-bar-machine afgebeeld; zet een lange stang in een hoek en trek ze met twee handen op."
+  ],
+  "Board_Press": [
+   "bench-press",
+   "Basisbeweging getoond; laat de stang tot op de plankjes op je borst zakken."
+  ],
+  "Bodyweight_Mid_Row": [
+   "inverted-row",
+   "Lage stang afgebeeld; hang aan een optrekstang met je knieën opgetrokken en je romp achterover."
+  ],
+  "Bottoms_Up": [
+   "lying-leg-raise",
+   "Basisbeweging getoond; til bovenaan ook je bekken van de grond."
+  ],
+  "Box_Squat_with_Bands": [
+   "squat",
+   "Basisbeweging getoond; zak tot op de box, met banden aan de stang."
+  ],
+  "Box_Squat_with_Chains": [
+   "squat",
+   "Basisbeweging getoond; zak tot op de box, met kettingen aan de stang."
+  ],
+  "Bradford_Rocky_Presses": [
+   "overhead-press",
+   "Basisbeweging getoond; breng de stang afwisselend voor en achter je hoofd."
+  ],
+  "Cable_Chest_Press": [
+   "machine-chest-press",
+   "Machine afgebeeld; druk twee kabelgrepen naar voren."
+  ],
+  "Cable_Deadlifts": [
+   "deadlift",
+   "Stang afgebeeld; gebruik de lage katrollen."
+  ],
+  "Cable_Judo_Flip": [
+   "cable-woodchop",
+   "Basisbeweging getoond; trek een touw vanaf de lage katrol over je schouder."
+  ],
+  "Cable_Lying_Triceps_Extension": [
+   "skull-crusher",
+   "Stang afgebeeld; gebruik de lage katrol achter je hoofd."
+  ],
+  "Cable_Preacher_Curl": [
+   "preacher-curl",
+   "Basisbeweging getoond; gebruik de lage katrol."
+  ],
+  "Cable_Reverse_Crunch": [
+   "reverse-crunch",
+   "Basisbeweging getoond; maak de lage katrol aan je enkels vast."
+  ],
+  "Cable_Rope_Rear-Delt_Rows": [
+   "face-pull",
+   "Staande face pull afgebeeld; voer de oefening zittend aan de lage katrol uit."
+  ],
+  "Cable_Seated_Crunch": [
+   "cable-crunch",
+   "Geknielde variant afgebeeld; voer de oefening zittend uit."
+  ],
+  "Cable_Seated_Lateral_Raise": [
+   "cable-lateral-raise",
+   "Staande variant afgebeeld; voer de oefening zittend uit."
+  ],
+  "Cable_Shoulder_Press": [
+   "standing-dumbbell-press",
+   "Dumbbells afgebeeld; gebruik de lage katrollen."
+  ],
+  "Cable_Shrugs": [
+   "shrug",
+   "Stang afgebeeld; gebruik de lage katrol."
+  ],
+  "Cable_Wrist_Curl": [
+   "wrist-curl",
+   "Stang afgebeeld; gebruik de lage katrol."
+  ],
+  "Calf-Machine_Shoulder_Shrug": [
+   "shrug",
+   "Stang afgebeeld; het gewicht van de kuitenmachine rust op je schouders."
+  ],
+  "Calf_Raises_-_With_Bands": [
+   "calf-raise",
+   "Basisbeweging getoond; zet de band onder je voeten en over je schouders."
+  ],
+  "Car_Drivers": [
+   "plate-front-raise",
+   "Basisbeweging getoond; hou de schijf voor je en draai ze als een stuur."
+  ],
+  "Chain_Handle_Extension": [
+   "skull-crusher",
+   "Stang afgebeeld; gebruik twee handgrepen met kettingen."
+  ],
+  "Chain_Press": [
+   "dumbbell-bench-press",
+   "Dumbbells afgebeeld; druk twee handgrepen met kettingen uit."
+  ],
+  "Chair_Squat": [
+   "smith-machine-squat",
+   "Basisbeweging getoond; zet je voeten een halve meter voor de stang."
+  ],
+  "Clean_Deadlift": [
+   "deadlift",
+   "Basisbeweging getoond; hou je heupen laag en je borst hoog, zoals bij de start van een clean."
+  ],
+  "Clock_Push-Up": [
+   "explosive-push-up",
+   "Basisbeweging getoond; spring bij elke herhaling een stukje opzij, in een cirkel."
+  ],
+  "Close-Grip_Dumbbell_Press": [
+   "dumbbell-bench-press",
+   "Basisbeweging getoond; hou de dumbbells tegen elkaar."
+  ],
+  "Close-Grip_EZ-Bar_Curl_with_Band": [
+   "ez-bar-curl",
+   "Basisbeweging getoond; neem een smalle greep, met een band onder je voeten."
+  ],
+  "Close-Grip_EZ-Bar_Press": [
+   "close-grip-bench-press",
+   "Rechte stang afgebeeld; gebruik de EZ-stang."
+  ],
+  "Close-Grip_EZ_Bar_Curl": [
+   "ez-bar-curl",
+   "Basisbeweging getoond; neem een smalle greep."
+  ],
+  "Close-Grip_Push-Up_off_of_a_Dumbbell": [
+   "diamond-push-up",
+   "Basisbeweging getoond; zet je handen op een dumbbell."
+  ],
+  "Close-Grip_Standing_Barbell_Curl": [
+   "ez-bar-curl",
+   "EZ-stang afgebeeld; neem de rechte stang smal vast."
+  ],
+  "Cross-Body_Crunch": [
+   "bicycle-crunch",
+   "Basisbeweging getoond; hou je voeten op de grond en breng je elleboog naar de andere knie."
+  ],
+  "Cross_Body_Hammer_Curl": [
+   "hammer-curl",
+   "Basisbeweging getoond; breng de dumbbell voor je borst naar de andere schouder."
+  ],
+  "Cross_Over_-_With_Bands": [
+   "cable-fly",
+   "Kabels afgebeeld; gebruik banden die achter je vastzitten."
+  ],
+  "Crunch_-_Legs_On_Exercise_Ball": [
+   "crunch",
+   "Bank afgebeeld; leg je onderbenen op een fitnessbal."
+  ],
+  "Deadlift_with_Bands": [
+   "deadlift",
+   "Basisbeweging getoond; de banden lopen van de stang naar de grond."
+  ],
+  "Deadlift_with_Chains": [
+   "deadlift",
+   "Basisbeweging getoond; aan de stang hangen kettingen."
+  ],
+  "Decline_Close-Grip_Bench_To_Skull_Crusher": [
+   "decline-bench-press",
+   "Basisbeweging getoond; neem een smalle greep en wissel elke press af met een skull crusher."
+  ],
+  "Decline_Crunch": [
+   "decline-sit-up",
+   "Basisbeweging getoond; krul alleen je schouders en bovenrug op."
+  ],
+  "Decline_Dumbbell_Flyes": [
+   "dumbbell-fly",
+   "Vlakke bank afgebeeld; zet de bank in decline."
+  ],
+  "Decline_EZ_Bar_Triceps_Extension": [
+   "skull-crusher",
+   "Vlakke bank afgebeeld; zet de bank in decline."
+  ],
+  "Decline_Oblique_Crunch": [
+   "decline-sit-up",
+   "Basisbeweging getoond; draai bij het opkomen je schouder naar de andere knie."
+  ],
+  "Decline_Reverse_Crunch": [
+   "reverse-crunch",
+   "Vloer afgebeeld; lig op een decline bank met je hoofd bovenaan."
+  ],
+  "Deficit_Deadlift": [
+   "deadlift",
+   "Basisbeweging getoond; sta op een verhoging."
+  ],
+  "Dumbbell_Incline_Shoulder_Raise": [
+   "incline-dumbbell-press",
+   "Basisbeweging getoond; hou je armen gestrekt en duw alleen je schouders omhoog."
+  ],
+  "Dumbbell_Lying_One-Arm_Rear_Lateral_Raise": [
+   "prone-t-raise",
+   "Tweearmige variant afgebeeld. Voer één arm tegelijk uit volgens je schema."
+  ],
+  "Dumbbell_One-Arm_Shoulder_Press": [
+   "standing-dumbbell-press",
+   "Tweearmige variant afgebeeld. Voer één arm tegelijk uit volgens je schema."
+  ],
+  "Dumbbell_One-Arm_Upright_Row": [
+   "upright-row",
+   "Stang afgebeeld; gebruik één dumbbell."
+  ],
+  "Dumbbell_Raise": [
+   "upright-row",
+   "Stang afgebeeld; trek twee dumbbells langs je lichaam omhoog."
+  ],
+  "Dumbbell_Seated_One-Leg_Calf_Raise": [
+   "seated-calf-raise",
+   "Machine afgebeeld; zet een dumbbell op je knie, één been tegelijk."
+  ],
+  "Dumbbell_Squat": [
+   "bodyweight-squat",
+   "Zonder gewicht afgebeeld; hou een dumbbell in elke hand naast je lichaam."
+  ],
+  "Dumbbell_Tricep_Extension_-Pronated_Grip": [
+   "skull-crusher",
+   "Stang afgebeeld; gebruik twee dumbbells met je handpalmen naar je voeten."
+  ],
+  "Elbow_to_Knee": [
+   "bicycle-crunch",
+   "Basisbeweging getoond; leg één enkel op de andere knie en breng je elleboog ernaartoe."
+  ],
+  "Elevated_Back_Lunge": [
+   "deficit-reverse-lunge",
+   "Dumbbells afgebeeld; leg de stang op je schouders."
+  ],
+  "Elevated_Cable_Rows": [
+   "seated-row",
+   "Basisbeweging getoond; zit op een verhoging."
+  ],
+  "Finger_Curls": [
+   "wrist-curl",
+   "Basisbeweging getoond; laat de stang tot in je vingers rollen en krul ze weer dicht."
+  ],
+  "Flat_Bench_Cable_Flyes": [
+   "dumbbell-fly",
+   "Dumbbells afgebeeld; gebruik de lage katrollen."
+  ],
+  "Flat_Bench_Lying_Leg_Raise": [
+   "lying-leg-raise",
+   "Vloer afgebeeld; lig op een bank."
+  ],
+  "Flexor_Incline_Dumbbell_Curls": [
+   "incline-dumbbell-curl",
+   "Basisbeweging getoond; hou je polsen naar achteren gebogen."
+  ],
+  "Floor_Press_with_Chains": [
+   "bench-press",
+   "Bank afgebeeld; je ligt op de vloer, met kettingen aan de stang."
+  ],
+  "Frankenstein_Squat": [
+   "front-squat",
+   "Basisbeweging getoond; hou je armen recht vooruit, de stang rust op je schouders."
+  ],
+  "Front_Barbell_Squat_To_A_Bench": [
+   "front-squat",
+   "Basisbeweging getoond; zak tot je de bank raakt."
+  ],
+  "Front_Incline_Dumbbell_Raise": [
+   "front-raise",
+   "Staande variant afgebeeld; lig achterover op een schuine bank."
+  ],
+  "Full_Range-Of-Motion_Lat_Pulldown": [
+   "lat-pulldown",
+   "Basisbeweging getoond; strek je armen bovenaan helemaal uit."
+  ],
+  "Gironda_Sternum_Chins": [
+   "chin-up",
+   "Basisbeweging getoond; leun ver achterover en trek je borstbeen naar de stang."
+  ],
+  "Good_Morning_off_Pins": [
+   "good-morning",
+   "Basisbeweging getoond; start voorovergebogen met de stang op de pinnen."
+  ],
+  "Gorilla_Chin_Crunch": [
+   "chin-up",
+   "Basisbeweging getoond; trek bij elke herhaling ook je knieën naar je borst."
+  ],
+  "Hanging_Bar_Good_Morning": [
+   "good-morning",
+   "Basisbeweging getoond; de stang hangt in kettingen en je start voorovergebogen."
+  ],
+  "Hanging_Pike": [
+   "hanging-leg-raise",
+   "Basisbeweging getoond; breng je gestrekte benen tot aan de stang."
+  ],
+  "Hip_Lift_with_Band": [
+   "glute-bridge",
+   "Basisbeweging getoond; span een band over je heupen."
+  ],
+  "Hyperextensions_With_No_Hyperextension_Bench": [
+   "back-extension",
+   "Toestel afgebeeld; lig op een vlakke bank terwijl iemand je benen vasthoudt."
+  ],
+  "Incline_Barbell_Triceps_Extension": [
+   "skull-crusher",
+   "Vlakke bank afgebeeld; zet de bank schuin."
+  ],
+  "Incline_Bench_Pull": [
+   "chest-supported-row",
+   "Basisbeweging getoond; gebruik dumbbells op een schuine bank."
+  ],
+  "Incline_Cable_Chest_Press": [
+   "incline-dumbbell-press",
+   "Dumbbells afgebeeld; gebruik de lage katrollen."
+  ],
+  "Incline_Dumbbell_Flyes_-_With_A_Twist": [
+   "dumbbell-fly",
+   "Vlakke bank afgebeeld; zet de bank schuin en draai bovenaan je pinken naar elkaar."
+  ],
+  "Incline_Inner_Biceps_Curl": [
+   "incline-dumbbell-curl",
+   "Basisbeweging getoond; krul de dumbbells naar buiten, weg van je lichaam."
+  ],
+  "Incline_Push-Up_Close-Grip": [
+   "incline-push-up",
+   "Basisbeweging getoond; zet je handen smal."
+  ],
+  "Incline_Push-Up_Reverse_Grip": [
+   "incline-push-up",
+   "Basisbeweging getoond; pak de rand onderhands vast."
+  ],
+  "Incline_Push-Up_Wide": [
+   "incline-push-up",
+   "Basisbeweging getoond; zet je handen breed."
+  ],
+  "JM_Press": [
+   "close-grip-bench-press",
+   "Basisbeweging getoond; laat de stang naar je kin zakken met je ellebogen naar voren."
+  ],
+  "Janda_Sit-Up": [
+   "ab-mat-sit-up",
+   "Sit-up met matje afgebeeld; span je billen en hamstrings op en kom traag omhoog."
+  ],
+  "Kettlebell_Arnold_Press": [
+   "arnold-press",
+   "Dumbbells afgebeeld; gebruik kettlebells."
+  ],
+  "Kettlebell_One-Legged_Deadlift": [
+   "single-leg-romanian-deadlift",
+   "Dumbbell afgebeeld; gebruik een kettlebell."
+  ],
+  "Kettlebell_Pistol_Squat": [
+   "pistol-squat",
+   "Zonder gewicht afgebeeld; hou een kettlebell voor je borst."
+  ],
+  "Kettlebell_Seated_Press": [
+   "seated-dumbbell-press",
+   "Dumbbells afgebeeld; gebruik kettlebells."
+  ],
+  "Kneeling_Cable_Crunch_With_Alternating_Oblique_Twists": [
+   "cable-crunch",
+   "Basisbeweging getoond; draai beurtelings je elleboog naar de andere knie."
+  ],
+  "Kneeling_Cable_Triceps_Extension": [
+   "overhead-tricep-extension",
+   "Staande variant afgebeeld; kniel met je ellebogen op een bank."
+  ],
+  "Kneeling_High_Pulley_Row": [
+   "close-grip-lat-pulldown",
+   "Zittende variant afgebeeld; kniel voor de hoge katrol."
+  ],
+  "Kneeling_Single-Arm_High_Pulley_Row": [
+   "close-grip-lat-pulldown",
+   "Zittende variant met twee armen afgebeeld; kniel en trek met één arm."
+  ],
+  "Landmine_Linear_Jammer": [
+   "landmine-press",
+   "Eenarmige variant afgebeeld; duw de stang met twee handen uit, vanuit een halve squat."
+  ],
+  "Lateral_Raise_-_With_Bands": [
+   "lateral-raise",
+   "Dumbbells afgebeeld; sta op een band."
+  ],
+  "Leverage_Deadlift": [
+   "trap-bar-deadlift",
+   "Trap bar afgebeeld; gebruik de hendels van de machine."
+  ],
+  "Leverage_Decline_Chest_Press": [
+   "machine-chest-press",
+   "Basisbeweging getoond; gebruik de decline machine uit je schema."
+  ],
+  "Leverage_High_Row": [
+   "machine-row",
+   "Basisbeweging getoond; de hendels hangen boven je en je trekt ze schuin naar beneden."
+  ],
+  "Low_Cable_Triceps_Extension": [
+   "overhead-tricep-extension",
+   "Hoge katrol afgebeeld; gebruik de lage katrol."
+  ],
+  "Low_Pulley_Row_To_Neck": [
+   "seated-row",
+   "Basisbeweging getoond; trek het touw met hoge ellebogen naar je hals."
+  ],
+  "Lunge_Sprint": [
+   "smith-machine-split-squat",
+   "Basisbeweging getoond; wissel explosief van been."
+  ],
+  "Lying_Close-Grip_Barbell_Triceps_Extension_Behind_The_Head": [
+   "skull-crusher",
+   "Basisbeweging getoond; laat de stang tot achter je hoofd zakken."
+  ],
+  "Lying_Close-Grip_Barbell_Triceps_Press_To_Chin": [
+   "skull-crusher",
+   "Basisbeweging getoond; laat de stang naar je kin zakken."
+  ],
+  "Lying_High_Bench_Barbell_Curl": [
+   "spider-curl",
+   "Basisbeweging getoond; lig op je buik op een hoge vlakke bank."
+  ],
+  "Lying_Machine_Squat": [
+   "hack-squat",
+   "Hack squat afgebeeld; de beweging op de liggende squatmachine is vergelijkbaar."
+  ],
+  "Machine_Bicep_Curl": [
+   "preacher-curl",
+   "Basisbeweging getoond; gebruik de curlmachine."
+  ],
+  "Middle_Back_Shrug": [
+   "chest-supported-row",
+   "Basisbeweging getoond; hou je armen gestrekt en knijp alleen je schouderbladen samen, met dumbbells."
+  ],
+  "Mixed_Grip_Chin": [
+   "pull-up",
+   "Basisbeweging getoond; pak de stang met één hand bovenhands en één hand onderhands."
+  ],
+  "Narrow_Stance_Hack_Squats": [
+   "hack-squat",
+   "Basisbeweging getoond; zet je voeten dicht bij elkaar."
+  ],
+  "Narrow_Stance_Leg_Press": [
+   "leg-press",
+   "Basisbeweging getoond; zet je voeten dicht bij elkaar."
+  ],
+  "Narrow_Stance_Squats": [
+   "squat",
+   "Basisbeweging getoond; zet je voeten dicht bij elkaar."
+  ],
+  "Oblique_Crunches": [
+   "crunch",
+   "Basisbeweging getoond; leg je knieën naar één kant en krul recht omhoog."
+  ],
+  "Oblique_Crunches_-_On_The_Floor": [
+   "crunch",
+   "Bank afgebeeld; zet je voeten op de vloer en breng je elleboog naar de andere knie."
+  ],
+  "Olympic_Squat": [
+   "squat",
+   "Basisbeweging getoond; leg de stang hoog op je schouders en zak diep, met je romp rechtop."
+  ],
+  "One-Arm_Flat_Bench_Dumbbell_Flye": [
+   "dumbbell-fly",
+   "Tweearmige variant afgebeeld. Voer één arm tegelijk uit volgens je schema."
+  ],
+  "One-Arm_High-Pulley_Cable_Side_Bends": [
+   "dumbbell-side-bend",
+   "Dumbbell afgebeeld; trek de hoge katrol met één hand naar beneden terwijl je opzij buigt."
+  ],
+  "One-Arm_Kettlebell_Row": [
+   "one-arm-dumbbell-row",
+   "Dumbbell afgebeeld; gebruik een kettlebell."
+  ],
+  "One-Arm_Kettlebell_Swings": [
+   "kettlebell-swing",
+   "Tweehandige variant afgebeeld; zwaai met één hand."
+  ],
+  "One-Arm_Side_Laterals": [
+   "lateral-raise",
+   "Tweearmige variant afgebeeld. Voer één arm tegelijk uit volgens je schema."
+  ],
+  "One_Arm_Chin-Up": [
+   "chin-up",
+   "Tweearmige variant afgebeeld; trek je op aan één arm."
+  ],
+  "One_Arm_Dumbbell_Bench_Press": [
+   "dumbbell-bench-press",
+   "Tweearmige variant afgebeeld. Voer één arm tegelijk uit volgens je schema."
+  ],
+  "One_Leg_Barbell_Squat": [
+   "bulgarian-split-squat",
+   "Dumbbells afgebeeld; leg de stang op je schouders."
+  ],
+  "Pallof_Press_With_Rotation": [
+   "pallof-press",
+   "Basisbeweging getoond; draai met gestrekte armen weg van de katrol."
+  ],
+  "Palms-Down_Dumbbell_Wrist_Curl_Over_A_Bench": [
+   "wrist-extension",
+   "Staande variant afgebeeld; kniel en leg je onderarmen over een bank."
+  ],
+  "Palms-Down_Wrist_Curl_Over_A_Bench": [
+   "wrist-extension",
+   "Staande variant afgebeeld; kniel en leg je onderarmen met de stang over een bank."
+  ],
+  "Palms-Up_Barbell_Wrist_Curl_Over_A_Bench": [
+   "wrist-curl",
+   "Staande variant afgebeeld; kniel en leg je onderarmen over een bank."
+  ],
+  "Palms-Up_Dumbbell_Wrist_Curl_Over_A_Bench": [
+   "wrist-curl",
+   "Staande variant met stang afgebeeld; kniel, leg je onderarmen over een bank en gebruik dumbbells."
+  ],
+  "Pin_Presses": [
+   "bench-press",
+   "Basisbeweging getoond; start elke herhaling vanaf de pinnen."
+  ],
+  "Power_Partials": [
+   "lateral-raise",
+   "Basisbeweging getoond; hef met je duimen omhoog en maak korte, krachtige herhalingen."
+  ],
+  "Preacher_Hammer_Dumbbell_Curl": [
+   "preacher-curl",
+   "Basisbeweging getoond; gebruik dumbbells met je handpalmen naar elkaar."
+  ],
+  "Prone_Manual_Hamstring": [
+   "lying-leg-curl",
+   "Machine afgebeeld; een partner geeft weerstand aan je enkels."
+  ],
+  "Push-Ups_With_Feet_On_An_Exercise_Ball": [
+   "decline-push-up",
+   "Bank afgebeeld; leg je voeten op een fitnessbal."
+  ],
+  "Push_Press_-_Behind_the_Neck": [
+   "push-press",
+   "Basisbeweging getoond; start met de stang achter je nek."
+  ],
+  "Push_Up_to_Side_Plank": [
+   "push-up",
+   "Basisbeweging getoond; draai na elke herhaling open naar een zijplank."
+  ],
+  "Pushups_Close_and_Wide_Hand_Positions": [
+   "push-up",
+   "Basisbeweging getoond; wissel af tussen een smalle en een brede handpositie."
+  ],
+  "Rack_Pull_with_Bands": [
+   "rack-pull",
+   "Basisbeweging getoond; de banden lopen van de stang naar de grond."
+  ],
+  "Reverse_Band_Bench_Press": [
+   "bench-press",
+   "Basisbeweging getoond; de banden hangen boven je en helpen onderaan."
+  ],
+  "Reverse_Band_Box_Squat": [
+   "squat",
+   "Basisbeweging getoond; zak tot op de box; de banden hangen boven je en helpen onderaan."
+  ],
+  "Reverse_Band_Deadlift": [
+   "deadlift",
+   "Basisbeweging getoond; de banden hangen boven je en helpen onderaan."
+  ],
+  "Reverse_Band_Power_Squat": [
+   "squat",
+   "Basisbeweging getoond; de banden hangen boven je en helpen onderaan."
+  ],
+  "Reverse_Band_Sumo_Deadlift": [
+   "sumo-deadlift",
+   "Basisbeweging getoond; de banden hangen boven je en helpen onderaan."
+  ],
+  "Reverse_Barbell_Preacher_Curls": [
+   "preacher-curl",
+   "Basisbeweging getoond; neem de stang bovenhands vast."
+  ],
+  "Reverse_Cable_Curl": [
+   "cable-curl",
+   "Basisbeweging getoond; neem de stang bovenhands vast."
+  ],
+  "Reverse_Grip_Triceps_Pushdown": [
+   "tricep-pushdown",
+   "Basisbeweging getoond; neem de stang onderhands vast."
+  ],
+  "Reverse_Plate_Curls": [
+   "reverse-curl",
+   "Stang afgebeeld; hou een schijf bij de rand vast."
+  ],
+  "Reverse_Triceps_Bench_Press": [
+   "bench-press",
+   "Basisbeweging getoond; neem de stang onderhands vast."
+  ],
+  "Ring_Dips": [
+   "dip",
+   "Stangen afgebeeld; gebruik de ringen."
+  ],
+  "Rocking_Standing_Calf_Raise": [
+   "standing-calf-raise",
+   "Basisbeweging getoond; rol van je hielen naar je tenen."
+  ],
+  "Rocky_Pull-Ups_Pulldowns": [
+   "pull-up",
+   "Basisbeweging getoond; trek de stang afwisselend voor en achter je hoofd."
+  ],
+  "Romanian_Deadlift_from_Deficit": [
+   "romanian-deadlift",
+   "Basisbeweging getoond; sta op een verhoging."
+  ],
+  "Rope_Straight-Arm_Pulldown": [
+   "straight-arm-pulldown",
+   "Basisbeweging getoond; gebruik het touw."
+  ],
+  "Seated_Band_Hamstring_Curl": [
+   "seated-leg-curl",
+   "Machine afgebeeld; zit op een bank met een band achter je enkels."
+  ],
+  "Seated_Bent-Over_One-Arm_Dumbbell_Triceps_Extension": [
+   "tricep-kickback",
+   "Staande variant afgebeeld; zit voorovergebogen op het uiteinde van een bank."
+  ],
+  "Seated_Bent-Over_Rear_Delt_Raise": [
+   "bent-over-rear-delt-raise",
+   "Staande variant afgebeeld; zit voorovergebogen op het uiteinde van een bank."
+  ],
+  "Seated_Bent-Over_Two-Arm_Dumbbell_Triceps_Extension": [
+   "tricep-kickback",
+   "Eenarmige variant afgebeeld; zit voorovergebogen en strek beide armen tegelijk."
+  ],
+  "Seated_Cable_Shoulder_Press": [
+   "seated-dumbbell-press",
+   "Dumbbells afgebeeld; gebruik de lage katrollen."
+  ],
+  "Seated_Close-Grip_Concentration_Barbell_Curl": [
+   "concentration-curl",
+   "Dumbbell afgebeeld; gebruik een stang met twee handen."
+  ],
+  "Seated_Dumbbell_Curl": [
+   "bicep-curl",
+   "Staande variant afgebeeld; voer de oefening zittend uit."
+  ],
+  "Seated_Dumbbell_Inner_Biceps_Curl": [
+   "bicep-curl",
+   "Staande variant afgebeeld; zit en krul de dumbbells naar buiten, weg van je lichaam."
+  ],
+  "Seated_Dumbbell_Palms-Up_Wrist_Curl": [
+   "wrist-curl",
+   "Staande variant met stang afgebeeld; zit met je onderarmen op je dijen en gebruik dumbbells."
+  ],
+  "Seated_Good_Mornings": [
+   "good-morning",
+   "Staande variant afgebeeld; voer de oefening zittend uit."
+  ],
+  "Seated_One-Arm_Dumbbell_Palms-Down_Wrist_Curl": [
+   "wrist-extension",
+   "Staande variant afgebeeld; zit met je onderarm op je dij, één arm tegelijk."
+  ],
+  "Seated_One-Arm_Dumbbell_Palms-Up_Wrist_Curl": [
+   "wrist-curl",
+   "Staande variant met stang afgebeeld; zit met je onderarm op je dij en gebruik één dumbbell."
+  ],
+  "Seated_Palms-Down_Barbell_Wrist_Curl": [
+   "wrist-extension",
+   "Staande variant afgebeeld; zit met je onderarmen op je dijen en gebruik een stang."
+  ],
+  "Seated_Side_Lateral_Raise": [
+   "lateral-raise",
+   "Staande variant afgebeeld; voer de oefening zittend uit."
+  ],
+  "Seated_Two-Arm_Palms-Up_Low-Pulley_Wrist_Curl": [
+   "wrist-curl",
+   "Staande variant met stang afgebeeld; zit met je onderarmen op je dijen aan de lage katrol."
+  ],
+  "Shotgun_Row": [
+   "single-arm-cable-row",
+   "Basisbeweging getoond; trek vanaf de lage katrol en draai je handpalm naar boven."
+  ],
+  "Shoulder_Press_-_With_Bands": [
+   "standing-dumbbell-press",
+   "Dumbbells afgebeeld; sta op een band."
+  ],
+  "Side_Laterals_to_Front_Raise": [
+   "lateral-raise",
+   "Basisbeweging getoond; breng de dumbbells bovenaan naar voren en laat ze daar zakken."
+  ],
+  "Side_To_Side_Chins": [
+   "pull-up",
+   "Basisbeweging getoond; trek je beurtelings naar je linker- en je rechterhand."
+  ],
+  "Single-Arm_Cable_Crossover": [
+   "cable-fly",
+   "Tweearmige variant afgebeeld. Voer één arm tegelijk uit volgens je schema."
+  ],
+  "Single-Arm_Push-Up": [
+   "push-up",
+   "Tweearmige variant afgebeeld; hou één hand op je rug."
+  ],
+  "Single-Leg_Leg_Extension": [
+   "leg-extension",
+   "Tweebenige variant afgebeeld. Voer één been tegelijk uit volgens je schema."
+  ],
+  "Single_Dumbbell_Raise": [
+   "plate-front-raise",
+   "Schijf afgebeeld; hou één dumbbell met twee handen vast."
+  ],
+  "Sit-Up": [
+   "ab-mat-sit-up",
+   "Sit-up met matje afgebeeld; het matje heb je niet nodig."
+  ],
+  "Smith_Incline_Shoulder_Raise": [
+   "incline-bench-press",
+   "Vrije stang afgebeeld; hou je armen gestrekt en duw alleen je schouders omhoog, in de Smith-machine."
+  ],
+  "Smith_Machine_Behind_the_Back_Shrug": [
+   "shrug",
+   "Vrije stang afgebeeld; de stang loopt in de Smith-machine, achter je lichaam."
+  ],
+  "Smith_Machine_Bent_Over_Row": [
+   "barbell-row",
+   "Vrije stang afgebeeld; de stang loopt in de Smith-machine."
+  ],
+  "Smith_Machine_Close-Grip_Bench_Press": [
+   "smith-machine-bench-press",
+   "Basisbeweging getoond; neem een smalle greep."
+  ],
+  "Smith_Machine_Decline_Press": [
+   "smith-machine-bench-press",
+   "Vlakke bank afgebeeld; zet de bank in decline."
+  ],
+  "Smith_Machine_Incline_Bench_Press": [
+   "smith-machine-bench-press",
+   "Vlakke bank afgebeeld; zet de bank schuin."
+  ],
+  "Smith_Machine_One-Arm_Upright_Row": [
+   "upright-row",
+   "Vrije stang en twee armen afgebeeld; trek de stang van de Smith-machine met één arm op."
+  ],
+  "Smith_Machine_Pistol_Squat": [
+   "pistol-squat",
+   "Zonder gewicht afgebeeld; de stang van de Smith-machine rust op je schouders."
+  ],
+  "Smith_Machine_Stiff-Legged_Deadlift": [
+   "smith-machine-romanian-deadlift",
+   "Basisbeweging getoond; hou je benen bijna gestrekt."
+  ],
+  "Smith_Machine_Upright_Row": [
+   "upright-row",
+   "Vrije stang afgebeeld; de stang loopt in de Smith-machine."
+  ],
+  "Snatch_Deadlift": [
+   "deadlift",
+   "Basisbeweging getoond; neem de stang zeer breed vast, zoals bij een snatch."
+  ],
+  "Speed_Band_Overhead_Triceps": [
+   "overhead-tricep-extension",
+   "Kabel afgebeeld; gebruik een band en werk snel."
+  ],
+  "Speed_Box_Squat": [
+   "squat",
+   "Basisbeweging getoond; zak tot op de box en kom zo snel mogelijk omhoog."
+  ],
+  "Speed_Squats": [
+   "squat",
+   "Basisbeweging getoond; voer de herhalingen zo snel mogelijk uit."
+  ],
+  "Spider_Crawl": [
+   "mountain-climber",
+   "Basisbeweging getoond; hou je armen gebogen en breng je knie buitenom naar je elleboog."
+  ],
+  "Squat_with_Bands": [
+   "squat",
+   "Basisbeweging getoond; de banden lopen van de stang naar de grond."
+  ],
+  "Squat_with_Chains": [
+   "squat",
+   "Basisbeweging getoond; aan de stang hangen kettingen."
+  ],
+  "Squat_with_Plate_Movers": [
+   "squat",
+   "Basisbeweging getoond; schuif onderaan met één voet een schijf opzij."
+  ],
+  "Standing_Alternating_Dumbbell_Press": [
+   "standing-dumbbell-press",
+   "Basisbeweging getoond; druk de dumbbells om de beurt uit."
+  ],
+  "Standing_Barbell_Press_Behind_Neck": [
+   "overhead-press",
+   "Basisbeweging getoond; laat de stang achter je hoofd zakken."
+  ],
+  "Standing_Bent-Over_One-Arm_Dumbbell_Triceps_Extension": [
+   "tricep-kickback",
+   "Met steun op een bank afgebeeld; sta vrij voorovergebogen."
+  ],
+  "Standing_Bent-Over_Two-Arm_Dumbbell_Triceps_Extension": [
+   "tricep-kickback",
+   "Eenarmige variant afgebeeld; sta vrij voorovergebogen en strek beide armen tegelijk."
+  ],
+  "Standing_Bradford_Press": [
+   "overhead-press",
+   "Basisbeweging getoond; breng de stang afwisselend voor en achter je hoofd."
+  ],
+  "Standing_Cable_Chest_Press": [
+   "machine-chest-press",
+   "Machine afgebeeld; sta tussen de katrollen en druk de grepen naar voren."
+  ],
+  "Standing_Cable_Lift": [
+   "cable-woodchop",
+   "Basisbeweging getoond; trek van laag naar hoog."
+  ],
+  "Standing_Concentration_Curl": [
+   "concentration-curl",
+   "Zittende variant afgebeeld; sta voorovergebogen."
+  ],
+  "Standing_Dumbbell_Calf_Raise": [
+   "calf-raise",
+   "Zonder gewicht afgebeeld; hou een dumbbell in elke hand."
+  ],
+  "Standing_Dumbbell_Reverse_Curl": [
+   "reverse-curl",
+   "Stang afgebeeld; gebruik dumbbells."
+  ],
+  "Standing_Dumbbell_Straight-Arm_Front_Delt_Raise_Above_Head": [
+   "front-raise",
+   "Basisbeweging getoond; hef de dumbbells tot boven je hoofd."
+  ],
+  "Standing_Dumbbell_Upright_Row": [
+   "upright-row",
+   "Stang afgebeeld; gebruik dumbbells."
+  ],
+  "Standing_Front_Barbell_Raise_Over_Head": [
+   "front-raise",
+   "Dumbbells afgebeeld; hef een stang tot boven je hoofd."
+  ],
+  "Standing_Inner-Biceps_Curl": [
+   "bicep-curl",
+   "Basisbeweging getoond; krul de dumbbells naar buiten, weg van je lichaam."
+  ],
+  "Standing_Low-Pulley_One-Arm_Triceps_Extension": [
+   "single-arm-dumbbell-tricep-extension",
+   "Dumbbell afgebeeld; gebruik de lage katrol."
+  ],
+  "Standing_One-Arm_Cable_Curl": [
+   "cable-curl",
+   "Basisbeweging getoond; voer één arm tegelijk uit met een handgreep."
+  ],
+  "Standing_One-Arm_Dumbbell_Curl_Over_Incline_Bench": [
+   "preacher-curl",
+   "Basisbeweging getoond; sta achter een schuine bank en leun er met je arm overheen, met een dumbbell."
+  ],
+  "Standing_Palm-In_One-Arm_Dumbbell_Press": [
+   "standing-dumbbell-press",
+   "Tweearmige variant afgebeeld; druk één dumbbell uit met je handpalm naar binnen."
+  ],
+  "Standing_Palms-In_Dumbbell_Press": [
+   "standing-dumbbell-press",
+   "Basisbeweging getoond; draai je handpalmen naar elkaar."
+  ],
+  "Standing_Palms-Up_Barbell_Behind_The_Back_Wrist_Curl": [
+   "wrist-curl",
+   "Stang voor het lichaam afgebeeld; hou de stang achter je rug."
+  ],
+  "Standing_Rope_Crunch": [
+   "cable-crunch",
+   "Geknielde variant afgebeeld; voer de oefening staand uit."
+  ],
+  "Step-up_with_Knee_Raise": [
+   "step-up",
+   "Dumbbells afgebeeld; voer de oefening zonder gewicht uit en trek bovenaan je knie op."
+  ],
+  "Stiff-Legged_Dumbbell_Deadlift": [
+   "dumbbell-romanian-deadlift",
+   "Romanian deadlift afgebeeld; hou je benen bijna gestrekt."
+  ],
+  "Stiff_Leg_Barbell_Good_Morning": [
+   "good-morning",
+   "Basisbeweging getoond; hou je benen gestrekt."
+  ],
+  "Straight_Bar_Bench_Mid_Rows": [
+   "barbell-row",
+   "Basisbeweging getoond; sta op een bank zodat de stang lager kan zakken."
+  ],
+  "Sumo_Deadlift_with_Bands": [
+   "sumo-deadlift",
+   "Basisbeweging getoond; de banden lopen van de stang naar de grond."
+  ],
+  "Sumo_Deadlift_with_Chains": [
+   "sumo-deadlift",
+   "Basisbeweging getoond; aan de stang hangen kettingen."
+  ],
+  "Suspended_Push-Up": [
+   "push-up",
+   "Vloer afgebeeld; je handen hangen in de ophangbanden."
+  ],
+  "Suspended_Split_Squat": [
+   "bulgarian-split-squat",
+   "Bank afgebeeld; je achterste voet hangt in de ophangband."
+  ],
+  "Tuck_Crunch": [
+   "crunch",
+   "Bank afgebeeld; hou je benen zelf in de lucht, met je knieën op 90 graden."
+  ],
+  "Two-Arm_Dumbbell_Preacher_Curl": [
+   "preacher-curl",
+   "Basisbeweging getoond; gebruik twee dumbbells."
+  ],
+  "Two-Arm_Kettlebell_Row": [
+   "dumbbell-bent-over-row",
+   "Dumbbells afgebeeld; gebruik kettlebells."
+  ],
+  "Upright_Row_-_With_Bands": [
+   "upright-row",
+   "Stang afgebeeld; sta op een band."
+  ],
+  "V-Bar_Pullup": [
+   "neutral-grip-pull-up",
+   "Basisbeweging getoond; hang de V-greep over de stang."
+  ],
+  "Weighted_Bench_Dip": [
+   "bench-dip",
+   "Basisbeweging getoond; leg een schijf op je dijen."
+  ],
+  "Weighted_Jump_Squat": [
+   "jump-squat",
+   "Zonder gewicht afgebeeld; leg een stang op je schouders."
+  ],
+  "Weighted_Sissy_Squat": [
+   "sissy-squat",
+   "Basisbeweging getoond; hou een schijf tegen je borst."
+  ],
+  "Weighted_Sit-Ups_-_With_Bands": [
+   "ab-mat-sit-up",
+   "Sit-up met matje afgebeeld; hou een band vast die achter je hoofd vastzit."
+  ],
+  "Weighted_Squat": [
+   "belt-squat",
+   "Machine afgebeeld; sta op twee banken met het gewicht aan een gordel tussen je benen."
+  ],
+  "Wide-Grip_Barbell_Bench_Press": [
+   "bench-press",
+   "Basisbeweging getoond; neem de stang breed vast."
+  ],
+  "Wide-Grip_Decline_Barbell_Bench_Press": [
+   "decline-bench-press",
+   "Basisbeweging getoond; neem de stang breed vast."
+  ],
+  "Wide-Grip_Pulldown_Behind_The_Neck": [
+   "wide-grip-lat-pulldown",
+   "Basisbeweging getoond; trek de stang achter je hoofd naar je nek."
+  ],
+  "Wide-Grip_Rear_Pull-Up": [
+   "pull-up",
+   "Basisbeweging getoond; neem een brede greep en trek je nek naar de stang."
+  ],
+  "Wide-Grip_Standing_Barbell_Curl": [
+   "ez-bar-curl",
+   "EZ-stang afgebeeld; neem de rechte stang breed vast."
+  ],
+  "Wide_Stance_Barbell_Squat": [
+   "squat",
+   "Basisbeweging getoond; zet je voeten breed."
+  ],
+  "Wide_Stance_Stiff_Legs": [
+   "romanian-deadlift",
+   "Romanian deadlift afgebeeld; zet je voeten breed en hou je benen bijna gestrekt."
+  ],
+  "Wind_Sprints": [
+   "hanging-knee-raise",
+   "Basisbeweging getoond; trek je knieën snel om de beurt op."
+  ],
+  "Zottman_Curl": [
+   "bicep-curl",
+   "Basisbeweging getoond; draai bovenaan je handpalmen naar beneden en laat zo zakken."
+  ],
+  "Zottman_Preacher_Curl": [
+   "preacher-curl",
+   "Basisbeweging getoond; gebruik dumbbells en draai bovenaan je handpalmen naar beneden."
+  ],
+  "Reverse_Flyes_With_External_Rotation": [
+   "prone-t-raise",
+   "Basisbeweging getoond; draai bovenaan je duimen naar achteren."
+  ]
+ },
+ "figuur": [
+  "3_4_Sit-Up",
+  "Ab_Crunch_Machine",
+  "Advanced_Kettlebell_Windmill",
+  "Alternate_Leg_Diagonal_Bound",
+  "Alternating_Cable_Shoulder_Press",
+  "Alternating_Floor_Press",
+  "Alternating_Hang_Clean",
+  "Alternating_Kettlebell_Press",
+  "Alternating_Kettlebell_Row",
+  "Alternating_Renegade_Row",
+  "Anti-Gravity_Press",
+  "Around_The_Worlds",
+  "Atlas_Stone_Trainer",
+  "Atlas_Stones",
+  "Backward_Drag",
+  "Backward_Medicine_Ball_Throw",
+  "Balance_Board",
+  "Barbell_Hack_Squat",
+  "Barbell_Rollout_from_Bench",
+  "Bear_Crawl_Sled_Drags",
+  "Bench_Jump",
+  "Bench_Sprint",
+  "Bent_Press",
+  "Body-Up",
+  "Body_Tricep_Press",
+  "Bodyweight_Flyes",
+  "Bosu_Ball_Cable_Crunch_With_Side_Bends",
+  "Bottoms-Up_Clean_From_The_Hang_Position",
+  "Box_Jump_Multiple_Response",
+  "Box_Skip",
+  "Butt-Ups",
+  "Cable_Incline_Pushdown",
+  "Cable_Incline_Triceps_Extension",
+  "Cable_Internal_Rotation",
+  "Cable_Iron_Cross",
+  "Cable_Russian_Twists",
+  "Calf_Raise_On_A_Dumbbell",
+  "Car_Deadlift",
+  "Carioca_Quick_Step",
+  "Catch_and_Overhead_Throw",
+  "Chest_Push_from_3_point_stance",
+  "Chest_Push_multiple_response",
+  "Chest_Push_single_response",
+  "Chest_Push_with_Run_Release",
+  "Circus_Bell",
+  "Clean",
+  "Clean_Pull",
+  "Clean_Shrug",
+  "Clean_and_Jerk",
+  "Clean_and_Press",
+  "Clean_from_Blocks",
+  "Cocoons",
+  "Conans_Wheel",
+  "Crucifix",
+  "Crunch_-_Hands_Overhead",
+  "Cuban_Press",
+  "Decline_Dumbbell_Triceps_Extension",
+  "Depth_Jump_Leap",
+  "Double_Kettlebell_Alternating_Hang_Clean",
+  "Double_Kettlebell_Jerk",
+  "Double_Kettlebell_Push_Press",
+  "Double_Kettlebell_Snatch",
+  "Double_Kettlebell_Windmill",
+  "Double_Leg_Butt_Kick",
+  "Downward_Facing_Balance",
+  "Drop_Push",
+  "Dumbbell_Clean",
+  "Dumbbell_Lying_Pronation",
+  "Dumbbell_Lying_Supination",
+  "Dumbbell_Seated_Box_Jump",
+  "Dumbbell_Squat_To_A_Bench",
+  "Exercise_Ball_Crunch",
+  "Exercise_Ball_Pull-In",
+  "Extended_Range_One-Arm_Kettlebell_Floor_Press",
+  "External_Rotation",
+  "External_Rotation_with_Band",
+  "External_Rotation_with_Cable",
+  "Fast_Skipping",
+  "Flat_Bench_Leg_Pull-In",
+  "Forward_Drag_with_Press",
+  "Frog_Sit-Ups",
+  "Front_Box_Jump",
+  "Front_Cone_Hops_or_hurdle_hops",
+  "Front_Raise_And_Pullover",
+  "Front_Squats_With_Two_Kettlebells",
+  "Hang_Clean",
+  "Hang_Clean_-_Below_the_Knees",
+  "Hang_Snatch",
+  "Hang_Snatch_-_Below_Knees",
+  "Heaving_Snatch_Balance",
+  "Heavy_Bag_Thrust",
+  "Hip_Flexion_with_Band",
+  "Hurdle_Hops",
+  "Incline_Push-Up_Depth_Jump",
+  "Internal_Rotation_with_Band",
+  "Iron_Cross",
+  "Isometric_Chest_Squeezes",
+  "Isometric_Neck_Exercise_-_Front_And_Back",
+  "Isometric_Neck_Exercise_-_Sides",
+  "Jefferson_Squats",
+  "Jerk_Balance",
+  "Jerk_Dip_Squat",
+  "Keg_Load",
+  "Kettlebell_Dead_Clean",
+  "Kettlebell_Figure_8",
+  "Kettlebell_Halo",
+  "Kettlebell_Halo_With_Overhead_Extension",
+  "Kettlebell_Hang_Clean",
+  "Kettlebell_Overhead_Triceps_Extension",
+  "Kettlebell_Pass_Between_The_Legs",
+  "Kettlebell_Pirate_Ships",
+  "Kettlebell_Seesaw_Press",
+  "Kettlebell_Sumo_High_Pull",
+  "Kettlebell_Thruster",
+  "Kettlebell_Turkish_Get-Up_Lunge_style",
+  "Kettlebell_Turkish_Get-Up_Squat_style",
+  "Kettlebell_Windmill",
+  "Kipping_Muscle_Up",
+  "Knee_Tuck_Jump",
+  "Kneeling_Arm_Drill",
+  "Kneeling_Jump_Squat",
+  "Kneeling_Squat",
+  "Landmine_180s",
+  "Lateral_Box_Jump",
+  "Lateral_Cone_Hops",
+  "Leg-Over_Floor_Press",
+  "Leg_Lift",
+  "Leg_Pull-In",
+  "Linear_3-Part_Start_Technique",
+  "Linear_Acceleration_Wall_Drill",
+  "Linear_Depth_Jump",
+  "Log_Lift",
+  "London_Bridges",
+  "Lunge_Pass_Through",
+  "Lying_Cable_Curl",
+  "Lying_Cambered_Barbell_Row",
+  "Lying_Close-Grip_Bar_Curl_On_High_Pulley",
+  "Lying_Face_Down_Plate_Neck_Resistance",
+  "Lying_Face_Up_Plate_Neck_Resistance",
+  "Lying_One-Arm_Lateral_Raise",
+  "Lying_Supine_Dumbbell_Curl",
+  "Machine_Triceps_Extension",
+  "Medicine_Ball_Chest_Pass",
+  "Medicine_Ball_Full_Twist",
+  "Medicine_Ball_Scoop_Throw",
+  "Moving_Claw_Series",
+  "Muscle_Snatch",
+  "Muscle_Up",
+  "One-Arm_Incline_Lateral_Raise",
+  "One-Arm_Kettlebell_Clean",
+  "One-Arm_Kettlebell_Clean_and_Jerk",
+  "One-Arm_Kettlebell_Floor_Press",
+  "One-Arm_Kettlebell_Jerk",
+  "One-Arm_Kettlebell_Military_Press_To_The_Side",
+  "One-Arm_Kettlebell_Para_Press",
+  "One-Arm_Kettlebell_Push_Press",
+  "One-Arm_Kettlebell_Snatch",
+  "One-Arm_Kettlebell_Split_Jerk",
+  "One-Arm_Kettlebell_Split_Snatch",
+  "One-Arm_Medicine_Ball_Slam",
+  "One-Arm_Open_Palm_Kettlebell_Clean",
+  "One-Arm_Overhead_Kettlebell_Squats",
+  "One-Arm_Side_Deadlift",
+  "One_Arm_Floor_Press",
+  "One_Arm_Pronated_Dumbbell_Triceps_Extension",
+  "One_Arm_Supinated_Dumbbell_Triceps_Extension",
+  "Open_Palm_Kettlebell_Clean",
+  "Otis-Up",
+  "Overhead_Cable_Curl",
+  "Overhead_Slam",
+  "Overhead_Squat",
+  "Physioball_Hip_Bridge",
+  "Plate_Pinch",
+  "Platform_Hamstring_Slides",
+  "Plyo_Kettlebell_Pushups",
+  "Power_Clean",
+  "Power_Clean_from_Blocks",
+  "Power_Jerk",
+  "Power_Snatch",
+  "Power_Snatch_from_Blocks",
+  "Power_Stairs",
+  "Press_Sit-Up",
+  "Quick_Leap",
+  "Rack_Delivery",
+  "Return_Push_from_Stance",
+  "Rickshaw_Carry",
+  "Rickshaw_Deadlift",
+  "Rocket_Jump",
+  "Rope_Climb",
+  "Sandbag_Load",
+  "Scissors_Jump",
+  "Seated_Barbell_Twist",
+  "Seated_Head_Harness_Neck_Resistance",
+  "See-Saw_Press_Alternating_Side_Press",
+  "Side_Hop-Sprint",
+  "Side_Jackknife",
+  "Side_Standing_Long_Jump",
+  "Side_to_Side_Box_Shuffle",
+  "Single-Cone_Sprint_Drill",
+  "Single-Leg_Hop_Progression",
+  "Single-Leg_Lateral_Hop",
+  "Single-Leg_Stride_Jump",
+  "Single_Leg_Butt_Kick",
+  "Single_Leg_Push-off",
+  "Sled_Drag_-_Harness",
+  "Sled_Overhead_Backward_Walk",
+  "Sled_Overhead_Triceps_Extension",
+  "Sled_Push",
+  "Sled_Reverse_Flye",
+  "Sled_Row",
+  "Sledgehammer_Swings",
+  "Smith_Machine_Hang_Power_Clean",
+  "Smith_Machine_Hip_Raise",
+  "Smith_Machine_Leg_Press",
+  "Smith_Machine_Reverse_Calf_Raises",
+  "Snatch",
+  "Snatch_Balance",
+  "Snatch_Pull",
+  "Snatch_Shrug",
+  "Snatch_from_Blocks",
+  "Spell_Caster",
+  "Split_Clean",
+  "Split_Jerk",
+  "Split_Jump",
+  "Split_Snatch",
+  "Squat_Jerk",
+  "Standing_Leg_Curl",
+  "Standing_Long_Jump",
+  "Standing_Olympic_Plate_Hand_Squeeze",
+  "Standing_Overhead_Barbell_Triceps_Extension",
+  "Standing_Towel_Triceps_Extension",
+  "Standing_Two-Arm_Overhead_Throw",
+  "Star_Jump",
+  "Straight_Raises_on_Incline_Bench",
+  "Stride_Jump_Crossover",
+  "Supine_Chest_Throw",
+  "Supine_One-Arm_Overhead_Throw",
+  "Supine_Two-Arm_Overhead_Throw",
+  "Suspended_Fallout",
+  "Suspended_Reverse_Crunch",
+  "Tate_Press",
+  "Tire_Flip",
+  "Two-Arm_Kettlebell_Clean",
+  "Two-Arm_Kettlebell_Jerk",
+  "Two-Arm_Kettlebell_Military_Press",
+  "Vertical_Swing",
+  "Weighted_Ball_Hyperextension",
+  "Weighted_Ball_Side_Bend",
+  "Wide-Grip_Decline_Barbell_Pullover",
+  "Wrist_Roller",
+  "Wrist_Rotations_with_Straight_Bar",
+  "Yoke_Walk",
+  "Zercher_Squats"
+ ]
+}

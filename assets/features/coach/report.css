@@ -1,0 +1,134 @@
+/* De rapportwerkruimte. Volgt de bestaande coachstijl; alleen wat hier nieuw is staat erin. */
+.rapport-werkruimte{max-width:1180px}
+.rapport-blok{margin:26px 0;padding:24px;border:1px solid var(--line);border-radius:16px;background:var(--card)}
+.rapport-blok>h2{font-size:1.05rem;margin:0 0 6px}
+.rapport-blok-kop{display:flex;justify-content:space-between;align-items:baseline;gap:16px;flex-wrap:wrap;margin-bottom:10px}
+.rapport-blok-kop h2{margin:0}
+.rapport-subkop{font-size:.78rem;letter-spacing:.1em;text-transform:uppercase;color:var(--text-dim);margin:24px 0 8px;font-weight:500}
+.rapport-kop{display:flex;justify-content:space-between;gap:24px;flex-wrap:wrap}
+.rapport-ontvanger{margin:0;font-size:.9rem;text-align:right}
+.rapport-ontvanger .lbl{display:block;font-size:.62rem;letter-spacing:.2em;text-transform:uppercase;color:var(--text-dim);margin-bottom:4px}
+.rapport-ontvanger .adres{color:var(--text-dim);font-size:.8rem;overflow-wrap:anywhere}
+.rapport-teller{margin:0;font-size:.8rem;color:var(--accent);font-variant-numeric:tabular-nums}
+
+.rapport-periode{display:flex;gap:14px;align-items:end;flex-wrap:wrap;margin-top:16px}
+.rapport-periode label{display:grid;gap:8px;font-size:.78rem;color:var(--text-dim)}
+.rapport-periode input{font-size:16px;min-height:44px}
+.rapport-periode .knop{width:auto;margin:0;min-height:44px}
+.rapport-periode-uitkomst{flex-basis:100%;margin:6px 0 0;font-size:.82rem;color:var(--accent)}
+.rapport-waarschuwing{margin:14px 0 0;padding:12px 14px;border:1px solid #6b5229;border-radius:10px;background:#c8aa670a;font-size:.82rem;line-height:1.6;color:#d9c9a4}
+
+.rapport-kengetallen{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:14px;margin-top:14px}
+.rapport-kengetal{padding:16px;border:1px solid var(--line);border-radius:12px;background:#151515;min-width:0}
+.rapport-kengetal h3{font-size:.72rem;text-transform:uppercase;letter-spacing:.08em;color:var(--text-dim);font-weight:500;margin:0 0 8px;line-height:1.4}
+.rapport-kengetal strong{display:block;font-size:1.5rem;letter-spacing:-.02em;line-height:1.1}
+.rapport-kengetal p{margin:8px 0 0;font-size:.72rem;line-height:1.5}
+.rapport-bron{color:var(--text-dim)}
+.rapport-vonk{display:block;width:100%;height:26px;margin:10px 0 0;overflow:visible}
+.rapport-vonk path{fill:none;stroke:var(--accent);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+
+.rapport-sjablonen{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin-top:14px}
+.rapport-sjabloon{display:grid;gap:6px;text-align:left;padding:16px;border:1px solid var(--line);border-radius:14px;background:#151515;color:var(--text);cursor:pointer;min-height:44px}
+.rapport-sjabloon:hover{border-color:var(--accent)}
+.rapport-sjabloon.gekozen{border-color:var(--accent);background:#c8aa6710}
+.rapport-sjabloon .naam{font-size:1rem;font-weight:600}
+.rapport-sjabloon .maat{font-size:.72rem;color:var(--accent)}
+.rapport-sjabloon .uitleg{font-size:.76rem;color:var(--text-dim);line-height:1.6}
+.rapport-sjabloon .krap{font-size:.72rem;color:#e3c383}
+.rapport-miniatuur{display:grid;gap:3px;padding:7px;border:1px solid var(--line);border-radius:8px;background:#0e0e0e;margin-bottom:8px}
+.rapport-miniatuur b{display:block;height:15px;border-radius:2px;background:linear-gradient(100deg,#6b5229,#c8aa67)}
+.rapport-miniatuur .rij{display:flex;gap:3px;flex-wrap:wrap}
+.rapport-miniatuur i{flex:1 1 calc(50% - 3px);height:9px;border-radius:2px;background:#2a2a24}
+
+.rapport-grafieken{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.rapport-grafiek{padding:14px;border:1px solid var(--line);border-radius:12px;background:#141414}
+.rapport-grafiek.gekozen{border-color:#5a4d2e;background:#17170f}
+.rapport-grafiek.onbruikbaar{opacity:.55}
+.rapport-grafiek-kop{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.rapport-vink{display:flex;align-items:center;gap:10px;flex:1;min-width:0;min-height:44px;cursor:pointer;font-size:.92rem}
+.rapport-vink input{width:20px;height:20px;accent-color:var(--accent);flex:none}
+.rapport-grafiek-maat{font-size:.72rem;color:var(--text-dim);white-space:nowrap}
+.rapport-volgorde{display:flex;gap:6px}
+.rapport-volgorde button{width:44px;height:44px;border:1px solid var(--line);border-radius:10px;background:transparent;color:var(--text-dim);cursor:pointer;font-size:.8rem}
+.rapport-volgorde button:hover:not(:disabled){border-color:var(--accent);color:var(--accent)}
+.rapport-volgorde button:disabled{opacity:.35;cursor:not-allowed}
+.rapport-grafiek-feit{margin:8px 0 0;font-size:.76rem;color:var(--text-dim);line-height:1.6}
+.rapport-oefening{display:flex;align-items:center;gap:10px;margin-top:10px;font-size:.76rem;color:var(--text-dim)}
+.rapport-oefening select{font-size:16px;min-height:44px;width:auto;max-width:280px}
+.rapport-toelichting{display:grid;gap:7px;margin-top:10px;font-size:.72rem;color:var(--text-dim)}
+.rapport-toelichting input{font-size:16px;min-height:44px}
+
+.rapport-veld{display:grid;gap:8px;margin-top:16px;font-size:.78rem;color:var(--text-dim)}
+.rapport-veld textarea{font-size:16px;line-height:1.6;resize:vertical}
+
+.rapport-pdf{width:100%;height:min(78vh,900px);border:1px solid var(--line);border-radius:12px;background:#0a0b0b;margin-top:14px}
+.rapport-pdf-acties{display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin:12px 0 0}
+.rapport-pdf-acties .knop{width:auto;margin:0}
+.rapport-acties{display:flex;gap:12px;flex-wrap:wrap;margin-top:18px}
+.rapport-acties .knop{width:auto;margin:0;min-height:48px}
+.rapport-bevestiging{margin:12px 0 0;font-size:.84rem;line-height:1.7;color:var(--text-dim)}
+.rapport-bevestiging strong{color:var(--text)}
+
+.rapport-geschiedenis{list-style:none;margin:14px 0 0;padding:0;display:grid;gap:2px}
+.rapport-geschiedenis li{display:flex;gap:16px;align-items:center;flex-wrap:wrap;padding:14px 0;border-bottom:1px solid var(--line);font-size:.82rem}
+.rapport-geschiedenis li:last-child{border-bottom:0}
+.rapport-geschiedenis .datum{color:var(--text-dim);min-width:86px}
+.rapport-geschiedenis .periode{min-width:170px}
+.rapport-geschiedenis .sjabloon{color:var(--text-dim);min-width:92px}
+.rapport-geschiedenis .stand{font-size:.72rem;padding:5px 10px;border-radius:30px;border:1px solid var(--line);color:var(--text-dim);white-space:nowrap}
+.rapport-geschiedenis .stand--geaccepteerd{color:#b5daba;border-color:#426e47}
+.rapport-geschiedenis .stand--mislukt{color:#ffada6;border-color:#8c4b48}
+.rapport-geschiedenis .stand--onzeker{color:#eac27b;border-color:#6b5229}
+.rapport-geschiedenis .fout{flex-basis:100%;font-size:.74rem;color:#ffada6}
+.rapport-geschiedenis a{min-height:44px;display:inline-flex;align-items:center;margin-left:auto}
+
+@media (max-width:700px){
+  .rapport-blok{padding:18px;margin:18px 0}
+  .rapport-kop{flex-direction:column}
+  .rapport-ontvanger{text-align:left}
+  .rapport-periode label{flex:1 1 140px}
+  .rapport-pdf{height:60vh}
+  .rapport-acties .knop{width:100%}
+  .rapport-geschiedenis a{margin-left:0}
+}
+.rapport-pdf-knop{background:transparent;border:0;cursor:pointer;font:inherit;color:var(--accent);text-decoration:underline;text-underline-offset:4px;padding:0 4px}
+/* Het ontvangersblok blijft smal genoeg om rechts uitgelijnd te blijven, ook bij een lang adres. */
+.rapport-ontvanger{max-width:300px}
+
+/* PDF-viewer in de pagina: de echte PDF, pagina voor pagina, ook op een telefoon. */
+.rapport-pdf-viewer{margin-top:14px}
+.pdf-viewer{border:1px solid var(--line);border-radius:12px;background:#0a0b0b;overflow:hidden}
+.pdf-viewer-balk{display:flex;align-items:center;justify-content:center;gap:14px;padding:8px 12px;border-bottom:1px solid var(--line);background:#111}
+.pdf-viewer-knop{width:44px;height:44px;border:1px solid var(--line);border-radius:10px;background:transparent;color:var(--text);font-size:.9rem;cursor:pointer}
+.pdf-viewer-knop:hover:not(:disabled){border-color:var(--accent);color:var(--accent)}
+.pdf-viewer-knop:disabled{opacity:.35;cursor:not-allowed}
+.pdf-viewer-stand{font-size:.82rem;color:var(--text-dim);font-variant-numeric:tabular-nums;min-width:120px;text-align:center}
+.pdf-viewer-stand b{color:var(--text)}
+.pdf-viewer-blad{display:flex;justify-content:center;padding:12px;background:#0a0b0b}
+.pdf-viewer-canvas{display:block;max-width:100%;box-shadow:0 12px 40px #0009}
+.rapport-pdf-laden{padding:24px;color:var(--text-dim);font-size:.85rem;text-align:center}
+
+/* Slepen in de gekozen lijst, naast de knoppen. */
+.gekozen-lijst .rapport-grafiek{cursor:grab}
+.gekozen-lijst .rapport-grafiek.sleept{opacity:.45}
+.gekozen-lijst .rapport-grafiek.doelwit{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.rapport-greep{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;color:var(--text-dim);font-size:1.1rem;flex:none;cursor:grab;user-select:none}
+.rapport-grafiek.valt-weg{border-color:#8c4b48;background:#2a181780}
+.rapport-grafiek .rapport-valt-weg{margin:8px 0 0;font-size:.74rem;color:#ffada6}
+.rapport-teller.teveel{color:#ffada6}
+
+/* Doel en richting. */
+.rapport-doel{margin:12px 0 0;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:#151515;font-size:.84rem;line-height:1.6;color:var(--text-dim)}
+.rapport-doel strong{color:var(--text)}
+.rapport-richting{display:inline-block;margin:6px 0 0;padding:3px 9px;border-radius:20px;border:1px solid var(--line);font-size:.68rem;letter-spacing:.06em;text-transform:uppercase;color:var(--text-dim)}
+.rapport-richting[data-oordeel="volgens plan"]{color:#b5daba;border-color:#426e47}
+.rapport-richting[data-oordeel="tegen de richting in"]{color:#eac27b;border-color:#6b5229}
+
+/* Concept hervatten. */
+.rapport-hervat{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:14px 0 0;padding:14px;border:1px solid #c8aa6766;border-radius:12px;background:#c8aa670e;font-size:.84rem;line-height:1.6}
+.rapport-hervat .knop{width:auto;margin:0}
+@media (max-width:700px){.pdf-viewer-blad{padding:6px}}
+/* De melding dat de voorvertoning niet meer klopt. Eigen klasse, want ze gaat over de
+   samenstelling en niet over de gegevens. */
+.rapport-verouderd{margin:12px 0 0;padding:12px 14px;border:1px solid #6b5229;border-radius:10px;background:#c8aa670a;font-size:.82rem;line-height:1.6;color:#d9c9a4}
+.rapport-verouderd[hidden]{display:none}

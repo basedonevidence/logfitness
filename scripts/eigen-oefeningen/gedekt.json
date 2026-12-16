@@ -1,0 +1,33 @@
+{
+ "toelichting": "Wat met de hand beslist is over de eigen oefeningen (scripts/eigen-oefeningen/) en wat de oefenlijst al heeft. gedekt: de lijst heeft de oefening al onder een andere naam, ze komt er niet nog eens bij (sleutel van de eigen oefening: nummer van de oefening die ze dekt). houden: de oefening komt er toch bij, ook al heet een bestaande oefening op vulwoorden na hetzelfde. Dezelfde naam (op vulwoorden, meervoud en materiaal na) vindt scripts/eigen-oefeningen/zelfde.mjs zelf.",
+ "gedekt": {
+  "mdk:bench-press/dumbbell/incline": "ex_002",
+  "mdk:bench-press/dumbbell/incline+neutral": "ex_048",
+  "mdk:bench-press/dumbbell/decline": "ex_175",
+  "mdk:bench-press/smith/decline": "ex_797",
+  "mdk:chest-press/machine/decline": "ex_619",
+  "mdk:overhead-press/dumbbell/alternating": "ex_827",
+  "mdk:overhead-press/kettlebell/double": "ex_877",
+  "mdk:overhead-press/kettlebell/seated+single-arm": "ex_592",
+  "mdk:arnold-press/kettlebell/single-arm": "ex_581",
+  "mdk:lateral-raise/dumbbell/seated": "ex_760",
+  "mdk:rear-delt-fly/dumbbell-zittend/seated": "ex_748",
+  "mdk:rear-delt-fly/dumbbell/chest-supported": "ex_641",
+  "mdk:fly/dumbbell/single-arm": "ex_661",
+  "mdk:fly/kabel-bank/lying": "ex_528",
+  "mdk:lat-pulldown/cable/close": "ex_470",
+  "mdk:row/kettlebell/double": "ex_878",
+  "mdk:high-row/machine": "ex_620",
+  "mdk:push-up/bodyweight/feet-elevated": "ex_229",
+  "mdk:push-up/bodyweight/hands-elevated": "ex_228",
+  "mdk:pull-up/pullupbar/eccentric": "ex_252",
+  "mdk:overhead-extension/dumbbell/single-arm": "ex_220",
+  "mdk:overhead-extension/dumbbell/seated": "ex_761",
+  "mdk:forward-lunge/dumbbell": "ex_504",
+  "mdk:forward-lunge/barbell": "ex_385"
+ },
+ "houden": [
+  "mdk:hip-thrust/machine",
+  "mdk:crunch/cable/standing"
+ ]
+}

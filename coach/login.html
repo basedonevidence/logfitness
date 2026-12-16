@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Coach-login — MDK</title><meta name="theme-color" content="#101112"><link rel="stylesheet" href="/assets/stijl.css"><link rel="stylesheet" href="/assets/ui/login.css"></head>
+<body class="inlog-body">
+<canvas id="sterrenveld" aria-hidden="true"></canvas>
+<main class="scherm inlog">
+<div class="inlog-inhoud">
+<img class="inlog-merk" src="/assets/icons/logo-mdk.png" alt="MDK Personal Coaching" width="167" height="120">
+<p class="inlog-merknaam">Meer Dan Krachttraining</p>
+<h1 class="inlog-titel">Coach</h1>
+<p class="inlog-uitleg" id="inlog-intro">Log in met je e-mailadres en wachtwoord. Daarna vul je de code uit je app in.</p>
+
+<section id="stap-email" data-step><label for="email">E-mailadres</label><input id="email" type="email" autocomplete="username" inputmode="email" placeholder="jij@voorbeeld.be" required><label for="coach-wachtwoord">Wachtwoord</label><input id="coach-wachtwoord" type="password" autocomplete="current-password" maxlength="72"><button class="knop" id="knop-coach-wachtwoord" disabled>Inloggen</button><button class="knop knop--stil" id="knop-code" disabled>Inloggen met mailcode</button></section>
+
+<section id="stap-code" data-step hidden><label for="code">Code uit je mail</label><input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="8" pattern="[0-9]{6,8}" placeholder="••••••"><button class="knop" id="knop-verifieer">Inloggen</button><button class="knop knop--stil" id="knop-terug">Ander e-mailadres</button><p class="inlog-uitleg" style="margin:18px auto 0;font-size:13px">We stuurden een code naar <strong id="code-email"></strong></p></section>
+
+<section id="stap-kies-wachtwoord" data-step hidden><p class="inlog-uitleg" id="kies-uitleg"></p><label for="nieuw-wachtwoord">Nieuw wachtwoord</label><input id="nieuw-wachtwoord" type="password" autocomplete="new-password" minlength="8" maxlength="72" required><label for="herhaal-wachtwoord">Herhaal je wachtwoord</label><input id="herhaal-wachtwoord" type="password" autocomplete="new-password" minlength="8" maxlength="72" required><button class="knop" id="knop-bewaar-wachtwoord">Wachtwoord bewaren</button><button class="knop knop--stil" id="knop-niet-nu" hidden>Niet nu</button></section>
+
+<section id="stap-code-instellen" data-step hidden><p class="inlog-uitleg">Scan deze QR-code met je app voor codes (Apple Wachtwoorden, Google Authenticator of 1Password).</p><img id="qr-code" class="qr-code" alt="QR-code voor je app" width="200" height="200"><details class="qr-geheim"><summary>Scannen lukt niet?</summary><p>Voeg in je app een code toe met deze sleutel:</p><code id="qr-geheim"></code></details><label for="nieuwe-code">Code uit je app</label><input id="nieuwe-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" placeholder="••••••"><button class="knop" id="knop-code-instellen">Bevestigen</button></section>
+
+<section id="stap-factor-code" data-step hidden><label for="app-code">Code uit je app</label><input id="app-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" placeholder="••••••"><button class="knop" id="knop-app-code">Bevestigen</button></section>
+
+<div class="melding" id="melding" role="status" aria-live="polite">Inlogpagina laden…</div>
+<button class="knop knop--stil" id="knop-uitloggen" hidden>Uitloggen / ander account</button>
+<p class="inlog-voet"><a href="/app/login.html">Naar de client-app</a></p>
+<noscript>Schakel JavaScript in om veilig in te loggen.</noscript>
+</div>
+</main>
+<script type="module" src="/assets/ui/inlog-decor.js"></script>
+<script type="module" src="/assets/features/auth/login.js?v=20261126-coachcode"></script>
+</body></html>

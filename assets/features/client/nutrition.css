@@ -1,0 +1,85 @@
+.nutrition-page .mdk-navigation{display:none}.nutrition-page .mdk-main{max-width:540px;padding-bottom:calc(176px + env(safe-area-inset-bottom))}.nutrition-page .macro-rings{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;padding:16px 8px 12px}.macro-ring{display:grid;justify-items:center;min-width:0;text-align:center}.ring-dial{position:relative;width:100%;max-width:76px}.ring-dial svg{display:block;width:100%;height:auto;aspect-ratio:1;transform:rotate(-90deg)}.ring-track{fill:none;stroke:#ffffff12;stroke-width:6}.ring-fill{fill:none;stroke:var(--ring,#4a4a4a);stroke-width:6;stroke-linecap:round;stroke-dasharray:163.36;stroke-dashoffset:163.36;transition:stroke-dashoffset .35s ease,stroke .2s ease}.macro-ring[data-tone=neutral]{--ring:#4a4a4a}.macro-ring[data-tone=low]{--ring:var(--warning)}.macro-ring[data-tone=ok]{--ring:var(--success)}.macro-ring[data-tone=over]{--ring:var(--error)}.ring-center{position:absolute;inset:0;display:grid;place-content:center;gap:1px;line-height:1;pointer-events:none}.ring-center b{font-family:var(--font-editorial);font-weight:400;font-size:clamp(15px,4.6vw,20px);letter-spacing:.01em}.ring-center small{font-size:9px;color:var(--ring,var(--text-dim));font-weight:600}.macro-ring[data-tone=neutral] .ring-center small{color:var(--text-dim)}.macro-ring .naam{display:block;text-transform:uppercase;letter-spacing:.12em;font-size:9px;color:var(--text-dim);margin-top:7px}.macro-ring .doel{display:block;font-size:10px;line-height:1.5;color:var(--text-dimmer)}.nutrition-page .vezels-regel{grid-column:1/-1;text-align:center;font-size:10px;margin:6px 0 0}.nutrition-page .maaltijd-sectie{background:none;border:0;padding:0;margin:28px 0 0}.nutrition-page .maaltijd-hoofd h2{font-family:var(--font-editorial);font-size:1.8rem;font-weight:400}.nutrition-page .maaltijd-totaal{font-size:12px}.nutrition-page .maaltijd-toevoegen{padding:15px 10px;font-size:10px;letter-spacing:.13em;text-transform:uppercase;border-radius:12px;min-height:48px;margin-top:12px}.nutrition-page .item-rij{border:1px solid var(--line);border-radius:14px;padding:12px;margin-top:12px;background:#111}.nutrition-page .item-naam{white-space:normal;font-size:14px}.nutrition-page .item-meta{font-size:11px}.nutrition-page .acties{position:fixed;bottom:0;left:0;right:0;z-index:60;margin:0 auto;max-width:540px;padding:12px 16px calc(12px + env(safe-area-inset-bottom));background:linear-gradient(transparent,#090909 20%);gap:10px}.nutrition-page .acties .knop{display:flex;align-items:center;justify-content:center;gap:10px;min-height:60px;background:#111;border-radius:15px;font-size:11px;letter-spacing:.08em;padding:12px 5px;color:var(--text)}.nutrition-page #knop-foto{border:2px solid var(--accent)}.nutrition-library{margin-top:26px;letter-spacing:.12em;text-transform:uppercase}.nutrition-page .photo-estimate{font-size:11px}.nutrition-page .modal-achter{backdrop-filter:blur(5px)}
+.nutrition-page .acties .knop.has-pending-photo{background:#f9d44122}.nutrition-page .acties .photo-pending-hint{margin:0 0 8px;padding:8px 12px;border:1px solid #f9d44155;border-radius:12px;background:#0f0f0ff2}.nutrition-page .mdk-main{padding-bottom:calc(216px + env(safe-area-inset-bottom))}
+/* Voeding beschrijven: compacte, donkergrijze derde knop over de volle breedte van de
+   actiebalk. Tekst #f3f4ed op #2b2f31 geeft 12,2:1 contrast, en 46 px blijft aantikbaar. */
+.nutrition-page .acties .knop--beschrijf{grid-column:1/-1;min-height:46px;padding:11px 16px;gap:9px;background:#2b2f31;border:1px solid #3a3f41;color:#f3f4ed;font-size:11px}
+.nutrition-page .acties .knop--beschrijf:hover:not(:disabled){background:#33383a;border-color:#4a504d}
+.nutrition-page .acties .knop--beschrijf svg{flex:0 0 auto}
+
+/* Voeding-blok 1 (okt '26, wensen Max): compactere kop, vijf ringen (vezels erbij),
+   maaltijdsecties dichter op elkaar, Mijn maaltijden als volwaardige knop,
+   doelen-knop bovenaan voor Kompas-leden. */
+.nutrition-page .mdk-main h1,.nutrition-page .scherm>header h1{font-size:2rem;line-height:1.08}
+.nutrition-page .mdk-main>header,.nutrition-page .scherm>header{margin-bottom:12px}
+/* Samenvattingskaart: grote kcal-ring + macro-balken (opstelling Max, 31/10). */
+.nutrition-page .dag-label{font-size:13px;color:var(--text);min-width:72px;text-align:center}
+.nutrition-page .voeding-top{padding:20px 18px}
+.kcal-kop{display:flex;align-items:center;gap:20px}
+.kcal-dial{position:relative;flex:0 0 128px;width:128px}
+.kcal-dial svg{display:block;width:100%;height:auto;aspect-ratio:1;transform:rotate(-90deg)}
+.kcal-track{fill:none;stroke:#ffffff12;stroke-width:9}
+.kcal-vul{fill:none;stroke:var(--ring,#4a4a4a);stroke-width:9;stroke-linecap:round;stroke-dasharray:326.73;stroke-dashoffset:326.73;transition:stroke-dashoffset .35s ease,stroke .2s ease}
+.kcal-dial[data-tone=neutral]{--ring:#4a4a4a}
+.kcal-dial[data-tone=accent]{--ring:var(--accent)}
+.kcal-dial[data-tone=over]{--ring:var(--error)}
+.kcal-center{position:absolute;inset:0;display:grid;place-content:center;gap:2px;text-align:center;line-height:1;pointer-events:none}
+.kcal-center b{font-family:var(--font-editorial);font-weight:400;font-size:30px;letter-spacing:.01em}
+.kcal-center small{font-size:10px;color:var(--text-dim)}
+.kcal-info{display:grid;gap:7px;min-width:0}
+.kcal-regel{font-size:14px;color:var(--text-dim);margin:0}
+.kcal-regel b{color:var(--text);font-weight:600;margin-left:4px}
+.kcal-info #doelen-boven{margin-top:6px}
+.macro-balken{display:grid;grid-template-columns:1fr 1fr;gap:16px 20px;margin-top:20px}
+.balk-kop{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:12px}
+.balk-kop span{color:var(--text)}
+.balk-kop b{font-weight:400;color:var(--text-dim);white-space:nowrap}
+.balk[data-tone=groen] .balk-kop b{color:#94dbaa;font-weight:600}
+.balk-spoor{height:7px;border-radius:4px;background:#ffffff12;margin-top:7px;overflow:hidden}
+.balk-spoor i{display:block;height:100%;width:0;border-radius:4px;background:var(--accent);transition:width .35s ease}
+.balk[data-tone=groen] .balk-spoor i{background:#7fc98f}
+.balk[data-tone=over] .balk-spoor i{background:var(--error)}
+.balk[data-tone=neutral] .balk-spoor i{background:#4a4a4a}
+/* Maaltijdkaarten met plus per maaltijd; uitklappen toont de items. */
+.nutrition-page .maaltijd-kaart{margin-top:12px;padding:16px 16px 14px}
+.maaltijd-kop{display:flex;justify-content:space-between;align-items:center;gap:12px;list-style:none;cursor:pointer}
+summary.maaltijd-kop::-webkit-details-marker{display:none}
+.maaltijd-info{min-width:0;display:grid;gap:3px}
+.maaltijd-naam{font-family:var(--font-editorial);font-size:1.35rem}
+.maaltijd-sub{font-size:12px;color:var(--text-dim)}
+.maaltijd-sub.leeg{color:var(--text-dimmer)}
+.maaltijd-items{font-size:12px;color:var(--text-dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.maaltijd-plus{flex:0 0 46px;width:46px;height:46px;border-radius:50%;border:1px solid var(--line);background:#1f1f1f;color:var(--text);font-size:22px;line-height:1;cursor:pointer}
+.maaltijd-plus.accent{background:var(--accent);border-color:var(--accent);color:#0f0f0f}
+/* De actieknoppen leven in de acties-modal (achter de plus), niet meer als vaste balk onderaan. */
+.nutrition-page .acties{position:static;max-width:none;margin:14px 0 0;padding:0;background:none;display:grid;grid-template-columns:1fr;gap:10px}
+.nutrition-page .mdk-main{padding-bottom:calc(110px + env(safe-area-inset-bottom))}
+/* Whiteboard 31/10: zelfde knop als 'Doelen aanpassen' in het datapaneel (.mdk-dp-btn). */
+.nutrition-page #doelen-boven{display:inline-flex;align-items:center;min-height:44px;margin:10px 0 0;background:rgba(249,212,65,.12);border:1px solid var(--accent);color:var(--accent);border-radius:12px;padding:9px 14px;font-family:var(--font-display);font-size:12px;font-weight:600;letter-spacing:.04em;text-decoration:none;cursor:pointer}
+.nutrition-page .maaltijd-sectie{margin:14px 0 0}
+.nutrition-page .maaltijd-hoofd h2{font-size:1.3rem}
+.nutrition-page .item-rij{margin-top:8px;padding:10px 12px}
+.nutrition-page .maaltijd-toevoegen{margin-top:8px;padding:12px 10px;min-height:44px}
+.nutrition-page .nutrition-library{display:flex;align-items:center;justify-content:center;gap:10px;min-height:54px;margin-top:18px;border:1px solid var(--line);border-radius:15px;background:#111;color:var(--text);font-size:11px;letter-spacing:.12em;text-transform:uppercase;text-decoration:none}
+.nutrition-page .nutrition-library:hover{border-color:var(--accent);color:var(--accent)}
+/* De knop naar het kookboek bovenaan de pagina (19/11/2026): de kaft van het kookboek zelf in het klein. Zwart vlak,
+   het gele MDK-merkje schuin erboven, de titel in het lettertype van het kookboek en een gele knop. */
+.nutrition-page .kookboek-knop{position:relative;overflow:hidden;display:flex;align-items:center;justify-content:space-between;gap:14px;min-height:76px;margin:0 0 14px;padding:13px 16px 13px 18px;border:1px solid rgba(255,206,46,.28);border-radius:14px;background:#141414;color:#fff;text-decoration:none}
+.nutrition-page .kookboek-knop::before{content:'';position:absolute;top:0;right:0;width:140px;height:140px;background:radial-gradient(circle at top right,rgba(255,206,46,.18) 0%,transparent 60%);pointer-events:none}
+.nutrition-page .kookboek-knop-kaft{position:relative;display:grid;gap:3px;min-width:0}
+.nutrition-page .kookboek-knop-tag{justify-self:start;font-family:'MDK Display','Arial Narrow',sans-serif;font-size:14px;line-height:1;letter-spacing:.04em;color:#ffce2e;transform:rotate(-3deg)}
+.nutrition-page .kookboek-knop-titel{font-family:'MDK Display','Arial Narrow',sans-serif;font-weight:400;font-size:clamp(22px,6.6vw,28px);line-height:.92;letter-spacing:.005em;text-transform:uppercase;color:#fff}
+.nutrition-page .kookboek-knop-ga{position:relative;flex:none;display:inline-flex;align-items:center;gap:6px;padding:9px 14px 9px 13px;border-radius:999px;background:#ffce2e;color:#141414;font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;transition:transform .15s ease}
+.nutrition-page .kookboek-knop-ga::after{content:'→';font-size:13px;letter-spacing:0}
+.nutrition-page .kookboek-knop:hover .kookboek-knop-ga{transform:translateX(2px)}
+.nutrition-page .kookboek-knop:focus-visible{outline:2px solid #ffce2e;outline-offset:3px}
+#ondertitel[hidden]{display:none}
+/* Mijn maaltijden kiezen en het portievenster van een recept uit het MDK-kookboek (11/11): zelfde bouwstenen
+   als Zoeken en het portievenster. */
+.keuze-venster input[type=text]{margin-top:10px}
+.keuze-venster .pill{background:transparent;font:inherit;font-size:.85rem;min-height:44px;display:inline-flex;align-items:center}
+.keuze-venster .zoek-rij{min-height:52px}
+.keuze-venster .knop{margin-top:20px}
+.keuze-venster .knop+.knop{margin-top:10px}
+.keuze-venster .melding--fout:empty{display:none}
+/* Een maaltijd die nog op verbinding wacht (09/12/2026): ze staat er al, maar gedempt en met een stippelrand. */
+.nutrition-page .item-rij--wacht{border-style:dashed;opacity:.72}

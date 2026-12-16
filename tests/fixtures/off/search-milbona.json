@@ -1,0 +1,904 @@
+{
+"count": 10000,
+"page_size": 50,
+"hits": [
+{
+"code": "7610900220113",
+"brands": [
+"Emmi"
+],
+"quantity": "200 g",
+"countries_tags": [
+"en:france",
+"en:switzerland"
+],
+"nutriments": {
+"energy-kcal_100g": 76,
+"proteins_100g": 10,
+"fat_100g": 1.4,
+"fiber_100g": 0,
+"carbohydrates_100g": 4.9
+},
+"product_name": "Energy milk Banana",
+"product_name_fr": "Energy milk Banana"
+},
+{
+"code": "4953160050063",
+"brands": [
+"High protein pudding milbona"
+],
+"countries_tags": [
+"en:czech-republic"
+],
+"nutriments": {
+"carbohydrates_100g": 6.4,
+"energy-kcal_100g": 81,
+"fat_100g": 1.60000011111111,
+"fiber_100g": 0.7,
+"proteins_100g": 10
+},
+"product_name": "Jogurt",
+"product_name_en": "Jogurt"
+},
+{
+"code": "4056489472261",
+"brands": [
+"Milbona",
+" high Protein Pudding"
+],
+"quantity": "200g",
+"countries_tags": [
+"en:germany"
+],
+"nutriments": {
+"carbohydrates_100g": 5.8,
+"energy-kcal_100g": 77,
+"fat_100g": 1.5,
+"fiber_100g": 0.8,
+"proteins_100g": 10
+},
+"product_name": "High Protein Pudding Hazelnut Flavour",
+"product_name_en": "High Protein Pudding Hazelnut Flavour"
+},
+{
+"code": "4063367375576",
+"brands": [
+"K-Classic"
+],
+"quantity": "200 Gramm",
+"countries_tags": [
+"en:france"
+],
+"nutriments": {
+"fat_100g": 1.5,
+"carbohydrates_100g": 4.9,
+"proteins_100g": 10,
+"fiber_100g": 10,
+"energy-kj_100g": 339,
+"energy-kcal_100g": 80
+},
+"product_name": "High Protein Pudding",
+"product_name_fr": "High Protein Pudding"
+},
+{
+"code": "4065019146305",
+"brands": [
+"Milsani"
+],
+"countries_tags": [
+"en:germany"
+],
+"nutriments": {
+"carbohydrates_100g": 6.5,
+"energy-kcal_100g": 80.5,
+"fat_100g": 1.5,
+"proteins_100g": 10
+},
+"product_name": "High Protein Pudding",
+"product_name_en": "High Protein Pudding",
+"product_name_fr": "High Protein Pudding"
+},
+{
+"code": "4023600013474",
+"brands": [
+"Dr. Oetker"
+],
+"quantity": "400g",
+"countries_tags": [
+"en:germany"
+],
+"nutriments": {
+"carbohydrates_100g": 6.1,
+"energy-kcal_100g": 82.4569789545,
+"fat_100g": 1.6,
+"proteins_100g": 10
+},
+"product_name": "High Protein Pudding Schoko",
+"product_name_en": "High Protein Chocolate Pudding",
+"product_name_fr": "High Protein Pudding"
+},
+{
+"code": "4023600013498",
+"brands": [
+"Dr. Oetker"
+],
+"quantity": "400 g",
+"countries_tags": [
+"en:germany"
+],
+"nutriments": {
+"carbohydrates_100g": 5.9,
+"energy-kcal_100g": 77,
+"fat_100g": 1.4,
+"proteins_100g": 10
+},
+"product_name": "High protein pudding",
+"product_name_en": "High protein pudding",
+"product_name_fr": "High protein pudding"
+},
+{
+"code": "7610029206418",
+"countries_tags": [
+"en:switzerland"
+],
+"nutriments": {
+"carbohydrates_100g": 5.2,
+"energy-kcal_100g": 77,
+"fat_100g": 1.8,
+"proteins_100g": 10
+},
+"product_name": "high protein",
+"product_name_en": "High protein pudding",
+"product_name_fr": "High protein pudding"
+},
+{
+"code": "7610900231720",
+"brands": [
+"Emmi"
+],
+"countries_tags": [
+"en:switzerland"
+],
+"nutriments": {
+"energy-kcal_100g": 77,
+"carbohydrates_100g": 4.6,
+"fat_100g": 1.5,
+"proteins_100g": 10
+},
+"product_name": "Pudding high protein",
+"product_name_fr": "Pudding high protein"
+},
+{
+"code": "4066447735192",
+"brands": [
+"Sportness"
+],
+"countries_tags": [
+"en:france"
+],
+"nutriments": {
+"carbohydrates_100g": 6.3,
+"energy-kcal_100g": 79,
+"fat_100g": 1.5,
+"fiber_100g": 0.2,
+"proteins_100g": 10
+},
+"product_name": "High Protein Pudding",
+"product_name_en": "High protein pudding",
+"product_name_fr": "High protein pudding"
+},
+{
+"code": "5055936813915",
+"brands": [
+"MyProtein",
+"My Protein"
+],
+"quantity": "1 kg (8 * 125 g)",
+"countries_tags": [
+"en:france"
+],
+"nutriments": {
+"carbohydrates_100g": 1.8,
+"energy-kcal_100g": 82,
+"fat_100g": 2.2,
+"fiber_100g": 0.9,
+"proteins_100g": 12
+},
+"product_name": "PUDDING CHOCOLAT protéiné",
+"product_name_fr": "PUDDING CHOCOLAT protéiné"
+},
+{
+"code": "8718774019631",
+"brands": [
+"Body Fit",
+"Body and Fit",
+"Body & Fit"
+],
+"quantity": "125 g",
+"countries_tags": [
+"en:france"
+],
+"nutriments": {
+"carbohydrates_100g": 3.1,
+"energy-kcal_100g": 85,
+"fat_100g": 2.4,
+"fiber_100g": 1.4,
+"proteins_100g": 12
+},
+"product_name": "Gourde Pudding protéinée",
+"product_name_fr": "Gourde Pudding protéinée"
+},
+{
+"code": "2066604220006",
+"countries_tags": [
+"en:switzerland"
+],
+"nutriments": {
+"fat_100g": 1.6,
+"proteins_100g": 11,
+"fiber_100g": 0.8,
+"energy-kcal_100g": 84,
+"carbohydrates_100g": 6
+},
+"product_name": "High Protein Pudding Choco",
+"product_name_fr": "High Protein Pudding Choco"
+},
+{
+"code": "4056489273264",
+"brands": [
+"Milbona (Lidl)"
+],
+"quantity": "200 g ℮",
+"countries_tags": [
+"en:germany",
+"en:spain",
+"en:switzerland"
+],
+"nutriments": {
+"carbohydrates_100g": 5.5,
+"energy-kcal_100g": 76,
+"fat_100g": 1.5,
+"proteins_100g": 10
+},
+"product_name": "High Protein Karamell Pudding",
+"product_name_en": "High Protein Caramel Pudding",
+"product_name_fr": "High Protein Caramel Pudding"
+},
+{
+"code": "7613404144985",
+"brands": [
+"Oh!"
+],
+"quantity": "200 g",
+"countries_tags": [
+"en:france",
+"en:switzerland",
+"en:schweiz"
+],
+"nutriments": {
+"carbohydrates_100g": 4.8,
+"energy-kcal_100g": 77,
+"proteins_100g": 10,
+"energy-kj_100g": 320,
+"fiber_100g": 0.7,
+"fat_100g": 1.7
+},
+"product_name": "High Protein Pudding Choco",
+"product_name_fr": "High Protein Pudding Choco"
+},
+{
+"code": "4065019146282",
+"brands": [
+"Milsani"
+],
+"countries_tags": [
+"en:germany"
+],
+"nutriments": {
+"carbohydrates_100g": 6.5,
+"energy-kcal_100g": 81.5,
+"fat_100g": 1.6,
+"proteins_100g": 10
+},
+"product_name": "High Protein Pudding Chocolade",
+"product_name_en": "High Protein Pudding Chocolade",
+"product_name_fr": "High Protein Pudding Chocolade"
+},
+{
+"code": "22208491",
+"brands": [
+"Elite"
+],
+"countries_tags": [
+"en:france"
+],
+"nutriments": {
+"carbohydrates_100g": 8.8,
+"energy-kcal_100g": 81,
+"energy-kj_100g": 339,
+"fat_100g": 1,
+"proteins_100g": 8
+},
+"product_name": "High Protein pudding griess",
+"product_name_fr": "High Protein pudding griess"
+},
+{
+"code": "7610029206401",
+"brands": [
+"Denner"
+],
+"countries_tags": [
+"en:switzerland"
+],
+"nutriments": {
+"carbohydrates_100g": 5,
+"energy-kcal_100g": 77,
+"fat_100g": 1.7,
+"proteins_100g": 10
+},
+"product_name": "High Protein Pudding Choco",
+"product_name_en": "High Protein Pudding Choco",
+"product_name_fr": "High Protein Pudding Choco"
+},
+{
+"code": "4000521027421",
+"brands": [
+"Dr. Oetker"
+],
+"quantity": "65 g",
+"countries_tags": [
+"en:austria",
+"en:germany"
+],
+"nutriments": {
+"carbohydrates_100g": 11,
+"energy-kcal_100g": 92,
+"energy-kj_100g": 385,
+"fat_100g": 1.4,
+"fiber_100g": 6.4,
+"proteins_100g": 5.5
+},
+"product_name": "High Protein Pudding Grieß",
+"product_name_fr": "High Protein Pudding Grieß"
+},
+{
+"code": "8718452718153",
+"brands": [
+"Jumbo"
+],
+"countries_tags": [
+"en:netherlands"
+],
+"nutriments": {
+"carbohydrates_100g": 6.1,
+"energy-kcal_100g": 86,
+"energy-kj_100g": 360,
+"fat_100g": 1.5,
+"fiber_100g": 0.9,
+"proteins_100g": 10
+},
+"product_name": "High protein pudding",
+"product_name_en": "Chocolade Proteine Pudding",
+"product_name_nl": "High protein pudding"
+},
+{
+"code": "7310861015277",
+"brands": [
+"Gainomax"
+],
+"quantity": "250 ml",
+"countries_tags": [
+"en:finland",
+"en:norway"
+],
+"nutriments": {
+"carbohydrates_100g": 3.9,
+"energy-kcal_100g": 70,
+"proteins_100g": 12,
+"fat_100g": 0.5
+},
+"product_name": "Blueberry delight high protein"
+},
+{
+"code": "9207975244403",
+"brands": [
+"Ehrmann"
+],
+"countries_tags": [
+"en:ireland"
+],
+"nutriments": {
+"carbohydrates_100g": 6,
+"energy-kcal_100g": 80,
+"fat_100g": 1.7999999523162842,
+"proteins_100g": 10
+},
+"product_name": "High Protein Pudding",
+"product_name_en": "High Protein Pudding"
+},
+{
+"code": "25865660",
+"brands": [
+"Elite"
+],
+"quantity": "200g",
+"countries_tags": [
+"en:germany"
+],
+"nutriments": {
+"carbohydrates_100g": 6.7,
+"energy-kcal_100g": 80,
+"energy-kj_100g": 335,
+"fat_100g": 1.5,
+"proteins_100g": 10
+},
+"product_name": "Protein Pudding Karamell",
+"product_name_en": "High Protein Pudding"
+},
+{
+"code": "0650213206418",
+"countries_tags": [
+"en:ireland"
+],
+"nutriments": {
+"carbohydrates_100g": 5.199999809265137,
+"energy-kcal_100g": 78,
+"proteins_100g": 10,
+"fat_100g": 1.7999999523162842
+},
+"product_name": "High protein pudding",
+"product_name_en": "High protein pudding"
+},
+{
+"code": "0056407216162",
+"brands": [
+"Milbona"
+],
+"countries_tags": [
+"en:united-states"
+],
+"nutriments": {
+"carbohydrates_100g": 10.3999996185303,
+"energy-kcal_100g": 152,
+"fat_100g": 3,
+"proteins_100g": 20
+},
+"product_name": "High Protein Pudding",
+"product_name_en": "High Protein Pudding"
+},
+{
+"code": "8956686216155",
+"brands": [
+"Milbona"
+],
+"countries_tags": [
+"en:ireland"
+],
+"nutriments": {
+"carbohydrates_100g": 5.199999809265137,
+"energy-kcal_100g": 75,
+"proteins_100g": 10,
+"fat_100g": 1.5
+},
+"product_name": "Pudding high protein",
+"product_name_en": "Pudding high protein"
+},
+{
+"code": "9684499304002",
+"brands": [
+"Oh!"
+],
+"countries_tags": [
+"en:ireland"
+],
+"nutriments": {
+"carbohydrates_100g": 6.40000009536743,
+"energy-kcal_100g": 80,
+"fat_100g": 1.5,
+"fiber_100g": 0.600000023841858,
+"proteins_100g": 10
+},
+"product_name": "High Protein Pudding",
+"product_name_en": "High Protein Pudding"
+},
+{
+"code": "2997351752130",
+"brands": [
+"Crane"
+],
+"countries_tags": [
+"en:ireland"
+],
+"nutriments": {
+"carbohydrates_100g": 6,
+"energy-kcal_100g": 79.5,
+"fat_100g": 1.60000002384186,
+"proteins_100g": 10
+},
+"product_name": "High Protein Pudding",
+"product_name_en": "High Protein Pudding"
+},
+{
+"code": "0285993333322",
+"countries_tags": [
+"en:ireland"
+],
+"nutriments": {
+"carbohydrates_100g": 8.6,
+"energy-kcal_100g": 78,
+"fat_100g": 1.5,
+"proteins_100g": 7.5
+},
+"product_name": "High protein pudding",
+"product_name_en": "High protein pudding"
+},
+{
+"code": "4061458236843",
+"brands": [
+"Crane",
+" Hofer"
+],
+"countries_tags": [
+"en:germany"
+],
+"nutriments": {
+"carbohydrates_100g": 6.2,
+"energy-kcal_100g": 79,
+"energy-kj_100g": 322,
+"fat_100g": 1.6,
+"proteins_100g": 10
+},
+"product_name": "High Protein Pudding",
+"product_name_en": "High Protein Pudding"
+},
+{
+"code": "0953526033093",
+"countries_tags": [
+"en:ireland"
+],
+"nutriments": {
+"carbohydrates_100g": 8.89999961853027,
+"energy-kcal_100g": 82,
+"fat_100g": 1.5,
+"fiber_100g": 0.300000011920929,
+"proteins_100g": 8
+},
+"product_name": "High protein pudding",
+"product_name_en": "High protein pudding"
+},
+{
+"code": "4025500294366",
+"brands": [
+"Müller"
+],
+"quantity": "1pcs",
+"countries_tags": [
+"en:germany"
+],
+"nutriments": {
+"carbohydrates_100g": 7,
+"energy-kcal_100g": 86,
+"fat_100g": 1.7,
+"proteins_100g": 10
+},
+"product_name": "Proteinpudding Vanille",
+"product_name_en": "Pudding High Protein"
+},
+{
+"code": "4000980507427",
+"brands": [
+"Pwrtek"
+],
+"countries_tags": [
+"en:germany"
+],
+"nutriments": {
+"carbohydrates_100g": 6.40000009536743,
+"energy-kcal_100g": 81,
+"fat_100g": 1.60000002384186,
+"proteins_100g": 10
+},
+"product_name": "High protein pudding",
+"product_name_en": "High protein pudding"
+},
+{
+"code": "4063367213557",
+"brands": [
+"Kaufland"
+],
+"countries_tags": [
+"en:germany"
+],
+"nutriments": {
+"carbohydrates_100g": 6.4,
+"energy-kcal_100g": 79,
+"energy-kj_100g": 334,
+"fat_100g": 1.5,
+"proteins_100g": 10
+},
+"product_name": "High Protein Pudding",
+"product_name_en": "High Protein Pudding"
+},
+{
+"code": "2014060069882",
+"brands": [
+"Milsani"
+],
+"quantity": "200g",
+"countries_tags": [
+"en:spain"
+],
+"nutriments": {
+"carbohydrates_100g": 6.4,
+"energy-kcal_100g": 81,
+"fat_100g": 1.6,
+"fiber_100g": 0.7,
+"proteins_100g": 10
+},
+"product_name": "High Protein Pudding",
+"product_name_en": "High Protein Pudding"
+},
+{
+"code": "22170590",
+"brands": [
+"Penny"
+],
+"countries_tags": [
+"en:germany"
+],
+"nutriments": {
+"carbohydrates_100g": 6.5,
+"energy-kcal_100g": 80,
+"fat_100g": 1.5,
+"proteins_100g": 10
+},
+"product_name": "High Protein Pudding",
+"product_name_en": "High Protein Pudding"
+},
+{
+"code": "0995031342642",
+"countries_tags": [
+"en:ireland"
+],
+"nutriments": {
+"carbohydrates_100g": 5.90000009536743,
+"energy-kcal_100g": 77,
+"fat_100g": 1.39999997615814,
+"proteins_100g": 10
+},
+"product_name": "High Protein Pudding",
+"product_name_en": "High Protein Pudding"
+},
+{
+"code": "4025500294342",
+"countries_tags": [
+"en:germany"
+],
+"nutriments": {
+"carbohydrates_100g": 6.4,
+"energy-kcal_100g": 86,
+"fat_100g": 2,
+"proteins_100g": 10
+},
+"product_name": "High protein pudding",
+"product_name_en": "High protein pudding"
+},
+{
+"code": "0003644013511",
+"brands": [
+"Dr.Oetker"
+],
+"countries_tags": [
+"en:united-states"
+],
+"nutriments": {
+"carbohydrates_100g": 8.60000038146973,
+"energy-kcal_100g": 78,
+"fat_100g": 1.5,
+"proteins_100g": 7.5
+},
+"product_name": "High Protein Pudding",
+"product_name_en": "High Protein Pudding"
+},
+{
+"code": "4023600016352",
+"brands": [
+"Dr. Oetker"
+],
+"countries_tags": [
+"en:hungary"
+],
+"nutriments": {
+"carbohydrates_100g": 8.6,
+"energy-kcal_100g": 78,
+"energy-kj_100g": 326,
+"fat_100g": 1.5,
+"proteins_100g": 7.5
+},
+"product_name": "High Protein Pudding",
+"product_name_en": "High Protein Pudding"
+},
+{
+"code": "4337456177830",
+"brands": [
+"Rewe"
+],
+"countries_tags": [
+"en:germany"
+],
+"nutriments": {
+"carbohydrates_100g": 1,
+"energy-kcal_100g": 76,
+"fat_100g": 1.5,
+"proteins_100g": 10
+},
+"product_name": "High Protein Pudding",
+"product_name_en": "High Protein Pudding"
+},
+{
+"code": "8713788123930",
+"brands": [
+"HiPro"
+],
+"countries_tags": [
+"en:netherlands"
+],
+"nutriments": {
+"carbohydrates_100g": 6.2,
+"energy-kcal_100g": 75,
+"fat_100g": 0.8,
+"proteins_100g": 10
+},
+"product_name": "High protein pudding",
+"product_name_en": "High protein pudding"
+},
+{
+"code": "4061461773724",
+"brands": [
+"Milsani",
+" Milchfrisch",
+" Aldi"
+],
+"quantity": "200g",
+"countries_tags": [
+"en:germany"
+],
+"nutriments": {
+"carbohydrates_100g": 6.2,
+"energy-kcal_100g": 79,
+"energy-kj_100g": 339,
+"fat_100g": 1.6,
+"proteins_100g": 10
+},
+"product_name": "High-Protein-Pudding - Karamellgeschmack",
+"product_name_en": "High Protein Pudding"
+},
+{
+"code": "7702177002865",
+"brands": [
+"Alquería"
+],
+"quantity": "1100 ml",
+"countries_tags": [
+"en:colombia"
+],
+"nutriments": {
+"carbohydrates_100g": 5,
+"energy-kcal_100g": 33.3,
+"fat_100g": 0,
+"fiber_100g": 0,
+"proteins_100g": 3.33
+},
+"product_name": "0% Grasa Baja en Colesterol",
+"product_name_fr": "Leche baja en grasa"
+},
+{
+"code": "4056480856299",
+"brands": [
+"Milbona"
+],
+"countries_tags": [
+"en:germany"
+],
+"nutriments": {
+"carbohydrates_100g": 5.19999980926514,
+"energy-kcal_100g": 140,
+"fat_100g": 1.5,
+"proteins_100g": 10
+},
+"product_name": "High protein pudding",
+"product_name_en": "High protein pudding"
+},
+{
+"code": "4063367371998",
+"brands": [
+"Kaufland"
+],
+"countries_tags": [
+"en:germany"
+],
+"nutriments": {
+"carbohydrates_100g": 8.699999809265137,
+"energy-kcal_100g": 76,
+"proteins_100g": 7,
+"fiber_100g": 0.30000001192092896,
+"fat_100g": 1.399999976158142
+},
+"product_name": "High protein pudding",
+"product_name_en": "High protein pudding"
+},
+{
+"code": "4056489751410",
+"brands": [
+"Belbake"
+],
+"quantity": "59g",
+"countries_tags": [
+"en:serbia"
+],
+"nutriments": {
+"fat_100g": 2.2,
+"proteins_100g": 5.9,
+"carbohydrates_100g": 17.3,
+"energy-kj_100g": 476,
+"energy-kcal_100g": 113
+},
+"product_name": "High protein pudding",
+"product_name_en": "High protein pudding"
+},
+{
+"code": "4000980421419",
+"brands": [
+"Paradiso"
+],
+"countries_tags": [
+"en:germany"
+],
+"nutriments": {
+"fat_100g": 1.6,
+"proteins_100g": 10,
+"carbohydrates_100g": 6.4,
+"energy-kcal_100g": 81
+},
+"product_name": "High Protein Pudding",
+"product_name_en": "High Protein Pudding"
+},
+{
+"code": "4066447735215",
+"brands": [
+"dm Sportness"
+],
+"quantity": "1pcs",
+"countries_tags": [
+"en:germany"
+],
+"nutriments": {
+"carbohydrates_100g": 6,
+"energy-kcal_100g": 79,
+"fat_100g": 1.5,
+"fiber_100g": 0.9,
+"proteins_100g": 10
+},
+"product_name": "Proteinpudding Schoko",
+"product_name_en": "High Protein Pudding"
+},
+{
+"code": "8718452838042",
+"brands": [
+"Jumbo"
+],
+"countries_tags": [
+"en:netherlands"
+],
+"nutriments": {
+"carbohydrates_100g": 9.1,
+"energy-kcal_100g": 87,
+"fat_100g": 0.9,
+"fiber_100g": 1.4,
+"proteins_100g": 10
+},
+"product_name": "High Protein Pudding",
+"product_name_en": "High Protein Pudding"
+}
+]
+}

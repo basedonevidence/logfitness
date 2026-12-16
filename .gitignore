@@ -1,0 +1,23 @@
+.env.local
+.env
+node_modules/
+.vercel/
+.DS_Store
+
+dist/
+test-results/
+playwright-report/
+supabase/.temp/
+supabase/.branches/
+.local/
+/work/
+.vercel
+.env*
+
+# Transcripten van scripts/vraag-proef.mjs (antwoorden van het echte chatmodel)
+vraag-proef-uitvoer/
+
+# Klantgegevens horen nooit in de repo
+docs/migration/batches/klant-*
+*.klant.sql
+!.env.example

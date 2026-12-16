@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>UIAppFonts</key>
+	<array>
+		<string>bebas-neue.ttf</string>
+		<string>hanken-grotesk-variable.ttf</string>
+	</array>
+	<key>NSHealthUpdateUsageDescription</key>
+	<string>De app schrijft geen gegevens in Apple Health. Ze leest alleen wat je zelf toelaat.</string>
+	<key>NSHealthShareUsageDescription</key>
+	<string>De app leest je stappen, slaap, gewicht, rusthartslag en HRV uit Apple Health en zet ze in je dagboek. De app schrijft niets in Apple Health.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>De app gebruikt de camera om een streepjescode of een maaltijd te scannen.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>De app bewaart een afbeelding in je foto's wanneer je daar zelf voor kiest.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>De app gebruikt je foto's wanneer je er zelf een kiest om door te sturen of te bewaren.</string>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
+</dict>
+</plist>

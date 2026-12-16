@@ -1,0 +1,26 @@
+/* Eigen catalogus (coach): formulier en lijst voor voedingsmiddelen en oefeningen. */
+.catalogus-stand{color:var(--text-dim);font-size:.85rem;margin:2px 0 20px}
+#catalogus-form{border:1px solid var(--line);border-radius:14px;padding:18px;margin:0 0 30px}
+#catalogus-form h2{font-size:1.05rem;margin:0 0 14px}
+.catalogus-velden{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 16px}
+.catalogus-velden .vol{grid-column:1/-1}
+.catalogus-subkop{font-family:var(--font-display);font-size:.62rem;letter-spacing:.18em;text-transform:uppercase;color:var(--text-dim);margin:14px 0 4px}
+.catalogus-macros{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:0 10px}
+.catalogus-hint{min-height:18px;margin:-6px 0 10px;color:var(--text-dim);font-size:.78rem}
+.catalogus-hint:empty{margin:0;min-height:0}
+#catalogus-fouten{min-height:0;margin:8px 0 0}
+#catalogus-fouten:empty{display:none}
+.catalogus-acties{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+.catalogus-acties .knop{width:auto;min-height:48px;padding:12px 18px}
+.catalogus-noot{font-size:.8rem;margin:0 0 12px}
+.catalogus-zoek{display:block;margin:0 0 14px}
+.catalogus-lijst{display:grid;gap:10px}
+.catalogus-item{display:flex;align-items:center;justify-content:space-between;gap:14px;border:1px solid var(--line);border-radius:12px;padding:12px 14px;flex-wrap:wrap}
+.catalogus-item-info{flex:1 1 220px;min-width:0}
+.catalogus-item-info strong{display:block;font-size:.95rem;overflow-wrap:anywhere}
+.catalogus-item-info span{display:block;color:var(--text-dim);font-size:.78rem;margin-top:3px;overflow-wrap:anywhere}
+.catalogus-item-acties{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.catalogus-item-acties .knop{width:auto;min-height:44px;padding:10px 14px;font-size:11px;margin:0}
+.catalogus-item-acties .builder-danger{min-height:44px}
+.catalogus-zeker{color:var(--text-dim);font-size:.8rem}
+@media(max-width:560px){.catalogus-velden{grid-template-columns:1fr}.catalogus-macros{grid-template-columns:repeat(2,minmax(0,1fr))}.catalogus-item-acties{width:100%;justify-content:flex-end}}

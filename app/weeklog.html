@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+  <title data-t>Weeklog — MDK Loggen</title>
+  <link rel="stylesheet" href="/assets/stijl.css">
+  <style>
+    .rij { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .rij > div { min-width: 0; }
+    .hulp { color: var(--text-dimmer); font-size: 0.75rem; margin-top: 4px; line-height: 1.5; }
+    .schaal { display: flex; gap: 6px; margin-top: 8px; }
+    .schaal button {
+      flex: 1 1 0; min-width: 0; max-width: 40px; height: 34px; padding: 0;
+      background: var(--input-bg); border: 1px solid #2A2A2A; border-radius: 50%;
+      color: var(--text-dim); font-family: var(--font-display); font-weight: 600;
+      font-size: 0.8rem; cursor: pointer;
+    }
+    .schaal button.gekozen { background: var(--accent); border-color: var(--accent); color: #0f0f0f; }
+    .schaal-uitleg {
+      display: flex; justify-content: space-between; margin-top: 4px;
+      color: var(--text-dimmer); font-size: 0.7rem; letter-spacing: 0.05em;
+    }
+    .keuzes { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+    .keuzes button {
+      text-align: left; padding: 12px 14px; background: var(--input-bg);
+      border: 1px solid #2A2A2A; border-radius: 10px; color: var(--text);
+      font: inherit; cursor: pointer;
+    }
+    .keuzes button.gekozen {
+      border-color: var(--accent); outline: 1px solid var(--accent);
+      background: rgba(200, 168, 107, 0.08);
+    }
+
+    .checkin-extra > summary { cursor:pointer; min-height:48px; padding:10px 0; font-weight:600; color:var(--text); }
+    .checkin-extra > summary::marker { color:var(--accent); }
+    .checkin-extra[open] > summary { margin-bottom:14px; }
+    .checkin-extra .optional-hint { font-size:.78rem; color:var(--text-dim); font-weight:400; }
+    .checkin-extra.kaart { margin-top:12px; }
+  </style>
+<!--klant-schil:kop--><link rel="manifest" href="/manifest.json"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="MDK"><link rel="apple-touch-icon" href="/assets/icons/apple-touch-icon.png"><script>window.__mdkConfig=fetch('/runtime-config.json',{cache:'no-store'}).then(function(r){if(!r.ok)throw Error('config');return r.json()}).then(function(c){try{var l=document.createElement('link');l.rel='preconnect';l.href=new URL(c.supabaseUrl).origin;l.crossOrigin='anonymous';document.head.appendChild(l)}catch(e){}return c});window.__mdkConfig.catch(function(){});window.__mdkInvoer=[];(function(){function n(e){var l=window.__mdkInvoer;if(l&&e&&e.target)l.push(e.target)}addEventListener('input',n,true);addEventListener('change',n,true);addEventListener('mdk:bewaard',function(){if(window.__mdkInvoer)window.__mdkInvoer.length=0},true)})();</script><link rel="preload" href="/assets/fonts/hanken-grotesk-variable.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="/assets/fonts/bebas-neue.ttf" as="font" type="font/woff2" crossorigin><link rel="modulepreload" href="/assets/vendor/supabase-js.mjs"><link rel="modulepreload" href="/assets/services/index.js"><link rel="modulepreload" href="/assets/services/core.js"><link rel="modulepreload" href="/assets/supabase.js"><link rel="modulepreload" href="/assets/services/session-core.js"><link rel="modulepreload" href="/assets/ui/shell.js"><link rel="modulepreload" href="/assets/ui/taal.js"><link rel="modulepreload" href="/assets/ui/vloei.js"><link rel="modulepreload" href="/assets/features/client/pagina-weeklog.js"><link rel="modulepreload" href="/assets/features/client/start.js"><link rel="modulepreload" href="/assets/services/kopie.js"><link rel="modulepreload" href="/assets/services/log-api.js"><link rel="modulepreload" href="/assets/services/taal-brug.js"><link rel="modulepreload" href="/assets/services/food.js"><link rel="modulepreload" href="/assets/services/vraag.js"><link rel="modulepreload" href="/assets/services/account.js"><link rel="modulepreload" href="/assets/services/kenmerken.js"><link rel="modulepreload" href="/assets/services/voorkeuren.js"><link rel="modulepreload" href="/assets/services/outbox.js"><link rel="modulepreload" href="/assets/ui/pwa.js"><link rel="modulepreload" href="/assets/services/login-state.js"><link rel="modulepreload" href="/assets/services/opslag-wissen.js"><link rel="modulepreload" href="/assets/features/client/kompas-targets-model.js"><link rel="modulepreload" href="/assets/services/doelen-rekenen.js"><link rel="modulepreload" href="/assets/features/client/kenmerken-model.js"><link rel="modulepreload" href="/assets/features/client/voorkeuren-model.js"><link rel="modulepreload" href="/assets/features/client/progressie-model.js"><link rel="modulepreload" href="/assets/services/training-rekenen.js"><link rel="modulepreload" href="/assets/services/voeding-rekenen.js"><style>@media (prefers-reduced-motion:no-preference){@view-transition{navigation:auto}}</style><link rel="stylesheet" href="/assets/ui/vloei.css"><script>(function(){var TABS=["/app/","/app/programma.html","/app/voeding.html","/app/progressie.html","/app/meer.html"],DIEP={"/app/workout.html":2,"/app/account.html":2,"/app/metingen.html":2,"/app/feedback.html":2,"/app/foto.html":2,"/app/weeklog.html":2,"/app/dagboek.html":2},ZONDER=["/app/login.html","/app/offline.html"];function plek(adres){
+ var delen=String(adres||'').split('#')[0].split('?'),pad=delen[0],vraag=delen[1]||'';
+ if(pad==='/app/index.html'||pad==='/app')pad='/app/';
+ return pad==='/app/programma.html'&&/(^|&)id=/.test(vraag)?pad+'?id':pad;
+}
+function overgangSoort(van,naar,terug=false,tabs=TABS,diep=DIEP,zonder=ZONDER){
+ van=plek(van);naar=plek(naar);
+ if(!van||!naar||van===naar||van.indexOf('/app/')!==0||naar.indexOf('/app/')!==0||zonder.indexOf(van)>=0||zonder.indexOf(naar)>=0)return '';
+ const a=tabs.indexOf(van),b=tabs.indexOf(naar);
+ if(a>=0&&b>=0)return b>a?'rechts':'links';
+ if(b>=0)return 'terug';
+ if(a>=0)return 'vooruit';
+ const da=diep[van]||1,db=diep[naar]||1;
+ if(da!==db)return db>da?'vooruit':'terug';
+ return terug?'terug':'vooruit';
+}
+var h=document.documentElement,hersteld=false;
+function hier(){return location.pathname+location.search}
+function richting(){var van='';try{van=sessionStorage.getItem("mdk-vorige")||''}catch(e){}
+var n=performance.getEntriesByType?performance.getEntriesByType('navigation')[0]:null;
+var s=overgangSoort(van,hier(),hersteld||!!(n&&n.type==='back_forward'));
+if(s)h.setAttribute('data-overgang',s);else h.removeAttribute('data-overgang');return s}
+var eerste=richting();
+addEventListener('pageshow',function(e){if(e.persisted)hersteld=true});
+addEventListener('pagereveal',function(e){var s=hersteld?richting():eerste;
+if(s&&e.viewTransition&&e.viewTransition.types)try{e.viewTransition.types.add(s)}catch(x){}});
+addEventListener('pagehide',function(){try{sessionStorage.setItem("mdk-vorige",hier())}catch(e){}});
+})();</script><script type="module" src="/assets/ui/vloei.js"></script><!--/klant-schil:kop--></head>
+<body class="mdk-shell--client"><!--klant-schil:balk--><header class="mdk-brandbar" data-statisch><a class="skip-link" href="#main-content">Naar inhoud</a><span class="brandbar-kant"></span><a class="mdk-wordmark" aria-label="MDK vandaag" href="/app/"><img src="/assets/icons/logo-mdk.png" alt="" width="167" height="120" class="mdk-logo"><span>PERSONAL COACHING</span></a><span class="brandbar-kant brandbar-kant--rechts"><span class="workspace-label">Jouw traject</span><span id="mdk-environment"></span></span></header><!--/klant-schil:balk-->
+  <main id="main-content" class="mdk-main scherm">
+    <header>
+      <p class="kicker"><a href="/app/" style="color:inherit; text-decoration:none;">← Portal</a></p>
+      <h1 data-t>Weeklog</h1>
+      <p class="stil" style="margin-top:6px;" data-t>Je wekelijkse reflectie. Vul in wat je kan; je kan altijd later aanvullen.</p>
+    </header>
+
+    <div id="start-fout" hidden></div>
+
+    <form id="formulier" novalidate>
+
+      <!-- Welke week -->
+      <section class="kaart">
+        <h2 data-t>Welke week</h2>
+        <div class="rij">
+          <div>
+            <label for="week-van" data-t>Week van</label>
+            <input type="date" id="week-van" required>
+          </div>
+          <div>
+            <label for="week-tot" data-t>Week tot</label>
+            <input type="date" id="week-tot" required>
+          </div>
+        </div>
+        <p class="hulp" id="week-status" data-t>Laden…</p>
+      </section>
+
+      <!-- Lichaamssamenstelling -->
+      <details class="kaart checkin-extra"><summary data-t-html>Lichaamssamenstelling <span class="optional-hint">· optioneel</span></summary>
+        <p class="stil" style="margin-top:4px;" data-t>Vul in wat je hebt gemeten: skinfolds, Tanita of beide.</p>
+
+        <label data-t>Skinfolds (mm)</label>
+        <p class="hulp" style="margin-top:0; margin-bottom:8px;" data-t>Indien gemeten met huidplooimeter.</p>
+        <div class="rij">
+          <input type="number" id="skin-rug" placeholder="Rug" step="0.1" inputmode="decimal" data-t-attr="placeholder">
+          <input type="number" id="skin-buik" placeholder="Buik" step="0.1" inputmode="decimal" data-t-attr="placeholder">
+        </div>
+        <div class="rij" style="margin-top:12px;">
+          <input type="number" id="skin-biceps" placeholder="Biceps" step="0.1" inputmode="decimal">
+          <input type="number" id="skin-triceps" placeholder="Triceps" step="0.1" inputmode="decimal">
+        </div>
+
+        <label style="margin-top:22px;" data-t>Tanita-scan</label>
+        <p class="hulp" style="margin-top:0;" data-t>Gebruik je een Tanita-weegschaal, vul dan de waardes in.</p>
+        <div class="rij">
+          <div>
+            <label for="tanita-gewicht" data-t>Gewicht (kg)</label>
+            <input type="number" id="tanita-gewicht" placeholder="76.5" step="0.1" inputmode="decimal">
+          </div>
+          <div>
+            <label for="tanita-vet" data-t>Vet %</label>
+            <input type="number" id="tanita-vet" placeholder="15.2" step="0.1" inputmode="decimal">
+          </div>
+        </div>
+        <div class="rij">
+          <div>
+            <label for="tanita-spier" data-t>Spiermassa (kg)</label>
+            <input type="number" id="tanita-spier" placeholder="62.1" step="0.1" inputmode="decimal">
+          </div>
+          <div>
+            <label for="tanita-water" data-t>Lichaamswater (%)</label>
+            <input type="number" id="tanita-water" placeholder="58" step="0.1" inputmode="decimal">
+          </div>
+        </div>
+        <label for="tanita-visceraal" data-t>Visceraal vet</label>
+        <input type="number" id="tanita-visceraal" placeholder="5" step="0.1" inputmode="decimal">
+      </details>
+
+      <!-- Welzijn deze week -->
+      <details class="kaart checkin-extra"><summary data-t-html>Welzijn deze week <span class="optional-hint">· optioneel</span></summary>
+
+        <label data-t>Libido deze week</label>
+        <div class="schaal" data-naam="libido"></div>
+        <div class="schaal-uitleg"><span data-t>laag</span><span data-t>hoog</span></div>
+        <input type="hidden" id="libido">
+
+        <label data-t>Huidkwaliteit deze week</label>
+        <div class="schaal" data-naam="huidkwaliteit"></div>
+        <div class="schaal-uitleg"><span data-t>slecht</span><span data-t>top</span></div>
+        <input type="hidden" id="huidkwaliteit">
+
+        <label for="sociaal" data-t>Sociaal contact deze week</label>
+        <p class="hulp" style="margin-top:0;" data-t>Korte beschrijving van sociale tijd, afspraken, eenzaamheid.</p>
+        <textarea id="sociaal" rows="3" placeholder="3 koffies met vrienden, etentje zaterdag, voelde me goed gesteund..." data-t-attr="placeholder"></textarea>
+
+        <label for="mondzorg" data-t>Mondzorg deze week</label>
+        <p class="hulp" style="margin-top:0;" data-t>Flossen, tongschraper, mondspoeling.</p>
+        <input type="text" id="mondzorg" placeholder="2x per dag tanden, 4x geflost" data-t-attr="placeholder">
+
+        <label for="sauna" data-t>Saunasessies deze week</label>
+        <input type="number" id="sauna" placeholder="2" min="0" inputmode="numeric">
+      </details>
+
+      <!-- Reflectie -->
+      <section class="kaart">
+        <h2 data-t>Reflectie</h2>
+        <p class="stil" style="margin-top:4px;" data-t>Het belangrijkste deel. Eerlijk durven kijken naar de week.</p>
+
+        <label for="goed" data-t>Wat ging deze week goed?</label>
+        <p class="hulp" style="margin-top:0;" data-t>Wins, doorbraken, momenten waar je trots op bent.</p>
+        <textarea id="goed" rows="3" placeholder="3x getraind zoals gepland, heel consistent geslapen, geen alcohol..." data-t-attr="placeholder"></textarea>
+
+        <label for="moeilijk" data-t>Wat was deze week moeilijk?</label>
+        <p class="hulp" style="margin-top:0;" data-t>Struggles, gemiste sessies, gevoel van afhaken. Eerlijk is beter voor je coaching.</p>
+        <textarea id="moeilijk" rows="3" placeholder="Donderdagavond te veel gegeten door stress, vrijdag training overgeslagen..." data-t-attr="placeholder"></textarea>
+      </section>
+
+      <!-- Voor Max -->
+      <section class="kaart">
+        <h2 data-t>Voor Max</h2>
+        <label for="vraag" data-t>Vraag of opmerking voor Max</label>
+        <p class="hulp" style="margin-top:0;" data-t>Iets dat je wil bespreken in het wekelijkse rapport.</p>
+        <textarea id="vraag" rows="3" placeholder="Kan je mijn macro's aanpassen? Ik voel me moe in de namiddag..." data-t-attr="placeholder"></textarea>
+      </section>
+
+      <!-- Optioneel -->
+      <details class="kaart checkin-extra"><summary data-t-html>Foto, cyclus en extra notities <span class="optional-hint">· optioneel</span></summary>
+
+        <label data-t>Foto genomen deze week?</label>
+        <div class="keuzes" id="foto-keuzes">
+          <button type="button" data-waarde="Ja, voor en achteraf" data-t>Ja, voor- en achterkant</button>
+          <button type="button" data-waarde="Ja, alleen voorkant" data-t>Ja, alleen voorkant</button>
+          <button type="button" data-waarde="Nee" data-t>Nee</button>
+        </div>
+        <input type="hidden" id="foto">
+
+        <label for="cyclus" data-t>Cyclusfase deze week (vrouwen)</label>
+        <p class="hulp" style="margin-top:0;" data-t>Bijvoorbeeld: menses, folliculair, ovulatie, luteaal.</p>
+        <input type="text" id="cyclus" placeholder="Luteale fase, dag 21-28" data-t-attr="placeholder">
+
+        <label for="notities" data-t>Extra notities</label>
+        <textarea id="notities" rows="3" placeholder="Alles wat verder relevant is voor de coaching..." data-t-attr="placeholder"></textarea>
+      </details>
+
+      <div id="melding" class="melding"></div>
+      <button type="submit" class="knop" id="knop-verstuur" data-t>Verstuur week</button>
+    </form>
+  </main>
+
+  <script type="module" src="/assets/features/client/pagina-weeklog.js"></script>
+<!--klant-schil:menu--><nav class="mdk-navigation" aria-label="Hoofdnavigatie" data-statisch><a href="/app/" aria-current="page"><span class="nav-icon" aria-hidden="true">◉</span><span>Vandaag</span></a><a href="/app/programma.html" ><span class="nav-icon" aria-hidden="true">↗</span><span>Training</span></a><a href="/app/voeding.html" ><span class="nav-icon" aria-hidden="true">◔</span><span>Voeding</span></a><a href="/app/progressie.html" ><span class="nav-icon" aria-hidden="true">▥</span><span>Progressie</span></a><a href="/app/meer.html" ><span class="nav-icon" aria-hidden="true">⋯</span><span>Meer</span></a></nav><!--/klant-schil:menu--></body>
+</html>

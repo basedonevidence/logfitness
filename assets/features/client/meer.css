@@ -1,0 +1,28 @@
+/* De pagina Meer (13/11/2026): de toestemmingen voor de AI-functies als schakelaars. Beslissing van Maxime: op
+   deze pagina, en standaard aan. Alleen de regel en de schakelaar, geen uitleg. */
+.mdk-shell--client .meer-toestemmingen{margin-top:28px}
+.mdk-shell--client .schakel-rij{display:flex;align-items:center;justify-content:space-between;gap:16px;cursor:default}
+.mdk-shell--client .schakel-rij .row-title{flex:1 1 auto;min-width:0}
+.mdk-shell--client .schakelaar{flex:none;position:relative;width:56px;height:32px;min-height:32px;padding:0;border-radius:999px;border:1px solid var(--line);background:var(--input-bg);cursor:pointer;transition:background-color .18s ease,border-color .18s ease}
+/* Het tikvlak is groter dan de schakelaar zelf. */
+.mdk-shell--client .schakelaar::after{content:"";position:absolute;inset:-8px -6px}
+.mdk-shell--client .schakelaar span{position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:var(--text-dim);transition:translate .18s cubic-bezier(.2,.8,.2,1),background-color .18s ease}
+.mdk-shell--client .schakelaar[aria-checked="true"]{background:var(--accent);border-color:var(--accent)}
+.mdk-shell--client .schakelaar[aria-checked="true"] span{translate:24px 0;background:#0f0f0f}
+.mdk-shell--client .schakelaar:disabled{opacity:.6;cursor:default}
+.mdk-shell--client .schakelaar:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+/* Over jou (18/11/2026): geslacht, geboortejaar en beroep, onder de schakelaar van de bewaarde gesprekken. */
+.mdk-shell--client .meer-kenmerken{margin-top:28px}
+.mdk-shell--client .meer-kenmerken .stil{margin:4px 0 6px}
+.mdk-shell--client .meer-kenmerken label{display:block;margin-top:12px}
+.mdk-shell--client .meer-kenmerken input,.mdk-shell--client .meer-kenmerken select{width:100%;min-height:48px}
+/* Safari tekent een keuzeveld anders te laag (26 px): eigen vorm, met een pijltje uit twee kleurvlakken. */
+.mdk-shell--client .meer-kenmerken select{-webkit-appearance:none;appearance:none;padding-right:36px;background-image:linear-gradient(45deg,transparent 50%,var(--text-dim) 50%),linear-gradient(135deg,var(--text-dim) 50%,transparent 50%);background-position:calc(100% - 19px) 50%,calc(100% - 14px) 50%;background-size:5px 5px,5px 5px;background-repeat:no-repeat}
+.mdk-shell--client .kenmerken-rij{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.mdk-shell--client .kenmerken-rij>div{min-width:0}
+.mdk-shell--client .meer-kenmerken .knop{margin-top:16px}
+/* Taal (18/11/2026): Nederlands of Engels, twee knoppen naast elkaar; de gekozen taal is aangeduid. */
+.mdk-shell--client .meer-taal{margin-top:28px}
+.mdk-shell--client .taal-keuze{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:8px}
+.mdk-shell--client .taal-knop{width:100%;min-width:0;min-height:48px;margin:0}
+.mdk-shell--client .taal-knop[aria-pressed="true"]{border-color:var(--accent);color:var(--accent)}
