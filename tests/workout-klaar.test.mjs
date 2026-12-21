@@ -79,7 +79,7 @@ test('de workoutpagina toont het blad na het afronden en gaat bij het sluiten na
  assert.match(pagina,/'modal-klaar': 'Workout afgerond'\};/);
  assert.match(pagina,/<link rel="stylesheet" href="\/assets\/features\/client\/spierkaart\.css">/);
  // Na het bewaren: eerst het blad; valt er niets te tonen, dan meteen naar het beginscherm, zoals voorheen.
- assert.match(pagina,/meldOk\(`Workout opgeslagen: \$\{saved\.data\.sets\.length\} sets\.`\);\n[^\n]*\n        if \(!\(await toonKlaar\(saved\)\)\) naarBeginscherm\(\);/);
+ assert.match(pagina,/meldOk\(meervoud\(saved\.data\.sets\.length, 'Workout opgeslagen: 1 set\.', 'Workout opgeslagen: \{n\} sets\.'\)\);\n        if \(!\(await toonKlaar\(saved\)\)\) naarBeginscherm\(\);/);
  assert.match(pagina,/const naarBeginscherm = \(\) => location\.replace\('\/app\/\?workout=opgeslagen'\);/);
  assert.equal(pagina.match(/location\.replace\('\/app\/\?workout=opgeslagen'\)/g).length,1,'één weg naar het beginscherm');
  // Elke manier van sluiten gaat langs sluitModal: de knop, het kruisje, ernaast tikken en Escape.
