@@ -18,7 +18,7 @@
     import {availableProgram} from '/assets/features/client/program-availability.js';
     import { leesTrainingStaat, extraOefeningen, extraSleutel, voegExtraToe, verwijderExtra, extraNotitie } from '/assets/features/client/mdktje-actie.js';
     import { mountShell } from '/assets/ui/shell.js';
-    import { t, taal, datum as datumTekst, vertaalPagina } from '/assets/ui/taal.js';
+    import { t, taal, meervoud, datum as datumTekst, vertaalPagina } from '/assets/ui/taal.js';
     import { markeerNieuw } from '/assets/ui/vloei.js';
     import { volgZoekBladen } from '/assets/features/client/zoek-blad.js';
     // Een oefenfoto die niet laadt: verbergen en de terugval tonen. Stond als onerror op de afbeelding zelf; een
@@ -925,8 +925,7 @@
         bewaarState();
         // Retain the request receipt for this workout/day so a reload cannot duplicate it.
         // Daarna eerst de figuur met wat er getraind is; wie ze sluit, gaat naar het beginscherm.
-        meldOk(`Workout opgeslagen: ${saved.data.sets.length} sets.`);
-        if (engels) meldOk(eenSet(saved.data.sets.length) ? t('Workout opgeslagen: 1 set.') : t('Workout opgeslagen: {n} sets.', { n: saved.data.sets.length }));
+        meldOk(meervoud(saved.data.sets.length, 'Workout opgeslagen: 1 set.', 'Workout opgeslagen: {n} sets.'));
         if (!(await toonKlaar(saved))) naarBeginscherm();
       } catch (err) {
         // Zonder verbinding (08/12/2026) is dit geen fout: de training staat in de wachtrij op het toestel en het

@@ -4,7 +4,7 @@
     import {mountShell,escapeHtml as e} from '/assets/ui/shell.js';
     import {availableProgram} from '/assets/features/client/program-availability.js';
     import {mountDataPanel} from '/assets/features/client/data-panel.js';
-    import {t,taal} from '/assets/ui/taal.js';
+    import {t,taal,meervoud} from '/assets/ui/taal.js';
     await mountShell({active:'training'});
     const root=document.getElementById('inhoud');
     // Taalkeuze (fase 2, 18/11/2026). Koos de klant Engels, dan krijgt de vaste tekst van de pagina hier haar
@@ -20,8 +20,8 @@
       document.getElementById('titel').textContent=t('Mijn schema');
       root.querySelector('.stil').textContent=t("Programma's laden…");
     }
-    // "1 workouts" staat er in het Nederlands altijd al zo; in het Engels krijgt één workout haar enkelvoud.
-    const aantalWorkouts=n=>engels&&n===1?t('1 workout'):t('{n} workouts',{n});
+    // Eén workout krijgt in beide talen haar enkelvoud ("1 workout"), net als in het Engels.
+    const aantalWorkouts=n=>meervoud(n,'1 workout','{n} workouts');
     const session=await requireSession();
     try {
       if(!session)throw Error(t('Log opnieuw in.'));

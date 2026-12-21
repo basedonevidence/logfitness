@@ -195,7 +195,7 @@ test('cardio en de bronvermelding: getallen in nl-BE of en-GB, de zin van de ver
 
 // --- De pagina's zelf -----------------------------------------------------------------------------------------
 test('de workoutpagina: de Nederlandse opmaak die tests letterlijk lezen staat er nog, en het Engels komt er alleen bij de keuze bij',()=>{
- assert.match(workoutPagina,/import \{ t, taal, datum as datumTekst, vertaalPagina \} from '\/assets\/ui\/taal\.js';/);
+ assert.match(workoutPagina,/import \{ t, taal, meervoud, datum as datumTekst, vertaalPagina \} from '\/assets\/ui\/taal\.js';/);
  assert.match(workoutPagina,/await mountShell\(\{active:'training'\}\);\n(?:    \/\/[^\n]*\n)+    const engels = taal\(\) !== 'nl';\n    vertaalPagina\(document\);\n/);
  assert.match(workoutPagina,/<html lang="nl">/);
  // De vaste tekst van de pagina.
@@ -214,7 +214,9 @@ test('de workoutpagina: de Nederlandse opmaak die tests letterlijk lezen staat e
  // Wat een test letterlijk leest en dus Nederlands in de opmaak blijft, krijgt bij Engels een regel erna.
  assert.match(workoutPagina,/if \(engels\) beeldKnop\.setAttribute\('aria-label', t\('Uitvoering van \{naam\} groter bekijken', \{ naam: ex\.name_nl \}\)\);/);
  assert.match(workoutPagina,/if \(engels\) body\.querySelector\('\.zoek-blad-kop'\)\.textContent = t\('Kies alternatief'\);/);
- assert.match(workoutPagina,/meldOk\(`Workout opgeslagen: \$\{saved\.data\.sets\.length\} sets\.`\);\n        if \(engels\) meldOk\(eenSet\(saved\.data\.sets\.length\) \? t\('Workout opgeslagen: 1 set\.'\) : t\('Workout opgeslagen: \{n\} sets\.', \{ n: saved\.data\.sets\.length \}\)\);\n/);
+ // Na het bewaren: één set krijgt in beide talen het enkelvoud.
+ assert.match(workoutPagina,/meldOk\(meervoud\(saved\.data\.sets\.length, 'Workout opgeslagen: 1 set\.', 'Workout opgeslagen: \{n\} sets\.'\)\);\n/);
+ assert.deepEqual([1,3].map(n=>meervoud(n,'Workout opgeslagen: 1 set.','Workout opgeslagen: {n} sets.')),['Workout opgeslagen: 1 set.','Workout opgeslagen: 3 sets.']);
  // Enkelvoud bij één set bestaat alleen in het Engels: in het Nederlands blijft de tekst wat ze altijd was.
  assert.match(workoutPagina,/const eenSet = \(n\) => engels && n === 1;/);
  assert.equal(t('Workout afronden ({n} sets)',{n:1}),'Workout afronden (1 sets)');assert.equal(t('Afronden met {n} sets (niet alles voltooid)',{n:2}),'Afronden met 2 sets (niet alles voltooid)');
@@ -230,17 +232,17 @@ test('de workoutpagina: de Nederlandse opmaak die tests letterlijk lezen staat e
  assert.ok(workoutPagina.includes("${cardio ? 'Min' : 'Reps'}")&&workoutPagina.includes("${cardio ? 'Km' : 'Kg'}"));
 });
 
-test('het programma: vertaald vanuit het script, zonder vertaalattributen in de opmaak; één workout krijgt alleen in het Engels haar enkelvoud',async()=>{
+test('het programma: vertaald vanuit het script, zonder vertaalattributen in de opmaak; één workout krijgt in beide talen haar enkelvoud',async()=>{
  assert.doesNotMatch(programmaPagina,/\sdata-t[\s>=-]/);
  assert.match(programmaPagina,/<html lang="nl">/);assert.match(programmaPagina,/<title>Mijn schema — MDK Loggen<\/title>/);
- assert.match(programmaPagina,/import \{t,taal\} from '\/assets\/ui\/taal\.js';\n    await mountShell\(\{active:'training'\}\);/);
+ assert.match(programmaPagina,/import \{t,taal,meervoud\} from '\/assets\/ui\/taal\.js';\n    await mountShell\(\{active:'training'\}\);/);
  // De vaste tekst van de pagina: alleen bij Engels aangeraakt, en elke Nederlandse tekst staat nog in de opmaak.
  const blok=programmaPagina.match(/const engels=taal\(\)!=='nl';\n    if\(engels\)\{\n([\s\S]*?)\n    \}\n/)[1];
  assert.deepEqual([...blok.matchAll(/t\((['"])((?:(?!\1).)*)\1\)/g)].map(m=>m[2]),['Mijn schema — MDK Loggen','← Portal','Mijn schema',"Programma's laden…"]);
  for(const stuk of ['>← Portal</a>','<h1 id="titel">Mijn schema</h1>',"<p class=\"stil\" style=\"margin-top:16px;\">Programma's laden…</p>"])assert.ok(programmaPagina.includes(stuk),stuk);
  assert.match(blok,/document\.documentElement\.lang=taal\(\);/);
- assert.match(programmaPagina,/const aantalWorkouts=n=>engels&&n===1\?t\('1 workout'\):t\('\{n\} workouts',\{n\}\);/);
- assert.deepEqual([0,1,4].map(n=>t('{n} workouts',{n})),['0 workouts','1 workouts','4 workouts'],'het Nederlands zegt altijd "workouts"');
+ assert.match(programmaPagina,/const aantalWorkouts=n=>meervoud\(n,'1 workout','\{n\} workouts'\);/);
+ assert.deepEqual([0,1,4].map(n=>meervoud(n,'1 workout','{n} workouts')),['0 workouts','1 workout','4 workouts'],'het Nederlands zegt "1 workout"');
  assert.deepEqual([0,1,7].map(n=>t('{n} oef.',{n})),['0 oef.','1 oef.','7 oef.']);
  await inEngels(()=>{
   assert.equal(t('1 workout'),'1 workout');assert.equal(t('{n} workouts',{n:4}),'4 workouts');assert.equal(t('{n} oef.',{n:7}),'7 ex.');
