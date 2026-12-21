@@ -1,6 +1,6 @@
 # MDK Voedingsmiddelen Database v1.1
 
-**Bron**: dit bestand, in de repo van Loggen 2. Het Drive-origineel (`MDK Don't Die/voedingsmiddelen.md`) bestaat niet meer.
+**Bron**: dit bestand, in de repo van Loggen 2.
 **Sync**: na elke wijziging `node scripts/sync-voedingsmiddelen.mjs`; de tests falen zolang de JSON achterloopt.
 
 Per voedingsmiddel zijn de waarden per **100g of per standaard portie** vermeld (kolom "portie"). Macro's in grammen: kcal, E (eiwit), V (vet), KH (koolhydraten). Vezels apart. Micro-codes: omega-3, vitd, mag, kal, cal, fe, b12, zn.

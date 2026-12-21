@@ -92,8 +92,8 @@ test('een rapport zonder grafieken wordt geweigerd in plaats van leeg gemaakt', 
 });
 
 test('de bestandsnaam is herkenbaar en bevat klant en periode', () => {
-  const rapport = rapportVoor('highlights', 3, { naam: 'Pieter-Jan Van Der Straeten' });
-  assert.equal(rapportBestandsnaam(rapport), 'mdk-voortgangsrapport-pieter-jan-van-der-straeten-2026-08-21-tot-2026-09-17.pdf');
+  const rapport = rapportVoor('highlights', 3, { naam: 'Jan-Willem Van Der Voorbeeld' });
+  assert.equal(rapportBestandsnaam(rapport), 'mdk-voortgangsrapport-jan-willem-van-der-voorbeeld-2026-08-21-tot-2026-09-17.pdf');
   // Accenten en rare tekens worden vereenvoudigd in plaats van in de bestandsnaam te belanden.
   assert.equal(rapportBestandsnaam({ klant: { naam: 'Ayşe Öz' }, periode }), 'mdk-voortgangsrapport-ayse-oz-2026-08-21-tot-2026-09-17.pdf');
   assert.equal(rapportBestandsnaam({ klant: { naam: '   ' }, periode }), 'mdk-voortgangsrapport-klant-2026-08-21-tot-2026-09-17.pdf');

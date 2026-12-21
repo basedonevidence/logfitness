@@ -1,4 +1,4 @@
-# MDK Loggen 2 (openbare versie)
+# Open Fitness App
 
 Een log-app voor training, voeding, metingen en dagelijkse check-ins, met een klantkant, een coachkant en een
 AI-assistent. Nederlands en Engels. Gebouwd met gewone HTML, CSS en JavaScript, Supabase en Vercel.
