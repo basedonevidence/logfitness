@@ -1,4 +1,4 @@
-# Open Fitness App
+# LogFitness
 
 A logging app for training, nutrition, body measurements and daily check-ins. It has a client side, a coach side and
 an AI assistant. Dutch and English. Built with plain HTML, CSS and JavaScript, Supabase and Vercel.

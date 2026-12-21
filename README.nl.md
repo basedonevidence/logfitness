@@ -1,4 +1,4 @@
-# Open Fitness App
+# LogFitness
 
 English version: [README.md](README.md).
 
