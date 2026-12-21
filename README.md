@@ -1,18 +1,26 @@
-# Open Fitness App
+# LogFitness
 
-Een log-app voor training, voeding, metingen en dagelijkse check-ins, met een klantkant, een coachkant en een
-AI-assistent. Nederlands en Engels. Gebouwd met gewone HTML, CSS en JavaScript, Supabase en Vercel.
+A logging app for training, nutrition, body measurements and daily check-ins. It has a client side, a coach side and
+an AI assistant. Dutch and English. Built with plain HTML, CSS and JavaScript, Supabase and Vercel.
 
-Dit is alleen de broncode. Er zitten geen gebruikers, gegevens, sleutels of toegang tot de app van MDK in. Wie de app
-wil gebruiken, zet een eigen databank en eigen hosting op.
+Nederlandse versie: [README.nl.md](README.nl.md).
 
-## Wat je nodig hebt
+This repository is source code only. It contains no users, no data, no keys and no access to the app run by MDK
+Personal Coaching. To use the app you set up your own database and your own hosting.
 
-- Node 22 of nieuwer, npm en Docker Desktop
-- voor een versie op internet: een eigen Supabase-project en een eigen Vercel-project
-- voor de AI-assistent (niet verplicht): een eigen sleutel van Anthropic
+## Who this is for
 
-## Lokaal starten
+- **Coaches** who want their own app for clients: programmes, logs, progress reports.
+- **People starting out** who want one place for training, food and measurements.
+- **Developers** who want to improve a real, working fitness app.
+
+## What you need
+
+- Node 22 or newer, npm and Docker Desktop
+- for a version on the internet: your own Supabase project and your own Vercel project
+- for the AI assistant (optional): your own Anthropic API key
+
+## Run it locally
 
 ```sh
 npm ci
@@ -22,54 +30,53 @@ npm run db:seed
 npm run dev
 ```
 
-De eerste keer haalt Docker enkele gigabytes op. Open daarna `http://127.0.0.1:4173`. Er is geen echte mail nodig: de
-inlogcodes komen aan in Mailpit op `http://127.0.0.1:54324`. De testaccounts zijn verzonnen:
+The first run makes Docker download a few gigabytes. Then open `http://127.0.0.1:4173`. No real mail is needed: login
+codes arrive in Mailpit at `http://127.0.0.1:54324`. The test accounts are made up:
 
-| Rol | E-mailadres | Inlogpagina |
+| Role | Email address | Login page |
 | --- | --- | --- |
-| Klant | `alice@mdk.example.test` | `/app/login.html` |
-| Klant met Kompas | `kompas@mdk.example.test` | `/app/login.html` |
+| Client | `alice@mdk.example.test` | `/app/login.html` |
+| Client with Kompas | `kompas@mdk.example.test` | `/app/login.html` |
 | Coach | `coach.a@mdk.example.test` | `/coach/login.html` |
-| Beheerder | `admin@mdk.example.test` | `/coach/login.html` |
+| Admin | `admin@mdk.example.test` | `/coach/login.html` |
 
-Een coach of beheerder kiest de eerste keer "Inloggen met mailcode", stelt daarna een wachtwoord in en scant een QR-code
-met een app voor codes (bv. Google Authenticator of Apple Wachtwoorden).
+A coach or admin picks "Inloggen met mailcode" (log in with mail code) the first time, then sets a password and scans
+a QR code with an authenticator app.
 
-Draait er al een ander Supabase-project op je computer, stop dat dan eerst: de poorten 54321, 54322 en 54324 moeten vrij
-zijn. Meer uitleg: [docs/local-development.md](docs/local-development.md).
+If another Supabase project is already running on your computer, stop it first: ports 54321, 54322 and 54324 must be
+free. More detail (in Dutch): [docs/local-development.md](docs/local-development.md).
 
-Werk je met Claude Code, open dan deze map en vraag: "Lees de README en start de app lokaal."
+## Put it online
 
-## Online zetten
-
-1. Maak een Supabase-project en voer de bestanden in `supabase/migrations/` uit, in volgorde.
-2. Maak een Vercel-project en zet de omgevingsvariabelen uit `.env.example`, met `MDK_MODE=staging`. De server heeft
-   ook `MDK_SUPABASE_SERVICE_ROLE_KEY` nodig. Zet sleutels alleen in Vercel, nooit in de code.
-3. Zet in Supabase bij Authentication nieuwe aanmeldingen uit, en zet bij Emails in het sjabloon "Magic Link" de inhoud
-   van `supabase/templates/magic_link.html`. Zonder die stap bevat de mail een link in plaats van een code. Stel daar ook
-   een eigen mailserver (SMTP) in.
-4. Maak je eigen account in Supabase (Authentication, Add user) en maak het beheerder in de SQL Editor:
+1. Create a Supabase project and run the files in `supabase/migrations/`, in order.
+2. Create a Vercel project and set the environment variables from `.env.example`, with `MDK_MODE=staging`. The server
+   also needs `MDK_SUPABASE_SERVICE_ROLE_KEY`. Put keys in Vercel only, never in the code.
+3. In Supabase, under Authentication, turn off new sign-ups, and under Emails put the contents of
+   `supabase/templates/magic_link.html` in the "Magic Link" template. Without that step the mail holds a link instead
+   of a code. Set up your own mail server (SMTP) there as well.
+4. Create your own account in Supabase (Authentication, Add user) and make it an admin in the SQL Editor:
 
    ```sql
-   update public.profiles set role='admin' where email='jij@example.com';
+   update public.profiles set role='admin' where email='you@example.com';
    ```
 
-   Meld je daarna aan op `/coach/login.html` met "Inloggen met mailcode".
-5. Vervang de voorbeeldadressen `app.example.com` en `info@example.com`, en schrijf een eigen `privacy.html`.
-6. Vervang de twee links naar MDK: de Skool-kaart in `assets/features/client/today.js` en het kookboek in
+   Then log in at `/coach/login.html` with "Inloggen met mailcode".
+5. Replace the example addresses `app.example.com` and `info@example.com`, and write your own `privacy.html`. The
+   current one names MDK Coaching BV as the data controller, which is not true for your installation.
+6. Replace the two links to MDK: the Skool card in `assets/features/client/today.js` and the cookbook in
    `assets/features/client/kookboek-model.js`.
 
-De stappen voor lokaal gebruik zijn nagelopen met een verse download en een lege databank (16/12/2026). De stappen
-om de app online te zetten zijn nog niet van begin tot einde getest.
+The local steps were checked with a fresh download and an empty database (16 December 2026). The steps to put the app
+online have not been tested from start to finish yet.
 
-## Wat anders is dan de app van MDK
+## What differs from the app MDK runs
 
-- **Oefeningen**: de open lijst van 1.615 oefeningen. Bij 1.613 hoort een eigen video van MDK.
-- **AI-assistent**: `lib/server/vraag-masterprompt.mjs` bevat een korte voorbeeldtekst. Schrijf daar je eigen aanpak.
-- **Kookboek**: `lib/server/kookboek-recepten.mjs` is leeg.
-- **Lettertype**: Bebas Neue voor de koppen.
+- **Exercises**: the open list of 1,615 exercises. 1,613 of them come with a video made by MDK.
+- **AI assistant**: `lib/server/vraag-masterprompt.mjs` holds a short example text. Write your own approach there.
+- **Cookbook**: `lib/server/kookboek-recepten.mjs` is empty.
+- **Typeface**: Bebas Neue for headings.
 
-## Controleren
+## Checks
 
 ```sh
 npm test
@@ -77,26 +84,36 @@ npm run check
 npm run build
 ```
 
-De browsertesten vragen eerst `npx playwright install webkit`. Van die testen (`npm run test:browser`) slaagden er 214 van de 221. De zeven andere verwachten een tekening waar nu een
-video staat, een oefening die niet in de open lijst zit, of een andere schrijfwijze of telling.
+The browser tests need `npx playwright install webkit` first. Of those tests (`npm run test:browser`), 214 of 221
+passed. The other seven expect a drawing where there is now a video, an exercise that is not in the open list, or a
+different spelling or count.
 
-## Licentie: je mag dit gebruiken
+## Contributing
+
+Improvements are welcome, from a typo to a new feature. Start with [CONTRIBUTING.md](CONTRIBUTING.md). Please read
+the [code of conduct](CODE_OF_CONDUCT.md), and report security problems privately as described in
+[SECURITY.md](SECURITY.md).
+
+Most of the code comments and the interface text are in Dutch. Issues and pull requests may be written in English or
+Dutch.
+
+## Licence: you may use this
 
 Copyright (C) 2026 MDK Personal Coaching.
 
-- **De code** valt onder de GNU Affero General Public License versie 3 ([LICENSE](LICENSE)). Je mag de app gebruiken,
-  aanpassen en verspreiden, ook commercieel. Verspreid je een aangepaste versie, of laat je anderen ze via internet
-  gebruiken, dan stel je ook jouw broncode beschikbaar onder dezelfde licentie.
-- **Het eigen materiaal van MDK** (oefenvideo's, eigen figuren, eigen oefeningen en de voedingslijst) valt onder
-  [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/): gebruiken en aanpassen mag, met vermelding van
-  "MDK Personal Coaching" en onder dezelfde licentie.
-- **De naam MDK, het logo en het MDK'tje** horen daar niet bij. Gebruik voor je eigen versie een eigen naam en logo.
+- **The code** is under the GNU Affero General Public License version 3 ([LICENSE](LICENSE)). You may use, change and
+  distribute the app, also commercially. If you distribute a changed version, or let others use it over the internet,
+  you make your source code available under the same licence.
+- **MDK's own material** (exercise videos, own figures, own exercises and the food list) is under
+  [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/): you may use and adapt it, crediting
+  "MDK Personal Coaching" and under the same licence.
+- **The name MDK, the logo and the MDK'tje character** are not included. Use your own name and logo for your version.
 
-Er is geen garantie: je gebruikt de app op eigen verantwoordelijkheid.
+There is no warranty: you use the app at your own risk.
 
-Onderdelen van anderen houden hun eigen licentie:
+Parts made by others keep their own licence:
 
-- oefenlijst: [data/OEFENLIJST-BRONNEN.md](data/OEFENLIJST-BRONNEN.md)
-- lijntekeningen: [data/exercise-art/ATTRIBUTION.md](data/exercise-art/ATTRIBUTION.md) (CC BY-SA 4.0)
-- spierkaart: [data/spierkaart/LICENSE.md](data/spierkaart/LICENSE.md)
+- exercise list: [data/OEFENLIJST-BRONNEN.md](data/OEFENLIJST-BRONNEN.md)
+- line drawings: [data/exercise-art/ATTRIBUTION.md](data/exercise-art/ATTRIBUTION.md) (CC BY-SA 4.0)
+- muscle map: [data/spierkaart/LICENSE.md](data/spierkaart/LICENSE.md)
 - Bebas Neue: [assets/fonts/BEBAS-LICENSE.txt](assets/fonts/BEBAS-LICENSE.txt)

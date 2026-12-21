@@ -1,0 +1,48 @@
+name: Bug
+description: Something does not work as it should
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        English or Dutch is fine. Never post real client data, keys or passwords.
+        A security problem? Do not use this form: see SECURITY.md.
+  - type: textarea
+    id: wat
+    attributes:
+      label: What happened
+      description: What did you do, what did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: textarea
+    id: stappen
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Log in as client
+        2. Open ...
+        3. ...
+    validations:
+      required: true
+  - type: dropdown
+    id: waar
+    attributes:
+      label: Where
+      options:
+        - Client side (/app)
+        - Coach side (/coach)
+        - Admin (/beheer)
+        - iPhone app (ios/)
+        - Server or database
+        - Not sure
+    validations:
+      required: true
+  - type: input
+    id: toestel
+    attributes:
+      label: Device and browser
+      placeholder: iPhone 15, Safari 18
+  - type: textarea
+    id: extra
+    attributes:
+      label: Screenshot or error message
