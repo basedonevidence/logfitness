@@ -1,0 +1,30 @@
+name: Idea
+description: Propose an improvement or a new feature
+labels: [idea]
+body:
+  - type: markdown
+    attributes:
+      value: English or Dutch is fine. For something large, please open this before you start building.
+  - type: textarea
+    id: probleem
+    attributes:
+      label: What problem does this solve
+      description: Who runs into it (coach, client, someone starting out) and when?
+    validations:
+      required: true
+  - type: textarea
+    id: voorstel
+    attributes:
+      label: What you propose
+    validations:
+      required: true
+  - type: dropdown
+    id: bouwen
+    attributes:
+      label: Do you want to build it yourself
+      options:
+        - "Yes"
+        - Yes, with some help
+        - "No"
+    validations:
+      required: true
