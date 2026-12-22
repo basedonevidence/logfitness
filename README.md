@@ -94,6 +94,9 @@ Improvements are welcome, from a typo to a new feature. Start with [CONTRIBUTING
 the [code of conduct](CODE_OF_CONDUCT.md), and report security problems privately as described in
 [SECURITY.md](SECURITY.md).
 
+Questions, ideas or something you would like to show? Join the community of coaches and developers on Discord:
+<https://discord.gg/RKG8BZE5ep>. Bugs and feature requests still go in the issues here, so they do not get lost.
+
 Most of the code comments and the interface text are in Dutch. Issues and pull requests may be written in English or
 Dutch.
 
