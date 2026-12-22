@@ -82,6 +82,12 @@ npm run build
 De browsertesten vragen eerst `npx playwright install webkit`. Van die testen (`npm run test:browser`) slaagden er 214 van de 221. De zeven andere verwachten een tekening waar nu een
 video staat, een oefening die niet in de open lijst zit, of een andere schrijfwijze of telling.
 
+## Meepraten
+
+Vragen, ideeën of iets dat je wilt tonen? Kom bij de community van coaches en ontwikkelaars op Discord:
+<https://discord.gg/RKG8BZE5ep>. De voertaal is Engels. Fouten en wensen meld je nog altijd hier bij de issues, zodat ze
+niet verloren gaan.
+
 ## Licentie: je mag dit gebruiken
 
 Copyright (C) 2026 MDK Personal Coaching.
