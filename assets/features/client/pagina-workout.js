@@ -38,8 +38,6 @@
     const engels = taal() !== 'nl';
     vertaalPagina(document);
     if (engels) for (const kruisje of document.querySelectorAll('.modal-sluit')) kruisje.setAttribute('aria-label', t('Sluiten'));
-    // "1 sets" staat er in het Nederlands altijd al zo; in het Engels krijgt één set haar enkelvoud.
-    const eenSet = (n) => engels && n === 1;
 
     // Lukt de aanmelding niet (geen verbinding), dan komt er een melding met een knop in plaats van "Workout laden…".
     const sessie = await startSessie(vereisSessie, document.getElementById('inhoud'));
@@ -283,7 +281,7 @@
         // Na het afronden nog sets ingevuld of aangepast (12/12/2026): die gingen vroeger stil verloren, want de
         // knop bleef op "Workout opgeslagen" staan. Nu bewaart dezelfde knop ze in dezelfde training.
         knop.disabled = n === 0;
-        knop.textContent = eenSet(n) ? t('Wijzigingen bewaren (1 set)') : t('Wijzigingen bewaren ({n} sets)', { n });
+        knop.textContent = meervoud(n, 'Wijzigingen bewaren (1 set)', 'Wijzigingen bewaren ({n} sets)');
         return;
       }
       if (state.completedId) {
@@ -296,8 +294,8 @@
         return;
       }
       knop.disabled = n === 0;
-      if (allesVoltooid()) knop.textContent = eenSet(n) ? t('Workout afronden (1 set)') : t('Workout afronden ({n} sets)', { n });
-      else if (n > 0) knop.textContent = eenSet(n) ? t('Afronden met 1 set (niet alles voltooid)') : t('Afronden met {n} sets (niet alles voltooid)', { n });
+      if (allesVoltooid()) knop.textContent = meervoud(n, 'Workout afronden (1 set)', 'Workout afronden ({n} sets)');
+      else if (n > 0) knop.textContent = meervoud(n, 'Afronden met 1 set (niet alles voltooid)', 'Afronden met {n} sets (niet alles voltooid)');
       else knop.textContent = t('Log eerst minstens 1 set');
     }
 
@@ -898,7 +896,7 @@
           state.opgeslagen = setsVingerafdruk(saved.data.sets);
           historie = [...historie.filter((r) => String(r.id) !== String(saved.id)), saved];
           bewaarState();
-          meldOk(eenSet(saved.data.sets.length) ? t('Workout bijgewerkt: 1 set.') : t('Workout bijgewerkt: {n} sets.', { n: saved.data.sets.length }));
+          meldOk(meervoud(saved.data.sets.length, 'Workout bijgewerkt: 1 set.', 'Workout bijgewerkt: {n} sets.'));
           render();
           return;
         }

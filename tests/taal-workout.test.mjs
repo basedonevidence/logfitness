@@ -217,9 +217,16 @@ test('de workoutpagina: de Nederlandse opmaak die tests letterlijk lezen staat e
  // Na het bewaren: één set krijgt in beide talen het enkelvoud.
  assert.match(workoutPagina,/meldOk\(meervoud\(saved\.data\.sets\.length, 'Workout opgeslagen: 1 set\.', 'Workout opgeslagen: \{n\} sets\.'\)\);\n/);
  assert.deepEqual([1,3].map(n=>meervoud(n,'Workout opgeslagen: 1 set.','Workout opgeslagen: {n} sets.')),['Workout opgeslagen: 1 set.','Workout opgeslagen: 3 sets.']);
- // Enkelvoud bij één set bestaat alleen in het Engels: in het Nederlands blijft de tekst wat ze altijd was.
- assert.match(workoutPagina,/const eenSet = \(n\) => engels && n === 1;/);
- assert.equal(t('Workout afronden ({n} sets)',{n:1}),'Workout afronden (1 sets)');assert.equal(t('Afronden met {n} sets (niet alles voltooid)',{n:2}),'Afronden met 2 sets (niet alles voltooid)');
+ // De knoppen en de melding na het bijwerken: één set krijgt in beide talen het enkelvoud, ook in het Nederlands.
+ assert.doesNotMatch(workoutPagina,/\beenSet\b/);
+ assert.match(workoutPagina,/knop\.textContent = meervoud\(n, 'Wijzigingen bewaren \(1 set\)', 'Wijzigingen bewaren \(\{n\} sets\)'\);/);
+ assert.match(workoutPagina,/if \(allesVoltooid\(\)\) knop\.textContent = meervoud\(n, 'Workout afronden \(1 set\)', 'Workout afronden \(\{n\} sets\)'\);/);
+ assert.match(workoutPagina,/else if \(n > 0\) knop\.textContent = meervoud\(n, 'Afronden met 1 set \(niet alles voltooid\)', 'Afronden met \{n\} sets \(niet alles voltooid\)'\);/);
+ assert.match(workoutPagina,/meldOk\(meervoud\(saved\.data\.sets\.length, 'Workout bijgewerkt: 1 set\.', 'Workout bijgewerkt: \{n\} sets\.'\)\);/);
+ assert.deepEqual([1,2].map(n=>meervoud(n,'Workout afronden (1 set)','Workout afronden ({n} sets)')),['Workout afronden (1 set)','Workout afronden (2 sets)']);
+ assert.deepEqual([1,2].map(n=>meervoud(n,'Afronden met 1 set (niet alles voltooid)','Afronden met {n} sets (niet alles voltooid)')),['Afronden met 1 set (niet alles voltooid)','Afronden met 2 sets (niet alles voltooid)']);
+ assert.deepEqual([1,4].map(n=>meervoud(n,'Wijzigingen bewaren (1 set)','Wijzigingen bewaren ({n} sets)')),['Wijzigingen bewaren (1 set)','Wijzigingen bewaren (4 sets)']);
+ assert.deepEqual([1,3].map(n=>meervoud(n,'Workout bijgewerkt: 1 set.','Workout bijgewerkt: {n} sets.')),['Workout bijgewerkt: 1 set.','Workout bijgewerkt: 3 sets.']);
  // De datum onder de titel en de getallen volgen de taal; nergens staat nog een vaste locale.
  assert.match(workoutPagina,/const vandaagTekst = datumTekst\(new Date\(\), \{ weekday: 'long', day: 'numeric', month: 'long' \}\);/);
  for(const pad of ['app/workout.html','app/programma.html','assets/features/client/training-helpers.js','assets/features/client/workout-klaar.js','assets/features/client/workout-validation.js','assets/features/client/oefenbeeld.js'])assert.doesNotMatch(lees(pad),/nl-BE|en-GB/,pad);
