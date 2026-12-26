@@ -43,7 +43,8 @@ Goed om te weten:
 - **Zet een code op je telefoon.** De app versleutelt je gegevens niet: wie je telefoon kan openen, kan ze lezen. Een eigen
   sleutel voor de AI staat er ook op. Een back-up is een gewoon bestand, zonder wachtwoord. Je sleutel zit daar niet in.
 - **Bijwerken**: klik in je kopie op "Sync fork" en "Update branch", en doe stap 5 opnieuw. Open daarna de app, wacht
-  even, sluit ze helemaal en open ze opnieuw. Wat je logde, blijft staan.
+  even, sluit ze helemaal en open ze opnieuw. Staat ze ook nog open in je browser, sluit dan ook dat tabblad. Wat je
+  logde, blijft staan.
 - **De AI staat uit.** Ze werkt met je eigen sleutel van Anthropic ("Meer", "AI"). Je betaalt Anthropic voor wat je
   gebruikt.
 - **Niet in de telefoonversie**: een coach die meekijkt, dezelfde gegevens op twee toestellen, en het kookboek.

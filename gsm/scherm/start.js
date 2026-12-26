@@ -6,17 +6,19 @@
 import { supabase } from '/assets/supabase.js';
 import { t, taal, taalKlaar, vertaalPagina } from '/assets/ui/taal.js';
 import { koppelTaalknop } from '/assets/ui/taalknop.js';
-import { dienstKlaar, toestel, vraagBlijvendeOpslag } from './verbinding.js';
+import { dienstKlaar, magWeg, toestel, vraagBlijvendeOpslag, wachtOpDienst } from './verbinding.js';
 import { bewaarStartschema, STARTKEUZES } from './startschemas.js';
 import { welkToestel } from './welk-toestel.js';
 
 const $ = id => document.getElementById(id);
+$('knop-nood').remove();
 const wat = welkToestel(navigator, matchMedia('(display-mode: standalone)').matches);
 const meld = (tekst, fout = false) => { const vak = $('melding'); vak.hidden = !tekst; vak.textContent = tekst; vak.className = `melding${fout ? ' melding--fout' : ''}`; };
 
 async function begin(voornaam, keuze) {
   const wie = await toestel.begin({ voornaam });
-  await vraagBlijvendeOpslag();
+  // Niet op wachten: Firefox vraagt het aan de gebruiker, en geeft pas antwoord als die iets koos.
+  void vraagBlijvendeOpslag();
   if (!STARTKEUZES.includes(keuze)) { location.replace('/app/kompas.html'); return; }
   const { exercises } = await (await fetch('/data/exercises.json')).json();
   await bewaarStartschema(supabase, wie.id, keuze, { lijst: exercises, taal: taal(), t });
@@ -61,7 +63,7 @@ async function doe(werk) {
   const knoppen = [$('knop-begin'), $('knop-terugzetten')]; if (knoppen[0].disabled) return;
   for (const knop of knoppen) knop.disabled = true;
   meld(t('App klaarzetten…'));
-  try { await werk(); } catch (fout) { for (const knop of knoppen) knop.disabled = false; mislukt(fout); }
+  try { await wachtOpDienst(() => meld(t('Dit duurt lang. Sluit de app en open ze opnieuw.'))); await werk(); } catch (fout) { for (const knop of knoppen) knop.disabled = false; mislukt(fout); }
 }
 $('stap-begin').onsubmit = gebeurtenis => { gebeurtenis.preventDefault(); void doe(() => begin($('voornaam').value, new FormData($('stap-begin')).get('schema'))); };
 $('knop-terugzetten').onclick = () => $('bestand').click();
@@ -70,7 +72,7 @@ $('bestand').onchange = () => {
   void doe(async () => {
     const tekst = await bestand.text(); $('bestand').value = '';
     let inhoud = null; try { inhoud = JSON.parse(tekst); } catch { /* geen back-up: dat zegt de databank */ }
-    await toestel.terugzetten(inhoud); await vraagBlijvendeOpslag(); location.replace('/app/');
+    await toestel.terugzetten(inhoud); void vraagBlijvendeOpslag(); location.replace('/app/');
   });
 };
 // Bij het eerste bezoek zet de app zich klaar; wie al tikte, ziet hoe ver ze is.
@@ -79,7 +81,7 @@ navigator.serviceWorker?.addEventListener('message', ({ data }) => { if (data?.k
 await taalKlaar(); vertaalPagina(document);
 const talen = document.querySelector('.taalknop--inlog'); talen.setAttribute('aria-label', t('Taal'));
 for (const knop of talen.querySelectorAll('[data-taal]')) knop.setAttribute('aria-pressed', String(knop.dataset.taal === taal()));
-koppelTaalknop(talen, { meld: tekst => meld(tekst, true) });
+koppelTaalknop(talen, { meld: tekst => meld(tekst, true), herlaad: () => void magWeg().then(() => location.reload()) });
 
 try {
   if (await toestel.gebruiker()) location.replace('/app/');

@@ -70,6 +70,7 @@ export const EIGEN_ENGELS = Object.freeze({
   'App klaarzetten…': 'Getting the app ready…',
   'Het klaarzetten brak af. Kijk je internet na en probeer het opnieuw.': 'Getting ready was interrupted. Check your internet connection and try again.',
   'App klaarzetten… {deel}%': 'Getting the app ready… {deel}%',
+  'Dit duurt lang. Sluit de app en open ze opnieuw.': 'This is taking a long time. Close the app and open it again.',
   'Dit lukte niet: {fout}': 'This did not work: {fout}',
   // De namen in het startschema (gsm/scherm/startschemas.js)
   'Beginnen in de fitness': 'Starting at the gym',

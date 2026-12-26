@@ -41,7 +41,8 @@ Good to know:
 - **Use a passcode on your phone.** The app does not encrypt your data: anyone who can open your phone can read it. Your own
   key for the AI is on it too. A back-up is a plain file without a password. Your key is not in it.
 - **Updates**: in your copy, click "Sync fork" and "Update branch", and do step 5 again. Then open the app, wait a
-  moment, close it completely and open it again. What you logged stays.
+  moment, close it completely and open it again. If it is still open in your browser too, close that tab as well. What
+  you logged stays.
 - **The AI is off.** It works with your own key from Anthropic ("More", "AI"). You pay Anthropic for what you use.
 - **Not in the phone version**: a coach who follows along, the same data on two devices, and the cookbook.
 - The first time, the app downloads about 35 MB. A video loads when you watch it.

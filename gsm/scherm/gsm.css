@@ -2,6 +2,10 @@
 .start{color-scheme:dark}
 /* De titel begint onder de taalknoppen, ook op het kleinste scherm. */
 .start>.taalknop+.inlog-inhoud{padding-top:40px}
+/* Komt een script van het startscherm niet binnen, dan blijft het scherm leeg. Na 10 seconden staat er dan toch een knop.
+   Draait start.js wel, dan haalt het die meteen weg. */
+.start-nood{visibility:hidden;animation:start-nood 1ms 10s forwards!important}
+@keyframes start-nood{to{visibility:visible}}
 .start .start-stappen{margin:18px 0 22px;padding:0;list-style:none;counter-reset:stap;text-align:left;display:grid;gap:14px}
 .start .start-stappen li{counter-increment:stap;display:grid;grid-template-columns:34px 1fr;gap:12px;align-items:start;line-height:1.45}
 .start .start-stappen li::before{content:counter(stap);display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:#f9d441;color:#0f0f0f;font-weight:700}

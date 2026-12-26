@@ -21,8 +21,9 @@ export const STUKKEN = Object.freeze([
   eigenKlok('lib/server/log-handler.mjs'),
   // Het dagboek staat ook zonder internet gewoon bewaard: er is geen server waar het nog naartoe moet.
   { bestand: 'assets/features/client/pagina-daglog.js', oud: "stand={soort:navigator.onLine===false?'toestel':'bewaard'};", nieuw: "stand={soort:'bewaard'};" },
-  // Elk scherm meldt de service worker aan. Dat moet precies zoals in verbinding.js, anders installeert de browser hem twee keer.
-  { bestand: 'assets/ui/pwa.js', oud: "{scope:'/',type:'module',updateViaCache:'none'}", nieuw: "{scope:'/',updateViaCache:'none'}" },
+  // Het startscherm meldt de service worker aan (verbinding.js), de andere schermen niet. Die sturen wie nog niet begon
+  // meteen door, en gaat een scherm weg terwijl de service worker start, dan blijft hij in Safari soms voorgoed hangen.
+  { bestand: 'assets/ui/pwa.js', oud: "register('/sw.js',{scope:'/',type:'module',updateViaCache:'none'})", nieuw: 'getRegistration()' },
   // De back-up gaat langs het deelmenu van de telefoon, met downloaden als dat er niet is.
   { bestand: 'assets/features/client/account.js', oud: "const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));", nieuw: "await (await import('/gsm/scherm/backup.js')).bewaarBackup(data);" },
   { bestand: 'assets/features/client/account.js', oud: "const a=document.createElement('a');a.href=url;a.download=`mdk-gegevens-${data.gemaakt.slice(0,10)}.json`;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),10000);", nieuw: '' },

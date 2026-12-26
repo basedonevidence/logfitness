@@ -47,12 +47,12 @@ test('de browser weigert elke verbinding behalve met Open Food Facts en Claude, 
  }
 });
 
-test('de service worker krijgt van elk bestand de vingerafdruk mee, en wordt overal op dezelfde manier aangemeld',()=>{
+test('de service worker krijgt van elk bestand de vingerafdruk mee, en de schermen van de app melden hem zelf niet aan',()=>{
  const werker=gebouwd('/sw.js'),{kern,versie}=JSON.parse(werker.slice(werker.indexOf('=')+1,werker.indexOf(';\n')));
  assert.equal(versie,uit.versie);assert.deepEqual(Object.keys(kern),uit.kern);
  for(const [pad,afdruk] of Object.entries(kern))assert.equal(afdruk,`sha256-${createHash('sha256').update(readFileSync(path.join(doel,pad))).digest('base64')}`,pad);
  const aanmeldingen=readdirSync(path.join(doel,'b')).filter(naam=>naam.endsWith('.js')).flatMap(naam=>[...gebouwd(`/b/${naam}`).matchAll(/\.register\("\/sw\.js",(\{[^}]*\})\)/g)].map(m=>m[1]));
- assert.ok(aanmeldingen.length>=2);assert.deepEqual([...new Set(aanmeldingen)],['{scope:"/",updateViaCache:"none"}']);
+ assert.deepEqual(aanmeldingen,['{scope:"/",updateViaCache:"none"}'],'enkel gsm/scherm/verbinding.js');
 });
 
 test('er zit geen adres of sleutel van een echte dienst in, en ook geen mailadres',()=>{

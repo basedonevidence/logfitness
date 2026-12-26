@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {haalBestand} from '../gsm/dienst/haal.js';
+import {ruimOp} from '../gsm/dienst/opruimen.js';
 
 // Een nagemaakte browser: genoeg om te zien wat de telefoonversie doet als het klaarzetten hapert.
 class Werker extends EventTarget{state='installing';wordt(state){this.state=state;this.dispatchEvent(new Event('statechange'));}}
@@ -35,6 +36,38 @@ test('breekt het klaarzetten af, dan zegt de app dat, en de volgende poging lukt
  await v.dienstKlaar();assert.equal(v.sw.keren,2);
 });
 
+test('is de telefoon vol, dan zegt het scherm dat, en krijgt het internet niet de schuld',async()=>{
+ const bericht=()=>Object.assign(new Event('message'),{data:{vol:true}});
+ for(const eerst of [true,false]){
+  const v=await verbinding({registreer:(keer,sw)=>{const werker=new Werker();setTimeout(()=>{if(eerst)sw.dispatchEvent(bericht());werker.wordt('redundant');if(!eerst)setTimeout(()=>sw.dispatchEvent(bericht()),10);});return {installing:werker,active:null};}});
+  await assert.rejects(v.dienstKlaar(),/^Error: Er is geen plaats meer op dit toestel\.$/);
+ }
+});
+
+test('van taal wisselen herlaadt het scherm pas als de service worker aangemeld is, maar blijft er niet op wachten',async()=>{
+ const wacht=ms=>new Promise(verder=>setTimeout(verder,ms));
+ let aan;const v=await verbinding({registreer:(keer,sw)=>new Promise(verder=>{aan=()=>verder(klaar(sw));})}),bezig=v.dienstKlaar();
+ let weg=false;const mag=v.magWeg(400).then(()=>{weg=true;});
+ await wacht(40);assert.equal(weg,false,'de aanmelding loopt nog');
+ aan();await mag;assert.equal(weg,true);await bezig;
+ await (await verbinding({registreer:()=>klaar()})).magWeg(400);
+ const traag=await verbinding({registreer:()=>new Promise(()=>{})});void traag.dienstKlaar();const t0=Date.now();await traag.magWeg(50);assert.ok(Date.now()-t0<300,'een traag net');
+ const stuk=await verbinding({registreer:()=>{throw new TypeError('Failed to register a ServiceWorker');}});stuk.dienstKlaar().catch(()=>{});await stuk.magWeg(400);
+});
+
+test('komt er een tijd niets meer bij, dan zegt het scherm dat, en het klaarzetten loopt verder',async()=>{
+ const wacht=ms=>new Promise(verder=>setTimeout(verder,ms)),bericht=()=>Object.assign(new Event('message'),{data:{klaarzetten:.5}});
+ let verder;const werker=Object.assign(new Werker(),{postMessage(){}}),registratie={installing:werker,active:null};
+ const v=await verbinding({registreer:(keer,sw)=>{verder=()=>{registratie.installing=null;registratie.active=werker;werker.wordt('activated');sw.neemOver(werker);};return registratie;}});
+ let gezegd=0;const bezig=v.wachtOpDienst(()=>gezegd++,60);
+ for(let i=0;i<4;i++){await wacht(30);v.sw.dispatchEvent(bericht());}
+ assert.equal(gezegd,0,'er komt nog altijd iets binnen');
+ await wacht(120);assert.equal(gezegd,1);
+ verder();await bezig;await wacht(90);assert.equal(gezegd,1,'daarna zwijgt het');
+ const stuk=await verbinding({registreer:()=>{const w=new Werker();setTimeout(()=>w.wordt('redundant'));return {installing:w,active:null};}});
+ await assert.rejects(stuk.wachtOpDienst(()=>gezegd++,250),/Het klaarzetten brak af/);await wacht(300);assert.equal(gezegd,1,'na een fout ook');
+});
+
 test('zonder internet vraagt de app niet om een andere browser, en na een hapering gaat ze gewoon verder',async()=>{
  const weiger=()=>{throw new TypeError('Failed to register a ServiceWorker');};
  for(const swjs of [async()=>{throw new TypeError('Failed to fetch');},async()=>new Response('',{status:503})]){
@@ -56,4 +89,14 @@ test('een bestand voor de voorraad: enkele pogingen, en een doorgestuurd adres g
  const doorgestuurd=()=>Object.defineProperty(new Response('<h1>x</h1>',{headers:{'Content-Type':'text/html; charset=utf-8'}}),'redirected',{value:true});
  const antwoord=await haalBestand('/app/start.html',{},{haal:async()=>doorgestuurd(),pauze});
  assert.equal(antwoord.redirected,false);assert.equal(antwoord.headers.get('Content-Type'),'text/html; charset=utf-8');assert.equal(await antwoord.text(),'<h1>x</h1>');
+});
+
+test('de voorraad van een vorige versie gaat weg, maar nooit die van een versie die klaarstaat',async()=>{
+ const kast=(...namen)=>({namen,keys:async()=>[...namen],delete:async naam=>{namen.splice(namen.indexOf(naam),1);return true;}});
+ const houden=['logfit-kern-2','logfit-beeld-a','logfit-fotos'],alles=['logfit-kern-1','logfit-kern-2','logfit-beeld-a','logfit-fotos','van-een-andere-app'];
+ const gewoon=kast(...alles);await ruimOp(gewoon,{},houden);assert.deepEqual(gewoon.namen,alles.slice(1));
+ for(const bezig of [{waiting:{}},{installing:{}}]){const nieuwer=kast(...alles,'logfit-kern-3');await ruimOp(nieuwer,bezig,houden);assert.ok(nieuwer.namen.includes('logfit-kern-3'));}
+ // Begint er net dan een nieuwe versie, dan staat haar kast nog niet in de lijst die al opgevraagd was.
+ const net={},vraag=kast(...alles);const keys=vraag.keys;vraag.keys=async()=>{const uit=await keys();net.installing={};vraag.namen.push('logfit-kern-3');return uit;};
+ await ruimOp(vraag,net,houden);assert.ok(vraag.namen.includes('logfit-kern-3'));
 });

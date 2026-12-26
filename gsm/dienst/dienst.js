@@ -11,6 +11,7 @@ import { maakDatabank } from './databank.js';
 import { maakServer } from './server.js';
 import { gewoon, haalBestand } from './haal.js';
 import { nietHier } from './handler.js';
+import { ruimOp } from './opruimen.js';
 
 const { versie, beeld, kern, pakken } = self.__BOUW__;
 const KERN_KAST = `logfit-kern-${versie}`, BEELD_KAST = `logfit-beeld-${beeld}`, VIDEO_KAST = 'logfit-video', FOTO_KAST = 'logfit-fotos';
@@ -50,11 +51,9 @@ self.addEventListener('install', gebeurtenis => gebeurtenis.waitUntil((async () 
       if (++klaar % 10 === 0) void vertel({ klaarzetten: klaar / alles.length });
     }
   }));
-})()));
-self.addEventListener('activate', gebeurtenis => gebeurtenis.waitUntil((async () => {
-  for (const naam of await caches.keys()) if (naam.startsWith('logfit-') && ![KERN_KAST, BEELD_KAST, VIDEO_KAST, FOTO_KAST].includes(naam)) await caches.delete(naam);
-  await self.clients.claim();
-})()));
+})().catch(async fout => { if (fout?.name === 'QuotaExceededError') await vertel({ vol: true }); throw fout; })));
+const opruimen = () => ruimOp(caches, self.registration, [KERN_KAST, BEELD_KAST, VIDEO_KAST, FOTO_KAST]);
+self.addEventListener('activate', gebeurtenis => gebeurtenis.waitUntil((async () => { await opruimen(); await self.clients.claim(); })()));
 
 let bezig = null, vol = false;
 const uitPak = waarde => typeof waarde === 'string' ? new Response(waarde, { headers: { 'Content-Type': 'application/json' } }) : new Response(Uint8Array.from(atob(waarde.b64), teken => teken.charCodeAt(0)), { headers: { 'Content-Type': 'image/jpeg' } });
@@ -77,7 +76,7 @@ const haalBeelden = () => bezig ||= (async () => {
   await cache.put('/__klaar', new Response('1'));
 })().catch(() => {}).finally(() => { bezig = null; });
 self.addEventListener('message', gebeurtenis => {
-  if (gebeurtenis.data === 'haal-oefeningen') gebeurtenis.waitUntil(haalBeelden());
+  if (gebeurtenis.data === 'haal-oefeningen') gebeurtenis.waitUntil(Promise.all([haalBeelden(), opruimen()]));
   // Een scherm dat na een harde herlading niet meer bediend wordt, vraagt dit zelf.
   if (gebeurtenis.data === 'neem-over') gebeurtenis.waitUntil(self.clients.claim());
 });

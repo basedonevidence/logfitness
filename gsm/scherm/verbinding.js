@@ -10,10 +10,14 @@ import { toonAi, zetAiSleutel } from './sleutel.js';
 const echt = globalThis.fetch.bind(globalThis), GEVRAAGD = 'logfit-opslag-gevraagd';
 // Een venster in een andere app (Instagram, Facebook) laat op iPhone geen service worker toe. Zonder kan de app niets bewaren.
 const geenDienst = oorzaak => Object.assign(new Error('Open deze app in een gewoon venster van Safari of Chrome.', { cause: oorzaak }), { code: 'GEEN_DIENST' });
-// Bij het eerste bezoek zet de service worker alles klaar. Valt het internet dan weg, dan gooit de browser hem weg. Wie
-// opnieuw probeert, gaat verder waar het gebleven was.
-const wachtOp = werker => new Promise((goed, fout) => {
-  const kijk = () => { if (werker?.state === 'activated') goed(); else if (!werker || werker.state === 'redundant') fout(new Error('Het klaarzetten brak af. Kijk je internet na en probeer het opnieuw.')); };
+// Bij het eerste bezoek zet de service worker alles klaar. Lukt dat niet, dan gooit de browser hem weg, zonder te zeggen
+// waarom. Is de telefoon vol, dan meldt de service worker dat zelf (dienst.js); anders viel het internet weg. Wie opnieuw
+// probeert, gaat verder waar het gebleven was.
+const wachtOp = (sw, werker) => new Promise((goed, fout) => {
+  let reden = 'Het klaarzetten brak af. Kijk je internet na en probeer het opnieuw.';
+  sw.addEventListener('message', ({ data }) => { if (data?.vol) reden = 'Er is geen plaats meer op dit toestel.'; });
+  // Dat bericht kan net na de nieuwe toestand aankomen.
+  const kijk = () => { if (werker?.state === 'activated') goed(); else if (!werker || werker.state === 'redundant') setTimeout(() => fout(new Error(reden)), 100); };
   werker?.addEventListener('statechange', kijk); kijk();
 });
 // Een haperende verbinding geeft dezelfde fout als een venster dat geen service worker toelaat. Komt het bestand zelf wel
@@ -24,7 +28,11 @@ async function registreer(sw) {
   if (!await echt('/sw.js', { cache: 'no-store' }).then(er => er.ok, () => false)) throw new Error('Geen internet. Probeer het opnieuw.');
   return probeer().catch(fout => { throw geenDienst(fout); });
 }
-let klaar = null;
+let klaar = null, aanmelding = null;
+// Gaat een scherm weg net als de service worker start, dan blijft hij in Safari voorgoed hangen. Wie een scherm herlaadt
+// waarop de aanmelding loopt, wacht dus eerst hierop. Niet te lang: op een traag net is het bestand dan nog niet binnen, en
+// dan kan het geen kwaad.
+export const magWeg = (hoogstens = 4000) => Promise.race([Promise.resolve(aanmelding).catch(() => {}), new Promise(verder => setTimeout(verder, hoogstens))]);
 // Wachten tot de service worker dit scherm bedient.
 export function dienstKlaar() {
   klaar ||= (async () => {
@@ -32,12 +40,19 @@ export function dienstKlaar() {
     if (!sw) throw geenDienst();
     if (sw.controller) return;
     const bediend = new Promise(verder => sw.addEventListener('controllerchange', verder, { once: true }));
-    const registratie = await registreer(sw);
-    if (!registratie.active) await wachtOp(registratie.installing || registratie.waiting);
+    const registratie = await (aanmelding = registreer(sw));
+    if (!registratie.active) await wachtOp(sw, registratie.installing || registratie.waiting);
     registratie.active?.postMessage('neem-over');
     if (!sw.controller) await bediend;
   })().catch(fout => { klaar = null; throw fout; });
   return klaar;
+}
+// Hetzelfde, voor iemand die staat te wachten: komt er zo lang niets meer bij, dan zegt het scherm dat (`traag`). Blijft het
+// klaarzetten steken, dan helpt enkel de app sluiten en opnieuw openen.
+export async function wachtOpDienst(traag, na = 25000) {
+  let klok; const opnieuw = () => { clearTimeout(klok); klok = setTimeout(traag, na); };
+  navigator.serviceWorker?.addEventListener('message', opnieuw); opnieuw();
+  try { await dienstKlaar(); } finally { clearTimeout(klok); navigator.serviceWorker?.removeEventListener('message', opnieuw); }
 }
 // Een verzoek van de Supabase-client: hetzelfde pad, maar dan bij de service worker van deze site.
 async function viaDienst(invoer, opties) {
