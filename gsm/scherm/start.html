@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>LogFitness</title><meta name="theme-color" content="#101112"><link rel="stylesheet" href="/assets/stijl.css"><link rel="stylesheet" href="/assets/ui/login.css"><link rel="manifest" href="/manifest.json"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="LogFitness"><link rel="apple-touch-icon" href="/assets/icons/apple-touch-icon.png"></head>
+<body class="inlog-body mdk-shell--client">
+<main class="scherm inlog start">
+<span class="taalknop taalknop--inlog" role="group" aria-label="Taal"><button type="button" data-taal="nl" lang="nl" title="Nederlands" aria-label="Nederlands (NL)" aria-pressed="true">NL</button><button type="button" data-taal="en" lang="en" title="English" aria-label="English (EN)" aria-pressed="false">EN</button></span>
+<div class="inlog-inhoud">
+<h1 class="inlog-titel" id="start-titel">LogFitness</h1>
+<section id="stap-browser" hidden>
+<p class="inlog-uitleg" id="browser-uitleg"></p>
+<ol class="start-stappen" id="browser-stappen" hidden><li data-t>Tik op de drie puntjes in de hoek.</li><li data-t>Kies openen in je browser.</li></ol>
+<button class="knop" id="knop-kopieer" type="button" data-t>Link kopiëren</button>
+</section>
+<section id="stap-installeer" hidden>
+<p class="inlog-uitleg" data-t>Zet de app eerst op je beginscherm. Daarna open je ze met het icoon.</p>
+<ol class="start-stappen" id="installeer-stappen"></ol>
+<button class="knop" id="knop-installeer" type="button" data-t hidden>Op mijn beginscherm zetten</button>
+<button class="knop knop--stil" id="knop-nu-niet" type="button" data-t hidden>Nu niet</button>
+</section>
+<form id="stap-begin" hidden>
+<label for="voornaam" data-t>Hoe heet je?</label>
+<input id="voornaam" autocomplete="given-name" maxlength="60" placeholder="Voornaam" data-t-attr="placeholder">
+<fieldset class="start-keuze"><legend data-t>Waarmee begin je?</legend>
+<label><input type="radio" name="schema" value="fitness" checked><span><span data-t>In de fitness</span><small data-t>2 trainingen met toestellen en dumbbells</small></span></label>
+<label><input type="radio" name="schema" value="thuis"><span><span data-t>Thuis</span><small data-t>2 trainingen zonder materiaal</small></span></label>
+<label><input type="radio" name="schema" value="zelf"><span><span data-t>Zelf een schema maken</span><small data-t>Je kiest je oefeningen</small></span></label>
+</fieldset>
+<button class="knop" type="submit" id="knop-begin" data-t>Beginnen</button>
+<button class="knop knop--stil" type="button" id="knop-terugzetten" data-t>Back-up terugzetten</button>
+<input type="file" id="bestand" accept="application/json,.json" hidden>
+</form>
+<div class="melding" id="melding" role="status" aria-live="polite" hidden></div>
+</div>
+</main>
+<script type="module" src="/gsm/scherm/start.js"></script>
+</body></html>

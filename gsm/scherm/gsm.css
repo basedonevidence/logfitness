@@ -1,0 +1,31 @@
+/* Het beginscherm en de pagina AI van de telefoonversie, en wat daar van de app niet te zien is. */
+.start{color-scheme:dark}
+/* De titel begint onder de taalknoppen, ook op het kleinste scherm. */
+.start>.taalknop+.inlog-inhoud{padding-top:40px}
+.start .start-stappen{margin:18px 0 22px;padding:0;list-style:none;counter-reset:stap;text-align:left;display:grid;gap:14px}
+.start .start-stappen li{counter-increment:stap;display:grid;grid-template-columns:34px 1fr;gap:12px;align-items:start;line-height:1.45}
+.start .start-stappen li::before{content:counter(stap);display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:#f9d441;color:#0f0f0f;font-weight:700}
+.start .start-keuze{border:0;margin:22px 0 6px;padding:0;display:grid;gap:10px;text-align:left}
+.start .start-keuze legend{margin-bottom:10px}
+.start .start-keuze label{display:grid;grid-template-columns:22px 1fr;gap:14px;align-items:center;margin:0;padding:14px;border:1px solid rgba(255,255,255,.16);border-radius:14px;color:#f2f2f2;font-size:1rem;text-align:left}
+.start .start-keuze label:has(input:checked){border-color:#f9d441}
+.start .start-keuze input{width:20px;height:20px;margin:0;accent-color:#f9d441}
+.start .start-keuze small{display:block;margin-top:2px;color:#b8b8b8}
+.start .start-terug{display:flex;gap:8px;align-items:center;width:max-content;min-height:44px;color:inherit;text-decoration:none}
+.start .knop{margin-top:14px}
+.start .knop--stil{border:1px solid rgba(255,255,255,.28);border-radius:14px}
+.start form>label{display:block;margin:22px 0 8px}
+.start #ai-staat{margin-top:18px}
+/* Een geschreven `hidden` wint hier van de opmaak van de knoppen en het formulier. */
+.start [hidden]{display:none!important}
+/* Wat een server of een coach vraagt: berichten, het kookboek van MDK, een wachtwoord, uitloggen, een mailadres, en de
+   keuzes over wat een coach of MDK met je gegevens mag. */
+html[data-modus="toestel"] :is(
+ a[href="/app/feedback.html"],a[href="/app/kookboek.html"],#wachtwoord-kiezen,#signout,#hulp-mail,.meer-mail,.account-keuzes,.consent-history,.account-intro,#account-identity,
+ .schakel-rij:has([data-toestemming="mdktje_bewaren"])
+){display:none!important}
+/* De AI werkt pas met een eigen sleutel (sleutel.js). Zonder de tegel van het MDK’tje vult Voeding de rij. */
+html[data-modus="toestel"]:not([data-ai="aan"]) :is(
+ .home-tegel--mdktje,#intake-ai,a[href^="/app/vraag.html"],a[href="/app/foto.html"],.mdk-dp-btn,[data-advice],#knop-foto,#knop-beschrijf,[data-rij="mdktje"]
+){display:none!important}
+html[data-modus="toestel"]:not([data-ai="aan"]) .home-tegel--voeding{grid-column:1/-1}

@@ -1,0 +1,9 @@
+/* De privacypagina's: enkel tekst. */
+:root{color-scheme:dark}
+.tekstblad{margin:0;background:#0f0f0f;color:#d6d6d6;font:16px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-text-size-adjust:100%}
+.tekstblad main{max-width:760px;margin:0 auto;padding:calc(24px + env(safe-area-inset-top)) 20px calc(64px + env(safe-area-inset-bottom))}
+.tekstblad h1{font-size:1.9rem;margin:12px 0 4px;color:#f9d441}
+.tekstblad h2{font-size:1.15rem;margin:32px 0 8px;color:#f9d441}
+.tekstblad a{color:#f9d441;overflow-wrap:anywhere}
+.tekstblad .stil{color:#9a9a9a;font-size:.9rem}
+.tekstblad .terug{display:flex;align-items:center;min-height:44px;width:max-content;text-decoration:none}

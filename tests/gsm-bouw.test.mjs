@@ -1,0 +1,96 @@
+import test,{before,after} from 'node:test';
+import assert from 'node:assert/strict';
+import {existsSync,mkdirSync,mkdtempSync,readFileSync,readdirSync,rmSync,writeFileSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import path from 'node:path';
+import {handlers,scriptblokken,vingerafdruk} from '../scripts/sync-csp.mjs';
+import {bouwGsm,root,VERVANGERS} from '../gsm/bouw.mjs';
+import {EIGEN_ENGELS,ENGELS,TEKSTEN} from '../gsm/teksten.js';
+import {maakVervanger,STUKKEN} from '../gsm/vervangen.mjs';
+import {sleutelsUitPagina,sleutelsUitScript} from './helpers/taal-sleutels.mjs';
+
+const BRONCODE='https://github.com/testklant/testklant.github.io',map=mkdtempSync(path.join(tmpdir(),'gsm-bouw-')),doel=path.join(map,'uit');
+const lees=pad=>readFileSync(path.join(root,pad),'utf8'),gebouwd=pad=>readFileSync(path.join(doel,pad),'utf8');
+const eigen=soort=>['gsm','gsm/dienst','gsm/scherm','gsm/vervang'].flatMap(dir=>readdirSync(path.join(root,dir)).filter(naam=>soort.test(naam)).map(naam=>`${dir}/${naam}`));
+let uit,paginas;
+
+// Eén keer bouwen (enkele seconden), zonder de video's. Past een regel uit gsm/vervangen.mjs, gsm/teksten.js of
+// gsm/hulp.json niet meer op de app, dan stopt de bouw hier en zegt de fout welke regel het is.
+before(async()=>{uit=await bouwGsm({doel,broncode:BRONCODE,videos:false});paginas=uit.kern.filter(pad=>pad.endsWith('.html'));});
+after(()=>rmSync(map,{recursive:true,force:true}));
+
+test('elk scherm staat er, met alles waar het naar verwijst',()=>{
+ for(const naam of ['start','index','programma','workout','voeding','maaltijden','metingen','daglog','dagboek','progressie','kompas','meer','account','vraag','foto','ai'])assert.ok(paginas.includes(`/app/${naam}.html`),naam);
+ for(const naam of ['login','feedback','kookboek','weeklog','offline'])assert.ok(naam==='login'||!existsSync(path.join(doel,`app/${naam}.html`)),`${naam} vraagt een server`);
+ for(const pad of [...uit.kern,...uit.pakken])assert.ok(existsSync(path.join(doel,pad)),pad);
+ for(const pagina of paginas)for(const [,pad] of gebouwd(pagina).matchAll(/<(?:script|link|img)\b[^>]*?(?:src|href)="(\/[^"?#]+)/g))assert.ok(existsSync(path.join(doel,pad)),`${pagina} verwijst naar ${pad}`);
+ assert.ok(uit.beelden>1000);assert.equal(existsSync(path.join(doel,'coach')),false,'de coach-kant gaat niet mee');
+});
+
+test('de browser weigert elke verbinding behalve met Open Food Facts en Claude, en elk vreemd script',()=>{
+ for(const pagina of paginas.filter(pad=>!['/index.html','/app/login.html'].includes(pad))){
+  const html=gebouwd(pagina),beleid=html.match(/<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="([^"]+)"/)?.[1];
+  assert.ok(beleid,`${pagina}: het beleid staat vooraan in de kop`);
+  assert.equal(beleid.match(/connect-src ([^;]+)/)[1],"'self' https://search.openfoodfacts.org https://world.openfoodfacts.org https://api.anthropic.com");
+  const scripts=beleid.match(/script-src ([^;]+)/)[1];assert.doesNotMatch(scripts,/unsafe-inline|'unsafe-eval'|https?:/);
+  for(const blok of scriptblokken(html))assert.ok(scripts.includes(vingerafdruk(blok)),`${pagina}: elk vast stukje heeft zijn vingerafdruk`);
+  assert.deepEqual(handlers(html),[],pagina);assert.match(html,/<html[^>]* data-modus="toestel">/,pagina);
+ }
+});
+
+test('er zit geen adres of sleutel van een echte dienst in, en ook geen mailadres',()=>{
+ const bestanden=uit.kern.filter(pad=>/\.(js|css|html|json)$/.test(pad)&&!pad.startsWith('/data/')).concat('/sw.js');
+ for(const pad of bestanden){
+  const tekst=gebouwd(pad);
+  for(const sleutel of [/\b[a-z0-9]{20}\.supabase\.co/,/sk-ant-api\d/,/sb_secret_\w{8}/,/eyJhbGciOi/])assert.equal(sleutel.test(tekst),false,`${pad}: ${sleutel}`);
+  // Voorbeelden in een invulveld (jouw@email.be) mogen. Enkel tellen: een echt adres hoort ook niet in de uitvoer van een test.
+  const adressen=(tekst.match(/[a-z0-9._%+-]+@[a-z0-9-]+(?:\.[a-z]{2,})+/gi)||[]).filter(adres=>!/@(?:email\.(?:be|com)|example\.com|mdk\.example\.test)$/i.test(adres));
+  assert.equal(adressen.length,0,`${pad}: ${adressen.length} mailadressen`);
+ }
+});
+
+test('wie de app gebruikt, vindt de broncode en de licenties',()=>{
+ const over=gebouwd('/licenties.txt');
+ assert.ok(over.includes(BRONCODE));assert.ok(over.includes('GNU AFFERO GENERAL PUBLIC LICENSE'));
+ for(const naam of ['@supabase/supabase-js','@anthropic-ai/sdk','zxing-wasm','zxing-cpp','Bebas Neue','Hanken Grotesk','De tekeningen van de oefeningen'])assert.ok(over.includes(naam),naam);
+ for(const pagina of ['/privacy.html','/privacy-en.html']){const html=gebouwd(pagina);assert.ok(html.includes(BRONCODE),pagina);assert.ok(html.includes('/licenties.txt'),pagina);assert.doesNotMatch(html,/__BRONCODE__/);}
+ assert.ok(readdirSync(path.join(doel,'b')).some(naam=>naam.endsWith('.js')&&gebouwd(`/b/${naam}`).includes(BRONCODE)),'de rij Broncode op de pagina Meer');
+});
+
+test('een bestand dat een ander vervangt, heeft dezelfde uitvoer',()=>{
+ const namen=bron=>[...bron.matchAll(/^export (?:const|let|async function|function|class) ([A-Za-z_$][\w$]*)/gm)].map(m=>m[1]).sort();
+ for(const [oud,nieuw] of Object.entries(VERVANGERS)){
+  const bron=lees(nieuw);if(/^export default/m.test(lees(oud))){assert.match(bron,/^export default/m,nieuw);continue;}
+  if(bron.includes(`export * from '/${oud}'`))continue;
+  assert.deepEqual(namen(bron),namen(lees(oud)),nieuw);
+ }
+});
+
+test('past een regel niet meer op de app, dan zegt de bouw welke',()=>{
+ const [regel]=STUKKEN,vervanger=maakVervanger();
+ assert.throws(()=>vervanger.script(regel.bestand,'// iets anders'),new RegExp(`past niet meer: staat 0 keer in ${regel.bestand}`));
+ assert.throws(()=>vervanger.script(regel.bestand,regel.oud+regel.oud),/staat 2 keer/);
+ assert.equal(vervanger.ongebruikt().filter(naam=>naam.startsWith('gsm/teksten.js')).length,TEKSTEN.length);
+});
+
+test('elke tekst van de telefoonversie is er ook in het Engels',async()=>{
+ const app=Object.assign({},...await Promise.all(readdirSync(path.join(root,'assets/i18n')).map(naam=>import(`../assets/i18n/${naam}`).then(m=>m.default))));
+ const gebruikt=[...eigen(/\.js$/).flatMap(pad=>sleutelsUitScript(lees(pad))),...eigen(/\.html$/).flatMap(pad=>sleutelsUitPagina(lees(pad)))];
+ assert.ok(gebruikt.length>40);
+ assert.deepEqual([...new Set(gebruikt)].filter(tekst=>!(tekst in ENGELS)&&!(tekst in app)),[]);
+ // Een tekst die ook in een ander deel van het woordenboek staat, moet daar hetzelfde Engels hebben: het laatste deel wint.
+ for(const naam of readdirSync(path.join(root,'assets/i18n')).filter(naam=>naam!=='en-gedeeld.js')){const {default:deel}=await import(`../assets/i18n/${naam}`);for(const [tekst,engels] of Object.entries(ENGELS))if(tekst in deel)assert.equal(deel[tekst],engels,`${naam}: ${tekst}`);}
+ for(const {nl,en} of [...Object.values(JSON.parse(lees('gsm/hulp.json')).anders),...JSON.parse(lees('gsm/hulp.json')).erbij])assert.ok(nl.v&&nl.a&&en.v&&en.a);
+});
+
+test('de teksten zijn gewone taal: geen lange streepjes en geen emoji, en geen knop zonder tekst',()=>{
+ const alles=[...TEKSTEN.flatMap(([,nl,en])=>[nl,en]),...Object.entries(EIGEN_ENGELS).flat(),lees('gsm/hulp.json'),...eigen(/\.html$/).map(lees)];
+ for(const tekst of alles)assert.doesNotMatch(tekst,/\u2014|\p{Extended_Pictographic}/u,tekst.slice(0,80));
+ for(const pad of eigen(/\.html$/)){assert.deepEqual(handlers(lees(pad)),[],pad);assert.deepEqual(scriptblokken(lees(pad)),[],pad);}
+});
+
+test('de bouw overschrijft nooit een map die hij niet zelf maakte',async()=>{
+ const vreemd=path.join(map,'vreemd');mkdirSync(vreemd);writeFileSync(path.join(vreemd,'van-iemand.txt'),'x');
+ await assert.rejects(bouwGsm({doel:path.join(root,'app')}),/buiten de repo/);await assert.rejects(bouwGsm({doel:path.dirname(root)}),/buiten de repo/);
+ await assert.rejects(bouwGsm({doel:vreemd}),/niet leeg/);assert.deepEqual(readdirSync(vreemd),['van-iemand.txt']);
+});
