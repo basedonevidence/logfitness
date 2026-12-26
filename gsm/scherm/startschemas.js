@@ -2,7 +2,7 @@
 // Elke training heeft een oefening voor de benen, een om te duwen, een om te trekken, een voor de achterkant van het
 // lichaam en een voor de buik. Een gewicht staat er niet bij: dat kiest iedereen zelf.
 //
-// De id's komen uit data/exercises.json; tests/gsm-startschemas.test.mjs kijkt na of ze bestaan en een video hebben.
+// De id's komen uit data/exercises.json; tests/gsm-scherm.test.mjs kijkt na of ze bestaan en een video hebben.
 const OEFENINGEN = Object.freeze({
   fitness: [
     ['ex_028', 'ex_110', 'ex_019', 'ex_137', 'ex_034'], // Leg Press, Machine Chest Press, Seated Cable Row, Leg Curl, Plank
@@ -29,4 +29,12 @@ export function maakStartschema(keuze, { lijst, taal = 'nl', t = tekst => tekst,
     program_id: uuid(), program_name: t(NAMEN[keuze]), description: '', status: 'actief', source: 'kompas', request_id: uuid(),
     workouts: OEFENINGEN[keuze].map((ids, i) => ({ workout_id: uuid(), workout_name: t(TRAININGEN[i]), workout_focus: '', duration_min: null, rpe_range: '', exercises: ids.map(oefening) })),
   };
+}
+
+// Bewaart het gekozen schema, maar enkel als er nog geen is. Op Android kan het beginscherm nog openstaan in een tabblad
+// terwijl iemand onder het icoon al begon; anders kwam er dan ongevraagd een tweede schema bij.
+export async function bewaarStartschema(client, gebruiker, keuze, opties) {
+  const er = await client.from('programs').select('id').limit(1);
+  const { error } = er.error || er.data.length ? er : await client.from('programs').insert({ user_id: gebruiker, data: maakStartschema(keuze, opties) });
+  if (error) throw new Error(error.message);
 }

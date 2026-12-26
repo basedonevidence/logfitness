@@ -7,7 +7,7 @@ import { supabase } from '/assets/supabase.js';
 import { t, taal, taalKlaar, vertaalPagina } from '/assets/ui/taal.js';
 import { koppelTaalknop } from '/assets/ui/taalknop.js';
 import { dienstKlaar, toestel, vraagBlijvendeOpslag } from './verbinding.js';
-import { maakStartschema, STARTKEUZES } from './startschemas.js';
+import { bewaarStartschema, STARTKEUZES } from './startschemas.js';
 import { welkToestel } from './welk-toestel.js';
 
 const $ = id => document.getElementById(id);
@@ -19,8 +19,7 @@ async function begin(voornaam, keuze) {
   await vraagBlijvendeOpslag();
   if (!STARTKEUZES.includes(keuze)) { location.replace('/app/kompas.html'); return; }
   const { exercises } = await (await fetch('/data/exercises.json')).json();
-  const { error } = await supabase.from('programs').insert({ user_id: wie.id, data: maakStartschema(keuze, { lijst: exercises, taal: taal(), t }) });
-  if (error) throw new Error(error.message);
+  await bewaarStartschema(supabase, wie.id, keuze, { lijst: exercises, taal: taal(), t });
   location.replace('/app/');
 }
 
