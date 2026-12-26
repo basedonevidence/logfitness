@@ -17,6 +17,7 @@ export const VELDEN=Object.freeze({
  gewicht:Object.freeze({sleutels:['weight','weight_kg','gewicht_kg','gewicht','tanitaGewicht'],max:500}),
  vet:Object.freeze({sleutels:['fat_pct','tanitaVet'],max:90}),
  spier:Object.freeze({sleutels:['muscle','muscle_kg','tanitaSpier'],max:300}),
+ taille:Object.freeze({sleutels:['waist_cm'],max:250}),
 });
 function lees(data,{sleutels,max}){
  for(const sleutel of sleutels){const n=getal(data?.[sleutel]);if(n!==null&&n>0&&n<=max)return n;}
@@ -59,11 +60,6 @@ export function lijnVan(punten,{minBereik=2,doel=null}={}){
  const dagen=Math.max(1,dagenTussen(punten[0].datum,punten.at(-1).datum));
  const plaats=waarde=>rond2(100*(boven-waarde)/bereik);
  return {laag,hoog,yLaag:plaats(laag),yHoog:plaats(hoog),doel:metDoel?{waarde:doel,y:plaats(doel)}:null,punten:punten.map(p=>({datum:p.datum,waarde:p.waarde,x:rond2(100*dagenTussen(punten[0].datum,p.datum)/dagen),y:plaats(p.waarde)}))};
-}
-// De lijn en het gevulde veld eronder als SVG-paden in dat vlak.
-export function padenVan(lijn){
- const stappen=lijn.punten.map((p,i)=>`${i?'L':'M'}${p.x},${p.y}`).join(' ');
- return {lijn:stappen,veld:`${stappen} L100,100 L0,100 Z`};
 }
 
 // De maandag van de week waarin een dag valt.
@@ -112,12 +108,5 @@ export function voedingDagenVan(rijen,vandaag,{dagen=14}={}){
  const lijst=[...perDag].map(([datum,d])=>({datum,kcal:Math.round(d.kcal),eiwit:rond1(d.eiwit),gelogd:d.items>0,vandaag:datum===vandaag}));
  const gelogd=lijst.filter(d=>d.gelogd),gemiddeld=sleutel=>gelogd.length?gelogd.reduce((som,d)=>som+d[sleutel],0)/gelogd.length:null;
  return {dagen:lijst,gelogd:gelogd.length,gemiddeldKcal:gelogd.length?Math.round(gemiddeld('kcal')):null,gemiddeldEiwit:gelogd.length?rond1(gemiddeld('eiwit')):null};
-}
-// De schaal van een staafgrafiek waar ook lijnen (een doel, het onderhoud) in moeten passen: de top ligt iets boven
-// de hoogste waarde. Geeft per lijn waar ze komt, in procent van onder naar boven.
-export function staafSchaal(waarden,lijnen=[]){
- const geldig=lijnen.filter(l=>typeof l?.waarde==='number'&&l.waarde>0);
- const top=Math.max(0,...waarden,...geldig.map(l=>l.waarde))*1.08;
- return {top,hoogte:waarde=>top>0?Math.round(1000*Math.max(0,waarde)/top)/10:0,lijnen:geldig.map(l=>({...l,hoogte:top>0?Math.round(1000*l.waarde/top)/10:0}))};
 }
 

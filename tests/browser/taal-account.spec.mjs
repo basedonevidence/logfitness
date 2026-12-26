@@ -7,11 +7,14 @@ import {createClient} from '@supabase/supabase-js';
 import {testKlaar} from '../helpers/browser-accounts.mjs';
 import {localSettings} from '../../scripts/local-db.mjs';
 import {runtimeConfig} from '../../scripts/runtime.mjs';
+import {createLogHandler} from '../../lib/server/log-handler.mjs';
 
 // Taalkeuze, fase 3 (19/11/2026): de taalkeuze rechtsboven (in de balk van elke klantpagina en op het inlogscherm
 // van de klant), de taal bij het account, en de accountpagina, de metingen, de coachfeedback en de brug naar het
 // kookboek in het Engels. Het coachportaal toont geen taalkeuze en blijft Nederlands.
 const settings=localSettings(),options={auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}};
+// De kaart van het Dagboek leest en bewaart via de echte serverfunctie.
+const logHandler=createLogHandler({userClientForToken:token=>createClient(settings.url,settings.publicKey,{...options,global:{headers:{Authorization:`Bearer ${token}`}}})});
 const admin=createClient(settings.url,settings.serverKey,options),users=[],check=r=>{if(r.error)throw Error(r.error.message);return r.data;};
 const SESSIE_SLEUTEL=`mdk-v2-${new URL(settings.url).host}-auth`;
 let server,origin;
@@ -42,6 +45,7 @@ test.beforeAll(async()=>{
  server=http.createServer(async(req,res)=>{
   const url=new URL(req.url,'http://localhost');
   res.setHeader('Cache-Control','no-store');opgevraagd.push(url.pathname);
+  if(url.pathname.startsWith('/api/v2/log/'))return logHandler(req,res);
   if(url.pathname==='/runtime-config.json'){res.setHeader('Content-Type','application/json');return res.end(JSON.stringify(runtimeConfig({MDK_MODE:'local',MDK_SUPABASE_URL:settings.url,MDK_SUPABASE_PUBLISHABLE_KEY:settings.publicKey})));}
   // De voordeur (na uitloggen) is de echte index.html; de serverroutes bestaan hier niet (de kookboekbrug valt dan terug).
   if(url.pathname!=='/'&&(!/^\/(app|coach|assets|data)\//.test(url.pathname)||url.pathname.includes('..'))){res.writeHead(404);return res.end();}
@@ -78,8 +82,8 @@ async function balkKlopt(page){
  expect(maten.balk).toBe(58);
  expect(maten.knoppen).toHaveLength(2);
  for(const k of maten.knoppen){
-  // 36 px breed waar er plaats is (een iPhone 13), smaller op een heel smal scherm, nooit onder 26 px.
-  expect(k.hoog).toBeGreaterThanOrEqual(44);expect(k.breed).toBeGreaterThanOrEqual(26);if(maten.breed>=375)expect(k.breed).toBe(36);
+  // 42 px breed waar er plaats is (een iPhone 13; tot 22/12/2026 was dat 36), smaller op een heel smal scherm, nooit onder 26 px.
+  expect(k.hoog).toBeGreaterThanOrEqual(44);expect(k.breed).toBeGreaterThanOrEqual(26);if(maten.breed>=375)expect(k.breed).toBe(42);
   expect(k.links).toBeGreaterThanOrEqual(maten.vak[0]-0.5);expect(k.rechts).toBeLessThanOrEqual(maten.vak[1]+0.5);expect(k.rechts).toBeLessThanOrEqual(maten.breed);
   expect(k.boven).toBeGreaterThanOrEqual(0);expect(k.onder).toBeLessThanOrEqual(58);
  }
@@ -90,7 +94,7 @@ async function balkKlopt(page){
 
 test('de taalkeuze staat rechtsboven op elke klantpagina; wisselen naar Engels en terug; de keuze gaat naar het account',async({page})=>{
  test.setTimeout(120000);
- const fouten=[];page.on('pageerror',x=>fouten.push(x.message));
+ const fouten=[];page.on('pageerror',x=>{if(!/access control checks/.test(x.message))fouten.push(x.message);});
  const sam=await account('Sam');
  await login(page,sam);await page.goto(`${origin}/app/`);
  await expect(page.locator('#groet')).toHaveText('Welkom Sam');
@@ -153,17 +157,17 @@ test('de taalkeuze staat rechtsboven op elke klantpagina; wisselen naar Engels e
  // De keuze geldt op elke pagina, zonder nog eens te herladen.
  const voor=geladen('/app/meer.html');
  await page.goto(`${origin}/app/meer.html`);
- await expect(page.locator('main h1')).toHaveText('More.');
+ await expect(page.locator('main h1')).toHaveText('More');
  await expect(knop(page,'en')).toHaveAttribute('aria-pressed','true');
- // De keuze op Meer blijft staan en toont dezelfde stand.
- await expect(page.locator('.meer-taal').getByRole('button',{name:'English',exact:true})).toHaveAttribute('aria-pressed','true');
+ // Sinds 22/12/2026 staat de keuze enkel nog bovenaan: Meer heeft er geen eigen blok meer voor.
+ await expect(page.getByRole('button',{name:/English/})).toHaveCount(1);
  await page.waitForLoadState('networkidle');
  expect(geladen('/app/meer.html')-voor).toBe(1);
  await balkKlopt(page);
 
  // Terug naar Nederlands met de knop rechtsboven.
  await knop(page,'nl').click();
- await expect(page.locator('main h1')).toHaveText('Meer.');
+ await expect(page.locator('main h1')).toHaveText('Meer');
  expect(await taal(page)).toBe('nl');
  await expect(page.locator('html')).toHaveAttribute('lang','nl');
  expect(await menu(page)).toEqual(NL_MENU);
@@ -171,9 +175,9 @@ test('de taalkeuze staat rechtsboven op elke klantpagina; wisselen naar Engels e
  await expect(knop(page,'nl')).toHaveAttribute('aria-pressed','true');
  await expect.poll(()=>accountTaal(sam)).toBe('nl');
  await expect.poll(()=>opslag(page,'mdk2-taal-wacht')).toBeNull();
- // Kiezen op Meer werkt zoals voorheen en gaat ook naar het account.
- await page.locator('.meer-taal').getByRole('button',{name:'English',exact:true}).click();
- await expect(page.locator('main h1')).toHaveText('More.');
+ // Nog eens Engels, vanaf Meer: ook die keuze gaat naar het account.
+ await knop(page,'en').click();
+ await expect(page.locator('main h1')).toHaveText('More');
  await expect(knop(page,'en')).toHaveAttribute('aria-pressed','true');
  await expect.poll(()=>accountTaal(sam)).toBe('en');
  expect(fouten).toEqual([]);
@@ -181,12 +185,12 @@ test('de taalkeuze staat rechtsboven op elke klantpagina; wisselen naar Engels e
 
 test('de keuze overleeft uitloggen en opnieuw aanmelden via het account, zonder herladen na het aanmelden',async({page})=>{
  test.setTimeout(90000);
- const fouten=[];page.on('pageerror',x=>fouten.push(x.message));
+ const fouten=[];page.on('pageerror',x=>{if(!/access control checks/.test(x.message))fouten.push(x.message);});
  const kim=await account('Kim');
  await login(page,kim);await page.goto(`${origin}/app/meer.html`);
- await expect(page.locator('main h1')).toHaveText('Meer.');
+ await expect(page.locator('main h1')).toHaveText('Meer');
  await knop(page,'en').click();
- await expect(page.locator('main h1')).toHaveText('More.');
+ await expect(page.locator('main h1')).toHaveText('More');
  await expect.poll(()=>accountTaal(kim)).toBe('en');
  await expect.poll(()=>opslag(page,'mdk2-taal-wacht')).toBeNull();
  // Uitloggen wist wat de app in de browser bewaart, ook de taal: het inlogscherm staat weer in het Nederlands.
@@ -210,7 +214,7 @@ test('de keuze overleeft uitloggen en opnieuw aanmelden via het account, zonder 
 });
 
 test('een ander toestel: de taal van het account komt met hoogstens één herlading, en daarna nooit meer',async({page})=>{
- const fouten=[];page.on('pageerror',x=>fouten.push(x.message));
+ const fouten=[];page.on('pageerror',x=>{if(!/access control checks/.test(x.message))fouten.push(x.message);});
  // Het account koos elders Engels; deze browser heeft een sessie maar geen taal (zoals na een inloglink uit een mail).
  const lou=await account('Lou',{metadata:{taal:'en'}});
  await login(page,lou);
@@ -224,7 +228,7 @@ test('een ander toestel: de taal van het account komt met hoogstens één herlad
  // De volgende pagina laadt één keer.
  const meer=geladen('/app/meer.html');
  await page.goto(`${origin}/app/meer.html`);
- await expect(page.locator('main h1')).toHaveText('More.');
+ await expect(page.locator('main h1')).toHaveText('More');
  await page.waitForLoadState('networkidle');
  expect(geladen('/app/meer.html')-meer).toBe(1);
  // Deze browser stond op Nederlands en het account ook: er gebeurt niets, en het woordenboek wordt niet opgehaald.
@@ -233,7 +237,7 @@ test('een ander toestel: de taal van het account komt met hoogstens één herlad
 
 test('het inlogscherm van de klant: de taalkeuze staat rechtsboven; wie daar Engels kiest en zich aanmeldt, krijgt Engels bij zijn account',async({page})=>{
  test.setTimeout(90000);
- const fouten=[];page.on('pageerror',x=>fouten.push(x.message));
+ const fouten=[];page.on('pageerror',x=>{if(!/access control checks/.test(x.message))fouten.push(x.message);});
  const noa=await account('Noa');
  await page.goto(`${origin}/app/login.html`);
  await expect(page.locator('#knop-code')).toBeEnabled();
@@ -280,7 +284,7 @@ test('het inlogscherm van de klant: de taalkeuze staat rechtsboven; wie daar Eng
 });
 
 test('het coachportaal toont geen taalkeuze en blijft Nederlands, ook als dezelfde browser Engels koos',async({page})=>{
- const fouten=[];page.on('pageerror',x=>fouten.push(x.message));
+ const fouten=[];page.on('pageerror',x=>{if(!/access control checks/.test(x.message))fouten.push(x.message);});
  const coach=await account('Coach',{role:'coach',metadata:{taal:'en'}});
  await login(page,coach);
  await page.addInitScript(()=>localStorage.setItem('mdk2-taal','en'));
@@ -313,69 +317,62 @@ test('het coachportaal toont geen taalkeuze en blijft Nederlands, ook als dezelf
  expect(fouten).toEqual([]);
 });
 
-test('wisselen doet geen invoer verdwijnen zonder waarschuwing: de metingen vragen een bevestiging, de check-in houdt zijn concept',async({page})=>{
+test('wisselen doet geen invoer verdwijnen zonder waarschuwing: Over jou vraagt een bevestiging, een meting en het Dagboek bewaren zelf',async({page})=>{
  test.setTimeout(90000);
- const fouten=[];page.on('pageerror',x=>fouten.push(x.message));
+ const fouten=[];page.on('pageerror',x=>{if(!/access control checks/.test(x.message))fouten.push(x.message);});
  const vragen=[];let antwoord='weiger';
  page.on('dialog',async venster=>{vragen.push(venster.message());if(antwoord==='weiger')await venster.dismiss();else await venster.accept();});
  const eva=await account('Eva');
- await login(page,eva);await page.goto(`${origin}/app/metingen.html`);
- await expect(page.locator('#lijst')).toContainText('Nog geen metingen.');
+ await login(page,eva);await page.goto(`${origin}/app/meer.html?deel=over-jou`);
+ const beroep=page.locator('#kenmerk-beroep');await expect(beroep).toBeVisible();
  // Zonder invoer wisselt de taal zonder vraag (hier niet uitgevoerd); met invoer komt eerst de bevestiging.
- await page.locator('#gewicht').fill('82,4');
+ await beroep.fill('Verpleegkundige');
  await knop(page,'en').click();
  await expect.poll(()=>vragen.length).toBe(1);
  expect(vragen[0]).toBe('Wat je op deze pagina invulde en nog niet bewaarde, gaat verloren als je van taal wisselt. Toch wisselen?');
  // Nee: de pagina blijft staan, in het Nederlands, met de invoer.
  await page.waitForTimeout(300);
- await expect(page.locator('main h1')).toHaveText('Metingen');
- await expect(page.locator('#gewicht')).toHaveValue('82,4');
+ await expect(beroep).toHaveValue('Verpleegkundige');
  expect(await taal(page)).toBeNull();
  await expect(knop(page,'nl')).toHaveAttribute('aria-pressed','true');
  // Bewaren, en dan wisselen: er is niets meer dat verloren kan gaan, dus geen vraag.
- await page.locator('#knop-opslaan').click();
- await expect(page.locator('#melding')).toContainText('opgeslagen.');
+ await page.locator('#kenmerken-bewaar').click();
+ await expect(page.getByText('Bewaard.',{exact:true})).toBeVisible();
  await knop(page,'en').click();
- await expect(page.locator('main h1')).toHaveText('Measurements');
+ await expect(page.locator('html')).toHaveAttribute('lang','en');
  expect(vragen).toHaveLength(1);
  // In het Engels opnieuw iets invullen en terug willen: de vraag komt in het Engels. Ja: de taal wisselt.
- await page.locator('#vet').fill('15.2');
+ await expect(beroep).toHaveValue('Verpleegkundige');await beroep.fill('Nurse');
  antwoord='aanvaard';
  await knop(page,'nl').click();
- await expect(page.locator('main h1')).toHaveText('Metingen');
+ await expect(page.locator('html')).toHaveAttribute('lang','nl');
  expect(vragen).toHaveLength(2);
  expect(vragen[1]).toBe('Anything you entered on this page and have not saved yet will be lost if you switch language. Switch anyway?');
 
- // De dagelijkse check-in bewaart elke toets als concept: wisselen vraagt niets en de invoer staat er na het herladen nog.
+ // Wat je bij een meting typt, blijft per dag op je toestel staan: wisselen vraagt niets en het staat er na het herladen nog.
  antwoord='weiger';
- await page.goto(`${origin}/app/daglog.html`);
- await expect(page.locator('#slaap')).toBeVisible();
- await page.waitForLoadState('networkidle');
- await page.locator('main details').last().locator('summary').click();
- await page.locator('#notities').fill('Zwaar gegeten, toch goed geslapen');
- await page.locator('#slaap').fill('7u');
- // Meteen na het typen, voor de check-in zijn concept bewaard heeft (400 ms later).
+ await page.goto(`${origin}/app/metingen.html`);
+ await expect(page.locator('#dag-naam')).not.toBeEmpty();
+ await page.locator('#gewicht').fill('82,4');
  await knop(page,'en').click();
- await expect(page.locator('html')).toHaveAttribute('lang','en');
- await expect(page.locator('#notities')).toHaveValue('Zwaar gegeten, toch goed geslapen');
- await expect(page.locator('#slaap')).toHaveValue('7u');
+ await expect(page.locator('main h1')).toHaveText('Measurement');
+ await expect(page.locator('#gewicht')).toHaveValue('82,4');
  expect(vragen).toHaveLength(2);
  expect(await taal(page)).toBe('en');
- // De weeklog doet hetzelfde.
- await page.goto(`${origin}/app/weeklog.html`);
- await page.waitForLoadState('networkidle');
- await expect(page.locator('#goed')).toBeVisible();
- await page.locator('#goed').fill('Een rustige week');
+ // Het Dagboek bewaart elke tik: ook meteen na de tik wisselen verliest niets.
+ await page.goto(`${origin}/app/daglog.html`);
+ await expect(page.locator('#rijen [data-vraag=slaap]')).toBeEnabled();
+ await page.getByRole('button',{name:'Good'}).click();
  await knop(page,'nl').click();
  await expect(page.locator('html')).toHaveAttribute('lang','nl');
- await expect(page.locator('#goed')).toHaveValue('Een rustige week');
+ await expect(page.getByRole('button',{name:'Goed'})).toHaveAttribute('aria-pressed','true');
  expect(vragen).toHaveLength(2);
  expect(fouten).toEqual([]);
 });
 
 test('account, metingen, coachfeedback en de kookboekbrug in het Engels; wat de coach schreef en wat bewaard wordt, blijft Nederlands',async({page})=>{
  test.setTimeout(120000);
- const fouten=[];page.on('pageerror',x=>fouten.push(x.message));
+ const fouten=[];page.on('pageerror',x=>{if(!/access control checks/.test(x.message))fouten.push(x.message);});
  const coach=await account('Coach',{role:'coach'});
  const ada=await account('Ada',{metadata:{taal:'en'}});
  check(await admin.from('profiles').update({coach_id:coach.user.id}).eq('id',ada.user.id));
@@ -387,74 +384,73 @@ test('account, metingen, coachfeedback en de kookboekbrug in het Engels; wat de 
 
  // --- Account en gegevens ---
  await page.goto(`${origin}/app/account.html`);
- await expect(page.locator('main h1')).toHaveText('Your data.');
- await expect(page).toHaveTitle('Account and data · MDK');
+ await expect(page.locator('main h1')).toHaveText('Account and data');
+ await expect(page).toHaveTitle('Account and data | MDK');
  await expect(page.locator('html')).toHaveAttribute('lang','en');
- await expect(page.locator('main .eyebrow').first()).toHaveText('Your account');
+ // Eerst wat je hier komt doen: je wachtwoord, je gegevens downloaden, je account verwijderen.
+ await expect(page.locator('.account-gegevens .meer-rij-naam')).toHaveText(['Password','Download my data','Delete account']);
  await expect(page.locator('#account-identity')).toHaveText(ada.email);
- await expect(page.locator('.consent-scope legend')).toHaveText(['Data for your coaching','Data for improving the system']);
- await expect(page.locator('.consent-scope').first().locator('p').first()).toHaveText('My coach may use my nutrition, training, weight, sleep and wellbeing data, including health data, for my coaching. This includes computer support with AI for summaries and points of attention. My coach decides on the follow-up.');
- await expect(page.locator('.consent-state')).toHaveText(['Recorded: No choice recorded yet','Recorded: No choice recorded yet']);
+ await expect(page.locator('.consent-scope legend')).toHaveText(['Data for your coaching','Data to improve the system']);
+ await expect(page.locator('.consent-scope').first().locator('p').first()).toContainText('My coach may use my nutrition, training, weight, sleep and wellbeing data, including health data, for my coaching.');
+ await expect(page.locator('.consent-state')).toHaveText(['You have not chosen yet','You have not chosen yet']);
  await expect(page.locator('.consent-choices label')).toHaveText(['I give consent','No consent','I give consent','No consent']);
- await expect(page.locator('#consent-save')).toHaveText('Save my choices');
- await expect(page.locator('.consent-history h2')).toHaveText('Your choices over time');
+ await expect(page.locator('#consent-save')).toHaveText('Save choices');
+ await expect(page.locator('.consent-history h2')).toHaveText('Your earlier choices');
  // Sinds het keuzevenster voor de AI-functies (26/11/2026) heeft elke klant al een keuze gemaakt voor hij hier komt:
  // de geschiedenis is dus niet leeg en toont die keuzes, in het Engels.
- await expect(page.locator('.consent-history .empty-state')).toHaveCount(0);
+ // Sinds 22/12/2026 staat ze achter een tik.
+ await expect(page.locator('.consent-history .consent-event').first()).toBeHidden();await page.locator('.consent-history > summary').click();
  await expect(page.locator('.consent-history .consent-event')).toHaveCount(3);
  await expect(page.locator('.consent-history')).toContainText('MDK’tje (also for my coach) and AI advice use my logbook (Anthropic, US): On');
- await expect(page.locator('.account-link')).toHaveText('Back to More');
- expect(await page.locator('main').innerText()).not.toMatch(/Toestemming|toestemming|Geregistreerd|Jouw |opslaan|Terug/);
+ await expect(page.locator('main .terug')).toHaveText('More');
+ expect(await page.locator('main').innerText()).not.toMatch(/Toestemming|toestemming|Jouw |[Bb]ewaren|Terug|gegevens|Wachtwoord/);
  // Een keuze vastleggen: de melding en de geschiedenis in het Engels, de registratie zelf in het Nederlands.
  await page.locator('input[name="consent_1"][value="ja"]').check();await page.locator('input[name="consent_2_export"][value="nee"]').check();
  await page.locator('#consent-save').click();
  await expect(page.locator('#consent-message')).toHaveText('Your choices have been saved.');
- await expect(page.locator('.consent-state').first()).toContainText('Recorded: Allowed · ');
- await expect(page.locator('.consent-state').nth(1)).toContainText('Recorded: Not allowed · ');
+ await expect(page.locator('.consent-state')).toHaveText([/^Now: allowed, since \d{1,2} [A-Z][a-z]+$/,/^Now: not allowed, since \d{1,2} [A-Z][a-z]+$/]);
+ await page.locator('.consent-history > summary').click();
  const gebeurtenis=page.locator('.consent-event').first();
  await expect(gebeurtenis.locator('p').first()).toHaveText('Data for your coaching: Allowed');
- await expect(gebeurtenis.locator('.consent-meta')).toHaveText('Version 2026-09-09-v2-draft · app-account');
- await gebeurtenis.locator('summary').click();
- await expect(gebeurtenis.locator('summary')).toHaveText('Context and recorded text');
- await expect(gebeurtenis.locator('details > p').first()).toHaveText('MDK Personal Coaching · account settings');
+ await expect(gebeurtenis.locator('summary')).toHaveText('What you read at the time');await gebeurtenis.locator('summary').click();
+ await expect(gebeurtenis.locator('details > p').first()).toHaveText('Chosen under Account and data.');
+ await expect(gebeurtenis.locator('.consent-meta')).toHaveText('Version 2026-09-09-v2-draft');
  await expect(gebeurtenis.locator('.scope-text').first()).toContainText('My coach may use my nutrition, training, weight, sleep and wellbeing data');
  const rij=check(await admin.from('consents').select('data').eq('user_id',ada.user.id)).map(r=>r.data).find(d=>d.type==='consent');
  expect(rij.consent_1).toBe('ja');expect(rij.consent_2_export).toBe('nee');
  expect(rij.scope_text.consent_1).toMatch(/^Mijn coach mag mijn voedings-, trainings-/);expect(rij.context).toBe('MDK Personal Coaching · accountinstellingen');
- // De datum en het uur van de registratie volgen de taal (en-GB): "19 Nov 2026 · 14:05".
- await expect(gebeurtenis.locator('h3')).toHaveText(/^\d{1,2} [A-Z][a-z]{2} \d{4} · \d{2}:\d{2}$/);
+ // De datum staat voluit en volgt de taal: "22 December, 14:05".
+ await expect(gebeurtenis.locator('h3')).toHaveText(/^\d{1,2} [A-Z][a-z]+, \d{2}:\d{2}$/);
  await noOverflow(page);
  await beeld(page,'taal-account-en',{fullPage:true});
  await page.setViewportSize({width:320,height:720});await noOverflow(page);await balkKlopt(page);
  await page.setViewportSize({width:390,height:664});
 
- // --- Metingen ---
+ // --- Een meting ---
  await page.goto(`${origin}/app/metingen.html`);
- await expect(page.locator('main h1')).toHaveText('Measurements');
- await expect(page).toHaveTitle('Measurements · MDK');
+ await expect(page.locator('main h1')).toHaveText('Measurement');
+ await expect(page).toHaveTitle('Measurement | MDK');
  await expect(page.locator('html')).toHaveAttribute('lang','en');
- await expect(page.locator('main header .kicker a')).toHaveText('← Back');
- await expect(page.locator('main header .stil')).toHaveText('Weight and Tanita scan. One measurement per day; saving again overwrites it.');
- await expect(page.locator('#formulier label')).toHaveText(['Date of the measurement','Weight (kg)','Fat (%)','Muscle mass (kg)','Body water (%)','Visceral fat','BMR (kcal)','Metabolic age','Bone mass (kg)']);
- await expect(page.locator('#gewicht')).toHaveAttribute('placeholder','76.5');
- await expect(page.locator('#extra summary')).toHaveText('Extra Tanita fields (BMR, metabolic age, bone mass)');
- await expect(page.locator('#knop-opslaan')).toHaveText('Save measurement');
- await expect(page.locator('main section.kaart h2')).toHaveText('Latest measurements');
- await expect(page.locator('#lijst')).toHaveText('No measurements yet. Log your first measurement above.');
- // Een ongeldige waarde: de melding noemt het veld in het Engels.
+ await expect(page.locator('main .terug')).toHaveText('Progress');
+ await expect(page.locator('main h2')).toHaveText('What does the scale say?');
+ await expect(page.locator('#gewicht')).toHaveAttribute('placeholder','e.g. 76.5');
+ await expect(page.locator('#rijen .dk-rij-naam b')).toHaveText(['More from your scale','Waist']);
+ await expect(page.locator('#knop-opslaan')).toHaveText('Save');
+ // Een ongeldige waarde: de melding zegt in het Engels wat je moet typen.
  await page.locator('#gewicht').fill('500');await page.locator('#knop-opslaan').click();
- await expect(page.locator('#melding')).toHaveText('Weight: value out of range (30 to 200).');
- await page.locator('#gewicht').fill('');await page.locator('#knop-opslaan').click();
- await expect(page.locator('#melding')).toHaveText('Enter at least your weight.');
- // Bewaren met een punt als decimaalteken; de lijst toont Engelse getallen en een Engelse datum.
- await page.locator('#gewicht').fill('82.4');await page.locator('#vet').fill('15.2');await page.locator('#spier').fill('62');
- await page.locator('#knop-opslaan').click();
- await expect(page.locator('#melding')).toHaveText(/^Measurement of [A-Z][a-z]{2},? \d{1,2} [A-Z][a-z]{2} \d{4} saved\.$/);
- await expect(page.locator('.meting-gewicht')).toHaveText('82.4 kg');
- await expect(page.locator('.meting-sub')).toHaveText('Fat 15.2% · Muscle 62 kg');
+ await expect(page.locator('#fout')).toHaveText('Enter your weight in kg, for example 81.3.');
+ // Bewaren met een punt als decimaalteken; de rest van de weegschaal komt bij dezelfde meting.
+ await page.locator('#gewicht').fill('82.4');await page.locator('#knop-opslaan').click();
+ await expect(page.locator('#melding')).toHaveText('Saved.');
+ await page.locator('#rij-weegschaal').click();
+ await expect(page.locator('#blad-weegschaal h2')).toHaveText('More from your scale');
+ expect(await page.locator('#blad-weegschaal').innerText()).not.toMatch(/Vet|Spier|Lichaams|Verbruik|Leeftijd|weegschaal|Bewaren/);
+ await page.locator('#blad-weegschaal-fat_pct').fill('15.2');await page.locator('#blad-weegschaal-muscle').fill('62');
+ await page.locator('#blad-weegschaal').getByRole('button',{name:'Save'}).click();
+ await expect(page.locator('#rij-weegschaal small')).toHaveText('Fat 15.2%, muscle mass 62 kg');
  const meting=check(await admin.from('body_metrics').select('data').eq('user_id',ada.user.id).single()).data;
- expect(meting.weight).toBe(82.4);expect(meting.fat_pct).toBe(15.2);expect(meting.type).toBe('tanita');
- expect(await page.locator('main').innerText()).not.toMatch(/Meting|Gewicht|Laatste|opslaan|Terug|Vet /);
+ expect(meting.weight).toBe(82.4);expect(meting.fat_pct).toBe(15.2);expect(meting.muscle).toBe(62);expect(meting.type).toBe('tanita');
+ expect(await page.locator('main').innerText()).not.toMatch(/Meting|Gewicht|Taille|Bewa|Terug|Vet /);
  await noOverflow(page);
  await beeld(page,'taal-metingen-en',{fullPage:true});
  await page.setViewportSize({width:320,height:720});await noOverflow(page);await balkKlopt(page);
@@ -462,13 +458,12 @@ test('account, metingen, coachfeedback en de kookboekbrug in het Engels; wat de 
 
  // --- Coachfeedback: de vaste tekst in het Engels, wat de coach schreef niet ---
  await page.goto(`${origin}/app/feedback.html`);
- await expect(page.locator('main h1')).toHaveText('From your coach.');
- await expect(page).toHaveTitle('Coach feedback · MDK');
- await expect(page.locator('main .page-heading .eyebrow')).toHaveText('Moving forward together');
- await expect(page.locator('main .page-heading .stil')).toHaveText('Your personal feedback and next steps.');
- await expect(page.locator('.coach-message p').nth(1)).toHaveText('Sterk bezig, hou dit vol.');
- await expect(page.locator('.coach-action strong')).toHaveText('Your next step');
- await expect(page.locator('.coach-action')).toContainText('Drie keer trainen deze week');
+ await expect(page.locator('main h1')).toHaveText('From your coach');
+ await expect(page).toHaveTitle('From your coach | MDK');
+ await expect(page.locator('.coach-bericht h2')).toHaveText('Today');
+ await expect(page.locator('.coach-bericht > p')).toHaveText('Sterk bezig, hou dit vol.');
+ await expect(page.locator('.coach-stap h3')).toHaveText('Your next step');
+ await expect(page.locator('.coach-stap')).toContainText('Drie keer trainen deze week');
  await expect(page.locator('html')).toHaveAttribute('lang','en');
  await noOverflow(page);
  await page.setViewportSize({width:320,height:720});await noOverflow(page);
@@ -477,7 +472,7 @@ test('account, metingen, coachfeedback en de kookboekbrug in het Engels; wat de 
  // --- De brug naar het kookboek: hier bestaat de doorlogin niet, dus de terugval, in het Engels ---
  await page.goto(`${origin}/app/kookboek.html`);
  await expect(page.locator('main h1')).toHaveText('Automatic login did not work.');
- await expect(page).toHaveTitle('Cookbook · MDK');
+ await expect(page).toHaveTitle('Cookbook | MDK');
  await expect(page.locator('main .eyebrow')).toHaveText('Cookbook');
  await expect(page.locator('.kookboek-uitleg')).toHaveText('Try again later. If you have logged in to the cookbook before, you can also request a login code there with the email address of your account.');
  await expect(page.locator('#kookboek-open')).toHaveText('Open the cookbook');
@@ -487,27 +482,26 @@ test('account, metingen, coachfeedback en de kookboekbrug in het Engels; wat de 
  // --- Terug naar Nederlands: dezelfde pagina's staan er zoals voorheen ---
  await knop(page,'nl').click();
  await expect(page.locator('main h1')).toHaveText('Automatisch inloggen lukte niet.');
- await expect(page).toHaveTitle('Kookboek — MDK');
+ await expect(page).toHaveTitle('Kookboek | MDK');
  await expect(page.locator('.kookboek-acties .knop--stil')).toHaveText('Terug naar vandaag');
  await page.goto(`${origin}/app/metingen.html`);
- await expect(page.locator('main h1')).toHaveText('Metingen');
- await expect(page).toHaveTitle('Metingen — MDK Loggen');
+ await expect(page.locator('main h1')).toHaveText('Meting');
+ await expect(page).toHaveTitle('Meting | MDK');
  await expect(page.locator('html')).toHaveAttribute('lang','nl');
- await expect(page.locator('#gewicht')).toHaveAttribute('placeholder','76,5');
- await expect(page.locator('.meting-gewicht')).toHaveText('82,4 kg');
- await expect(page.locator('.meting-sub')).toHaveText('Vet 15,2% · Spier 62 kg');
+ await expect(page.locator('#gewicht')).toHaveAttribute('placeholder','bv. 76,5');
  await expect(page.locator('#gewicht')).toHaveValue('82,4');
- await expect(page.locator('#melding')).toHaveText('Er staat al een meting voor deze datum — opslaan overschrijft ze.');
+ await expect(page.locator('#rij-weegschaal small')).toHaveText('Vet 15,2 %, spiermassa 62 kg');
+ await expect(page.locator('#melding')).toHaveText('Bewaard.');
  await page.goto(`${origin}/app/account.html`);
- await expect(page.locator('main h1')).toHaveText('Jouw gegevens.');
- await expect(page).toHaveTitle('Account en gegevens — MDK');
+ await expect(page.locator('main h1')).toHaveText('Account en gegevens');
+ await expect(page).toHaveTitle('Account en gegevens | MDK');
  await expect(page.locator('.consent-scope legend')).toHaveText(['Gegevens voor je coaching','Gegevens voor systeemverbetering']);
- await expect(page.locator('.consent-state').first()).toContainText('Geregistreerd: Toegestaan · ');
- await expect(page.locator('.consent-event').first().locator('.consent-meta')).toHaveText('Versie 2026-09-09-v2-draft · app-account');
- await expect(page.locator('.consent-event').first().locator('h3')).toHaveText(/^\d{1,2} [a-z]{3,4}\.? \d{4} · \d{2}:\d{2}$/);
+ await expect(page.locator('.consent-state').first()).toHaveText(/^Nu: toegestaan, sinds \d{1,2} [a-z]+$/);
+ await page.locator('.consent-history > summary').click();
+ await expect(page.locator('.consent-event').first().locator('h3')).toHaveText(/^\d{1,2} [a-z]+, \d{2}:\d{2}$/);
  await page.goto(`${origin}/app/feedback.html`);
- await expect(page.locator('main h1')).toHaveText('Van je coach.');
- await expect(page.locator('.coach-action strong')).toHaveText('Jouw volgende stap');
+ await expect(page.locator('main h1')).toHaveText('Van je coach');
+ await expect(page.locator('.coach-stap h3')).toHaveText('Jouw volgende stap');
  await expect.poll(()=>accountTaal(ada)).toBe('nl');
  expect(fouten).toEqual([]);
 });

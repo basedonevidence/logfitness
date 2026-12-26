@@ -14,7 +14,7 @@ struct KookboekScherm: View {
     @State private var stand = Stand.bezig
 
     private var titel: String {
-        switch stand { case .bezig: return "Je kookboek gaat open."; case .open: return "Je bent ingelogd."; case .mislukt(let titel, _): return titel }
+        switch stand { case .bezig: return t("Je kookboek gaat open."); case .open: return t("Je bent ingelogd."); case .mislukt(let titel, _): return titel }
     }
 
     var body: some View {
@@ -26,15 +26,15 @@ struct KookboekScherm: View {
                     .fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
                 switch stand {
                 case .bezig:
-                    HStack(spacing: 10) { ProgressView().tint(Kleur.accent); Text("Even geduld, we loggen je in.").font(.tekst(16)).foregroundStyle(Kleur.dim) }.padding(.top, 20)
+                    HStack(spacing: 10) { ProgressView().tint(Kleur.accent); Text(t("Even geduld, we loggen je in.")).font(.tekst(16)).foregroundStyle(Kleur.dim) }.padding(.top, 20)
                 case .open:
-                    Text("Het kookboek opent nu.").font(.tekst(16)).foregroundStyle(Kleur.dim).padding(.top, 20)
-                    Button("Kookboek opnieuw openen") { Task { await start() } }.buttonStyle(HoofdKnop()).padding(.top, 28)
-                    Button("Terug naar vandaag") { naarVandaag() }.buttonStyle(VoedingStilKnop()).padding(.top, 14)
+                    Text(t("Het kookboek opent nu.")).font(.tekst(16)).foregroundStyle(Kleur.dim).padding(.top, 20)
+                    Button(t("Kookboek opnieuw openen")) { Task { await start() } }.buttonStyle(HoofdKnop()).padding(.top, 28)
+                    Button(t("Terug naar vandaag")) { naarVandaag() }.buttonStyle(VoedingStilKnop()).padding(.top, 14)
                 case .mislukt(_, let uitleg):
                     Text(uitleg).font(.tekst(16)).foregroundStyle(Kleur.dim).lineSpacing(6).padding(.top, 20).fixedSize(horizontal: false, vertical: true)
-                    Button("Open het kookboek") { if let url = URL(string: Self.adres + "/login.html") { openURL(url) } }.buttonStyle(HoofdKnop()).padding(.top, 28)
-                    Button("Terug naar vandaag") { naarVandaag() }.buttonStyle(VoedingStilKnop()).padding(.top, 14)
+                    Button(t("Open het kookboek")) { if let url = URL(string: Self.adres + "/login.html") { openURL(url) } }.buttonStyle(HoofdKnop()).padding(.top, 28)
+                    Button(t("Terug naar vandaag")) { naarVandaag() }.buttonStyle(VoedingStilKnop()).padding(.top, 14)
                 }
             }
             .padding(.horizontal, 20).padding(.bottom, 40).frame(maxWidth: .infinity, alignment: .leading)
@@ -58,13 +58,13 @@ struct KookboekScherm: View {
 
     /// Wat de klant leest als de doorlogin niet lukt. Altijd met de uitweg: zelf een code aanvragen.
     static func melding(_ code: String?) -> Stand {
-        let uitweg = "Probeer het straks opnieuw. Logde je al eerder in het kookboek in, dan kun je daar ook een inlogcode aanvragen met het e-mailadres van je account."
+        let uitweg = t("Probeer het straks opnieuw. Logde je al eerder in het kookboek in, dan kun je daar ook een inlogcode aanvragen met het e-mailadres van je account.")
         switch code {
-        case "KOOKBOEK_NOT_CONFIGURED": return .mislukt(titel: "Het kookboek staat klaar, de doorlogin nog niet.", uitleg: uitweg)
-        case "AUTH_REQUIRED": return .mislukt(titel: "Je sessie is verlopen.", uitleg: "Log opnieuw in en probeer het dan nog eens.")
-        case "RATE_LIMITED": return .mislukt(titel: "Even wachten.", uitleg: "Je probeerde het net al een paar keer. Wacht een paar minuten en probeer dan opnieuw.")
-        case "OFFLINE": return .mislukt(titel: "Geen verbinding.", uitleg: "Controleer je internetverbinding en probeer opnieuw.")
-        default: return .mislukt(titel: "Automatisch inloggen lukte niet.", uitleg: uitweg)
+        case "KOOKBOEK_NOT_CONFIGURED": return .mislukt(titel: t("Het kookboek staat klaar, de doorlogin nog niet."), uitleg: uitweg)
+        case "AUTH_REQUIRED": return .mislukt(titel: t("Je sessie is verlopen."), uitleg: t("Log opnieuw in en probeer het dan nog eens."))
+        case "RATE_LIMITED": return .mislukt(titel: t("Even wachten."), uitleg: t("Je probeerde het net al een paar keer. Wacht een paar minuten en probeer dan opnieuw."))
+        case "OFFLINE": return .mislukt(titel: t("Geen verbinding."), uitleg: t("Controleer je internetverbinding en probeer opnieuw."))
+        default: return .mislukt(titel: t("Automatisch inloggen lukte niet."), uitleg: uitweg)
         }
     }
 

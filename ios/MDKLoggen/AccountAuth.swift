@@ -14,20 +14,20 @@ struct AccountAuth {
 
     /// Een eigen wachtwoord kiezen of wijzigen. Het merkteken van een tijdelijk wachtwoord gaat in dezelfde beweging weg.
     func kiesWachtwoord(_ nieuw: String, herhaal: String) async throws {
-        if nieuw.count < Self.wachtwoordMin { throw AppFout("Kies een wachtwoord van minstens 8 tekens.", code: "TE_KORT") }
-        if nieuw.count > Self.wachtwoordMax { throw AppFout("Kies een wachtwoord van hoogstens 72 tekens.", code: "TE_LANG") }
-        if nieuw != herhaal { throw AppFout("De twee wachtwoorden zijn niet gelijk.", code: "NIET_GELIJK") }
+        if nieuw.count < Self.wachtwoordMin { throw AppFout(t("Kies een wachtwoord van minstens 8 tekens."), code: "TE_KORT") }
+        if nieuw.count > Self.wachtwoordMax { throw AppFout(t("Kies een wachtwoord van hoogstens 72 tekens."), code: "TE_LANG") }
+        if nieuw != herhaal { throw AppFout(t("De twee wachtwoorden zijn niet gelijk."), code: "NIET_GELIJK") }
         do {
             let uit = try await stuur("PUT", ["password": .tekst(nieuw), "data": ["wachtwoord_tijdelijk": false, "wachtwoord_gekozen": true]])
-            guard uit["id"].tekst != nil else { throw AppFout("Je wachtwoord kon niet worden bewaard. Probeer opnieuw.", code: "SAVE_FAILED") }
+            guard uit["id"].tekst != nil else { throw AppFout(t("Je wachtwoord kon niet worden bewaard. Probeer opnieuw."), code: "SAVE_FAILED") }
         } catch let fout as AppFout {
             if fout.status == nil || fout.status == 401 { throw fout }
             switch fout.code {
-            case "same_password": throw AppFout("Kies een ander wachtwoord dan je huidige.", code: "SAME_PASSWORD")
-            case "weak_password": throw AppFout("Dit wachtwoord is te zwak. Kies een langer wachtwoord.", code: "WEAK_PASSWORD")
-            case "reauthentication_needed": throw AppFout("Log eerst opnieuw in en probeer het dan nog eens.", code: "REAUTH")
+            case "same_password": throw AppFout(t("Kies een ander wachtwoord dan je huidige."), code: "SAME_PASSWORD")
+            case "weak_password": throw AppFout(t("Dit wachtwoord is te zwak. Kies een langer wachtwoord."), code: "WEAK_PASSWORD")
+            case "reauthentication_needed": throw AppFout(t("Log eerst opnieuw in en probeer het dan nog eens."), code: "REAUTH")
             case "TE_KORT", "TE_LANG", "NIET_GELIJK", "SAVE_FAILED": throw fout
-            default: throw AppFout("Je wachtwoord kon niet worden bewaard. Probeer opnieuw.", code: "SAVE_FAILED")
+            default: throw AppFout(t("Je wachtwoord kon niet worden bewaard. Probeer opnieuw."), code: "SAVE_FAILED")
             }
         }
     }
@@ -45,9 +45,9 @@ struct AccountAuth {
     }
 
     func bewaarVoorkeur(_ naam: String, _ waarde: String) async throws {
-        guard Self.voorkeuren[naam]?.contains(waarde) == true else { throw AppFout("Onbekende voorkeur.") }
+        guard Self.voorkeuren[naam]?.contains(waarde) == true else { throw AppFout(t("Onbekende voorkeur.")) }
         do { _ = try await stuur("PUT", ["data": [naam: .tekst(waarde)]]) }
-        catch let fout as AppFout where fout.status != nil && fout.status != 401 { throw AppFout("Je keuze is niet bewaard. Probeer het zo opnieuw.") }
+        catch let fout as AppFout where fout.status != nil && fout.status != 401 { throw AppFout(t("Je keuze is niet bewaard. Probeer het zo opnieuw.")) }
     }
 
     // MARK: intern
@@ -59,7 +59,7 @@ struct AccountAuth {
 
     private func verzoek(_ methode: String, _ body: JSON?, token: String) async throws -> JSON {
         let config = try await RuntimeConfig.haal()
-        guard let url = URL(string: config.supabaseUrl + "/auth/v1/user") else { throw AppFout("De app kan de server niet bereiken. Probeer opnieuw.") }
+        guard let url = URL(string: config.supabaseUrl + "/auth/v1/user") else { throw AppFout(t("De app kan de server niet bereiken. Probeer opnieuw.")) }
         var vraag = URLRequest(url: url)
         vraag.httpMethod = methode
         vraag.timeoutInterval = 20
@@ -72,12 +72,12 @@ struct AccountAuth {
         }
         let data: Data, antwoord: URLResponse
         do { (data, antwoord) = try await URLSession.shared.data(for: vraag) }
-        catch { throw AppFout("Geen verbinding. Kijk je internet na en probeer opnieuw.") }
+        catch { throw AppFout(t("Geen verbinding. Kijk je internet na en probeer opnieuw.")) }
         let status = (antwoord as? HTTPURLResponse)?.statusCode ?? 0
         let inhoud = (try? JSONDecoder().decode(JSON.self, from: data)) ?? .null
         guard (200..<300).contains(status) else {
-            if status == 401 { throw AppFout("Log opnieuw in.", status: 401) }
-            throw AppFout("Dit lukte nu niet. Probeer later opnieuw.", status: status, code: inhoud["error_code"].tekst ?? inhoud["code"].tekst)
+            if status == 401 { throw AppFout(t("Log opnieuw in."), status: 401) }
+            throw AppFout(t("Dit lukte nu niet. Probeer later opnieuw."), status: status, code: inhoud["error_code"].tekst ?? inhoud["code"].tekst)
         }
         return inhoud
     }

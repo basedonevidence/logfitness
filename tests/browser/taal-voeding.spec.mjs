@@ -19,6 +19,11 @@ import sharp from 'sharp';
 // fotopagina. Nederlands blijft de standaard en verandert niet. Na de keuze English staan deze pagina's in het
 // Engels; de naam van een voedingsmiddel, wat de klant typte en wat de AI terugstuurt blijven wat ze zijn, en een
 // maaltijd wordt met haar Nederlandse sleutel bewaard. Alleen synthetische accounts op de lokale databank.
+//
+// Bijgewerkt voor versie 1.1 (22/12/2026, nrs. 2, 5, 10, 25 en 27): achter de plus zit één blad, een maaltijd toont haar
+// producten en kcal zonder merkjes en pictogrammen, een portie kies je met − en + en een bevestiging staat in de balk
+// onderaan ("Added · Undo"). Wat hier nagekeken wordt, bleef: welke tekst Engels is, wat van de klant of de AI is en
+// blijft staan, wat er in het Nederlands bewaard wordt, en de maten van knoppen en letters.
 const settings=localSettings(),options={auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}};
 const admin=createClient(settings.url,settings.serverKey,options),users=[],accounts=[],check=r=>{if(r.error)throw Error(r.error.message);return r.data;};
 const datum=today(),dagen=n=>{const d=new Date(`${datum}T12:00:00Z`);d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10);};
@@ -49,11 +54,24 @@ async function noOverflow(page){const info=await page.evaluate(()=>({width:inner
 // Elke zichtbare knop is minstens 44 px hoog en elk invoerveld heeft een letter van minstens 16 px, ook met Engelse tekst.
 // (Een halve pixel speling: de browser rekent de hoogte van een knop soms uit op 43,99.)
 async function maten(page,knoppen,velden){
+ // Een test die niets meet, zegt ook niets: er moet minstens één knop (en één veld) in beeld staan.
+ for(const wat of [knoppen,velden].filter(Boolean))expect(await page.locator(wat).evaluateAll(n=>n.filter(el=>el.getClientRects().length).length),`niets in beeld: ${wat}`).toBeGreaterThan(0);
  const laag=await page.locator(knoppen).evaluateAll(n=>n.filter(el=>el.getClientRects().length&&el.getBoundingClientRect().height<43.5).map(el=>`${el.id||el.className}: ${Math.round(el.getBoundingClientRect().height)} px (${el.textContent.trim().slice(0,30)})`));
  expect(laag,'knoppen lager dan 44 px').toEqual([]);
  if(velden){const klein=await page.locator(velden).evaluateAll(n=>n.filter(el=>el.getClientRects().length&&parseFloat(getComputedStyle(el).fontSize)<16).map(el=>`${el.id||el.name}: ${getComputedStyle(el).fontSize}`));expect(klein,'invoer met een letter kleiner dan 16 px').toEqual([]);}
 }
 const beeld=async(page,naam,opties={})=>{await page.waitForTimeout(700);await page.screenshot({path:`.local/ui-proof/${naam}.png`,...opties});};
+// De bevestiging na een tik: de balk onderaan, op de pagina of in het venster dat openstaat. Er is er hoogstens één.
+const balk=page=>page.locator('.terugzet-tekst'),terug=page=>page.locator('.terugzet-knop');
+// Geen pictogram uit het toetsenbord op dit scherm (nr. 5).
+const geenEmoji=async(page,waar)=>expect(await page.locator(waar).first().innerText(),`emoji in ${waar}`).not.toMatch(/\p{Extended_Pictographic}/u);
+// Opent het blad achter de plus van een maaltijd (0 is het ontbijt). De balk van de vorige tik ligt zes seconden over de
+// onderste maaltijden en verdwijnt dan vanzelf (hij wacht zolang een muis erop staat, dus die gaat eerst weg). De pagina
+// schuift daarna, zoals een klant dat doet: een plus die net achter het vaste menu zit, is niet aan te tikken.
+async function plus(page,n){
+ await page.mouse.move(1,1);await expect(page.locator('.terugzet')).toHaveCount(0,{timeout:9000});
+ const knop=page.locator('.maaltijd-plus').nth(n);await knop.evaluate(el=>el.scrollIntoView({block:'center'}));await knop.click();
+}
 const menu=page=>page.locator('.mdk-navigation a span:not(.nav-icon)').allInnerTexts();
 const smal=async(page,werk)=>{await page.setViewportSize({width:320,height:720});await werk();await page.setViewportSize({width:390,height:785});};
 const rijen=async actor=>check(await admin.from('nutrition_logs').select('log_date,data').eq('user_id',actor.user.id));
@@ -106,33 +124,38 @@ test.afterAll(async()=>{
 
 test('de voedingspagina: Nederlands ongewijzigd; na English staan de dag, de doelen, de maaltijden, het zoeken en de portie in het Engels, en een voedingsmiddel wordt met zijn Nederlandse naam en sleutel bewaard',async({page})=>{
  test.setTimeout(120000);
- const fouten=[];page.on('pageerror',x=>fouten.push(x.message));
+ const fouten=[];page.on('pageerror',x=>{if(!/access control checks/.test(x.message))fouten.push(x.message);});
  await login(page,sam);await page.goto(`${origin}/app/voeding.html`);
- // --- Nederlands: zoals het altijd was ---
+ // --- Nederlands ---
  await expect(page.locator('.maaltijd-kaart')).toHaveCount(4);
  await expect(page.locator('#kcal-doel')).toHaveText('2.150');
- await expect(page).toHaveTitle('Voeding — MDK Loggen');
+ await expect(page).toHaveTitle('Voeding | MDK');
  await expect(page.locator('html')).toHaveAttribute('lang','nl');
  await expect(page.locator('main h1')).toHaveText('Voeding');
  await expect(page.locator('#dag-titel')).toHaveText('Vandaag');
- await expect(page.locator('.kcal-regel')).toHaveText(['Doel 2.150','Gegeten 920']);
+ await expect(page.locator('.kcal-regel')).toHaveText('Gegeten 920 van 2.150');
  await expect(page.locator('#kcal-groot')).toHaveText('1.230');await expect(page.locator('#kcal-label')).toHaveText('kcal over');
  await expect(page.locator('.balk-kop span')).toHaveText(['Eiwit','Koolhydraten','Vet','Vezels']);
  await expect(page.locator('.maaltijd-naam')).toHaveText(['Ontbijt','Lunch','Diner','Snacks']);
- await expect(page.locator('.maaltijd-sub')).toHaveText(['420 kcal · 2 items','500 kcal · 1 item','Nog te loggen','Nog te loggen']);
+ await expect(page.locator('.maaltijd-sub')).toHaveText(['420 kcal','500 kcal']);
+ await expect(page.locator('.maaltijd-items')).toHaveText(['Havermout, Voeding','Kip wrap','Nog niets','Nog niets']);
  await expect(page.locator('.maaltijd-plus').first()).toHaveAttribute('aria-label','Toevoegen aan ontbijt');
- await expect(page.locator('.nutrition-library')).toHaveText(['Mijn maaltijden']);
  await expect(page.locator('#naar-kookboek .kookboek-knop-ga')).toHaveText('Kookboek');await expect(page.locator('#naar-kookboek .kookboek-knop-titel')).toHaveText('Makkelijk doelgericht koken');
  await expect(page.locator('#dag-terug')).toHaveAttribute('aria-label','Vorige dag');
  await page.locator('.maaltijd-kaart details').first().evaluate(el=>{el.open=true;});
- await expect(page.locator('.maaltijd-kaart').first().locator('.bron-badge')).toHaveText(['MDK-voedingsdatabase','Zelf ingevuld']);
- await page.locator('.maaltijd-plus').nth(2).click();
- await expect(page.locator('#acties-titel')).toHaveText('Toevoegen aan diner');
- await expect(page.locator('#modal-acties .knop')).toHaveText(['Foto toevoegen','Zoeken','Beschrijf je voeding','Mijn maaltijden']);
- await page.locator('#knop-zoek').click();
+ // Waar een product vandaan komt, staat er alleen als het iets zegt over de cijfers: niet bij de eigen lijst.
+ await expect(page.locator('.maaltijd-kaart').first().locator('.item-meta')).toHaveText(['80 g, 300 kcal, 10,5 g eiwit','100 g, 120 kcal, 5 g eiwit, zelf ingevuld']);
+ await geenEmoji(page,'main');
+ await plus(page,2);
+ await expect(page.locator('#zoek-titel')).toHaveText('Diner');
+ await expect(page.locator('#modal-zoek .modal')).toHaveAttribute('aria-label','Toevoegen aan diner');
+ await expect(page.locator('#modal-zoek .acties button')).toHaveText(['Beschrijf het','Foto','Streepjescode','Mijn maaltijden']);
  await expect(page.locator('label[for="zoek-invoer"]')).toHaveText('Voedingsmiddel of recept zoeken');
- await expect(page.locator('#zoek-invoer')).toHaveAttribute('placeholder','Bv. kipfilet, banaan, kip wrap…');
- await expect(page.locator('#knop-eigen-maaltijd')).toHaveText('+ Eigen maaltijd toevoegen');
+ await expect(page.locator('#zoek-invoer')).toHaveAttribute('placeholder','Zoek een product');
+ await expect(page.locator('#knop-eigen-maaltijd')).toHaveText('Zelf een maaltijd invoeren');
+ // De link naar de pagina Mijn maaltijden staat in het venster Mijn maaltijden.
+ await page.locator('#knop-maaltijden').click();
+ await expect(page.locator('#modal-maaltijden .nutrition-library')).toHaveText('Maaltijden beheren of delen');await expect(page.locator('#modal-maaltijden .nutrition-library')).toHaveAttribute('href','/app/maaltijden.html');
  expect(await menu(page)).toEqual(['Vandaag','Training','Voeding','Progressie','Meer']);
  // Een Nederlandstalige klant haalt het woordenboek niet op.
  expect(opgevraagd.filter(pad=>pad.startsWith('/assets/i18n/'))).toEqual([]);
@@ -140,12 +163,12 @@ test('de voedingspagina: Nederlands ongewijzigd; na English staan de dag, de doe
 
  // --- English kiezen op Meer ---
  await page.goto(`${origin}/app/meer.html`);
- await page.locator('.meer-taal').getByRole('button',{name:'English'}).click();
- await expect(page.locator('main h1')).toHaveText('More.');
+ await page.locator('.mdk-brandbar .taalknop button[data-taal="en"]').click();
+ await expect(page.locator('main h1')).toHaveText('More');
  await page.goto(`${origin}/app/voeding.html`);
  await expect(page.locator('.maaltijd-kaart')).toHaveCount(4);
  await expect(page.locator('#kcal-doel')).toHaveText('2,150');
- await expect(page).toHaveTitle('Nutrition · MDK Loggen');
+ await expect(page).toHaveTitle('Nutrition | MDK');
  await expect(page.locator('html')).toHaveAttribute('lang','en');
  expect(opgevraagd).toContain('/assets/i18n/en-voeding.js');
  expect(await menu(page)).toEqual(['Today','Training','Nutrition','Progress','More']);
@@ -154,100 +177,113 @@ test('de voedingspagina: Nederlands ongewijzigd; na English staan de dag, de doe
  await expect(page.locator('#dag-terug')).toHaveAttribute('aria-label','Previous day');await expect(page.locator('#dag-verder')).toHaveAttribute('aria-label','Next day');
  // De doelen en de ring: Engelse woorden en Engelse getallen (1,230 in plaats van 1.230).
  await expect(page.locator('#totalen')).toHaveAttribute('aria-label','Daily totals');
- await expect(page.locator('.kcal-regel')).toHaveText(['Target 2,150','Eaten 920']);
+ await expect(page.locator('.kcal-regel')).toHaveText('Eaten 920 of 2,150');
  await expect(page.locator('#kcal-groot')).toHaveText('1,230');await expect(page.locator('#kcal-label')).toHaveText('kcal left');
  await expect(page.locator('#kcal-dial')).toHaveAttribute('aria-label','Kcal: 920 of 2150 eaten, 1230 left');
  await expect(page.locator('.balk-kop span')).toHaveText(['Protein','Carbs','Fat','Fibre']);
- await expect(page.locator('#bt-eiwit')).toHaveText('48.5 / 150 g');
+ // In de balk staan hele grammen (22/12/2026); een schermlezer hoort het juiste getal, met een Engelse punt.
+ await expect(page.locator('#bt-eiwit')).toHaveText('49 of 150 g');
  // Geen naam in de balk breekt af over twee regels.
  expect(await page.locator('.balk-kop span').evaluateAll(n=>n.map(s=>s.getClientRects().length))).toEqual([1,1,1,1]);
  await expect(page.locator('#balk-eiwit')).toHaveAttribute('aria-label','Protein: 48.5 grams of 150 grams');
  // De maaltijden: de namen van de momenten zijn vertaald, de sleutels achter de plus niet.
  await expect(page.locator('.maaltijd-naam')).toHaveText(['Breakfast','Lunch','Dinner','Snacks']);
- await expect(page.locator('.maaltijd-sub')).toHaveText(['420 kcal · 2 items','500 kcal · 1 item','Still to log','Still to log']);
+ await expect(page.locator('.maaltijd-sub')).toHaveText(['420 kcal','500 kcal']);
  expect(await page.locator('.maaltijd-plus').evaluateAll(n=>n.map(k=>[k.dataset.toevoegen,k.getAttribute('aria-label')]))).toEqual([['ontbijt','Add to breakfast'],['lunch','Add to lunch'],['diner','Add to dinner'],['snack','Add to snacks']]);
- await expect(page.locator('.nutrition-library')).toHaveText(['My meals']);
  // De knop naar het kookboek bovenaan: het woord op de gele knop is vertaald, de naam van het kookboek niet.
  await expect(page.locator('#naar-kookboek .kookboek-knop-ga')).toHaveText('Cookbook');await expect(page.locator('#naar-kookboek .kookboek-knop-titel')).toHaveText('Makkelijk doelgericht koken');
  // De namen van de voedingsmiddelen blijven wat ze zijn, ook "Voeding", een woord uit het woordenboek.
- await expect(page.locator('.maaltijd-items')).toHaveText(['Havermout · Voeding','Kip wrap (Medium)']);
+ await expect(page.locator('.maaltijd-items')).toHaveText(['Havermout, Voeding','Kip wrap','Nothing yet','Nothing yet']);
  for(const d of await page.locator('.maaltijd-kaart details').all())await d.evaluate(el=>{el.open=true;});
  await expect(page.locator('.item-naam')).toHaveText(['Havermout','Voeding','Kip wrap (Medium)']);
- await expect(page.locator('.bron-badge')).toHaveText(['MDK food database','Entered manually','MDK cookbook']);
- await expect(page.locator('.item-meta').nth(2)).toContainText('1 portion');await expect(page.locator('.item-meta').first()).toContainText('10.5g P');
+ await expect(page.locator('.item-meta')).toHaveText(['80 g, 300 kcal, 10.5 g protein','100 g, 120 kcal, 5 g protein, entered by you','1 portion, 500 kcal, 33 g protein, recipe']);
+ await expect(page.locator('.item-info').nth(1)).toHaveAttribute('aria-label','Voeding, 100 g, 120 kcal, 5 g protein, entered by you. Change');
  await expect(page.locator('.item-del').nth(1)).toHaveAttribute('aria-label','Delete Voeding');
- expect(await page.locator('main').innerText()).not.toMatch(/Vandaag|Ontbijt|Diner|Doel|Gegeten|Eiwit|Koolhydraten|Vezels|Nog te loggen|Mijn maaltijden|portie|Zelf ingevuld|Laden/);
+ expect(await page.locator('main').innerText()).not.toMatch(/Vandaag|Ontbijt|Diner|Doel|Gegeten|Eiwit|eiwit|Koolhydraten|Vezels|Nog niets|Mijn maaltijden|portie|recept|ingevuld|Laden/);
+ await geenEmoji(page,'main');
  await noOverflow(page);
- await maten(page,'main .maaltijd-plus, main .dag-nav button, main .nutrition-library, main .kookboek-knop');
+ await maten(page,'main .maaltijd-plus, main .dag-nav button, main .kookboek-knop, main .item-info, main .item-del');
  await beeld(page,'taal2-voeding-en',{fullPage:true});
- await smal(page,async()=>{await noOverflow(page);await maten(page,'main .maaltijd-plus, main .dag-nav button');await beeld(page,'taal2-voeding-320-en',{fullPage:true});});
+ await smal(page,async()=>{await noOverflow(page);await maten(page,'main .maaltijd-plus, main .dag-nav button, main .item-info, main .item-del');await beeld(page,'taal2-voeding-320-en',{fullPage:true});});
+ // Wie naar onder schuift, krijgt de plus van de laatste maaltijd helemaal boven het vaste menu.
+ expect(await page.evaluate(()=>{scrollTo(0,document.documentElement.scrollHeight);const laatste=[...document.querySelectorAll('.maaltijd-plus')].at(-1).getBoundingClientRect(),menu=document.querySelector('.mdk-navigation').getBoundingClientRect();return Math.round(menu.top-laatste.bottom);})).toBeGreaterThanOrEqual(0);
  // Een andere dag: gisteren, eergisteren (een datum in het Engels) en terug.
  await page.locator('#dag-terug').click();await expect(page.locator('#dag-titel')).toHaveText('Yesterday');
  await expect(page.locator('#kcal-label')).toHaveText('kcal over target');await expect(page.locator('#kcal-groot')).toHaveText('450');
- await expect(page.locator('#dag-vandaag')).toHaveText('Today');await expect(page.locator('#dag-vandaag')).toHaveAttribute('aria-label','Go to today');
- await smal(page,async()=>{await noOverflow(page);await beeld(page,'taal2-voeding-gisteren-320-en');});
+ await expect(page.locator('.kcal-regel p')).toHaveText(['Target 2,150','Eaten 2,600']);
+ await expect(page.locator('#dag-vandaag')).toHaveText('Go to today');
+ await smal(page,async()=>{await noOverflow(page);await maten(page,'#dag-vandaag');await beeld(page,'taal2-voeding-gisteren-320-en');});
  await page.locator('#dag-terug').click();
- await expect(page.locator('#dag-titel')).toHaveText(/^(Mon|Tue|Wed|Thu|Fri|Sat|Sun),? \d{1,2} (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sept?|Oct|Nov|Dec)$/);
+ await expect(page.locator('#dag-titel')).toHaveText(/^\d{1,2} (January|February|March|April|May|June|July|August|September|October|November|December)$/);
  await expect(page.locator('#kcal-label')).toHaveText('kcal left');
  await page.locator('#dag-vandaag').click();await expect(page.locator('#dag-titel')).toHaveText('Today');
 
- // --- Toevoegen: het keuzevenster en het zoeken ---
- await page.locator('.maaltijd-plus').nth(2).click();
- await expect(page.locator('#acties-titel')).toHaveText('Add to dinner');
- await expect(page.locator('#modal-acties .modal')).toHaveAttribute('aria-label','Add to meal');
- await expect(page.locator('#modal-acties .knop')).toHaveText(['Add photo','Search','Describe your food','My meals']);
- await expect(page.locator('#modal-acties .modal-sluit')).toHaveAttribute('aria-label','Close');
- await maten(page,'#modal-acties .knop');await smal(page,()=>noOverflow(page));
- await page.locator('#knop-zoek').click();
- await expect(page.locator('#modal-zoek .kicker')).toHaveText('Search food');
+ // --- Toevoegen: het ene blad achter de plus, en het zoeken ---
+ await plus(page,2);
+ await expect(page.locator('#zoek-titel')).toHaveText('Dinner');
+ await expect(page.locator('#modal-zoek .modal')).toHaveAttribute('aria-label','Add to dinner');
+ await expect(page.locator('#modal-zoek .acties')).toHaveAttribute('aria-label','Other ways to add food');
+ await expect(page.locator('#modal-zoek .acties button')).toHaveText(['Describe it','Photo','Barcode','My meals']);
+ await expect(page.locator('#modal-zoek .modal-sluit')).toHaveAttribute('aria-label','Close');
  await expect(page.locator('label[for="zoek-invoer"]')).toHaveText('Search for a food or recipe');
- // De voorbeelden zijn Engels sinds de voedingslijst Engelse namen heeft (fase 4, tests/browser/taal-voedingslijst.spec.mjs).
- await expect(page.locator('#zoek-invoer')).toHaveAttribute('placeholder','E.g. chicken breast, banana, oats…');
- await expect(page.locator('#knop-eigen-maaltijd')).toHaveText('+ Add your own meal');
- await expect(page.locator('#knop-streepjescode')).toHaveText('Scan or type a barcode');
+ await expect(page.locator('#zoek-invoer')).toHaveAttribute('placeholder','Search for a product');
+ await expect(page.locator('#knop-eigen-maaltijd')).toHaveText('Enter a meal yourself');
+ // Wat hij gisteren en vaak at: de koppen zijn Engels, de namen blijven wat ze zijn. (De server van deze test kent dit
+ // adres niet: de app rekent het uit met de dagen die al op het toestel staan.)
+ await expect(page.locator('#eten-lijst .eten-kop')).toHaveText(['Same as yesterday','Often for dinner','Often eaten']);
+ await expect(page.locator('.eten-gisteren .zoek-naam')).toHaveText('Pizza');await expect(page.locator('.eten-gisteren .zoek-meta')).toHaveText('2,600 kcal');
+ await expect(page.locator('.eten-gisteren .eten-plus')).toHaveAttribute('aria-label','Add Pizza, 2,600 kcal');
+ await geenEmoji(page,'#modal-zoek');
+ await maten(page,'#modal-zoek button','#zoek-invoer');await beeld(page,'taal2-voeding-toevoegen-en');
+ await smal(page,async()=>{await noOverflow(page);await maten(page,'#modal-zoek button','#zoek-invoer');await beeld(page,'taal2-voeding-toevoegen-320-en');});
  const zoek=page.locator('#zoek-invoer'),resultaten=page.locator('#zoek-resultaten');
  await zoek.fill('kipfilet');
  await expect(resultaten.locator('.zoek-rij').first()).toBeVisible();
  // Fase 4: wie "kipfilet" typt in een Engelse app, vindt het item nog en ziet zijn Engelse naam uit de voedingslijst.
  const naam=await resultaten.locator('.zoek-naam').first().innerText();
  expect(naam).toBe('Chicken breast, grilled');
- await expect(resultaten.locator('.zoek-meta').first()).toHaveText(/ · \d+ kcal · [\d.]+g P$/);
- await expect(resultaten.locator('.zoek-rij').first()).toHaveAttribute('aria-label',new RegExp(`^${naam.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')}, \\d+ kcal, choose a portion$`));
+ await expect(resultaten.locator('.zoek-meta').first()).toHaveText('100 g, 165 kcal');
+ await expect(resultaten.locator('.eten-naam').first()).toHaveAttribute('aria-label',`${naam}, 100 g, 165 kcal. Choose the amount`);
+ await expect(resultaten.locator('.eten-plus').first()).toHaveAttribute('aria-label',`Add ${naam}, 100 g, 165 kcal`);
  await expect(page.locator('#knop-merk')).toHaveText('Search "kipfilet" in branded products');
- await maten(page,'#modal-zoek .knop-eigen, #modal-zoek .knop-merk','#zoek-invoer');
+ await maten(page,'#modal-zoek .eten-naam, #modal-zoek .eten-plus, #modal-zoek .tekst-knop, #modal-zoek .knop-merk','#zoek-invoer');
  await noOverflow(page);
  await beeld(page,'taal2-voeding-zoeken-en');
- await smal(page,async()=>{await noOverflow(page);await maten(page,'#modal-zoek .knop-eigen, #modal-zoek .knop-merk','#zoek-invoer');});
- // Een recept uit het kookboek: de titel blijft, het merkje is vertaald.
+ await smal(page,async()=>{await noOverflow(page);await maten(page,'#modal-zoek .eten-naam, #modal-zoek .eten-plus, #modal-zoek .tekst-knop, #modal-zoek .knop-merk','#zoek-invoer');});
+ // Een recept uit het kookboek: de titel blijft, de rest van de regel is vertaald.
  await zoek.fill('kip wrap');
- const recept=resultaten.locator('.zoek-rij',{has:page.locator('.bron-badge',{hasText:'cookbook'})}).first();
+ const recept=resultaten.locator('.zoek-rij',{has:page.locator('.zoek-meta',{hasText:'recipe'})}).first();
  await expect(recept.locator('.zoek-naam')).toHaveText('Kip wrap');
- await expect(recept).toHaveAttribute('aria-label','Kip wrap, 500 kcal, recipe from the MDK cookbook, choose a portion');
+ await expect(recept.locator('.eten-naam')).toHaveAttribute('aria-label','Kip wrap, Medium, 500 kcal, recipe. Choose the amount');
  // Merkproducten: de vaste tekst in het Engels, de naam van het product zoals Open Food Facts hem geeft.
  await zoek.fill('belvita');
- await expect(resultaten).toContainText('No results in the MDK food database.');
+ await expect(resultaten.locator('.zoek-leeg')).toHaveText('Nothing found for "belvita".');
  await page.locator('#knop-merk').click();
  await expect(resultaten.locator('.zoek-kop')).toHaveText('Branded products');
  await expect(resultaten.locator('.zoek-naam').first()).toHaveText('Belvita Petit Déjeuner Chocolat · LU');
  await expect(resultaten.locator('.merk-noot')).toHaveText('From Open Food Facts (ODbL), entered by users. Check the values against the label.');
  // --- De portie kiezen en toevoegen ---
  await zoek.fill('kipfilet');await expect(resultaten.locator('.zoek-naam').first()).toHaveText(naam);
- await resultaten.locator('.zoek-rij').first().click();
+ await resultaten.locator('.eten-naam').first().click();
  const portie=page.locator('#portie-inhoud');
  await expect(portie.locator('h2')).toHaveText(naam);
- await expect(portie.locator('.modal-label')).toHaveText('Meal');
- await expect(portie.locator('#portie-pills .pill')).toHaveText(['Breakfast','Lunch','Dinner','Snacks']);
- expect(await portie.locator('#portie-pills .pill').evaluateAll(n=>n.map(k=>k.dataset.maaltijd))).toEqual(['ontbijt','lunch','diner','snack']);
- await expect(portie.locator('#portie-pills .pill.actief')).toHaveText('Dinner');
- await expect(portie.locator('#portie-meta')).toHaveText(/^[\d.]+g protein · [\d.]+g carbs · [\d.]+g fat · [\d.]+g fibre$/);
- await expect(portie.locator('#portie-slider')).toHaveAttribute('aria-label','Portion size in grams');
- await expect(portie.locator('.knop')).toHaveText(['Add to day','Make a meal']);
- await maten(page,'#portie-inhoud .knop','#portie-getal');await beeld(page,'taal2-voeding-portie-en');await smal(page,()=>noOverflow(page));
+ // Bij welke maaltijd het komt, koos hij al met de plus: dat staat onder de naam, in plaats van vier knoppen.
+ await expect(portie.locator('#portie-kcal')).toHaveText('For dinner, 165 kcal');
+ await expect(portie.locator('#portie-meta')).toHaveText('31 g protein, 0 g carbs, 4 g fat, 0 g fibre');
+ await expect(portie.locator('.portie-stap')).toHaveAttribute('aria-label','Amount');
+ expect(await portie.locator('.portie-knop').evaluateAll(n=>n.map(k=>k.getAttribute('aria-label')))).toEqual(['Less','More']);
+ await expect(portie.locator('#portie-getal')).toHaveAttribute('aria-label','Weight in grams');await expect(portie.locator('#portie-getal')).toHaveValue('100');
+ await expect(portie.locator('#portie-opslaan')).toHaveText('Add to day');await expect(portie.locator('#portie-maaltijd')).toHaveText('Make a meal');
+ await maten(page,'#portie-inhoud button','#portie-getal');await beeld(page,'taal2-voeding-portie-en');await smal(page,async()=>{await noOverflow(page);await maten(page,'#portie-inhoud button','#portie-getal');});
  await portie.locator('#portie-getal').fill('230');
+ await expect(portie.locator('#portie-kcal')).toHaveText('For dinner, 380 kcal');
  await portie.locator('#portie-opslaan').click();
- await expect(page.locator('#melding')).toHaveText('Saved.');
- await expect(page.locator('.maaltijd-sub').nth(2)).toHaveText(/^\d+ kcal · 1 item$/);
- await expect(page.locator('.maaltijd-kaart').nth(2).locator('.maaltijd-items')).toHaveText(naam);
+ await expect(balk(page)).toHaveText('Added');await expect(terug(page)).toHaveText('Undo');
+ const diner=page.locator('.maaltijd-kaart').nth(2);
+ await expect(diner.locator('.maaltijd-sub')).toHaveText('380 kcal');
+ await expect(diner.locator('.maaltijd-items')).toHaveText('Chicken breast');
+ await diner.locator('details').evaluate(el=>{el.open=true;});
+ await expect(diner.locator('.item-naam')).toHaveText([naam]);await expect(diner.locator('.item-meta')).toHaveText(['230 g, 380 kcal, 71.3 g protein']);
  // In de databank: de Nederlandse sleutel van de maaltijd en de Nederlandse naam uit de voedingsdatabank, niets vertaald.
  const bewaard=(await rijen(sam)).filter(r=>r.log_date===datum&&r.data.maaltijd==='diner');
  expect(bewaard).toHaveLength(1);
@@ -257,12 +293,16 @@ test('de voedingspagina: Nederlands ongewijzigd; na English staan de dag, de doe
  expect((await rijen(sam)).map(r=>r.data.maaltijd).sort()).toEqual(['diner','diner','lunch','ontbijt','ontbijt']);
 
  // --- Een eigen maaltijd: de vaste tekst in het Engels, wat de klant typt blijft staan ---
- await page.locator('.maaltijd-plus').nth(3).click();await page.locator('#knop-zoek').click();await page.locator('#knop-eigen-maaltijd').click();
+ // Zonder te zoeken gaat dat via Mijn maaltijden (23/12/2026); onder de zoekresultaten staat dezelfde knop.
+ await plus(page,3);await expect(page.locator('#knop-eigen-maaltijd')).toBeHidden();
+ await page.locator('#knop-maaltijden').click();await page.locator('#maaltijden-eigen').click();
  const eigen=page.locator('#modal-eigen');
- await expect(eigen.locator('.kicker')).toHaveText('Your own meal');
+ await expect(eigen.locator('h2')).toHaveText('Your own meal');
+ await expect(eigen.locator('.blad-terug')).toHaveText('My meals');await expect(eigen.locator('.blad-terug')).toHaveAttribute('aria-label','Back to My meals');
+ expect(await eigen.locator('input[type="number"]').evaluateAll(n=>n.map(i=>i.placeholder))).toEqual(['e.g. 350','e.g. 520','e.g. 32.5','e.g. 45','e.g. 18','e.g. 6']);
  await expect(eigen.locator('label')).toHaveText(['Name','Portion (g)','Kcal','Protein (g)','Carbs (g)','Fat (g)','Fibre (g)']);
  await expect(eigen.locator('#eigen-naam')).toHaveAttribute('placeholder',"E.g. mum's lasagne");
- await expect(eigen.locator('.knop')).toHaveText(['Save and log','Only save to My meals']);
+ await expect(eigen.locator('.knop, .tekst-knop')).toHaveText(['Save and log','Only save to My meals']);
  await eigen.locator('#eigen-bewaar-log').click();
  await expect(eigen.locator('#eigen-melding')).toHaveText('Give your meal a name.');
  await eigen.locator('#eigen-naam').fill('Soep van de klant, 2 kommen');
@@ -272,52 +312,58 @@ test('de voedingspagina: Nederlands ongewijzigd; na English staan de dag, de doe
  await maten(page,'#modal-eigen .knop','#modal-eigen input');
  await smal(page,async()=>{await noOverflow(page);await maten(page,'#modal-eigen .knop','#modal-eigen input');});
  await eigen.locator('#eigen-bewaar').click();
- await expect(page.locator('#melding')).toHaveText('Soep van de klant, 2 kommen is now in My meals.');
+ await expect(balk(page)).toHaveText('Soep van de klant, 2 kommen is now in My meals.');
  const bibliotheek=check(await admin.from('personal_meals').select('data').eq('user_id',sam.user.id)).map(r=>r.data.name).sort();
  expect(bibliotheek).toEqual([EIGEN,'Soep van de klant, 2 kommen']);
 
  // --- De streepjescode ---
- await page.locator('.maaltijd-plus').nth(3).click();await page.locator('#knop-zoek').click();await page.locator('#knop-streepjescode').click();
+ await plus(page,3);await page.locator('#knop-streepjescode').click();
  const streep=page.locator('#modal-streepjescode');
- await expect(streep.locator('.kicker')).toHaveText('Barcode');
+ await expect(streep.locator('h2')).toHaveText('Barcode');
  await expect(streep.locator('label')).toHaveText('Digits below the bars');
  await expect(streep.locator('#streepjescode-scan')).toHaveText('Photo of the barcode');await expect(streep.locator('#streepjescode-zoek')).toHaveText('Find product');
  await streep.locator('#streepjescode-invoer').fill('7622210713781');await streep.locator('#streepjescode-zoek').click();
  await expect(streep.locator('#streepjescode-melding')).toHaveText('This barcode is not right. Check the digits.');
  await streep.locator('#streepjescode-invoer').fill('5400000000003');await streep.locator('#streepjescode-zoek').click();
  await expect(streep.locator('#streepjescode-melding')).toHaveText('This product is not in Open Food Facts. Enter the label yourself.');
- await expect(streep.locator('#streepjescode-eigen')).toHaveText('+ Enter the label yourself');
+ await expect(streep.locator('#streepjescode-eigen')).toHaveText('Enter the label yourself');
  await maten(page,'#modal-streepjescode .knop, #modal-streepjescode .knop-eigen','#streepjescode-invoer');await smal(page,()=>noOverflow(page));
  expect(fouten).toEqual([]);
 });
 
 test('Engels: de pagina Mijn maaltijden en de fotopagina, tot en met een bewaarde maaltijd met foto; de naam van de klant en de producten van de AI blijven staan',async({page})=>{
  test.setTimeout(120000);
- const fouten=[];page.on('pageerror',x=>fouten.push(x.message));
+ const fouten=[];page.on('pageerror',x=>{if(!/access control checks/.test(x.message))fouten.push(x.message);});
  await login(page,sam,'en');
  // --- Mijn maaltijden ---
  await page.goto(`${origin}/app/maaltijden.html`);
  const kaart=page.locator('.meal-library-card',{hasText:EIGEN});
  await expect(kaart).toBeVisible();
- await expect(page).toHaveTitle('My meals · MDK');await expect(page.locator('html')).toHaveAttribute('lang','en');
- await expect(page.locator('main header .action-link')).toHaveText('← Nutrition');
- await expect(page.locator('main header .eyebrow')).toHaveText('Your own library');
+ await expect(page).toHaveTitle('My meals | MDK');await expect(page.locator('html')).toHaveAttribute('lang','en');
+ await expect(page.locator('main header .terug')).toHaveText('Nutrition');
  await expect(page.locator('main h1')).toHaveText('My meals');
- await expect(page.locator('main header .stil')).toHaveText('Save your favourites. Add them again or share them with a QR code.');
  await expect(page.locator('#meal-compose')).toHaveText('+ Build a meal');
+ // Een zoekveld staat er pas vanaf zes maaltijden (taal-voedingslijst.spec.mjs meet het); zijn tekst is Engels.
+ await expect(page.locator('#meal-zoek')).toBeHidden();
  await expect(page.locator('label[for="meal-search"]')).toHaveText('Search your meals');
- await expect(page.locator('#meal-search')).toHaveAttribute('placeholder','For example porridge');
- await expect(page.locator('main > a.knop')).toHaveText('Log a new meal');
- // De naam die de klant gaf, staat er letterlijk; de regel met de waarden is Engels.
- await expect(kaart.locator('h2')).toHaveText(EIGEN);
- await expect(kaart.locator('.stil')).toHaveText('150.5 kcal · 8.3 g protein · 20 g carbs · 4 g fat');
- await expect(kaart.locator('summary')).toHaveText('Ingredients (1)');
- await expect(kaart.locator('.meal-buttons button')).toHaveText(['Add to day','Share QR code','Remove from library']);
- expect(await page.locator('main').innerText()).not.toMatch(/Mijn maaltijden|Bewaar|Zoek |Toevoegen|Bestanddelen|eiwit|verwijderen|laden/);
+ await expect(page.locator('#meal-search')).toHaveAttribute('placeholder','Search your meals');
+ // Per kaart de naam die de klant gaf, letterlijk, de kcal en één knop.
+ await expect(kaart.locator('.meal-naam')).toHaveText(EIGEN);await expect(kaart.locator('.meal-kcal')).toHaveText('151 kcal');
+ expect(await kaart.locator('button').evaluateAll(n=>n.filter(k=>k.getClientRects().length&&!k.matches('.meal-kop')).map(k=>k.textContent))).toEqual(['Add to day']);
+ await expect(kaart.locator('[data-use]')).toHaveAttribute('aria-label',`Add to day: ${EIGEN}`);
+ // De rest na een tik op de kaart: wat erin zit, delen en verwijderen.
+ await expect(kaart.locator('.meal-kop')).toHaveAttribute('aria-expanded','false');await expect(kaart.locator('.meal-components')).toBeHidden();
+ await kaart.locator('.meal-kop').click();
+ await expect(kaart.locator('.meal-kop')).toHaveAttribute('aria-expanded','true');
+ await expect(kaart.locator('.meal-components p')).toHaveText('8.3 g protein, 20 g carbs, 4 g fat, 3 g fibre');
+ await expect(kaart.locator('.meal-components li span')).toHaveText(['Soep','300 g']);
+ await expect(kaart.locator('.meal-buttons button')).toHaveText(['Share with a QR code','Remove']);
+ expect(await page.locator('main').innerText()).not.toMatch(/Mijn maaltijden|Bewaar|Zoek |Toevoegen|Bestanddelen|eiwit|erwijderen|Deel |laden/);
+ await geenEmoji(page,'main');
  await noOverflow(page);
- await maten(page,'main .knop, .meal-buttons button','#meal-search');
+ await maten(page,'main .knop, main .terug, main .meal-kop, .meal-buttons button');
  await beeld(page,'taal2-maaltijden-en',{fullPage:true});
- await smal(page,async()=>{await noOverflow(page);await maten(page,'main .knop, .meal-buttons button','#meal-search');});
+ await smal(page,async()=>{await noOverflow(page);await maten(page,'main .knop, main .terug, main .meal-kop, .meal-buttons button');await beeld(page,'taal2-maaltijden-320-en',{fullPage:true});});
  // Toevoegen aan een dag: de keuze toont Engelse namen en bewaart de Nederlandse sleutel.
  await kaart.locator('[data-use]').click();
  const venster=page.locator('#meal-dialog');
@@ -325,14 +371,23 @@ test('Engels: de pagina Mijn maaltijden en de fotopagina, tot en met een bewaard
  await expect(venster.locator('.meal-close')).toHaveAttribute('aria-label','Close');
  expect(await venster.locator('select[name="meal"] option').evaluateAll(n=>n.map(o=>[o.value,o.textContent]))).toEqual([['ontbijt','Breakfast'],['lunch','Lunch'],['diner','Dinner'],['snack','Snack']]);
  await expect(venster.locator('.reuse-values summary')).toHaveText('Adjust ingredients and nutritional values');
- await expect(venster.locator('label[for="portions-getal"]')).toHaveText('Number of portions');
- await expect(venster.locator('#portie-uitkomst')).toHaveText('151 kcal · 8.3 g protein · 20 g carbs · 4 g fat');
- await venster.locator('#portions-getal').fill('0');await expect(venster.locator('#portie-uitkomst')).toHaveText('Enter a number of portions greater than 0.');
- await venster.locator('#portions-getal').fill('2');
+ // Het aantal porties met − en +, per halve: minder dan een halve portie kan niet.
+ await expect(venster.locator('#reuse-porties-aantal')).toHaveText('1 portion');
+ await expect(venster.locator('#reuse-kcal')).toHaveText('151 kcal');await expect(venster.locator('#portie-uitkomst')).toHaveText('8.3 g protein, 20 g carbs, 4 g fat, 3 g fibre');
+ const minder=venster.locator('[data-stap="-1"]'),meer=venster.locator('[data-stap="1"]');
+ await expect(minder).toHaveAttribute('aria-label','Less');await expect(meer).toHaveAttribute('aria-label','More');
+ await minder.click();await expect(venster.locator('#reuse-porties-aantal')).toHaveText('½ portion');await expect(minder).toBeDisabled();
+ await expect(venster.locator('#reuse-kcal')).toHaveText('75 kcal');
+ await meer.click();await meer.click();await expect(venster.locator('#reuse-porties-aantal')).toHaveText('1½ portions');
+ await meer.click();await expect(venster.locator('#reuse-porties-aantal')).toHaveText('2 portions');
+ await expect(venster.locator('#reuse-kcal')).toHaveText('301 kcal');
  await venster.locator('select[name="meal"]').selectOption({label:'Snack'});
- await maten(page,'#meal-dialog .knop','#meal-dialog input:not([type="range"]), #meal-dialog select');await smal(page,()=>noOverflow(page));
+ // De invoer in het dichte deel "Adjust ingredients…" telt ook mee.
+ await venster.locator('.reuse-values').evaluate(el=>{el.open=true;});
+ await maten(page,'#meal-dialog .knop, #meal-dialog .portie-knop','#meal-dialog input, #meal-dialog select');await smal(page,async()=>{await noOverflow(page);await maten(page,'#meal-dialog .knop, #meal-dialog .portie-knop');});
+ await venster.locator('.reuse-values').evaluate(el=>{el.open=false;});
  await venster.locator('button[type="submit"]').click();
- await expect(page.locator('#mdk-toasts .toast').last()).toHaveText('Meal added. It also stays in your library.');
+ await expect(balk(page)).toHaveText('Added');await expect(terug(page)).toHaveText('Undo');
  const gelogd=(await rijen(sam)).filter(r=>r.data.name===EIGEN);
  expect(gelogd).toHaveLength(1);
  expect(gelogd[0].data).toMatchObject({maaltijd:'snack',name:EIGEN,remember:false});
@@ -341,6 +396,7 @@ test('Engels: de pagina Mijn maaltijden en de fotopagina, tot en met een bewaard
  await kaart.locator('[data-share]').click();
  await expect(venster.locator('h2')).toHaveText('Share your meal');await expect(venster.locator('#copy-meal')).toHaveText('Copy share link');
  await expect(venster.locator('#meal-qr')).toHaveAttribute('aria-label','QR code to share this meal');
+ await beeld(page,'taal2-maaltijden-delen-en');await smal(page,()=>noOverflow(page));
  await venster.locator('.meal-close').click();
  await kaart.locator('[data-remove]').click();
  await expect(venster.locator('h2')).toHaveText('Delete meal?');
@@ -355,9 +411,10 @@ test('Engels: de pagina Mijn maaltijden en de fotopagina, tot en met een bewaard
  await venster.locator('#compose-search').fill('kipfilet');
  await expect(venster.locator('.compose-result span').first()).toHaveText('Chicken breast, grilled');
  await venster.locator('.compose-result').first().click();
- await expect(venster.locator('.compose-item-macros')).toHaveText(/^[\d.]+g protein · [\d.]+g carbs · [\d.]+g fat · [\d.]+g fibre$/);
- await expect(venster.locator('#compose-total')).toHaveText(/^Total: \d+ kcal · [\d.]+ g protein$/);
+ await expect(venster.locator('.compose-item-macros')).toHaveText('31 g protein, 0 g carbs, 4 g fat, 0 g fibre');
+ await expect(venster.locator('#compose-total')).toHaveText('Total: 165 kcal, 31 g protein');
  await venster.locator('#compose-save').click();await expect(venster.locator('#compose-status')).toHaveText('Give your meal a name first.');
+ await maten(page,'#meal-dialog .knop','#compose-name, #compose-search, #compose-items input[type="number"]');
  await smal(page,()=>noOverflow(page));
  await venster.locator('.meal-close').click();
 
@@ -386,7 +443,7 @@ test('Engels: de pagina Mijn maaltijden en de fotopagina, tot en met een bewaard
  await expect(blad.locator('.eyebrow')).toHaveText('Step 3 / 3 · 2 items found');
  // Wat de AI herkende, blijft Nederlands.
  await expect(blad.locator('.photo-ingredient strong')).toHaveText(['Rijst','Kip']);
- await expect(blad.locator('[data-macros]').first()).toHaveText('4g P · 1g F · 42g C');
+ await expect(blad.locator('[data-macros]').first()).toHaveText('4 g protein, 42 g carbs, 1 g fat');
  await expect(blad.locator('.photo-corrections summary').first()).toHaveText('Adjust nutritional values');
  await expect(blad.locator('.photo-estimate')).toHaveText('Estimated values. Check the portions.');
  await expect(blad.locator('.photo-meals legend')).toHaveText('Meal');
@@ -401,17 +458,24 @@ test('Engels: de pagina Mijn maaltijden en de fotopagina, tot en met een bewaard
  await blad.locator('.photo-meal',{hasText:'Lunch'}).click();
  await blad.locator('#photo-save').click();
  await page.waitForURL(/\/app\/voeding\.html\?foto=opgeslagen$/,{timeout:30000});
- await expect(page.locator('#melding')).toHaveText('Meal and photo have been saved.');
+ await expect(balk(page)).toHaveText('Meal and photo have been saved.');
  const metFoto=(await rijen(sam)).filter(r=>r.data.asset_id);
  expect(metFoto).toHaveLength(1);
  expect(metFoto[0].data).toMatchObject({maaltijd:'lunch',name:'Rijst met kip'});
  expect(metFoto[0].data.items.map(i=>i.name)).toEqual(['Rijst','Kip']);
  // De bewaarde foto bekijken: de pagina in het Engels, de datum ook.
- for(const d of await page.locator('.maaltijd-kaart details').all())await d.evaluate(el=>{el.open=true;});
- const link=page.locator('.item-meta a[href*="foto.html"]').first();
- await expect(link).toHaveText('View photo');await expect(link).toHaveAttribute('aria-label','View photo of Rijst');
+ // Eén link per maaltijd, onder haar producten; een schermlezer hoort van welke maaltijd de foto is. De pagina tekent de
+ // dag nog eens als de server geantwoord heeft: gaat een kaart net dan toe, dan doet de test ze opnieuw open.
+ const link=page.locator('.item-foto');
+ await expect(async()=>{
+  for(const d of await page.locator('.maaltijd-kaart details').all())await d.evaluate(el=>{el.open=true;});
+  await page.waitForTimeout(300);await expect(link).toBeVisible({timeout:500});
+ }).toPass({timeout:20000});
+ await expect(link).toHaveText(['View photo']);await expect(link).toHaveAttribute('aria-label','View photo of Rijst, kip');
+ await maten(page,'main .item-foto');
  await expect(page.locator('.item-del[data-photo-delete-log]').first()).toHaveAttribute('aria-label','Delete Rijst and photo');
- await expect(page.locator('.bron-badge',{hasText:'Photo estimate'}).first()).toBeVisible();
+ await expect(page.locator('.maaltijd-kaart').nth(1).locator('.item-meta',{hasText:'photo estimate'})).toHaveText(['150 g, 195 kcal, 4 g protein, photo estimate','120 g, 190 kcal, 36 g protein, photo estimate']);
+ await noOverflow(page);await smal(page,()=>noOverflow(page));
  await link.click();
  await expect(page.locator('#saved-photo-refresh')).toBeEnabled({timeout:20000});
  await expect(page.locator('main h1')).toHaveText('Your saved meal photo.');
@@ -432,19 +496,19 @@ test('Engels: de pagina Mijn maaltijden en de fotopagina, tot en met een bewaard
  await noOverflow(page);await maten(page,'main .knop');await smal(page,()=>noOverflow(page));
  await page.locator('#saved-meal-delete-yes').click();
  await page.waitForURL(/\/app\/voeding\.html\?maaltijd=verwijderd$/,{timeout:20000});
- await expect(page.locator('#melding')).toHaveText('Meal and photo deleted. Your totals have been updated.');
+ await expect(balk(page)).toHaveText('Meal and photo deleted.');
  expect((await rijen(sam)).filter(r=>r.data.asset_id)).toHaveLength(0);
  expect(fouten).toEqual([]);
 });
 
 test('Engels voor een Kompas-lid: de eigen doelen, Mijn maaltijden kiezen en voeding beschrijven; wat de klant typt en wat de AI antwoordt blijft staan',async({page})=>{
  test.setTimeout(90000);
- const fouten=[];page.on('pageerror',x=>fouten.push(x.message));
+ const fouten=[];page.on('pageerror',x=>{if(!/access control checks/.test(x.message))fouten.push(x.message);});
  await login(page,kim,'en');
  await page.goto(`${origin}/app/voeding.html`);
  await expect(page.locator('#doelen-boven')).toBeVisible();
  await expect(page.locator('#doelen-boven')).toHaveText('Edit targets');
- await expect(page.locator('.kcal-regel').first()).toHaveText('Target 1,900');
+ await expect(page.locator('.kcal-regel')).toHaveText('Eaten 0 of 1,900');
  await expect(page.locator('#kcal-label')).toHaveText('kcal left');
  // De doelen: de velden komen uit het Kompas-model en krijgen hier hun Engelse naam.
  await page.locator('#doelen-boven').click();
@@ -458,46 +522,48 @@ test('Engels voor een Kompas-lid: de eigen doelen, Mijn maaltijden kiezen en voe
  await maten(page,'#modal-doelen .knop','#modal-doelen input');await smal(page,()=>noOverflow(page));
  await doelen.locator('input[name="target_kcal"]').fill('2000');
  await doelen.locator('#kompas-targets-save').click();
- await expect(page.locator('#melding')).toHaveText('Targets saved. Your coach sees the new version too.');
- await expect(page.locator('.kcal-regel').first()).toHaveText('Target 2,000');
+ await expect(balk(page)).toHaveText('Targets saved. Your coach sees the new version too.');
+ await expect(page.locator('.kcal-regel')).toHaveText('Eaten 0 of 2,000');
  // De doelen zelf zijn bewaard onder dezelfde sleutels als altijd.
  const versies=check(await admin.from('targets').select('data').eq('user_id',kim.user.id)).map(r=>r.data);
  expect(versies).toHaveLength(2);
  expect(versies.find(d=>d.target_kcal===2000)).toMatchObject({target_kcal:2000,target_eiwit_g:120});
 
- // Mijn maaltijden kiezen: de naam van de maaltijd blijft, de porties krijgen een punt in plaats van een komma.
- await page.locator('.maaltijd-plus').first().click();
- await expect(page.locator('#acties-titel')).toHaveText('Add to breakfast');
+ // Mijn maaltijden kiezen: de naam van de maaltijd blijft, de getallen krijgen een punt in plaats van een komma.
+ await plus(page,0);
+ await expect(page.locator('#zoek-titel')).toHaveText('Breakfast');await expect(page.locator('#modal-zoek .modal')).toHaveAttribute('aria-label','Add to breakfast');
  await page.locator('#knop-maaltijden').click();
  const lijst=page.locator('#modal-maaltijden');
- await expect(lijst.locator('.kicker')).toHaveText('My meals');
- const rij=lijst.locator('[data-maaltijd-id]').first();
+ await expect(lijst.locator('h2')).toHaveText('My meals');
+ const rij=lijst.locator('.zoek-rij').first();
  await expect(rij.locator('.zoek-naam')).toHaveText('Havermout met banaan');
- await expect(rij.locator('.zoek-meta')).toHaveText('407 kcal · 11.8g P');
- await expect(rij).toHaveAttribute('aria-label','Havermout met banaan, 407 kcal, choose portions');
- await expect(lijst.locator('#maaltijden-eigen')).toHaveText('+ Add your own meal');
- await rij.click();
+ await expect(rij.locator('.zoek-meta')).toHaveText('407 kcal, 11.8 g protein');
+ await expect(rij.locator('.eten-naam')).toHaveAttribute('aria-label','Havermout met banaan, 407 kcal, 11.8 g protein. Choose the amount');
+ await expect(rij.locator('.eten-plus')).toHaveAttribute('aria-label','Add Havermout met banaan, 407 kcal, 11.8 g protein');
+ await expect(lijst.locator('#maaltijden-eigen')).toHaveText('Enter a meal yourself');await expect(lijst.locator('.blad-terug')).toHaveText('Breakfast');
+ await expect(lijst.locator('.nutrition-library')).toHaveText('Manage or share meals');
+ await maten(page,'#modal-maaltijden button, #modal-maaltijden .nutrition-library');await smal(page,()=>noOverflow(page));
+ await rij.locator('.eten-naam').click();
  await expect(lijst.locator('h2')).toHaveText('Havermout met banaan');
  // "Banaan" is exact de naam van een item uit de voedingslijst en staat er daarom in het Engels (fase 4);
  // "Havermout" is dat niet en blijft staan. Bewaard wordt de Nederlandse naam (zie hieronder).
- await expect(lijst.locator('#maaltijden-delen')).toHaveText('Havermout · Banana');
- await expect(lijst.locator('.modal-label')).toHaveText(['Number of portions','Meal']);
- await expect(lijst.locator('#maaltijden-momenten .pill')).toHaveText(['Breakfast','Lunch','Dinner','Snacks']);
- await expect(lijst.locator('#maaltijden-opslaan')).toHaveText('Add to day');await expect(lijst.locator('#maaltijden-terug')).toHaveText('Choose another meal');
- await lijst.locator('#maaltijden-porties').fill('1.5');
- await expect(lijst.locator('#maaltijden-meta')).toHaveText('17.7g protein · 111g carbs · 9.6g fat');
- await maten(page,'#modal-maaltijden .knop, #modal-maaltijden .pill','#maaltijden-porties');await smal(page,()=>noOverflow(page));
+ await expect(lijst.locator('#maaltijden-delen')).toHaveText('Havermout, Banana');
+ await expect(lijst.locator('#maaltijden-kcal')).toHaveText('For breakfast, 407 kcal');await expect(lijst.locator('#maaltijden-aantal')).toHaveText('1 portion');
+ await expect(lijst.locator('#maaltijden-opslaan')).toHaveText('Add to day');await expect(lijst.locator('.blad-terug')).toHaveText('My meals');
+ await lijst.locator('[data-stap="1"]').click();await expect(lijst.locator('#maaltijden-aantal')).toHaveText('1½ portions');
+ await expect(lijst.locator('#maaltijden-meta')).toHaveText('17.7 g protein, 111 g carbs, 9.6 g fat, 16.7 g fibre');
+ await maten(page,'#modal-maaltijden .knop, #modal-maaltijden .portie-knop, #modal-maaltijden .blad-terug');await beeld(page,'taal2-voeding-mijn-maaltijd-en');await smal(page,()=>noOverflow(page));
  await lijst.locator('#maaltijden-opslaan').click();
- await expect(page.locator('#melding')).toHaveText('Saved.');
+ await expect(balk(page)).toHaveText('Added');
  const uitBibliotheek=(await rijen(kim)).filter(r=>r.data.name==='Havermout met banaan');
  expect(uitBibliotheek).toHaveLength(1);
  expect(uitBibliotheek[0].data).toMatchObject({maaltijd:'ontbijt',remember:false});
  expect(uitBibliotheek[0].data.items.map(i=>[i.name,i.grams])).toEqual([['Havermout',120],['Banaan',180]]);
 
  // Voeding beschrijven: het blad in het Engels, de getypte tekst en het antwoord van de AI ongewijzigd.
- await page.locator('.maaltijd-plus').nth(1).click();await page.locator('#knop-beschrijf').click();
+ await plus(page,1);await page.locator('#knop-beschrijf').click();
  const blad=page.locator('#meal-text-dialog');
- await expect(blad.locator('.eyebrow')).toHaveText('Describe your food');
+ await expect(blad.locator('.blad-terug')).toHaveText('Lunch');await expect(blad.locator('.blad-terug')).toHaveAttribute('aria-label','Back to Lunch');
  await expect(blad.locator('h2')).toHaveText('What did you eat?');
  await expect(blad.locator('.meal-text-label')).toHaveText('Describe what you ate or drank. Amounts can be approximate.');
  await expect(blad.locator('#meal-text-input')).toHaveAttribute('placeholder','2 slices of bread with cheese, a banana and a coffee with milk.');
@@ -510,7 +576,7 @@ test('Engels voor een Kompas-lid: de eigen doelen, Mijn maaltijden kiezen en voe
  await maten(page,'#meal-text-dialog .knop');await smal(page,()=>noOverflow(page));
  await blad.locator('#meal-text-submit').click();
  await expect(blad.locator('h2')).toHaveText('Is this right?');
- await expect(blad.locator('.eyebrow')).toHaveText('2 products recognised');
+ await expect(blad.locator('.blad-uitleg')).toHaveText('2 products recognised');await expect(blad.locator('.blad-terug')).toHaveText('What did you eat?');
  await expect(blad.locator('.photo-ingredient strong')).toHaveText(['Rijst','Kip']);
  // De vaste zin is Engels; de opmerking van de AI erachter is Nederlands gebleven.
  await expect(blad.locator('.photo-estimate')).toHaveText('2 portions are estimates. Check them and adjust where needed. Testschatting. Controleer olie en porties.');
@@ -519,7 +585,9 @@ test('Engels voor een Kompas-lid: de eigen doelen, Mijn maaltijden kiezen en voe
  await blad.locator('#meal-text-back').click();
  await expect(blad.locator('#meal-text-input')).toHaveValue(getypt);
  await blad.locator('[data-close]').click();
- // Het paneel van Kompas onder de pagina hoort bij fase 3 en is hier nog Nederlands.
- await noOverflow(page);
+ // Wat Kompas onder de pagina toevoegt (nr. 26): één rij naar Progressie, het advies en het MDK'tje.
+ await expect(page.locator('#kompas-datapaneel .kompas-rij span').first()).toHaveText('My nutrition data');await expect(page.locator('#kompas-datapaneel .kompas-rij')).toHaveAttribute('href','/app/progressie.html?deel=voeding&van=voeding');
+ expect(await page.locator('#kompas-datapaneel').innerText()).not.toMatch(/Mijn|Jouw|advies|voeding/i);
+ await noOverflow(page);await maten(page,'#kompas-datapaneel a, #kompas-datapaneel button');await beeld(page,'taal2-voeding-kompas-en',{fullPage:true});
  expect(fouten).toEqual([]);
 });

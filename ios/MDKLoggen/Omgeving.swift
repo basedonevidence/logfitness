@@ -55,5 +55,6 @@ struct AppFout: LocalizedError {
     /// De code van de server (VALIDATION, VRAAG_TOESTEMMING, ...), als die er een meegaf.
     var code: String? = nil
     init(_ tekst: String, status: Int? = nil, code: String? = nil) { self.tekst = tekst; self.status = status; self.code = code }
-    var errorDescription: String? { tekst }
+    /// Een zin die nog niet door `t()` ging (aanmelden, verbinding), krijgt hier haar vertaling, zoals `t(error.message)` op web.
+    var errorDescription: String? { t(tekst) }
 }

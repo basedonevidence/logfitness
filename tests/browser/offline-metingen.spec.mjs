@@ -9,8 +9,10 @@ import {localSettings} from '../../scripts/local-db.mjs';
 import {runtimeConfig} from '../../scripts/runtime.mjs';
 import {today} from '../../assets/services/core.js';
 
-// Zonder verbinding, stap 4 (10/12/2026): metingen. De lijst komt uit de kopie op het toestel, een meting die zonder
-// verbinding bewaard is, staat meteen in de lijst en gaat één keer naar de server zodra het kan.
+// De pagina Meting (22/12/2026, nummer 21): eerst enkel je gewicht, met wat je vorige keer woog; de rest van je weegschaal en
+// je taille zitten achter een tik. Zonder verbinding (stap 4, 10/12/2026) komt alles uit de kopie op het toestel, en een
+// meting die je dan bewaart, gaat één keer naar de server zodra het kan. Deze testserver heeft de route /api/v2/log niet:
+// zo is ook de terugval op de databank bewezen (log-via-server.spec.mjs heeft ze wel).
 const settings=localSettings(),options={auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}};
 const admin=createClient(settings.url,settings.serverKey,options),users=[];
 const check=r=>{if(r.error)throw Error(r.error.message);return r.data;};
@@ -56,75 +58,73 @@ test.afterAll(async()=>{
 });
 
 const opServer=async actor=>check(await admin.from('body_metrics').select('log_date,data').eq('user_id',actor.user.id).order('log_date',{ascending:false}));
-const WACHT='Geen verbinding. Je meting staat op dit toestel en wordt verstuurd zodra je weer verbinding hebt.';
+const OP_TOESTEL='Bewaard op je toestel. Vertrekt vanzelf als je weer verbinding hebt.';
+const wachtend=page=>page.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith('mdk2-pending-')).length);
+// Zoals de pagina de datum toont: "12 december", met het jaar erbij als het een ander jaar is.
+const voluit=iso=>new Intl.DateTimeFormat('nl-BE',{timeZone:'UTC',day:'numeric',month:'long',...(iso.slice(0,4)===today().slice(0,4)?{}:{year:'numeric'})}).format(new Date(`${iso}T12:00:00Z`));
+const open=async page=>{await page.goto(`${origin}/app/metingen.html`);await expect(page.locator('#dag-naam')).not.toBeEmpty({timeout:20000});};
 
-test('zonder verbinding: de lijst van de metingen komt uit de kopie en toont hetzelfde als met verbinding',async({page})=>{
+test('zonder verbinding: je vorige keer en de weg naar alle metingen komen uit de kopie, net zoals met verbinding',async({page})=>{
  test.setTimeout(60000);
- await login(page,sam);
- await page.goto(`${origin}/app/metingen.html`);
- await expect(page.locator('#lijst .meting-rij')).toHaveCount(2);
- await expect(page.locator('#lijst')).toContainText('82,6 kg');
+ await login(page,sam);await open(page);
+ const vorige=`Vorige keer, ${voluit(dag(3))}: 82,6 kg`;
+ await expect(page).toHaveTitle('Meting | MDK');await expect(page.locator('main h1')).toHaveText('Meting');
+ await expect(page.locator('#gewicht')).toHaveAttribute('placeholder','bv. 76,5');
+ await expect(page.locator('#vorige')).toHaveText(vorige);
+ await expect(page.locator('#alle')).toHaveAttribute('href','/app/progressie.html?deel=gewicht&toon=metingen');await expect(page.locator('#alle')).toBeVisible();
  await expect(page.locator('.offline-balk')).toHaveCount(0);
- const metVerbinding=await page.locator('#lijst').innerText();
- await verbindingWeg(page);
- await page.goto(`${origin}/app/metingen.html`);
- await expect(page.locator('#lijst .meting-rij')).toHaveCount(2,{timeout:20000});
+ await verbindingWeg(page);await open(page);
+ await expect(page.locator('#vorige')).toHaveText(vorige,{timeout:20000});await expect(page.locator('#alle')).toBeVisible();
  await expect(page.locator('.offline-balk')).toContainText('Geen verbinding. Je ziet de stand van');
- expect(await page.locator('#lijst').innerText()).toBe(metVerbinding);
 });
 
-test('zonder verbinding bewaren: de meting staat in de lijst, kan verbeterd worden en gaat één keer naar de server',async({page})=>{
+test('zonder verbinding bewaren: de meting blijft staan, kan verbeterd worden en gaat één keer naar de server',async({page})=>{
  test.setTimeout(90000);
- await login(page,sam);
- await page.goto(`${origin}/app/metingen.html`);
- await expect(page.locator('#lijst .meting-rij')).toHaveCount(2);
+ await login(page,sam);await open(page);await expect(page.locator('#vorige')).toBeVisible();
  await verbindingWeg(page);
- await page.locator('#gewicht').fill('81,9');
- await page.locator('#knop-opslaan').click();
- await expect(page.locator('#melding')).toHaveText(WACHT,{timeout:20000});
- await expect(page.locator('#wachtrij')).toContainText('1 registratie wacht op verbinding.');
- await expect(page.locator('#lijst .meting-rij')).toHaveCount(3);
- await expect(page.locator('#lijst .meting-rij--wacht')).toContainText('81,9 kg');
- // Het verschil met de vorige meting klopt: 81,9 tegen 82,6.
- await expect(page.locator('#lijst .meting-rij--wacht .delta')).toHaveText('-0,7 kg');
- expect(await opServer(sam)).toHaveLength(2);
- // Een verbetering van dezelfde dag vervangt de wachtende meting: er wacht er nog altijd één.
- await page.locator('#gewicht').fill('81,5');
- await page.locator('#knop-opslaan').click();
- await expect(page.locator('#lijst .meting-rij--wacht')).toContainText('81,5 kg',{timeout:20000});
- await expect(page.locator('#wachtrij')).toContainText('1 registratie wacht op verbinding.');
- await expect(page.locator('#lijst .meting-rij')).toHaveCount(3);
+ await page.locator('#gewicht').fill('81,9');await page.locator('#knop-opslaan').click();
+ await expect(page.locator('#melding')).toHaveText(OP_TOESTEL,{timeout:20000});
+ expect(await wachtend(page)).toBe(1);expect(await opServer(sam)).toHaveLength(2);
+ // Een verbetering van dezelfde dag, en je taille erbij: er wacht er nog altijd één.
+ await page.locator('#gewicht').fill('81,5');await page.locator('#knop-opslaan').click();
+ await expect(page.locator('#melding')).toHaveText(OP_TOESTEL,{timeout:20000});
+ await page.locator('#rij-taille').click();await page.locator('#blad-taille-waist_cm').fill('88');await page.locator('#blad-taille').getByRole('button',{name:'Bewaren'}).click();
+ await expect(page.locator('#rij-taille')).toContainText('88 cm',{timeout:20000});
+ expect(await wachtend(page)).toBe(1);
  await page.screenshot({path:'.local/ui-proof/offline-metingen-wacht.png',fullPage:true});
- // Herladen zonder verbinding: de meting staat er nog, en het formulier toont ze voor vandaag.
- await page.goto(`${origin}/app/metingen.html`);
- await expect(page.locator('#lijst .meting-rij--wacht')).toContainText('81,5 kg',{timeout:20000});
- await expect(page.locator('#gewicht')).toHaveValue('81,5');
- // De verbinding komt terug: de meting gaat mee, één keer, met de verbeterde waarde.
- await verbindingTerug(page);
- await page.evaluate(()=>window.dispatchEvent(new Event('online')));
+ // Herladen zonder verbinding: de meting staat er nog.
+ await open(page);
+ await expect(page.locator('#gewicht')).toHaveValue('81,5',{timeout:20000});await expect(page.locator('#rij-taille')).toContainText('88 cm');
+ await expect(page.locator('#melding')).toHaveText(OP_TOESTEL);
+ // De verbinding komt terug: de meting gaat mee, één keer, met de verbeterde waarde en de taille erbij.
+ await verbindingTerug(page);await page.evaluate(()=>window.dispatchEvent(new Event('online')));
  await expect.poll(async()=>(await opServer(sam)).length,{timeout:20000}).toBe(3);
- await expect(page.locator('#wachtrij')).toBeHidden({timeout:15000});
- await expect(page.locator('#lijst .meting-rij--wacht')).toHaveCount(0);
- await expect(page.locator('#lijst .meting-rij')).toHaveCount(3);
- const rijen=await opServer(sam);
- expect(rijen[0].log_date).toBe(today());expect(rijen[0].data.weight).toBe(81.5);
+ await expect(page.locator('#melding')).toHaveText('Bewaard.',{timeout:15000});expect(await wachtend(page)).toBe(0);
+ const [rij]=await opServer(sam);
+ expect(rij.log_date).toBe(today());expect(rij.data).toMatchObject({type:'tanita',weight:81.5,waist_cm:88});
 });
 
-test('met verbinding verandert er niets: een meting wordt bewaard en er blijft niets wachten',async({page})=>{
+test('met verbinding: enkel een taille mag, daarna komt de rest erbij; een foute waarde blijft op het scherm en gaat nergens heen',async({page})=>{
  test.setTimeout(60000);
- await login(page,nieuw);
- await page.goto(`${origin}/app/metingen.html`);
- await expect(page.locator('#lijst')).toContainText('Nog geen metingen');
- await page.locator('#gewicht').fill('70');
- await page.locator('#knop-opslaan').click();
- await expect(page.locator('#melding')).toContainText('opgeslagen');
- await expect(page.locator('#lijst .meting-rij')).toHaveCount(1);
- await expect(page.locator('#wachtrij')).toBeHidden();
+ await login(page,nieuw);await open(page);
+ await expect(page.locator('#vorige')).toBeHidden();await expect(page.locator('#alle')).toBeHidden();
+ await page.locator('#knop-opslaan').click();await expect(page.locator('#fout')).toHaveText('Typ je gewicht in kg, bijvoorbeeld 81,3.');
+ await page.locator('#gewicht').fill('900');await page.locator('#knop-opslaan').click();await expect(page.locator('#fout')).toHaveText('Typ je gewicht in kg, bijvoorbeeld 81,3.');
+ expect(await wachtend(page)).toBe(0);expect(await opServer(nieuw)).toHaveLength(0);
+ await page.locator('#gewicht').fill('');
+ await page.locator('#rij-taille').click();await page.locator('#blad-taille-waist_cm').fill('8');await page.locator('#blad-taille').getByRole('button',{name:'Bewaren'}).click();
+ await expect(page.locator('#blad-taille-waist_cm-fout')).toHaveText('Typ je taille in cm, bijvoorbeeld 88.');
+ await page.locator('#blad-taille-waist_cm').fill('74,5');await page.locator('#blad-taille').getByRole('button',{name:'Bewaren'}).click();
+ await expect(page.locator('#blad-taille')).toBeHidden();await expect(page.locator('#rij-taille')).toContainText('74,5 cm');
+ await expect.poll(async()=>(await opServer(nieuw))[0]?.data,{timeout:10000}).toEqual({type:'tanita',datum:today(),waist_cm:74.5});
+ // Wat je typt en niet bewaart, blijft op je toestel staan: ook als je van pagina wisselt.
+ await page.locator('#rij-weegschaal').click();await page.locator('#blad-weegschaal-fat_pct').fill('24,5');await page.locator('#blad-weegschaal').getByRole('button',{name:'Sluiten'}).click();
+ await expect(page.locator('#rij-weegschaal')).toContainText('Nog niet bewaard');
+ await open(page);await page.locator('#rij-weegschaal').click();await expect(page.locator('#blad-weegschaal-fat_pct')).toHaveValue('24,5');
+ await page.locator('#blad-weegschaal').getByRole('button',{name:'Bewaren'}).click();await expect(page.locator('#rij-weegschaal')).toContainText('Vet 24,5 %');
+ await page.locator('#gewicht').fill('70');await page.locator('#knop-opslaan').click();await expect(page.locator('#melding')).toHaveText('Bewaard.');
  expect(await opServer(nieuw)).toHaveLength(1);
- expect(await page.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith('mdk2-pending-')).length)).toBe(0);
- // Een ongeldige waarde komt de wachtrij niet in.
- await page.locator('#gewicht').fill('900');
- await page.locator('#knop-opslaan').click();
- await expect(page.locator('#melding')).toContainText('buiten bereik');
- expect(await page.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith('mdk2-pending-')).length)).toBe(0);
+ expect((await opServer(nieuw))[0].data).toEqual({type:'tanita',datum:today(),weight:70,fat_pct:24.5,waist_cm:74.5});
+ expect(await wachtend(page)).toBe(0);
+ expect(await page.evaluate(()=>Object.keys(localStorage).filter(k=>k.includes('metingen:concept')).length),'geen concept meer over').toBe(0);
 });

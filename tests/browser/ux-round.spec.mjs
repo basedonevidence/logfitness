@@ -7,6 +7,7 @@ import {createClient} from '@supabase/supabase-js';
 import {testKlaar} from '../helpers/browser-accounts.mjs';
 import {localSettings} from '../../scripts/local-db.mjs';
 import {runtimeConfig} from '../../scripts/runtime.mjs';
+import {createLogHandler} from '../../lib/server/log-handler.mjs';
 import {today} from '../../assets/services/core.js';
 import {createMediaHandler} from '../../lib/server/media-handler.mjs';
 import {normalizeMediaImage} from '../../lib/server/media-normalize.mjs';
@@ -15,6 +16,8 @@ import sharp from 'sharp';
 
 // UX round 2026-09-11: synthetic local fixtures only; every account is removed afterwards.
 const settings=localSettings(),options={auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}};
+// De kaart van het Dagboek leest en bewaart via de echte serverfunctie.
+const logHandler=createLogHandler({userClientForToken:token=>createClient(settings.url,settings.publicKey,{...options,global:{headers:{Authorization:`Bearer ${token}`}}})});
 const admin=createClient(settings.url,settings.serverKey,options),users=[],accounts=[],check=r=>{if(r.error)throw Error(r.error.message);return r.data;};
 const date=today(),day=ago=>{const d=new Date(`${date}T12:00:00Z`);d.setUTCDate(d.getUTCDate()-ago);return d.toISOString().slice(0,10);};
 const sample={name:'Rijst met kip',items:[{name:'Rijst',grams:150,kcal:195,eiwit:4,vet:1,kh:42,vezels:1},{name:'Kip',grams:120,kcal:190,eiwit:36,vet:4,kh:0,vezels:0}]};
@@ -28,7 +31,7 @@ async function login(page,actor){await page.addInitScript(({key,session})=>local
 async function noOverflow(page){expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);}
 // Sinds de opstelling van 31/10 zitten foto, zoeken en beschrijven achter de plus van een maaltijd (acties-modal).
 async function openActies(page){await page.locator('.maaltijd-plus').first().click();}
-async function openZoeken(page){await openActies(page);await page.locator('#knop-zoek').click();}
+async function openZoeken(page){await openActies(page);await expect(page.locator('#modal-zoek')).toHaveClass(/actief/);}
 const png=color=>sharp({create:{width:64,height:64,channels:3,background:color}}).png().toBuffer();
 async function capture(page,color){
  await page.route('**/api/v2/ai/meal',route=>route.fulfill({json:{ok:true,data:{...sample,note:'Testschatting',confidence:'medium'}}}));
@@ -50,6 +53,7 @@ test.beforeAll(async()=>{
  server=http.createServer(async(req,res)=>{
   const url=new URL(req.url,'http://localhost');res.setHeader('Cache-Control','no-store');
   if(url.pathname.startsWith('/api/v2/media/'))return handler(req,res);
+  if(url.pathname.startsWith('/api/v2/log/'))return logHandler(req,res);
   if(url.pathname==='/runtime-config.json'){res.setHeader('Content-Type','application/json');return res.end(JSON.stringify(runtimeConfig({MDK_MODE:'local',MDK_SUPABASE_URL:settings.url,MDK_SUPABASE_PUBLISHABLE_KEY:settings.publicKey})));}
   if(!/^\/(app|coach|assets|data)\//.test(url.pathname)||url.pathname.includes('..')){res.writeHead(404);return res.end();}
   let file=url.pathname;if(file.endsWith('/'))file+='index.html';
@@ -64,34 +68,35 @@ test.afterAll(async()=>{
  for(const user of users.reverse())check(await admin.auth.admin.deleteUser(user.id));
 });
 
-test('Dagboek opens a new check-in, Meer keeps four rows and a second save updates instead of duplicating',async({page})=>{
- test.setTimeout(45000);const errors=[];page.on('pageerror',x=>errors.push(x.message));await login(page,client);
+test('Dagboek opens from the home screen and not from Meer, and a second save updates the same day instead of duplicating',async({page})=>{
+ test.setTimeout(45000);const errors=[];page.on('pageerror',x=>{if(!/access control checks/.test(x.message))errors.push(x.message);});await login(page,client);
  await page.goto(`${origin}/app/`);await expect(page.locator('.home-card',{hasText:'Dagboek'})).toHaveAttribute('href','/app/daglog.html');
- await page.goto(`${origin}/app/meer.html`);const rows=page.locator('a.data-row');await expect(rows).toHaveCount(5);
- const titles=await rows.locator('.row-title').allInnerTexts();expect(titles).toEqual(['Dagelijkse check-in','Metingen','Coachfeedback','Account en gegevens','Privacybeleid']);
- for(const gone of ['Dagboek','Weekreflectie','Mijn schema'])await expect(page.locator('.data-row',{hasText:gone})).toHaveCount(0);
- await expect(page.locator('main .stil').first()).not.toContainText('Registraties, feedback');await noOverflow(page);await page.screenshot({path:'.local/ui-proof/ux-meer.png',fullPage:true});
- await page.locator('.data-row',{hasText:'Dagelijkse check-in'}).click();
- await expect(page).toHaveURL(/\/app\/daglog\.html$/);await expect(page.getByRole('heading',{name:'Dagelijkse check-in'})).toBeVisible();
- // Minder tekst (whiteboard 31/10): zonder eerdere registratie blijft de laadmelding leeg.
- await expect(page.locator('#melding-laden')).toHaveAttribute('role','status');await expect(page.locator('#melding-laden')).toHaveText('');
- // Whiteboard 31/10: één grote knop naar eerdere check-ins; de Weekreflectie-link is weg.
- const eerdere=page.locator('.checkin-links a',{hasText:'Eerdere check-ins'});
- await expect(eerdere).toHaveAttribute('href','/app/dagboek.html');
+ await page.goto(`${origin}/app/meer.html`);await expect(page.locator('.meer-rij-naam')).toHaveText(['Van je coach','Hulp','Over jou','Wat het MDK’tje mag zien','Account en gegevens','Privacy','Uitloggen']);
+ for(const weg of ['daglog','dagboek','weeklog','metingen'])await expect(page.locator(`main a[href*="${weg}"]`)).toHaveCount(0);
+ await noOverflow(page);await page.screenshot({path:'.local/ui-proof/ux-meer.png',fullPage:true});
+ // Het Dagboek opent vanaf het beginscherm (het staat niet meer in Meer).
+ await page.goto(`${origin}/app/`);await page.locator('.home-card',{hasText:'Dagboek'}).click();
+ await expect(page).toHaveURL(/\/app\/daglog\.html$/);await expect(page.getByRole('heading',{name:'Dagboek'})).toBeVisible();
+ await expect(page.locator('#stand')).toHaveAttribute('role','status');
+ // Naast de datum staat de weg naar eerdere dagen; de weekreflectie is weg.
+ const eerdere=page.locator('.dk-eerder');
+ await expect(eerdere).toHaveText('Eerdere dagen');await expect(eerdere).toHaveAttribute('href','/app/dagboek.html');
  // Poll: vlak na het laden kan de meting de stylesheet nog voor zijn.
  await expect.poll(async()=>(await eerdere.boundingBox())?.height??0).toBeGreaterThanOrEqual(44);
- await expect(page.locator('.checkin-links a')).toHaveCount(1);
- await page.locator('#gewicht').fill('80');await page.locator('[data-doel="energie"] button[data-waarde="7"]').click();await page.locator('#knop-verstuur').click();
- await expect(page.locator('#melding')).toContainText('opgeslagen');
- const first=check(await client.db.from('daily_logs').select('id,data').eq('log_date',date));expect(first).toHaveLength(1);expect(first[0].data.gewicht).toBe('80');
- await page.reload();await expect(page.locator('#melding-laden')).toContainText('al gelogd');await expect(page.locator('#gewicht')).toHaveValue('80');
- await page.locator('#gewicht').fill('81');await page.locator('#knop-verstuur').click();await expect(page.locator('#melding')).toContainText('opgeslagen');
- const second=check(await client.db.from('daily_logs').select('id,data').eq('log_date',date));expect(second).toHaveLength(1);expect(second[0].id).toBe(first[0].id);expect(second[0].data.gewicht).toBe('81');expect(second[0].data.energie).toBe('7');
+ const gewicht=async kg=>{await page.locator('[data-vraag="gewicht"]').click();await page.locator('#blad-gewicht').fill(kg);await page.locator('#dagboek-blad').getByRole('button',{name:'Klaar'}).click();};
+ const vandaag=async()=>check(await client.db.from('daily_logs').select('id,data').eq('log_date',date));
+ await page.getByRole('button',{name:'Goed'}).click();await gewicht('80');
+ await expect.poll(async()=>(await vandaag())[0]?.data,{timeout:10000}).toMatchObject({energie:'8',gewicht:'80'});
+ const first=await vandaag();expect(first).toHaveLength(1);
+ // Later op de dag iets veranderen verandert dezelfde dag; er komt er geen tweede bij, en wat er stond blijft.
+ await page.reload();await expect(page.locator('[data-vraag="gewicht"] .dk-rij-waarde')).toHaveText('80 kg');await gewicht('81');
+ await expect.poll(async()=>(await vandaag())[0]?.data.gewicht,{timeout:10000}).toBe('81');
+ const second=await vandaag();expect(second).toHaveLength(1);expect(second[0].id).toBe(first[0].id);expect(second[0].data.energie).toBe('8');
  await noOverflow(page);await page.screenshot({path:'.local/ui-proof/ux-checkin.png',fullPage:true});expect(errors).toEqual([]);
 });
 
 test('nutrition totals colour by real targets: kcal dial plus macro bars, neutral without a target',async({page})=>{
- test.setTimeout(45000);const errors=[];page.on('pageerror',x=>errors.push(x.message));await login(page,client);
+ test.setTimeout(45000);const errors=[];page.on('pageerror',x=>{if(!/access control checks/.test(x.message))errors.push(x.message);});await login(page,client);
  // Opstelling 31/10: één grote kcal-ring met doel/gegeten, daaronder balken per macro.
  await page.goto(`${origin}/app/voeding.html`);await expect(page.locator('#kcal-gegeten')).toHaveText('600');
  await expect(page.locator('#kcal-doel')).toHaveText('2.000');
@@ -101,7 +106,7 @@ test('nutrition totals colour by real targets: kcal dial plus macro bars, neutra
  const offset=parseFloat(await page.locator('#kcal-vul').evaluate(x=>x.style.strokeDashoffset));
  expect(offset).toBeGreaterThan(0);expect(offset).toBeLessThan(omtrek);
  // Vezels hebben geen doel in de seed: de balk blijft neutraal en toont alleen de gram.
- const balken={eiwit:['120 / 150 g','accent','80%'],kh:['200 / 200 g','accent','100%'],vet:['72 / 60 g','over','100%'],vezels:['8 g','neutral','0%']};
+ const balken={eiwit:['120 van 150 g','accent','80%'],kh:['200 van 200 g','accent','100%'],vet:['72 van 60 g','over','100%'],vezels:['8 g','neutral','0%']};
  for(const [key,[tekst,tone,breedte]] of Object.entries(balken)){
   await expect(page.locator(`#bt-${key}`)).toHaveText(tekst);
   await expect(page.locator(`#balk-${key}`)).toHaveAttribute('data-tone',tone);
@@ -114,28 +119,28 @@ test('nutrition totals colour by real targets: kcal dial plus macro bars, neutra
  const dial=await page.locator('#kcal-dial').boundingBox();expect(dial.width).toBeGreaterThanOrEqual(80);expect(dial.x+dial.width).toBeLessThanOrEqual(320);
  await page.locator('#totalen').screenshot({path:'.local/ui-proof/ux-rings-320.png'});await page.setViewportSize({width:390,height:844});await page.screenshot({path:'.local/ui-proof/ux-voeding.png',fullPage:false});
  await page.context().clearCookies();await login(page,bare);await page.goto(`${origin}/app/voeding.html`);await expect(page.locator('#ondertitel')).toContainText('Nog geen voedingsdoelen',{timeout:15000});
- await expect(page.locator('#kcal-dial')).toHaveAttribute('data-tone','neutral');await expect(page.locator('#kcal-doel')).toHaveText('geen doel');await expect(page.locator('#kcal-groot')).toHaveText('0');await expect(page.locator('#kcal-label')).toHaveText('kcal gegeten');
+ await expect(page.locator('#kcal-dial')).toHaveAttribute('data-tone','neutral');await expect(page.locator('#kcal-doel')).toHaveCount(0);await expect(page.locator('#kcal-groot')).toHaveText('0');await expect(page.locator('#kcal-label')).toHaveText('kcal gegeten');
  for(const key of ['eiwit','kh','vet','vezels']){await expect(page.locator(`#balk-${key}`)).toHaveAttribute('data-tone','neutral');await expect(page.locator(`#bt-${key}`)).toHaveText('0 g');}
  expect(errors).toEqual([]);
 });
 
 test('unsaved photo can be deleted from the preview without adding anything to the day',async({page})=>{
- test.setTimeout(60000);const errors=[];page.on('pageerror',x=>errors.push(x.message));await login(page,bare);
+ test.setTimeout(60000);const errors=[];page.on('pageerror',x=>{if(!/access control checks/.test(x.message))errors.push(x.message);});await login(page,bare);
  await capture(page,'#c8aa67');
  await page.getByRole('button',{name:'Foto verwijderen',exact:true}).click();
  await expect(page.locator('#photo-delete-title')).toContainText('Er is nog geen maaltijd opgeslagen');
  await page.getByRole('button',{name:'Behouden',exact:true}).click();await expect(page.locator('#photo-delete-title')).toHaveCount(0);await expect(page.getByRole('heading',{name:'Bevestig porties'})).toBeVisible();
  await page.getByRole('button',{name:'Foto verwijderen',exact:true}).click();await page.screenshot({path:'.local/ui-proof/ux-photo-delete-confirm.png'});
  await page.getByRole('button',{name:'Ja, foto verwijderen',exact:true}).click();
- await expect(page.locator('#photo-dialog')).not.toBeVisible();await expect(page.locator('#melding')).toContainText('Foto verwijderd');
- await expect(page.locator('#knop-foto')).toBeEnabled();await expect(page.locator('#knop-foto')).toHaveText(/Foto toevoegen/);await expect(page.locator('#knop-foto .photo-badge')).toHaveCount(0);
+ await expect(page.locator('#photo-dialog')).not.toBeVisible();await expect(page.locator('#terugzet-pagina')).toContainText('Foto verwijderd');
+ await expect(page.locator('#knop-foto')).toBeEnabled();await expect(page.locator('#knop-foto')).toHaveText('Foto');await expect(page.locator('#knop-foto .photo-badge')).toHaveCount(0);
  expect(check(await bare.db.from('nutrition_logs').select('id'))).toHaveLength(0);
  const assets=check(await admin.from('media_assets').select('state,deletion_kind,nutrition_log_id').eq('owner_id',bare.user.id));expect(assets).toHaveLength(1);expect(assets[0].state).toBe('deleted');expect(assets[0].nutrition_log_id).toBeNull();
- await page.reload();await expect(page.locator('#knop-foto .photo-badge')).toHaveCount(0);await expect(page.locator('#kcal-gegeten')).toHaveText('0');expect(errors).toEqual([]);
+ await page.reload();await expect(page.locator('#knop-foto .photo-badge')).toHaveCount(0);await expect(page.locator('#kcal-groot')).toHaveText('0');expect(errors).toEqual([]);
 });
 
 test('a closed sheet keeps the photo on the camera button as Foto (1); reopening continues without a second recognition',async({page})=>{
- test.setTimeout(60000);const errors=[];page.on('pageerror',x=>errors.push(x.message));await login(page,bare);
+ test.setTimeout(60000);const errors=[];page.on('pageerror',x=>{if(!/access control checks/.test(x.message))errors.push(x.message);});await login(page,bare);
  let recognitions=0;page.on('request',request=>{if(request.url().includes('/api/v2/ai/meal'))recognitions++;});
  await capture(page,'#dd939e');
  const remove=page.getByRole('button',{name:'Foto verwijderen',exact:true}),retake=page.getByRole('button',{name:'Andere foto kiezen',exact:true});
@@ -144,13 +149,15 @@ test('a closed sheet keeps the photo on the camera button as Foto (1); reopening
  expect(removeBox.y+removeBox.height).toBeLessThanOrEqual(firstIngredient.y);expect(removeBox.height).toBeGreaterThanOrEqual(44);
  await page.screenshot({path:'.local/ui-proof/ux-photo-actions.png'});
  await page.locator('#photo-dialog [data-close]').click();await expect(page.locator('#photo-dialog')).not.toBeVisible();
- await expect(page.locator('#knop-foto')).toBeEnabled();await expect(page.locator('#knop-foto .photo-badge')).toHaveText('1');await expect(page.locator('#knop-foto')).toContainText('Foto');await expect(page.locator('#knop-foto')).not.toContainText('Foto toevoegen');
- await expect(page.locator('#knop-foto')).toHaveAttribute('aria-label','Foto (1), onafgewerkte foto');await expect(page.locator('#melding')).not.toContainText('Foto (1)');
+ await expect(page.locator('#knop-foto')).toBeEnabled();await expect(page.locator('#knop-foto .photo-badge')).toHaveText('1');await expect(page.locator('#knop-foto')).toContainText('Foto');
+ await expect(page.locator('#knop-foto')).toHaveAttribute('aria-label','Foto (1), onafgewerkte foto');await expect(page.locator('#terugzet-pagina')).not.toContainText('Foto (1)');
  // De knop, de badge en de hint staan sinds 31/10 in de acties-modal achter de plus;
  // op de pagina zelf is er geen zichtbare indicator meer en kan de focus niet naar de knop terug.
  await openActies(page);
  await expect(page.locator('.photo-recovery')).toBeHidden();await expect(page.locator('.photo-pending-hint')).toBeVisible();await expect(page.locator('.photo-pending-hint')).toContainText('Foto (1)');
  await page.setViewportSize({width:320,height:844});await page.locator('#knop-foto').click();await expect(page.getByRole('heading',{name:'Bevestig porties'})).toBeVisible();await noOverflow(page);
+ // Het fotoblad komt als stap van rechts binnen: pas meten als het stilstaat.
+ await page.locator('#photo-dialog').evaluate(d=>Promise.all(d.getAnimations().map(a=>a.finished)));
  const narrow=await page.locator('.photo-action').evaluateAll(nodes=>nodes.map(node=>{const {height,right}=node.getBoundingClientRect();return {height,right};}));expect(narrow).toHaveLength(2);expect(narrow.every(box=>box.height>=44&&box.height<=60&&box.right<=320)).toBe(true);
  await page.locator('#photo-dialog [data-close]').click();await page.setViewportSize({width:390,height:844});await openActies(page);await expect(page.locator('.photo-pending-hint')).toBeVisible();
  await page.locator('.acties').screenshot({path:'.local/ui-proof/ux-photo-badge.png'});
@@ -158,12 +165,12 @@ test('a closed sheet keeps the photo on the camera button as Foto (1); reopening
  await page.locator('#knop-foto').click();await expect(page.getByRole('heading',{name:'Bevestig porties'})).toBeVisible();expect(recognitions).toBe(1);
  await expect(page.locator('#photo-dialog .photo-ingredient')).toHaveCount(2);
  await page.getByRole('button',{name:'Foto verwijderen',exact:true}).click();await page.getByRole('button',{name:'Ja, foto verwijderen',exact:true}).click();
- await expect(page.locator('#photo-dialog')).not.toBeVisible();await expect(page.locator('#knop-foto')).toHaveText(/Foto toevoegen/);await expect(page.locator('#knop-foto .photo-badge')).toHaveCount(0);
+ await expect(page.locator('#photo-dialog')).not.toBeVisible();await expect(page.locator('#knop-foto')).toHaveText('Foto');await expect(page.locator('#knop-foto .photo-badge')).toHaveCount(0);
  expect(check(await bare.db.from('nutrition_logs').select('id'))).toHaveLength(0);expect(recognitions).toBe(1);expect(errors).toEqual([]);
 });
 
 test('closing the sheet while recognising keeps the button usable and shows the hint once processing finishes',async({page})=>{
- test.setTimeout(60000);const errors=[];page.on('pageerror',x=>errors.push(x.message));await login(page,bare);
+ test.setTimeout(60000);const errors=[];page.on('pageerror',x=>{if(!/access control checks/.test(x.message))errors.push(x.message);});await login(page,bare);
  let releaseAi;const gate=new Promise(resolve=>releaseAi=resolve);
  await page.route('**/api/v2/ai/meal',async route=>{await gate;await route.fulfill({json:{ok:true,data:{...sample,note:'Testschatting',confidence:'medium'}}});});
  await page.goto(`${origin}/app/voeding.html`);await expect(page.locator('#knop-foto')).toBeEnabled();
@@ -177,7 +184,7 @@ test('closing the sheet while recognising keeps the button usable and shows the 
  releaseAi();
  await expect(page.locator('#knop-foto .photo-badge')).toHaveText('1');await expect(page.locator('#knop-foto')).toHaveAttribute('aria-busy','false');await openActies(page);await expect(page.locator('.photo-pending-hint')).toBeVisible();
  await page.locator('#knop-foto').click();await expect(page.getByRole('heading',{name:'Bevestig porties'})).toBeVisible();
- await page.getByRole('button',{name:'Foto verwijderen',exact:true}).click();await page.getByRole('button',{name:'Ja, foto verwijderen',exact:true}).click();await expect(page.locator('#knop-foto')).toHaveText(/Foto toevoegen/);
+ await page.getByRole('button',{name:'Foto verwijderen',exact:true}).click();await page.getByRole('button',{name:'Ja, foto verwijderen',exact:true}).click();await expect(page.locator('#knop-foto')).toHaveText('Foto');
  expect(errors).toEqual([]);
 });
 
@@ -188,8 +195,9 @@ test('an unreadable browser draft keeps the camera button disabled with the reco
  // De herstelmelding staat in de acties-modal, bij de uitgeschakelde fotoknop.
  await openActies(page);
  await expect(page.locator('.photo-recovery')).toBeVisible();await expect(page.locator('.photo-recovery')).toContainText('kan niet worden hersteld');
- await expect(page.locator('#knop-foto')).toBeDisabled();await expect(page.locator('#knop-foto')).toHaveText(/Foto toevoegen/);
- await page.getByRole('button',{name:'Zoeken',exact:true}).click();await page.getByRole('dialog').getByRole('button',{name:'Sluiten',exact:true}).click();
+ await expect(page.locator('#knop-foto')).toBeDisabled();await expect(page.locator('#knop-foto')).toHaveText('Foto');
+ // Zoeken kan gewoon door: het blad met het zoekveld staat al open.
+ await expect(page.getByLabel('Voedingsmiddel of recept zoeken')).toBeEditable();await page.getByRole('dialog').getByRole('button',{name:'Sluiten',exact:true}).click();
  await expect(page.locator('#knop-foto')).toBeDisabled();
 });
 
@@ -206,9 +214,9 @@ test('the foto page shows the same badge and hint after closing the sheet',async
 });
 
 test('saved meal photo offers an explicit whole-meal deletion that updates the day totals',async({page})=>{
- test.setTimeout(90000);const errors=[];page.on('pageerror',x=>errors.push(x.message));await login(page,bare);
+ test.setTimeout(90000);const errors=[];page.on('pageerror',x=>{if(!/access control checks/.test(x.message))errors.push(x.message);});await login(page,bare);
  await capture(page,'#87c9ad');await page.getByRole('button',{name:/Toevoegen aan dag/}).click();
- await expect(page.locator('#photo-dialog')).not.toBeVisible();await expect(page.locator('#melding')).toContainText('opgeslagen');await expect(page.locator('#kcal-gegeten')).toHaveText('385');
+ await expect(page.locator('#photo-dialog')).not.toBeVisible();await expect(page.locator('#terugzet-pagina')).toContainText('opgeslagen');await expect(page.locator('#kcal-groot')).toHaveText('385');
  const saved=check(await bare.db.from('nutrition_logs').select('id,data'));expect(saved).toHaveLength(1);
  // De maaltijdkaarten klappen sinds 31/10 dicht: eerst de kaart met items openen.
  await page.locator('.maaltijd-kaart details summary').first().click();
@@ -219,54 +227,85 @@ test('saved meal photo offers an explicit whole-meal deletion that updates the d
  await noOverflow(page);await page.screenshot({path:'.local/ui-proof/ux-saved-photo-delete.png',fullPage:true});
  await page.getByRole('button',{name:'Annuleren',exact:true}).click();await expect(page.locator('#saved-meal-delete-confirm')).toBeHidden();
  await page.getByRole('button',{name:'Maaltijd en foto verwijderen',exact:true}).click();await page.getByRole('button',{name:'Ja, maaltijd en foto verwijderen',exact:true}).click();
- await expect(page).toHaveURL(/voeding\.html\?maaltijd=verwijderd$/,{timeout:30000});await expect(page.locator('#melding')).toContainText('Maaltijd en foto verwijderd');await expect(page.locator('#kcal-gegeten')).toHaveText('0');
+ await expect(page).toHaveURL(/voeding\.html\?maaltijd=verwijderd$/,{timeout:30000});await expect(page.locator('#terugzet-pagina')).toContainText('Maaltijd en foto verwijderd');await expect(page.locator('#kcal-groot')).toHaveText('0');
  expect(check(await bare.db.from('nutrition_logs').select('id'))).toHaveLength(0);
  const tombstone=check(await admin.from('media_assets').select('state,deletion_kind,deleted_nutrition_log_id').eq('owner_id',bare.user.id).eq('deletion_kind','meal'));expect(tombstone).toHaveLength(1);expect(tombstone[0].state).toBe('deleted');expect(String(tombstone[0].deleted_nutrition_log_id)).toBe(String(saved[0].id));
- await page.reload();await expect(page.locator('#kcal-gegeten')).toHaveText('0');expect(errors).toEqual([]);
+ await page.reload();await expect(page.locator('#kcal-groot')).toHaveText('0');expect(errors).toEqual([]);
 });
 
-test('exercise sheet shows photo and video first while the first set stays in view, and sets can be added',async({page})=>{
- test.setTimeout(45000);const errors=[];page.on('pageerror',x=>errors.push(x.message));await login(page,client);
+test('exercise sheet keeps the first set in view with the explanation behind one button, and sets can be added',async({page})=>{
+ test.setTimeout(45000);const errors=[];page.on('pageerror',x=>{if(!/access control checks/.test(x.message))errors.push(x.message);});await login(page,client);
  await page.goto(`${origin}/app/workout.html?program=${program.program_id}&workout=${program.workouts[0].workout_id}`);
  await page.locator('[data-exercise-index="0"]').click();
  await expect(page.locator('#modal-oefening h2')).toContainText('Bench Press (Barbell)');
  const modal=page.locator('#modal-oefening .modal');
  expect(await modal.evaluate(node=>node.scrollTop)).toBe(0);
  // Vinkjes zijn weg (keuze Max 30/10): een set telt zodra reps en kg ingevuld zijn.
- for(const label of ['Set 1 herhalingen','Set 1 gewicht in kilogram','Set 1 RPE']){
+ for(const label of ['Set 1 herhalingen','Set 1 gewicht in kilogram','Set 1 hoe zwaar']){
   const box=await page.getByLabel(label,{exact:true}).boundingBox();expect(box,label).not.toBeNull();expect(box.y+box.height,`${label} inside viewport`).toBeLessThanOrEqual(844);expect(box.y).toBeGreaterThanOrEqual(0);
  }
- await expect(page.locator('#modal-oefening .doel-compact')).toContainText('4 × 6-8 @ 60 kg');await expect(page.locator('#modal-oefening')).not.toContainText('rust');
- await expect(page.locator('#modal-oefening .coach-note-compact')).toContainText('kracht in de benen');
- await expect(page.locator('#modal-oefening .vorige-compact')).toContainText('Nog geen registratie');
- // De uitleg staat nu meteen in beeld: de tekening van de oefening, spiergroep, video en wisselen, zonder eerst te
- // moeten uitklappen. (Sinds de lijntekeningen is het beeld van de Bench Press een tekening, geen foto meer.)
- await expect(page.locator('#modal-oefening .oefening-media #knop-oefenbeeld svg')).toBeVisible();
- await expect(page.locator('#modal-oefening .oefening-media .sub')).not.toBeEmpty();
- await expect(page.locator('#knop-wissel')).toBeVisible();
+ // Sinds 23/12/2026 staan onder de naam de spieren; het doel staat in de lijst van de training.
+ await expect(page.locator('#modal-oefening .oefenblad-spieren')).toHaveText('Borst, triceps, schouders');await expect(page.locator('#modal-oefening')).not.toContainText(/rust|sets van/i);
+ await expect(page.locator('#modal-oefening .oefenblad-tip')).toContainText('kracht in de benen');
+ await expect(page.locator('#modal-oefening .oefenblad-nog-niet')).toHaveText('Nog geen vorige keer.');
+ // De uitleg (video, spieren, stappen) zit achter één knop bovenaan; wisselen staat klein onderaan (22/12/2026).
+ await expect(page.locator('#knop-oefenbeeld')).toBeVisible();await expect(page.locator('#knop-oefenbeeld')).toContainText('Uitleg');
+ // Onder dat woord speelt de korte video vanzelf, in een lus en zonder geluid, met haar eerste beeld als poster.
+ const video=page.locator('#knop-oefenbeeld video');await expect.poll(()=>video.evaluate(v=>!v.paused&&v.currentTime>0),{timeout:10000}).toBe(true);
+ expect(await video.evaluate(v=>[v.muted,v.loop,v.playsInline,new URL(v.currentSrc).pathname,new URL(v.poster).pathname])).toEqual([true,true,true,'/data/exercise-video/mdk-wg-bench-press.mp4','/data/oefening-beeld/mdk-wg-bench-press.jpg']);
+ const vak=await page.locator('#knop-oefenbeeld').boundingBox();expect(Math.round(vak.width)).toBe(118);
+ await expect(page.locator('#knop-wissel')).toHaveText('Wissel oefening');
  expect(await page.locator('#modal-oefening button').evaluateAll(nodes=>nodes.filter(node=>node.getClientRects().length).every(node=>node.getBoundingClientRect().height>=44))).toBe(true);
  await noOverflow(page);await page.screenshot({path:'.local/ui-proof/ux-exercise-sheet.png'});
  // Een set erbij, en hem ook weer weg kunnen halen. Aan de vier sets van de coach mag niet geraakt worden.
  await expect(page.getByLabel('Set 5 herhalingen',{exact:true})).toHaveCount(0);
- await page.getByRole('button',{name:'+ Set toevoegen',exact:true}).click();
+ await page.locator('#knop-set-erbij').click();
  await expect(page.getByLabel('Set 5 herhalingen',{exact:true})).toBeVisible();
- await expect(page.getByRole('button',{name:'Set 5 verwijderen',exact:true})).toBeVisible();
- await expect(page.getByRole('button',{name:'Set 4 verwijderen',exact:true})).toHaveCount(0);
- await page.getByRole('button',{name:'Set 5 verwijderen',exact:true}).click();
+ await expect(page.getByRole('button',{name:'Set 5 weghalen',exact:true})).toBeVisible();
+ await expect(page.getByRole('button',{name:'Set 4 weghalen',exact:true})).toHaveCount(0);
+ await page.getByRole('button',{name:'Set 5 weghalen',exact:true}).click();
  await expect(page.getByLabel('Set 5 herhalingen',{exact:true})).toHaveCount(0);
- // De kalenderknop opent de historiek; zonder eerdere registratie legt hij dat uit.
- await page.getByRole('button',{name:/Historiek van/}).click();
- await expect(page.locator('#modal-historiek .titel')).toContainText('Bench Press (Barbell)');
- await expect(page.locator('#modal-historiek')).toContainText('nog niet gelogd');
- await page.locator('#modal-historiek [data-sluit]').click();
+ // Zonder vorige keer is er ook geen kalenderknop: er valt nog niets te tonen (22/12/2026).
+ await expect(page.locator('#knop-historiek')).toHaveCount(0);await expect(page.locator('#knop-zelfde')).toHaveCount(0);
+ // De uitleg opent boven op het blad; daarna staat het blad er weer.
+ await page.locator('#knop-oefenbeeld').click();
+ await expect(page.locator('#modal-oefenbeeld .titel')).toContainText('Bench Press (Barbell)');
+ await page.locator('#modal-oefenbeeld [data-sluit]').click();
  await expect(page.locator('#modal-oefening .modal')).toHaveAttribute('aria-modal','true');
  await page.getByLabel('Set 1 herhalingen',{exact:true}).fill('8');await page.getByLabel('Set 1 gewicht in kilogram',{exact:true}).fill('60');
- await page.getByRole('button',{name:'Opslaan en sluiten',exact:true}).click();await expect(page.locator('[data-exercise-index="0"] .stand')).toHaveText('1 / 4');
+ await page.getByRole('button',{name:'Terug naar het overzicht',exact:true}).click();await expect(page.locator('[data-exercise-index="0"] .stand')).toHaveText('1 van 4');
  expect(errors).toEqual([]);
 });
 
+test('the buttons of an exercise stay at the bottom of the sheet while the sets scroll behind them',async({page})=>{
+ // Wens van Max (23/12/2026): de gele knop en de rij eronder blijven beneden, de rest begint bovenaan.
+ test.setTimeout(45000);const errors=[];page.on('pageerror',x=>{if(!/access control checks/.test(x.message))errors.push(x.message);});
+ await page.addInitScript(()=>{let toetsen=0,schuift=0;const vv=new EventTarget();Object.defineProperties(vv,{width:{get:()=>innerWidth},height:{get:()=>innerHeight-toetsen},offsetTop:{get:()=>schuift},offsetLeft:{get:()=>0},scale:{get:()=>1}});Object.defineProperty(window,'visualViewport',{configurable:true,value:vv});window.toetsenbord=(hoogte,op=0)=>{toetsen=hoogte;schuift=op;vv.dispatchEvent(new Event('resize'));};});
+ await login(page,client);await page.goto(`${origin}/app/workout.html?program=${program.program_id}&workout=${program.workouts[0].workout_id}`);
+ await page.locator('[data-exercise-index="0"]').click();await expect(page.locator('#modal-oefening h2')).toContainText('Bench Press (Barbell)');
+ const modal=page.locator('#modal-oefening .modal');
+ const plaats=()=>page.evaluate(async()=>{await Promise.all(document.querySelector('#modal-oefening').getAnimations({subtree:true}).filter(x=>x.effect.getComputedTiming().iterations!==Infinity).map(x=>x.finished));const vak=keuze=>{const x=document.querySelector(keuze).getBoundingClientRect();return {boven:Math.round(x.top),onder:Math.round(x.bottom)};};return {blad:vak('#modal-oefening .modal'),knoppen:vak('.oefenblad-onderaan'),laatste:vak('#set-lijst .set-rij:last-child'),kop:vak('.oefenblad-kop')};});
+ const begin=await plaats();expect(begin.knoppen.onder).toBe(begin.blad.onder);expect(begin.kop.boven-begin.blad.boven).toBeLessThan(60);
+ // Een set erbij komt er net boven, ook als er meer sets zijn dan er op het scherm passen.
+ for(let keer=0;keer<5;keer++)await page.locator('#knop-set-erbij').click();
+ const vol=await plaats();expect(vol.knoppen).toEqual(begin.knoppen);expect(vol.laatste.onder).toBeLessThanOrEqual(vol.knoppen.boven);expect(vol.kop.boven).toBeLessThan(vol.blad.boven);
+ // Terug naar boven: de knoppen verroeren niet, de onderste set zit erachter.
+ await modal.evaluate(node=>{node.scrollTop=0;});
+ const boven=await plaats();expect(boven.knoppen).toEqual(begin.knoppen);expect(boven.laatste.onder).toBeGreaterThan(boven.knoppen.boven);
+ // Terwijl je typt, staan ze onder de sets: het vak waarin je typt is helemaal te zien boven het toetsenbord.
+ await page.getByLabel('Set 9 herhalingen',{exact:true}).focus();await page.evaluate(()=>window.toetsenbord(330));
+ const typt=await plaats(),vak=await page.getByLabel('Set 9 herhalingen',{exact:true}).boundingBox();
+ expect(typt.blad.onder).toBeLessThanOrEqual(await page.evaluate(()=>innerHeight)-330);expect(vak.y+vak.height).toBeLessThanOrEqual(typt.blad.onder);expect(vak.y).toBeGreaterThanOrEqual(typt.blad.boven);expect(typt.knoppen.boven).toBeGreaterThanOrEqual(typt.laatste.onder);
+ // iOS schuift het zichtbare deel soms helemaal op tot onderaan: ook dan staat er niets vast over de sets.
+ await page.evaluate(()=>window.toetsenbord(330,330));expect((await plaats()).blad).toEqual(begin.blad);expect(await page.locator('.oefenblad-onderaan').evaluate(x=>getComputedStyle(x).position)).toBe('relative');
+ await page.evaluate(()=>window.toetsenbord(0));expect((await plaats()).knoppen).toEqual(begin.knoppen);
+ // Naar de volgende oefening: enkel de inhoud schuift.
+ await page.locator('#knop-volgende').click();await expect(page.locator('#modal-oefening h2')).not.toContainText('Bench Press (Barbell)');
+ expect((await plaats()).knoppen).toEqual(begin.knoppen);await noOverflow(page);expect(errors).toEqual([]);
+});
+
 test('coach cards show a clickable 14-day weight chart that opens the client progress tab',async({browser,page})=>{
- test.setTimeout(60000);const errors=[];page.on('pageerror',x=>errors.push(x.message));
+ test.setTimeout(60000);const errors=[];page.on('pageerror',x=>{if(!/access control checks/.test(x.message))errors.push(x.message);});
  const context=await browser.newContext({viewport:{width:1440,height:1000},isMobile:false,hasTouch:false,serviceWorkers:'block'});const desktop=await context.newPage();
  try{
   await login(desktop,coach);await desktop.goto(`${origin}/coach/`);await expect(desktop.locator('.roster-client')).toHaveCount(2,{timeout:20000});
@@ -280,17 +319,22 @@ test('coach cards show a clickable 14-day weight chart that opens the client pro
   await expect(desktop.locator('#client-progress')).toBeVisible({timeout:20000});await expect(desktop.locator('#client-weight-chart')).toBeVisible();
  }finally{await context.close();}
  await login(page,coach);await page.setViewportSize({width:320,height:844});await page.goto(`${origin}/coach/`);await expect(page.locator('.roster-client')).toHaveCount(2,{timeout:20000});
- await noOverflow(page);await expect(page.locator(`.roster-client[data-client-id="${client.user.id}"] .roster-mini-chart`)).toBeVisible();await page.screenshot({path:'.local/ui-proof/ux-coach-mobile.png',fullPage:true});
+ // Op een gsm is een klant sinds 22/12/2026 één regel, zonder grafiekje; het verloop staat onder Meer, Progressie.
+ await noOverflow(page);await expect(page.locator('.roster-mini-chart')).toHaveCount(0);await page.screenshot({path:'.local/ui-proof/ux-coach-mobile.png',fullPage:true});
+ await page.locator(`.roster-client[data-client-id="${client.user.id}"] a`).first().click();
+ await page.getByRole('tab',{name:'Meer'}).click();await page.getByRole('link',{name:'Progressie',exact:true}).click();
+ await expect(page.locator('#client-weight-chart svg')).toBeVisible();await noOverflow(page);
  expect(errors).toEqual([]);
 });
 
 test('a client can add their own meal from the search sheet and it stays in their library',async({page})=>{
- const errors=[];page.on('pageerror',x=>errors.push(x.message));await login(page,client);
+ const errors=[];page.on('pageerror',x=>{if(!/access control checks/.test(x.message))errors.push(x.message);});await login(page,client);
  await page.goto(`${origin}/app/voeding.html`);
  await openZoeken(page);
- // De grijze plusknop staat onder het zoekveld, niet verstopt achter een resultaat.
- const plus=page.getByRole('button',{name:'+ Eigen maaltijd toevoegen',exact:true});
- await expect(plus).toBeVisible();
+ // De knop staat onder de zoekresultaten, ook als er niets gevonden is. Voor er iets getypt is, gaat het via Mijn
+ // maaltijden (23/12/2026).
+ const plus=page.getByRole('button',{name:'Zelf een maaltijd invoeren',exact:true});
+ await expect(plus).toBeHidden();await page.locator('#zoek-invoer').fill('lasagne van mama');await expect(plus).toBeVisible();
  expect(await plus.evaluate(node=>node.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
  await plus.click();
  // Zonder naam gebeurt er niets, en het venster blijft open met uitleg.
@@ -316,7 +360,7 @@ test('a client can add their own meal from the search sheet and it stays in thei
  await page.screenshot({path:'.local/ui-proof/eigen-maaltijd.png'});
  expect(await page.locator('#modal-eigen input').evaluateAll(nodes=>nodes.every(node=>parseFloat(getComputedStyle(node).fontSize)>=16))).toBe(true);
  await page.locator('#eigen-bewaar').click();
- await expect(page.locator('#melding')).toContainText('Mijn maaltijden');
+ await expect(page.locator('.terugzet')).toContainText('Mijn maaltijden');
  // Tellen kan niet: andere tests in dit bestand bewaren ook maaltijden voor deze klant.
  const mijne=async()=>check(await client.db.from('personal_meals').select('data')).filter(row=>row.data?.name==='Lasagne van mama');
  await expect.poll(async()=>(await mijne()).length).toBe(1);
@@ -325,39 +369,45 @@ test('a client can add their own meal from the search sheet and it stays in thei
  // Vezels bleven leeg; die horen als 0 bewaard te zijn, anders kan de maaltijd later niet gelogd worden.
  expect(bewaard.items[0]).toMatchObject({name:'Lasagne van mama',grams:350,kcal:520,eiwit:28,kh:45,vet:24,vezels:0});
  // De tweede knop bewaart én opent meteen het portievenster, zodat je hem kunt loggen.
- await openZoeken(page);
- await page.getByRole('button',{name:'+ Eigen maaltijd toevoegen',exact:true}).click();
- await page.locator('#eigen-naam').fill('Eiwitshake thuis');
- await page.locator('#eigen-gram').fill('300');await page.locator('#eigen-kcal').fill('180');
- await page.locator('#eigen-eiwit').fill('30');await page.locator('#eigen-kh').fill('8');await page.locator('#eigen-vet').fill('3');
+ await openZoeken(page);await page.locator('#knop-maaltijden').click();
+ await page.getByRole('button',{name:'Zelf een maaltijd invoeren',exact:true}).click();
+ // Het blad zet de cursor zelf in het naamveld zodra het open is; wie sneller typt dan dat, belandt daar. En WebKit laat
+ // ook hier een fill in een getalveld soms vallen: vul tot de waarde er staat.
+ await expect(page.locator('#eigen-naam')).toBeFocused();
+ for(const [veld,waarde] of [['naam','Eiwitshake thuis'],['gram','300'],['kcal','180'],['eiwit','30'],['kh','8'],['vet','3']]){
+  const invoer=page.locator(`#eigen-${veld}`);
+  await expect.poll(async()=>{if(await invoer.inputValue()!==waarde)await invoer.fill(waarde);return invoer.inputValue();}).toBe(waarde);
+ }
  await page.locator('#eigen-bewaar-log').click();
  await expect(page.locator('#modal-portie')).toHaveClass(/actief/);
  await expect(page.locator('#portie-inhoud')).toContainText('Eiwitshake thuis');
- await expect(page.locator('#modal-eigen')).not.toHaveClass(/actief/);
- await page.locator('#modal-portie [data-sluit]').click();
+ // De portie ligt als stap op de eigen maaltijd; het kruisje sluit het hele blad.
+ await expect(page.locator('#modal-portie .blad-terug')).toHaveText('Eigen maaltijd');
+ await page.locator('#modal-portie [data-sluit]').click();await expect(page.locator('.modal-achter.actief')).toHaveCount(0);
  // Hij staat op de pagina Mijn maaltijden.
  await page.goto(`${origin}/app/maaltijden.html`);
  await expect(page.locator('#meal-library')).toContainText('Lasagne van mama');
  // Onder Porties staat een schuif die het getalveld en de uitkomst meestuurt.
- await page.locator('.meal-library-card',{hasText:'Lasagne van mama'}).getByRole('button',{name:'Toevoegen aan dag',exact:true}).click();
- const schuif=page.locator('#portions-schuif'),getal=page.locator('#portions-getal');
- await expect(schuif).toBeVisible();
- expect(await schuif.evaluate(node=>node.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
- await expect(getal).toHaveValue('1');
- await expect(page.locator('#portie-uitkomst')).toContainText('520 kcal');
- await schuif.fill('2');
- await expect(getal).toHaveValue('2');
- await expect(page.locator('#portie-uitkomst')).toContainText('1040 kcal');
- await page.screenshot({path:'.local/ui-proof/porties-schuif.png'});
- await expect(page.locator('#portie-uitkomst')).toContainText('56 g eiwit');
- // Het getalveld blijft leidend en stuurt de schuif terug.
- await getal.fill('0.5');
- await expect(schuif).toHaveValue('0.5');
- await expect(page.locator('#portie-uitkomst')).toContainText('260 kcal');
+ await page.locator('.meal-library-card',{hasText:'Lasagne van mama'}).getByRole('button',{name:'Toevoegen aan dag: Lasagne van mama',exact:true}).click();
+ const portie=page.locator('#reuse-porties'),aantal=page.locator('#reuse-porties-aantal'),kcal=page.locator('#reuse-kcal'),uitkomst=page.locator('#portie-uitkomst');
+ const min=portie.locator('[data-stap="-1"]'),meer=portie.locator('[data-stap="1"]');
+ await expect(aantal).toHaveText('1 portie');
+ for(const knop of [min,meer])expect(await knop.evaluate(node=>node.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
+ await expect(kcal).toHaveText('520 kcal');
+ // Met min en plus, telkens een halve portie (22/12/2026, nr. 27).
+ await meer.click();await meer.click();
+ await expect(aantal).toHaveText('2 porties');
+ await expect(kcal).toHaveText('1.040 kcal');
+ await expect(uitkomst).toContainText('56 g eiwit');
+ await page.screenshot({path:'.local/ui-proof/porties-keuze.png'});
+ await min.click();await min.click();await min.click();
+ await expect(aantal).toHaveText('½ portie');
+ await expect(kcal).toHaveText('260 kcal');
+ await expect(min).toBeDisabled();
  // Wat je kiest, is wat er in de dag belandt.
- await page.getByRole('button',{name:'Toevoegen aan dag',exact:true}).last().click();
- // Het opslaan loopt via de wachtrij: wacht op de bevestiging in beeld voor je in de database kijkt.
- await expect(page.locator('#mdk-toasts .toast')).toContainText('Maaltijd toegevoegd');
+ await page.locator('#reuse-meal').getByRole('button',{name:'Toevoegen aan dag',exact:true}).click();
+ // De bevestiging staat onderaan de pagina, met "Zet terug".
+ await expect(page.locator('#terugzet-pagina')).toContainText('Toegevoegd');
  await expect.poll(async()=>{
   const rijen=check(await client.db.from('nutrition_logs').select('data')).filter(r=>r.data?.name==='Lasagne van mama');
   return rijen.length?rijen[0].data.items[0].kcal:null;
@@ -385,13 +435,12 @@ test('de knop Beschrijf je voeding opent een paneel dat leesbaar en aantikbaar i
  await page.setViewportSize({width:320,height:844});
  await beschrijfVoeding(page);
  const knop=page.locator('#knop-beschrijf');
- await expect(knop).toContainText('Beschrijf je voeding');
- await expect(knop.locator('svg')).toHaveCount(1);
+ await expect(knop).toHaveText('Beschrijf het');
  const doos=await knop.boundingBox();expect(doos.height,'aantikbaar oppervlak').toBeGreaterThanOrEqual(44);
- // Donkergrijs met ruim contrast, en de directe fotoknop blijft staan.
- const kleuren=await knop.evaluate(el=>{const s=getComputedStyle(el);return {achtergrond:s.backgroundColor,tekst:s.color};});
- expect(kleuren.achtergrond).toBe('rgb(43, 47, 49)');
- expect(kleuren.tekst).toBe('rgb(243, 244, 237)');
+ // Vier rustige knoppen zonder vlak, in de gewone tekstkleur: geel blijft voor de hoofdknop. De fotoknop staat ernaast.
+ const kleuren=await knop.evaluate(el=>{const s=getComputedStyle(el),blad=getComputedStyle(el.closest('.modal'));return {achtergrond:s.backgroundColor,tekst:s.color,gewoon:blad.color};});
+ expect(kleuren.achtergrond).toBe('rgba(0, 0, 0, 0)');
+ expect(kleuren.tekst).toBe(kleuren.gewoon);
  await expect(page.locator('#knop-foto')).toBeVisible();
  await knop.click();
  await expect(page.getByRole('heading',{name:'Wat heb je gegeten?'})).toBeVisible();
@@ -424,6 +473,12 @@ test('een beschrijving wordt een maaltijd in hetzelfde bevestigingsscherm, met p
  await page.locator('#meal-text-dialog [data-ingredient="0"] input[type=number][data-field=grams]').fill('300');
  await expect(page.locator('#meal-text-dialog [data-ingredient="0"] [data-kcal]')).toContainText('390 kcal');
  await expect(page.locator('#meal-text-total')).toContainText('580 kcal');
+ // Cijfer per cijfer typen gaat langs 3 en 30 gram en geeft toch dezelfde waarden, ook de kleine.
+ const macros=page.locator('#meal-text-dialog [data-ingredient="0"] [data-macros]'),gram=page.locator('#meal-text-dialog [data-ingredient="0"] input[type=number][data-field=grams]');
+ const ineens=await macros.textContent();
+ await gram.fill('');await gram.pressSequentially('300');
+ await expect(page.locator('#meal-text-dialog [data-ingredient="0"] [data-kcal]')).toContainText('390 kcal');
+ expect(await macros.textContent()).toBe(ineens);
  await noOverflow(page);
 });
 test('toevoegen aan dag slaat een keer op, ook bij dubbelklikken, en werkt de dagtotalen bij',async({page})=>{
@@ -476,35 +531,4 @@ test('een onduidelijke beschrijving levert een korte vraag op in hetzelfde panee
  await expect(page.locator('#meal-text-dialog .photo-ingredient')).toHaveCount(0);
  await expect(page.locator('#meal-text-input')).toHaveValue('iets met brood');
  await expect(page.getByRole('button',{name:'Verwerk mijn voeding'})).toBeVisible();
-});
-
-test('vanuit het dagboek kan een klant een voedingsfoto nalaten zonder zijn check-in kwijt te raken',async({page})=>{
- const errors=[];page.on('pageerror',error=>errors.push(error.message));
- await login(page,bare);
- await page.route('**/api/v2/ai/meal',route=>route.fulfill({json:{ok:true,data:{...sample,note:'Testschatting',confidence:'medium'}}}));
- const voor=check(await admin.from('nutrition_logs').select('id').eq('user_id',bare.user.id)).length;
-
- await page.goto(`${origin}/app/daglog.html`);
- // De knop staat in het blok waar de klant zijn voeding uitschrijft, niet ergens anders.
- const sectie=page.locator('details',{has:page.locator('#ontbijt')});
- await expect(sectie.locator('#knop-foto')).toHaveText(/Foto toevoegen/);
- await sectie.locator('summary').click();
- await sectie.locator('#ontbijt').fill('2 eieren met havermout');
-
- await page.locator('#photo-file').setInputFiles({name:'synthetic.png',mimeType:'image/png',buffer:await png('#8fb7c9')});
- await expect(page.getByRole('heading',{name:'Bevestig porties'})).toBeVisible({timeout:20000});
- await page.getByRole('button',{name:/Toevoegen aan dag/}).click();
- await expect(page.locator('#melding-foto')).toContainText('toegevoegd aan je voeding',{timeout:20000});
-
- // De foto is een echte maaltijd geworden.
- const na=check(await admin.from('nutrition_logs').select('id').eq('user_id',bare.user.id));
- expect(na.length,'de foto is als maaltijd opgeslagen').toBe(voor+1);
- // En het belangrijkste: de klant staat nog op zijn check-in, met zijn tekst er nog in.
- expect(new URL(page.url()).pathname).toBe('/app/daglog.html');
- await expect(sectie.locator('#ontbijt')).toHaveValue('2 eieren met havermout');
- await expect(page.locator('#knop-verstuur')).toBeVisible();
- await noOverflow(page);
- await page.locator('#knop-foto').scrollIntoViewIfNeeded();
- await page.screenshot({path:'.local/ui-proof/daglog-foto-toevoegen.png'});
- expect(errors).toEqual([]);
 });

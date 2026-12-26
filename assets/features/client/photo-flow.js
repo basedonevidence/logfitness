@@ -4,17 +4,19 @@ import {outbox,listAllRecords,today} from '../../services/index.js';
 import {uploadMealPhoto,previewMealPhoto,deleteMealPhoto,attachMealPhoto} from '../../services/media.js';
 import {escapeHtml as e} from '../../ui/shell.js';
 import {validateMealPhoto,mealPhotoPayload,readPhotoPreview,photoTriggerState} from './photo-model.js';
-import {schaalItem,kanIngredientErbij,voegIngredientToe,fotoItems} from './meal-review-model.js';
+import {werkIngredientBij,kanIngredientErbij,voegIngredientToe,fotoItems} from './meal-review-model.js';
 import {eisMaaltijdAi} from './ai-toestemming.js';
 import {ingredientCards,mealChooser,macroRegel,ingredientKnop,kiesNaastBlad,toonLijstTerug} from './meal-review.js';
+import {kcalTekst} from './macro-tekst.js';
 import {volgToetsenbord} from './sheet-keyboard.js';
+import {terugKnop,openBlad,sluitBlad,naastBlad,focusInBlad} from './blad-stap.js';
 // Taalkeuze (fase 2): alle tekst van dit blad gaat door t(); in het Nederlands geeft die exact dezelfde tekst terug.
 // De stap (`stage`) houdt de tekst in de gekozen taal bij en wordt ook zo vergeleken: de taal ligt vast per pagina.
 import {t,meervoud} from '../../ui/taal.js';
 const trashIcon='<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>',retakeIcon='<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 6h3l2-3h6l2 3h3v14H4z"/><circle cx="12" cy="13" r="4"/></svg>';
 // Waar de knop "Ingrediënt toevoegen" heen gaat op een pagina zonder eigen zoekvenster.
 export const INGREDIENT_ADRES='/app/voeding.html?foto=ingredient';
-export function createPhotoFlow({session,trigger,datum=null,maaltijd=null,onSaved,onDeleted=()=>{},onPaused=()=>{},kiesIngredient=null,ingredientNaam}) {
+export function createPhotoFlow({session,trigger,datum=null,maaltijd=null,onSaved,onFout=()=>{},onDeleted=()=>{},onPaused=()=>{},kiesIngredient=null,ingredientNaam,vorig=null}) {
  // datum: optionele functie/string — de pagina kan een gekozen dag meegeven (dag-wissel).
  const kiesDatum=()=>(typeof datum==='function'?datum():datum)||today();
  // maaltijd: optionele functie/string — de plus van een maaltijd geeft de keuze door;
@@ -22,11 +24,14 @@ export function createPhotoFlow({session,trigger,datum=null,maaltijd=null,onSave
  // kiesIngredient: optionele functie van de pagina — opent haar zoekvenster en geeft het gekozen ingrediënt (of null).
  // Zonder gaat de knop onder de lijst met dezelfde foto naar de voedingspagina (INGREDIENT_ADRES). ingredientNaam: hoe de naam van zo'n
  // ingrediënt op de kaart komt (in het Engels de Engelse naam uit de voedingslijst).
+ // vorig: het blad van de pagina waar dit als stap op ligt (de plus van een maaltijd): naam() is wat er op de knop terug
+ // staat, id de laag die eronder ligt, sluit() sluit ze mee als de klant op het kruisje tikt. Zonder staat er alleen een kruisje.
+ // onFout: bewaren lukte niet en de klant sloot het blad al; de pagina zegt het dan.
  const kiesMaaltijd=()=>(typeof maaltijd==='function'?maaltijd():maaltijd)||defaultMeal();
  const storageKey=`mdk2-photo-${session.user.id}-draft`;
  const fresh=()=>({version:1,userId:session.user.id,requestId:crypto.randomUUID(),asset:null,mealId:null,attached:false,payload:null,remember:true,form:{datum:kiesDatum(),maaltijd:kiesMaaltijd(),name:'',grams:'',kcal:'',eiwit:'',vet:'',kh:'',vezels:''}});
  function defaultMeal(){const hour=Number(new Intl.DateTimeFormat('en-GB',{hour:'numeric',hourCycle:'h23',timeZone:'Europe/Brussels'}).format(new Date()));return hour<11?'ontbijt':hour<16?'lunch':hour<21?'diner':'snack';}
- let state=fresh(),file=null,busy=false,stage='',error='',previewUrl='',previewTimer,previousOverflow='',confirmingDelete=false,kiezend=false,plaats=false;
+ let state=fresh(),file=null,busy=false,stage='',error='',previewUrl='',previewTimer,previousOverflow='',vergrendeld=false,confirmingDelete=false,kiezend=false,plaats=false;
  // Geen capture-attribuut: dat dwingt op iOS de camera af. Zonder krijgt de klant de keuze
  // tussen zijn bibliotheek, de camera en een bestand, en kan hij dus ook een schermafbeelding
  // van een etiket of een menukaart meesturen.
@@ -55,28 +60,37 @@ export function createPhotoFlow({session,trigger,datum=null,maaltijd=null,onSave
   pausedNotified=true;onPaused();
  }
  function clearPreview(){clearTimeout(previewTimer);if(previewUrl)URL.revokeObjectURL(previewUrl);previewUrl='';}
- function open(){if(!dialog.open){previousOverflow=document.body.style.overflow;dialog.showModal();document.body.style.overflow='hidden';}hint.hidden=true;dialog.querySelector('[data-close]')?.focus({preventScroll:true});}
- function close(){dialog.close();}
- dialog.addEventListener('close',()=>{/* Maakte het blad alleen plaats voor het zoekvenster (ingredientErbij), dan is het niet echt gesloten. */if(plaats){plaats=false;return;}document.body.style.overflow=previousOverflow;confirmingDelete=false;syncTrigger();notifyPaused();trigger.focus({preventScroll:true});});
- dialog.addEventListener('click',event=>{if(event.target===dialog)close();});
+ const naamVanVorig=()=>vorig?.naam()||'';
+ function open({meteen=false}={}){if(!dialog.open){previousOverflow=document.body.style.overflow;vergrendeld=true;openBlad(dialog,{stap:Boolean(naamVanVorig()),meteen});document.body.style.overflow='hidden';}hint.hidden=true;focusInBlad(dialog.querySelector('[data-close]'));}
+ // De pagina krijgt haar scrollstand meteen terug, niet pas bij de sluitgebeurtenis: ze sluit daarna misschien zelf nog een blad.
+ function geefVrij(){if(!vergrendeld)return;vergrendeld=false;document.body.style.overflow=previousOverflow;}
+ function close({terug=false}={}){geefVrij();sluitBlad(dialog,{terug});}
+ // Eén stap terug: naar het blad waar de klant vandaan komt. Een foto die nog niet bewaard is, blijft daar klaarstaan.
+ // Terwijl de maaltijd bewaard wordt, kan dat even niet. Het kruisje werkt altijd en sluit ook wat eronder ligt.
+ const bewaart=()=>busy&&stage===t('Opslaan…');
+ const stapTerug=()=>{if(!bewaart())close({terug:true});};
+ const kruis=()=>{close();vorig?.sluit();};
+ dialog.addEventListener('close',()=>{/* Maakte het blad alleen plaats voor het zoekvenster (ingredientErbij), dan is het niet echt gesloten. */if(plaats){plaats=false;return;}geefVrij();confirmingDelete=false;syncTrigger();notifyPaused();if(!trigger.closest('.modal-achter:not(.actief)'))trigger.focus({preventScroll:true});});
+ dialog.addEventListener('cancel',event=>{if(event.target===dialog){event.preventDefault();stapTerug();}});
+ dialog.addEventListener('click',event=>{if(naastBlad(dialog,event)||event.target.closest('.blad-terug'))stapTerug();});
  function sums(){const totalen=mealTotals(state.ai);Object.assign(state.form,totalen);return totalen;}
  function updateItem(index,key,value){
   // Dezelfde herberekening als de tekstinvoer; in plaats van vervangen werken we het
   // bestaande object bij, zodat verwijzingen elders blijven kloppen.
-  const item=Object.assign(state.ai.items[index],schaalItem(state.ai.items[index],key,value));
+  const item=werkIngredientBij(state.ai.items[index],key,value);
   if(item.toegevoegd)item.edited=true;
   sums();persist();
   // Update amounts in place so dragging and typing never lose focus.
   const card=dialog.querySelector(`[data-ingredient="${index}"]`);
-  card.querySelector('[data-kcal]').textContent=`${Math.round(item.kcal)} kcal`;
+  card.querySelector('[data-kcal]').textContent=kcalTekst(item.kcal);
   card.querySelector('[data-macros]').textContent=macroRegel(item);
   card.querySelectorAll('[data-field]').forEach(el=>{if(el!==document.activeElement)el.value=item[el.dataset.field];});
-  $('photo-total').textContent=`${Math.round(state.form.kcal)} kcal`;
+  $('photo-total').textContent=kcalTekst(state.form.kcal);
  }
  const ingredients=()=>ingredientCards(state.ai.items,ingredientNaam);
  function photoActions(){
   if(busy||state.payload||state.mealId)return '';
-  if(confirmingDelete)return `<div class="photo-delete-confirm" role="group" aria-labelledby="photo-delete-title"><p id="photo-delete-title">${state.ai?t('<strong>Foto verwijderen?</strong> Alleen deze foto en de herkende porties gaan weg. Er is nog geen maaltijd opgeslagen.'):t('<strong>Foto verwijderen?</strong> Alleen deze foto gaan weg. Er is nog geen maaltijd opgeslagen.')}</p><div class="photo-actions"><button class="knop" type="button" id="photo-delete-confirm">${t('Ja, foto verwijderen')}</button><button class="knop knop--stil" type="button" id="photo-delete-cancel">${t('Behouden')}</button></div></div>`;
+  if(confirmingDelete)return `<div class="photo-delete-confirm" role="group" aria-labelledby="photo-delete-title"><p id="photo-delete-title">${state.ai?t('<strong>Foto verwijderen?</strong> Alleen deze foto en de herkende porties gaan weg. Er is nog geen maaltijd opgeslagen.'):t('<strong>Foto verwijderen?</strong> Alleen deze foto gaat weg. Er is nog geen maaltijd opgeslagen.')}</p><div class="photo-actions"><button class="knop" type="button" id="photo-delete-confirm">${t('Ja, foto verwijderen')}</button><button class="knop knop--stil" type="button" id="photo-delete-cancel">${t('Behouden')}</button></div></div>`;
   const hasPhoto=!!state.asset||!!previewUrl;
   return `<div class="photo-photo-actions"><button type="button" class="photo-action" id="photo-discard">${retakeIcon} ${hasPhoto?t('Andere foto kiezen'):t('Foto kiezen')}</button>${hasPhoto?`<button type="button" class="photo-action photo-action--delete" id="photo-delete">${trashIcon} ${t('Foto verwijderen')}</button>`:''}</div>`;
  }
@@ -84,9 +98,9 @@ export function createPhotoFlow({session,trigger,datum=null,maaltijd=null,onSave
   const reviewing=!!state.ai&&!busy&&!state.payload&&!state.mealId;
   const title=busy?stage:state.mealId?t('Foto koppelen'):state.payload?t('Opslag bevestigen'):state.ai?t('Bevestig porties'):error?t('Foto verwerken'):t('Even geduld');
   const bezigTekst=stage===t('Uploaden…')?t('Je foto wordt geüpload…'):stage===t('Herkennen…')?t('Je foto wordt herkend…'):stage===t('Verwijderen…')?t('Je foto wordt verwijderd…'):t('Je foto wordt opgeslagen…');
-  dialog.innerHTML=`<div class="photo-handle" aria-hidden="true"></div><button type="button" class="photo-close" data-close aria-label="${t('Sluiten')}">×</button><p class="eyebrow">${reviewing?meervoud(state.ai.items.length,'Stap 3 / 3 · {n} item gevonden','Stap 3 / 3 · {n} items gevonden'):busy&&stage===t('Uploaden…')?t('Stap 1 / 3'):busy&&stage===t('Herkennen…')?t('Stap 2 / 3'):t('Je maaltijd')}</p><h2 id="photo-title" tabindex="-1">${e(title)}</h2>${previewUrl?`<img class="photo-preview" src="${e(previewUrl)}" alt="${t('Je maaltijdfoto')}">`:''}${photoActions()}<p id="photo-message" role="${error?'alert':'status'}" ${error?'class="error-state"':''}>${e(error||(busy?bezigTekst:''))}</p>${reviewing?`<form id="photo-form">${ingredients()}${kanIngredientErbij(state.ai.items)?ingredientKnop():''}<p class="photo-estimate">${t('Geschatte waarden. Controleer de porties.')}</p>${mealChooser(state.form.maaltijd)}<label class="remember-meal"><input id="photo-remember" type="checkbox" ${state.remember!==false?'checked':''}> ${t('Bewaar in Mijn maaltijden')}</label><div class="photo-save-bar"><button class="knop" id="photo-save" type="submit">${t('Toevoegen aan dag')} <span id="photo-total">${Math.round(sums().kcal)} kcal</span></button></div></form>`:''}${!busy&&!reviewing?'<button class="knop" type="button" id="photo-retry">'+t('Opnieuw proberen')+'</button>':''}`;
+  dialog.innerHTML=`<div class="photo-handle" aria-hidden="true"></div>${terugKnop(naamVanVorig(),{onder:vorig?.id,uit:bewaart()})}<button type="button" class="photo-close" data-close data-sluit aria-label="${t('Sluiten')}">×</button><p class="eyebrow">${reviewing?meervoud(state.ai.items.length,'Stap 3 / 3 · {n} item gevonden','Stap 3 / 3 · {n} items gevonden'):busy&&stage===t('Uploaden…')?t('Stap 1 / 3'):busy&&stage===t('Herkennen…')?t('Stap 2 / 3'):t('Je maaltijd')}</p><h2 id="photo-title" tabindex="-1">${e(title)}</h2>${previewUrl?`<img class="photo-preview" src="${e(previewUrl)}" alt="${t('Je maaltijdfoto')}">`:''}${photoActions()}<p id="photo-message" role="${error?'alert':'status'}" ${error?'class="error-state"':''}>${e(error||(busy?bezigTekst:''))}</p>${reviewing?`<form id="photo-form">${ingredients()}${kanIngredientErbij(state.ai.items)?ingredientKnop():''}<p class="photo-estimate">${t('Geschatte waarden. Controleer de porties.')}</p>${mealChooser(state.form.maaltijd)}<label class="remember-meal"><input id="photo-remember" type="checkbox" ${state.remember!==false?'checked':''}> ${t('Bewaar in Mijn maaltijden')}</label><div class="photo-save-bar"><button class="knop" id="photo-save" type="submit">${t('Toevoegen aan dag')} <span id="photo-total">${kcalTekst(sums().kcal)}</span></button></div></form>`:''}${!busy&&!reviewing?'<button class="knop" type="button" id="photo-retry">'+t('Opnieuw proberen')+'</button>':''}`;
   dialog.setAttribute('aria-busy',String(busy));
-  dialog.querySelector('[data-close]').onclick=close;
+  dialog.querySelector('[data-close]').onclick=kruis;
   $('photo-retry')?.addEventListener('click',()=>state.payload||state.mealId?save():processPhoto());
   $('photo-discard')?.addEventListener('click',retake);
   $('photo-delete')?.addEventListener('click',()=>{confirmingDelete=true;error='';render();$('photo-delete-cancel')?.focus({preventScroll:true});});
@@ -107,17 +121,18 @@ export function createPhotoFlow({session,trigger,datum=null,maaltijd=null,onSave
  async function ingredientErbij(){
   if(kiezend||busy||!state.ai||state.payload||state.mealId||!kanIngredientErbij(state.ai.items))return;
   if(!kiesIngredient){persist();location.assign(INGREDIENT_ADRES);return;}
-  kiezend=true;const plek=dialog.scrollTop;
+  kiezend=true;error='';const plek=dialog.scrollTop;
   // De pagina krijgt haar eigen scrollstand terug voor haar zoekvenster die overneemt; de sluitgebeurtenis doet dat nu niet.
-  if(dialog.open){plaats=true;document.body.style.overflow=previousOverflow;}
-  const gekozen=await kiesNaastBlad(dialog,kiesIngredient);
+  // Het zoekvenster toont waar de klant vandaan komt: "‹ Bevestig porties".
+  if(dialog.open){plaats=true;geefVrij();}
+  const gekozen=await kiesNaastBlad(dialog,()=>kiesIngredient(t('Bevestig porties')));
   kiezend=false;
   let nieuw=-1;
   if(gekozen&&state.ai&&!state.payload&&!state.mealId){
    try{state.ai.items=voegIngredientToe(state.ai.items,gekozen);nieuw=state.ai.items.length-1;error='';sums();persist();}
    catch(err){error=err.message;}
   }
-  render();open();toonLijstTerug(dialog,plek,nieuw);
+  render();open({meteen:true});toonLijstTerug(dialog,plek,nieuw);
  }
  async function loadPreview(){
   if(previewUrl||!state.asset)return;
@@ -142,8 +157,9 @@ export function createPhotoFlow({session,trigger,datum=null,maaltijd=null,onSave
    if(!state.mealId){const rows=await listAllRecords('nutrition_logs',{userId:session.user.id,from:state.payload.datum,to:state.payload.datum});const existing=rows.find(row=>row.data?.asset_id===state.asset.id);const saved=existing||await outbox.submit('nutrition_logs',{user_id:session.user.id,log_date:state.payload.datum,data:state.payload},`photo-meal-${state.requestId}`);state.mealId=saved.id;state.payload=saved.data;persist();}
    await attachMealPhoto(state.asset.id,state.mealId);state.attached=true;
    try{persist();outbox.acknowledge(session.user.id,outbox.key(session.user.id,`photo-meal-${state.requestId}`));}catch{/* The server receipt remains authoritative if browser storage fills up. */}
-   close();clearPreview();
-  }catch(err){error=t('Opslaan nog niet volledig bevestigd: {fout}. Probeer opnieuw; je maaltijd wordt niet dubbel toegevoegd.',{fout:err.message});}
+   // Sloot de klant het blad al, dan raakt dit niet wat hij intussen opende.
+   const keek=dialog.open;close();if(keek)vorig?.sluit();clearPreview();
+  }catch(err){error=t('Opslaan nog niet volledig bevestigd: {fout}. Probeer opnieuw; je maaltijd wordt niet dubbel toegevoegd.',{fout:err.message});if(!dialog.open)onFout(error);}
   finally{busy=false;render();notifyPaused();}
   if(state.attached)await onSaved(state.payload);
  }
@@ -154,7 +170,7 @@ export function createPhotoFlow({session,trigger,datum=null,maaltijd=null,onSave
   catch(err){busy=false;confirmingDelete=false;error=t('Foto verwijderen mislukt: {fout}. Je foto is nog niet weg; probeer opnieuw.',{fout:err.message});render();return;}
   state=fresh();file=null;confirmingDelete=false;busy=false;pausedNotified=false;clearPreview();
   try{localStorage.removeItem(storageKey);}catch{/* A fresh state without asset never re-enters recovery. */}
-  close();render();await onDeleted();
+  close({terug:true});render();await onDeleted();
  }
  async function retake(){
   // Keep camera launch within this tap. Delete the old unconfirmed asset only
@@ -184,5 +200,6 @@ export function createPhotoFlow({session,trigger,datum=null,maaltijd=null,onSave
   if(broken||busy||!kiesIngredient||!state.ai||state.payload||state.mealId||!kanIngredientErbij(state.ai.items))return false;
   error='';render();open();loadPreview();ingredientErbij();return true;
  }
- return {openCamera:()=>trigger.click(),verwerkBestand:kies,hervat:()=>{if(broken||!(busy||photoTriggerState(state).pending))return false;if(busy)open();else resume();return true;},hervatIngredient};
+ // bezig: er loopt nog iets met de vorige foto (uploaden, herkennen of bewaren); een nieuwe foto kan er dan niet bij.
+ return {openCamera:()=>trigger.click(),verwerkBestand:kies,bezig:()=>busy,hervat:()=>{if(broken||!(busy||photoTriggerState(state).pending))return false;if(busy)open();else resume();return true;},hervatIngredient};
 }

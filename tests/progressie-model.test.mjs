@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {reeksVan,periodeVan,lijnVan,padenVan,maandagVan,wekenVan,dagTerug,dagenTussen,VELDEN} from '../assets/features/client/progressie-model.js';
+import {reeksVan,periodeVan,lijnVan,maandagVan,wekenVan,dagTerug,dagenTussen,VELDEN} from '../assets/features/client/progressie-model.js';
 
 // De pagina Progressie (24/11/2026): gewicht en lichaamssamenstelling als reeks, het verschil over een periode,
 // de plaats van de punten in de grafiek en het aantal trainingen per week.
@@ -19,6 +19,8 @@ test('een reeks leest elke naam waaronder een waarde bewaard kan zijn, en slaat 
  for(const sleutel of VELDEN.gewicht.sleutels)assert.equal(reeksVan('gewicht',{dagboek:[rij('2026-11-01',{[sleutel]:'80,5'})]},vandaag)[0].waarde,80.5,sleutel);
  for(const sleutel of VELDEN.vet.sleutels)assert.equal(reeksVan('vet',{metingen:[rij('2026-11-01',{[sleutel]:19.8})]},vandaag)[0].waarde,19.8,sleutel);
  for(const sleutel of VELDEN.spier.sleutels)assert.equal(reeksVan('spier',{metingen:[rij('2026-11-01',{[sleutel]:'62,4'})]},vandaag)[0].waarde,62.4,sleutel);
+ for(const sleutel of VELDEN.taille.sleutels)assert.equal(reeksVan('taille',{metingen:[rij('2026-11-01',{[sleutel]:'88,5'})]},vandaag)[0].waarde,88.5,sleutel);
+ assert.deepEqual(reeksVan('taille',{metingen:[rij('2026-11-01',{waist_cm:260})]},vandaag),[]);
  const fout=[rij('2026-11-01',{gewicht:''}),rij('2026-11-02',{gewicht:null}),rij('2026-11-03',{gewicht:'zwaar'}),rij('2026-11-04',{gewicht:0}),rij('2026-11-05',{gewicht:-80}),rij('2026-11-06',{gewicht:900}),rij('2026-11-07',{gewicht:true}),rij('2026-11-25',{gewicht:80}),rij('24/11/2026',{gewicht:80}),rij('2026-11-08',{}),null];
  assert.deepEqual(reeksVan('gewicht',{dagboek:fout,metingen:'geen lijst'},vandaag),[]);
  assert.deepEqual(reeksVan('lengte',{dagboek:[rij('2026-11-01',{lengte:180})]},vandaag),[]);
@@ -61,12 +63,6 @@ test('een kleine schommeling wordt geen bergketen: de schaal is nooit smaller da
  assert.deepEqual(lijnVan([{datum:'2026-11-24',waarde:80},{datum:'2026-11-24',waarde:81}]).punten.map(p=>p.x),[0,0]);
  // Een eigen ondergrens voor waarden die weinig bewegen (vetpercentage).
  assert.ok(lijnVan([{datum:'2026-11-01',waarde:20},{datum:'2026-11-24',waarde:19.8}],{minBereik:1}).punten[1].y>lijnVan([{datum:'2026-11-01',waarde:20},{datum:'2026-11-24',waarde:19.8}]).punten[1].y);
-});
-
-test('de paden: een lijn door alle punten en een gesloten veld eronder',()=>{
- const paden=padenVan(lijnVan([{datum:'2026-11-04',waarde:83},{datum:'2026-11-24',waarde:80}]));
- assert.match(paden.lijn,/^M0,\d+(\.\d+)? L100,\d+(\.\d+)?$/);
- assert.ok(paden.veld.startsWith(paden.lijn)&&paden.veld.endsWith(' L100,100 L0,100 Z'));
 });
 
 test('de week begint op maandag',()=>{

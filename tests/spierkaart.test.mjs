@@ -125,18 +125,19 @@ test('de twee lichamen in de app: geldig, met elke spier, en met de licentie erb
  for(const stuk of ['MIT License','Copyright (c) 2026 Melih Colpan','Permission is hereby granted, free of charge','The above copyright notice and this permission notice shall be included','Wat er veranderd is'])assert.ok(licentie.includes(stuk),stuk);
 });
 
+// Sinds 22/12/2026 (werklijst nr. 16) staat de spierkaart achter een tik bij Kracht, en sinds 23/12/2026 ook op het hoofdscherm:
+// allebei uit progressie-spieren.js. De bestanden haalt progressie-bron.js.
 test('Progressie toont de spierkaart met een keuze van periode en lichaam',()=>{
- const code=lees('assets/features/client/progress.js');
- assert.match(code,/import \{spierSets,niveau,kaartSvg,geldigeKaart,setsTekst,dagTerug,SPIEREN\} from '\.\/spieren-model\.js';/);
- assert.match(code,/fetch\(`\/data\/spierkaart\/\$\{model\}\.json`\)/);
- assert.match(code,/\$\{keuze\('periode',7,'7 dagen',periode===7\)\}\$\{keuze\('periode',30,'30 dagen',periode===30\)\}/);
- assert.match(code,/\$\{keuze\('lichaam','man','Man',lichaam==='man'\)\}\$\{keuze\('lichaam','vrouw','Vrouw',lichaam==='vrouw'\)\}/);
- // Welk lichaam: de gedeelde regel (lichaam-model.js, 19/11/2026), niet langer een eigen sleutel op deze pagina.
- assert.match(code,/import \{lokaalLichaam,leesLichaam,bewaarLichaam\} from '\.\/lichaam\.js';/);
- assert.match(code,/lichaam=lokaalLichaam\(\),spierStand=null;/);
- assert.doesNotMatch(code,/localStorage|LICHAAM_SLEUTEL/);
- // Zonder kaart, zonder oefenlijst of zonder trainingen is er geen sectie, en de rest van de pagina staat er.
- assert.match(code,/if\(!kaart\|\|!catalogus\|\|!trainingen\.length\)return '';/);
+ const code=lees('assets/features/client/progressie-spieren.js'),bron=lees('assets/features/client/progressie-bron.js');
+ assert.match(code,/import \{spierSets,niveau,kaartSvg,setsTekst\} from '\.\/spieren-model\.js';/);
+ assert.match(bron,/const kaart=await haalData\(`\/data\/spierkaart\/\$\{model\}\.json`\);\n   if\(!geldigeKaart\(kaart\)\)throw/,'een kapotte tekening komt nooit op de pagina');
+ assert.match(code,/keuzes\('periode',t\('Periode'\),\[7,30\]\.map\(dagen=>\[dagen,periodeNaam\(dagen\)\]\),periode\)/);
+ // Wie deze week nog niet trainde, ziet meteen 30 dagen: een grijze figuur zegt niets.
+ assert.match(code,/gekozenPeriode\|\|\(trainingen\.some\(r=>String\(r\.log_date\)>=dagTerug\(vandaag,6\)\)\?7:30\)/);
+ assert.match(code,/keuzes\('lichaam',t\('Lichaam'\),\[\['man',t\('Man'\)\],\['vrouw',t\('Vrouw'\)\]\],lichaam\)/);
+ // Welk lichaam: de gedeelde regel (lichaam-model.js, 19/11/2026), niet een eigen sleutel op deze pagina.
+ assert.match(bron,/import \{leesLichaam\} from '\.\/lichaam\.js';/);assert.match(code,/import \{bewaarLichaam\} from '\.\/lichaam\.js';/);
+ assert.doesNotMatch(code+bron,/localStorage|LICHAAM_SLEUTEL/);
  // De figuur heeft sinds 16/11 een eigen stijlblad, dat ook de workoutpagina laadt.
  const stijl=lees('assets/features/client/spierkaart.css');
  assert.match(stijl,/\.spier--1\{fill-opacity:\.3\}\n\.spier--2\{fill-opacity:\.62\}\n\.spier--3\{fill-opacity:1\}/);

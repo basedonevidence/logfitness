@@ -159,7 +159,7 @@ test('het scherm: een toegevoegd ingrediënt is een kaart zoals de andere, een r
  // Het recept: naam, kcal, weghalen en de voedingswaarden, maar geen schuif en geen gramveld.
  assert.match(kaarten[3],/<strong>Kip wrap \(Medium\)<\/strong><span data-kcal>500 kcal<\/span>/);
  assert.doesNotMatch(kaarten[3],/photo-portion|type="range"|data-field="grams"/);
- assert.match(kaarten[3],/<p data-macros>33g E · 7\.5g V · 65\.5g KH<\/p><details class="photo-corrections">/);
+ assert.match(kaarten[3],/<p data-macros>33 g eiwit, 65,5 g koolhydraten, 7,5 g vet<\/p><details class="photo-corrections">/,'sinds 22/12/2026 voluit en met een komma (nr. 5)');
  assert.equal((kaarten[3].match(/data-field="/g)||[]).length,6,'naam en vijf voedingswaarden');
  for(const kaart of kaarten.slice(0,3))assert.equal((kaart.match(/data-field="grams"/g)||[]).length,2);
  assert.match(kaarten[2],/max="1000" step="1" value="15" data-item="2" data-field="grams" aria-label="Portie Olijfolie">/);
@@ -243,17 +243,20 @@ test('net terug in het blad doet een tik heel even niets: een dubbele tik op de 
 test('de twee bladen: de knop staat er alleen met een zoekvenster, onder de lijst, en bewaren gaat door dezelfde regel',()=>{
  const foto=lees('assets/features/client/photo-flow.js'),tekst=lees('assets/features/client/meal-text-flow.js');
  // De knop: alleen als de pagina een zoekvenster meegeeft en de lijst niet vol is, meteen na de kaarten.
- assert.match(foto,/export function createPhotoFlow\(\{session,trigger,datum=null,maaltijd=null,onSaved,onDeleted=\(\)=>\{\},onPaused=\(\)=>\{\},kiesIngredient=null,ingredientNaam\}\) \{/);
+ assert.match(foto,/export function createPhotoFlow\(\{session,trigger,datum=null,maaltijd=null,onSaved,onFout=\(\)=>\{\},onDeleted=\(\)=>\{\},onPaused=\(\)=>\{\},kiesIngredient=null,ingredientNaam,vorig=null\}\) \{/);
  assert.match(foto,/<form id="photo-form">\$\{ingredients\(\)\}\$\{kanIngredientErbij\(state\.ai\.items\)\?ingredientKnop\(\):''\}<p class="photo-estimate">/);
- assert.match(tekst,/onClosed = \(\) => \{\}, kiesIngredient = null, ingredientNaam\}\) \{/);
- assert.match(tekst,/<form id="meal-text-review">\$\{ingredientCards\(maaltijd\.items, ingredientNaam\)\}\$\{kiesIngredient && kanIngredientErbij\(maaltijd\.items\) \? ingredientKnop\(\) : ''\}\n/);
+ assert.match(tekst,/onClosed = \(\) => \{\}, kiesIngredient = null, ingredientNaam, vorig = null\}\) \{/);
+ assert.match(tekst,/<form id="meal-text-review"\$\{bewaart \? ' inert' : ''\}>\$\{ingredientCards\(maaltijd\.items, ingredientNaam\)\}\$\{kiesIngredient && kanIngredientErbij\(maaltijd\.items\) \? ingredientKnop\(\) : ''\}\n/);
  for(const bron of [foto,tekst])assert.match(bron,/dialog\.querySelector\('\[data-ingredient-erbij\]'\)\?\.addEventListener\('click', ?ingredientErbij\);/);
  // Tijdens het kiezen is het blad niet echt gesloten: geen melding, geen "foto staat klaar", geen onClosed.
- assert.match(foto,/dialog\.addEventListener\('close',\(\)=>\{\/\*[^*]*\*\/if\(plaats\)\{plaats=false;return;\}document\.body\.style\.overflow=previousOverflow;confirmingDelete=false;syncTrigger\(\);notifyPaused\(\);trigger\.focus\(\{preventScroll:true\}\);\}\);/);
- assert.match(tekst,/dialog\.addEventListener\('close', \(\) => \{ if \(plaats\) \{ plaats = false; return; \} document\.body\.style\.overflow = vorigeOverflow; stopLuisteren\(\); trigger\?\.focus\(\{preventScroll: true\}\); onClosed\(\); \}\);/);
+ assert.match(foto,/dialog\.addEventListener\('close',\(\)=>\{\/\*[^*]*\*\/if\(plaats\)\{plaats=false;return;\}geefVrij\(\);confirmingDelete=false;syncTrigger\(\);notifyPaused\(\);if\(!trigger\.closest\('\.modal-achter:not\(\.actief\)'\)\)trigger\.focus\(\{preventScroll:true\}\);\}\);/);
+ assert.match(tekst,/dialog\.addEventListener\('close', \(\) => \{ if \(plaats\) \{ plaats = false; return; \} geefVrij\(\); stopLuisteren\(\); if \(!trigger\?\.closest\('\.modal-achter:not\(\.actief\)'\)\) trigger\?\.focus\(\{preventScroll: true\}\); onClosed\(\); \}\);/);
  // De pagina krijgt haar scrollstand terug voor het zoekvenster opent (anders blijft ze na afloop vastzitten).
- assert.match(foto,/if\(dialog\.open\)\{plaats=true;document\.body\.style\.overflow=previousOverflow;\}\n\s*const gekozen=await kiesNaastBlad\(dialog,kiesIngredient\);/);
- assert.match(tekst,/if \(dialog\.open\) \{ plaats = true; document\.body\.style\.overflow = vorigeOverflow; \}\n\s*const gekozen = await kiesNaastBlad\(dialog, kiesIngredient\);/);
+ // Het zoekvenster hoort hoe dit blad heet: dat staat op zijn knop terug ("‹ Klopt dit?", 23/12/2026).
+ assert.match(foto,/if\(dialog\.open\)\{plaats=true;geefVrij\(\);\}\n\s*const gekozen=await kiesNaastBlad\(dialog,\(\)=>kiesIngredient\(t\('Bevestig porties'\)\)\);/);
+ assert.match(tekst,/if \(dialog\.open\) \{ plaats = true; geefVrij\(\); \}\n\s*const gekozen = await kiesNaastBlad\(dialog, \(\) => kiesIngredient\(t\('Klopt dit\?'\)\)\);/);
+ assert.match(foto,/function geefVrij\(\)\{if\(!vergrendeld\)return;vergrendeld=false;document\.body\.style\.overflow=previousOverflow;\}/);
+ assert.match(tekst,/function geefVrij\(\) \{ if \(!vergrendeld\) return; vergrendeld = false; document\.body\.style\.overflow = vorigeOverflow; \}/);
  // Niets wordt bewaard bij het toevoegen zelf; bewaren doet alleen de knop van het blad, door dezelfde regel.
  assert.match(foto,/state\.ai\.items=voegIngredientToe\(state\.ai\.items,gekozen\);nieuw=state\.ai\.items\.length-1;error='';sums\(\);persist\(\);/);
  // De registratie wordt eerst helemaal opgebouwd en pas dan vastgelegd: weigert de controle een ingrediënt, dan
@@ -261,7 +264,7 @@ test('de twee bladen: de knop staat er alleen met een zoekvenster, onder de lijs
  assert.match(foto,/if\(!state\.payload\)\{const payload=mealPhotoPayload\(state\.form,state\.asset,\{zonderGewicht:state\.ai\.items\.some\(item=>item\.grams==null\)\}\);payload\.name=state\.form\.name;payload\.remember=state\.remember!==false;payload\.items=fotoItems\(state\.ai\.items,state\.ai\.confidence\);state\.payload=payload;persist\(\);\}/);
  assert.equal(foto.split('state.payload=').length-1,2,'vastgelegd op één plaats, en daarna vervangen door wat de databank bewaarde');
  assert.match(tekst,/maaltijd\.items = voegIngredientToe\(maaltijd\.items, gekozen\); nieuw = maaltijd\.items\.length - 1; fout = '';/);
- assert.match(tekst,/const payload = mealTextPayload\(\{\.\.\.vorm, name: maaltijd\.name, items: maaltijd\.items, confidence: maaltijd\.confidence\}\);/);
+ assert.match(tekst,/payload = mealTextPayload\(\{\.\.\.vorm, name: dit\.name, items: dit\.items, confidence: dit\.confidence\}\);\n\s*uit = await dit\.bewaar\(payload\);/);
  const fotoErbij=foto.slice(foto.indexOf('async function ingredientErbij(){'),foto.indexOf(' async function loadPreview(){'));
  const erbij=tekst.slice(tekst.indexOf('async function ingredientErbij() {'),tekst.indexOf('function werkItemBij('));
  for(const [bron,deel] of [[foto,fotoErbij],[tekst,erbij]]){
@@ -271,41 +274,52 @@ test('de twee bladen: de knop staat er alleen met een zoekvenster, onder de lijs
  }
  // De tekststroom opent na het kiezen niet via open(): de maaltijd die de klant koos, blijft staan.
  const zonderUitleg=erbij.replace(/\/\/[^\n]*/g,'');
- assert.doesNotMatch(zonderUitleg,/\bopen\(\)/);assert.match(zonderUitleg,/dialog\.showModal\(\);/);assert.doesNotMatch(zonderUitleg,/vorm\.maaltijd|vorm\.datum/);
+ assert.doesNotMatch(zonderUitleg,/\bopen\(\)/);assert.match(zonderUitleg,/toon\(\{meteen: true\}\);/);assert.doesNotMatch(zonderUitleg,/vorm\.maaltijd|vorm\.datum/);
  // Een toegevoegd ingrediënt dat in de lijst wordt aangepast, is door de klant bewerkt.
  assert.match(foto,/if\(item\.toegevoegd\)item\.edited=true;/);
 });
 
 test('de voedingspagina: het gewone zoekvenster geeft het ingrediënt terug aan het blad; de andere pagina\'s hebben de knop niet',()=>{
  const pagina=lees('app/voeding.html');
- assert.match(pagina,/createPhotoFlow\(\{session:sessie,trigger:\$\('knop-foto'\),datum:\(\)=>dag,maaltijd:\(\)=>actieMaaltijd,kiesIngredient,ingredientNaam:gelogdeNaam,onSaved:async\(\)=>\{/);
- assert.match(pagina,/createMealTextFlow\(\{session:sessie,trigger:\$\('knop-beschrijf'\),datum:\(\)=>dag,maaltijd:\(\)=>actieMaaltijd,kiesIngredient,ingredientNaam:gelogdeNaam,onSaved:async\(\)=>\{/);
+ assert.match(pagina,/createPhotoFlow\(\{session:sessie,trigger:\$\('knop-foto'\),datum:\(\)=>dag,maaltijd:\(\)=>actieMaaltijd,kiesIngredient,ingredientNaam:gelogdeNaam,vorig,onSaved:\(\)=>naBewaren\(t\('Maaltijd en foto zijn opgeslagen\.'\)\),onFout:tekst=>kort\(tekst,FOUT_MS\),/);
+ // Een beschreven maaltijd wordt sinds 23/12/2026 bewaard zoals elk ander product, met "Zet terug" op de pagina.
+ assert.match(pagina,/createMealTextFlow\(\{session:sessie,trigger:\$\('knop-beschrijf'\),datum:\(\)=>dag,maaltijd:\(\)=>actieMaaltijd,kiesIngredient,ingredientNaam:gelogdeNaam,vorig,maakBewaarder,\n\s*onSaved:\(data,uit\)=>meldToegevoegd\(uit\),onFout:tekst=>kort\(tekst,FOUT_MS\)\}\);/);
  // Het is het bestaande zoekvenster, geen nieuw: dezelfde opener als bij een maaltijd in opbouw, en de lijst met recepten.
- const kies=pagina.slice(pagina.indexOf('function kiesIngredient() {'),pagina.indexOf('// --- zoekflow'));
- assert.match(kies,/keuze = \{ klaar, diepte: modalStack\.length \};\n[^\n]*\n\s*\$\('modal-zoek'\)\.classList\.add\('na-blad'\);\n\s*heropenZoek\(\);\n\s*if \(db && !receptenGeladen\) dbBelofte = null;\n\s*laadDb\(\)\.catch\(\(\) => \{\}\);/);
+ const kies=pagina.slice(pagina.indexOf("function kiesIngredient(van = '') {"),pagina.indexOf('// --- zoekflow'));
+ // Het blad met de vier keuzes ligt er gewoonlijk nog onder: dat wordt zolang het zoekvenster, en wat er in het
+ // zoekveld stond, komt daarna terug (23/12/2026). Ligt het er niet, dan neemt het de plaats in van het blad.
+ assert.match(kies,/const lag = modalStack\.includes\('modal-zoek'\);\n\s*keuze = \{ klaar, van, diepte: lag \? modalStack\.indexOf\('modal-zoek'\) \+ 1 : modalStack\.length, term: \$\('zoek-invoer'\)\.value \};\n\s*heropenZoek\(\);/);
+ assert.match(kies,/if \(lag\) schuifInhoud\(1\);\n\s*else \$\('modal-zoek'\)\.classList\.add\('na-blad'\);\n\s*if \(db && !receptenGeladen\) dbBelofte = null;\n\s*laadDb\(\)\.catch\(\(\) => \{\}\);/);
  assert.match(kies,/if \(keuze\) return Promise\.resolve\(null\);/,'geen twee keuzes tegelijk');
- assert.match(kies,/keuze = null;\n\s*\$\('modal-zoek'\)\.classList\.remove\('na-blad'\);\n\s*if \(modalStack\.length > lopend\.diepte\) sluitModal\(modalStack\[lopend\.diepte\]\);\n\s*lopend\.klaar\(item\);/);
+ assert.match(kies,/keuze = null;\n\s*if \(modalStack\.length > lopend\.diepte\) sluitModal\(modalStack\[lopend\.diepte\]\);\n/);
+ assert.match(kies,/if \(modalStack\.includes\('modal-zoek'\)\) \{\n\s*leegZoek\(\); \$\('zoek-invoer'\)\.value = lopend\.term;[\s\S]*?\}\n\s*lopend\.klaar\(item\);/);
+ assert.match(pagina,/modal\.classList\.remove\('omlaag','na-blad'\);/,'bij een volgende opening is na-blad weg');
  assert.doesNotMatch(pagina,/id="modal-ingredient"|ingredient-zoek/,'geen tweede zoekvenster');
  assert.equal(pagina.split("const modalLabels = {").length-1,1);
- // Het portievenster en het receptvenster: naar de lijst, niet naar de dag en niet in een maaltijd in opbouw.
- // Waar de keuze naartoe gaat, ligt vast op het ogenblik dat het venster getekend wordt (voorLijst): een tweede tik
- // op de knop kan dan nooit nog iets apart naar de dag sturen.
- assert.equal(pagina.split('const voorLijst = Boolean(keuze);\n      sluitModal(\'modal-zoek\');').length-1,2,'in het portievenster en in het receptvenster, voor het zoekvenster sluit');
- assert.match(pagina,/const knop = \$\('portie-opslaan'\);\n\s*if \(voorLijst\) \{ rondKeuzeAf\(leesPortieItem\(\)\); return; \}\n\s*if \(opbouw\) \{/);
- assert.match(pagina,/inOpbouw: Boolean\(opbouw\) \|\| voorLijst, zonderMoment: voorLijst,/);
- assert.match(pagina,/opToevoegen: async \(item, maaltijd\) => \{\n\s*if \(voorLijst\) \{ rondKeuzeAf\(item\); return; \}\n\s*if \(opbouw\) \{/);
- assert.match(pagina,/\$\{opbouw \|\| voorLijst\n\s*\? `<button class="knop" id="portie-opslaan">\$\{t\('Toevoegen aan maaltijd'\)\}<\/button>`/);
- assert.match(pagina,/if \(voorLijst\) \{ inhoud\.querySelector\('\.modal-label'\)\.remove\(\); \$\('portie-pills'\)\.remove\(\); \}/,'de maaltijd kiest de klant in het blad');
+ // Het portieblad en het receptblad: naar de lijst, niet naar de dag en niet in een maaltijd in opbouw. Waar de keuze
+ // naartoe gaat, ligt vast op het ogenblik dat het blad opent (naarBestemming, 22/12/2026; ervoor voorLijst): een
+ // tweede tik op de knop kan dan nooit nog iets apart naar de dag sturen.
+ assert.match(pagina,/function naarBestemming\(\) \{\n\s*if \(keuze\) return async \(item\) => rondKeuzeAf\(item\);\n\s*if \(opbouw\) return async \(item\) => \{/);
+ assert.equal(pagina.split('naarBestemming()').length-1,3,'de functie zelf, het portieblad en het receptblad');
+ assert.match(pagina,/function openPortie\(product\) \{\n\s*const losOp = !keuze && !opbouw, voegToe = naarBestemming\(\),/);assert.match(pagina,/try \{ await voegToe\(itemBij\(kiezer\.hoeveel\)\); \}/);
+ assert.match(pagina,/inOpbouw: !losOp,\n\s*opToevoegen: naarBestemming\(\),/);
+ assert.match(pagina,/: `<button class="knop" type="button" id="portie-opslaan">\$\{t\('Toevoegen aan maaltijd'\)\}<\/button>`\}/);
+ // De plus bij een zoekresultaat volgt dezelfde weg: eerst de lijst die openstaat, dan de maaltijd in opbouw, dan de dag.
+ assert.match(pagina,/function voegMeteen\(item\) \{\n\s*if \(keuze\) \{ rondKeuzeAf\(item\); return true; \}\n\s*if \(opbouw\) return inMandje\(item\);\n\s*return voegToeMetTerug\(/);
+ // Bij welke maaltijd het hoort, koos de klant met de plus of kiest hij in het blad: het portieblad vraagt het niet.
+ assert.doesNotMatch(pagina,/portie-pills|recept-maaltijden/);
  // Afronden zonder lopende keuze doet niets (de tweede tik).
  assert.match(pagina,/function rondKeuzeAf\(item\) \{\n\s*const lopend = keuze;\n\s*if \(!lopend\) return;\n\s*keuze = null;/);
  // Een maaltijd in opbouw wacht onzichtbaar, en de knop voor een eigen maaltijd is weg zoals bij het samenstellen.
  assert.match(pagina,/\$\('knop-eigen-maaltijd'\)\.hidden = Boolean\(opbouw\) \|\| Boolean\(keuze\);\n\s*if \(!opbouw \|\| keuze\) \{ el\.hidden = true; el\.innerHTML = ''; return; \}/);
- // Sluiten zonder te kiezen: het blad krijgt null. Een tik op een resultaat sluit eerst het zoekvenster en opent
- // dan het portievenster; daarom kijkt de pagina pas een tel later.
- assert.match(pagina,/if\(keuze\)queueMicrotask\(\(\)=>\{if\(keuze&&modalStack\.length<=keuze\.diepte\)rondKeuzeAf\(null\);\}\);/);
+ // Sluiten zonder te kiezen: het blad krijgt null. Het portieblad ligt als stap op het zoekvenster, dus zolang dat er
+ // nog is, is de keuze niet voorbij.
+ assert.match(pagina,/if\(keuze\)queueMicrotask\(\(\)=>\{if\(keuze&&!modalStack\.includes\('modal-zoek'\)\)rondKeuzeAf\(null\);\}\);/);
+ // Eén stap terug en het kruisje: wie een ingrediënt zocht, komt terug bij zijn lijst.
+ assert.match(pagina,/if \(id === 'modal-zoek' && keuze\) rondKeuzeAf\(null\);/);
+ assert.match(pagina,/const kruis = \(\) => \{ if \(keuze\) rondKeuzeAf\(null\); else if \(!eerstVragen\(kruis\)\) sluitAlles\(\); \};/);
  const recept=lees('assets/features/client/recept-portie.js');
- assert.match(recept,/\$\{zonderMoment\?'':`<p class="modal-label">\$\{t\('Maaltijd'\)\}<\/p>\n\s*<div class="pills" id="recept-maaltijden"/);
- assert.match(recept,/inOpbouw=false,zonderMoment=false,opMoment=\(\)=>\{\},opToevoegen,opBewaren=null\}\)\{/);
+ assert.match(recept,/maaltijd='',inOpbouw=false,opToevoegen,opBewaren=null\}\)\{/);assert.match(recept,/const toevoegLabel=inOpbouw\?t\('Toevoegen aan maaltijd'\):t\('Toevoegen aan dag'\);/);
  // De chat, het dagboek en de losse fotopagina hebben geen zoekvenster en geven er dus geen mee (zie de test hieronder).
  for(const pad of ['assets/features/client/vraag.js','assets/features/client/pagina-daglog.js','assets/features/client/photo.js'])assert.doesNotMatch(lees(pad),/kiesIngredient|ingredientNaam/,pad);
 });
@@ -318,7 +332,7 @@ test('de stijl: een knop van minstens 44 px zonder onderstreping, en het zoekven
  assert.doesNotMatch(knop[1],/underline|text-decoration/);
  // Zelfde maten als de knoppen onder de foto.
  const fotoKnop=stijl.match(/\.photo-action\{([^}]*)\}/)[1];
- for(const deel of ['min-height:46px','border:1px solid var(--line)','border-radius:12px','background:#171717','color:var(--text)','font-size:12px','letter-spacing:.03em'])assert.ok(fotoKnop.includes(deel)&&knop[1].includes(deel),deel);
+ for(const deel of ['min-height:46px','border:1px solid var(--line)','border-radius:12px','background:#171717','color:var(--text)','font-size:14px'])assert.ok(fotoKnop.includes(deel)&&knop[1].includes(deel),deel);
  assert.match(lees('app/voeding.html'),/<link rel="stylesheet" href="\/assets\/features\/client\/photo\.css">/);
  // Het zoekvenster neemt de plaats in van het blad: achtergrond meteen, venster meteen dekkend (alleen verschuiven).
  const vloei=lees('assets/ui/vloei.css').replace(/\/\*[\s\S]*?\*\//g,'');

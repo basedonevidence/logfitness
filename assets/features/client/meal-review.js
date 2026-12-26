@@ -4,10 +4,11 @@ import {escapeHtml as e} from '../../ui/shell.js';
 import {t} from '../../ui/taal.js';
 import {markeerNieuw} from '../../ui/vloei.js';
 import {NUTRIENTS, NUTRIENT_LABELS, MEAL_LABELS} from './meal-review-model.js';
+import {macroTekst, kcalTekst} from './macro-tekst.js';
 
-// De regel met de macro's onder een ingrediënt (E, V en KH; in het Engels P, F en C). De twee stromen werken
-// dezelfde regel bij terwijl de klant een portie verschuift.
-export const macroRegel = item => t('{eiwit}g E · {vet}g V · {kh}g KH', {eiwit: item.eiwit, vet: item.vet, kh: item.kh});
+// De regel met de macro's onder een ingrediënt, voluit (22/12/2026, nr. 5; tot dan "12.5g E · 3g V · 30g KH"). De twee
+// stromen werken dezelfde regel bij terwijl de klant een portie verschuift.
+export const macroRegel = item => macroTekst(item, {vezels: false});
 
 // toonNaam: hoe de naam van een ingrediënt dat de klant er zelf bij zocht (meal-review-model.js) op de kaart komt. De
 // voedingspagina geeft hier de naam uit de voedingslijst mee: in het Engels de Engelse, zoals in de daglijst. Bewaard
@@ -17,7 +18,7 @@ export function ingredientCards(items, toonNaam = item => item.name) {
     const naam = e(item.toegevoegd === true ? toonNaam(item) : item.name);
     // Een recept uit het kookboek heeft geen gewicht: het telt als één portie en krijgt geen portieschuif.
     const portie = item.grams == null ? '' : `<div class="photo-portion"><input type="range" min="1" max="${Math.max(1000, Math.ceil(item.grams))}" step="1" value="${e(item.grams)}" data-item="${i}" data-field="grams" aria-label="${t('Portie {naam}', {naam})}"><input type="number" min="1" max="50000" step="any" inputmode="decimal" required value="${e(item.grams)}" data-item="${i}" data-field="grams" aria-label="${t('Gram {naam}', {naam})}"><span>g</span></div>`;
-    return `<article class="photo-ingredient" data-ingredient="${i}"><div class="photo-ingredient-head"><strong>${naam}</strong><span data-kcal>${Math.round(item.kcal)} kcal</span><button type="button" data-remove="${i}" aria-label="${t('Verwijder {naam}', {naam})}">×</button></div><p data-macros>${t('{eiwit}g E · {vet}g V · {kh}g KH', {eiwit: e(item.eiwit), vet: e(item.vet), kh: e(item.kh)})}</p>${portie}<details class="photo-corrections"><summary>${t('Voedingswaarden aanpassen')}</summary><label>${t('Naam')}<input data-item="${i}" data-field="name" value="${e(item.name)}" maxlength="200" required></label><div class="photo-form-grid">${NUTRIENTS.map(k => `<label>${t(NUTRIENT_LABELS[k])}<input data-item="${i}" data-field="${k}" type="number" inputmode="decimal" min="0" max="50000" step="any" value="${e(item[k])}" required></label>`).join('')}</div></details></article>`;
+    return `<article class="photo-ingredient" data-ingredient="${i}"><div class="photo-ingredient-head"><strong>${naam}</strong><span data-kcal>${kcalTekst(item.kcal)}</span><button type="button" data-remove="${i}" aria-label="${t('Verwijder {naam}', {naam})}">×</button></div><p data-macros>${e(macroRegel(item))}</p>${portie}<details class="photo-corrections"><summary>${t('Voedingswaarden aanpassen')}</summary><label>${t('Naam')}<input data-item="${i}" data-field="name" value="${e(item.name)}" maxlength="200" required></label><div class="photo-form-grid">${NUTRIENTS.map(k => `<label>${t(NUTRIENT_LABELS[k])}<input data-item="${i}" data-field="${k}" type="number" inputmode="decimal" min="0" max="50000" step="any" value="${e(item[k])}" required></label>`).join('')}</div></details></article>`;
   }).join('');
 }
 

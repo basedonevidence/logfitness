@@ -13,12 +13,13 @@ export const DIEP=Object.freeze({'/app/workout.html':2,'/app/account.html':2,'/a
 export const ZONDER=Object.freeze(['/app/login.html','/app/offline.html']);
 export const SOORTEN=Object.freeze(['vooruit','terug','rechts','links']);
 
-// De plek van een adres: het pad, zonder vraag of anker. Eén uitzondering: een schema op de trainingspagina
-// (/app/programma.html?id=…) is een pagina achter de tab Training, geen tab.
+// De plek van een adres: het pad, zonder vraag of anker. Twee uitzonderingen, want dat zijn pagina's achter een tab:
+// een schema op de trainingspagina (/app/programma.html?id=…) en een deel van Meer of Progressie (?deel=…).
 export function plek(adres){
  var delen=String(adres||'').split('#')[0].split('?'),pad=delen[0],vraag=delen[1]||'';
  if(pad==='/app/index.html'||pad==='/app')pad='/app/';
- return pad==='/app/programma.html'&&/(^|&)id=/.test(vraag)?pad+'?id':pad;
+ if(pad==='/app/programma.html'&&/(^|&)id=/.test(vraag))return pad+'?id';
+ return (pad==='/app/meer.html'||pad==='/app/progressie.html')&&/(^|&)deel=/.test(vraag)?pad+'?deel':pad;
 }
 
 // van en naar zijn adressen (pad met vraag); terug = de klant ging terug in de geschiedenis. Geeft '' als er
@@ -40,11 +41,12 @@ export function overgangSoort(van,naar,terug=false,tabs=TABS,diep=DIEP,zonder=ZO
 // geen overgang tussen twee pagina's tekenen, of komt er geen (eerste keer openen, herladen), dan staat de pagina
 // er gewoon: ze vervaagt zelf niet, want dat knippert bij elke lading. De inhoud verschijnt dan wel zacht
 // (assets/ui/vloei.js).
+// data-deel zegt voor de eerste tekening dat dit adres een deel van de pagina opent: haar kop wacht dan op de juiste titel.
 export const SLEUTEL='mdk-vorige';
 export function kopScript(){
  return `(function(){var TABS=${JSON.stringify(TABS)},DIEP=${JSON.stringify(DIEP)},ZONDER=${JSON.stringify(ZONDER)};${plek.toString()}
 ${overgangSoort.toString()}
-var h=document.documentElement,hersteld=false;
+var h=document.documentElement,hersteld=false;if(/[?&]deel=/.test(location.search))h.setAttribute('data-deel','');
 function hier(){return location.pathname+location.search}
 function richting(){var van='';try{van=sessionStorage.getItem(${JSON.stringify(SLEUTEL)})||''}catch(e){}
 var n=performance.getEntriesByType?performance.getEntriesByType('navigation')[0]:null;

@@ -1,10 +1,11 @@
-// Het blad na een afgeronde workout (16/11/2026). Wens van Maxime: "de lichaams voorstelling die nu bij progressie
+// Het blad na een afgeronde training (16/11/2026). Wens van Maxime: "de lichaams voorstelling die nu bij progressie
 // staat, zou ik graag hebben dat mensen dit zien wanneer ze klaar zijn met een workout en dan als ze dit scherm
 // wegklikken dat ze terug bij de main menu komen". De figuur is die van Progressie; ze kleurt naar wat de klant
 // in deze ene workout trainde. Zuivere functies: het openen en sluiten doet de workoutpagina.
 import {spierSets,niveauBinnen,kaartSvg,setsTekst} from './spieren-model.js';
-import {recordTekst,nl} from './records-model.js';
+import {recordTekst,nl,setTekst} from './records-model.js';
 import {recordsVanTraining,oefeningenVanTraining} from '../../services/training-rekenen.js';
+import {bijeen} from './set-regels.js';
 import {escapeHtml as e} from '../../ui/shell.js';
 // Taalkeuze (fase 2, 18/11/2026): de vaste tekst van het blad gaat door t(), die in het Nederlands exact de
 // Nederlandse tekst teruggeeft. Het coachportaal gebruikt dit blad ook; daar is de taal altijd Nederlands. De naam
@@ -34,11 +35,18 @@ export const oefeningenVanWorkout=oefeningenVanTraining;
 // De eerste keer dat een oefening gelogd wordt, zet de lat en is zelf geen record (regel van records-model.js).
 // `eerder` zijn de andere workouts van dezelfde klant; de volgorde is die van de oefeningen in de workout.
 export const KLAAR_RECORDS=6;
-export const PR_LABEL=Object.freeze({gewicht:'Gewicht',volume:'Volume',reps:'Herhalingen'});
-const wasTekst=(soort,vorige)=>soort==='reps'?String(vorige):`${nl(soort==='volume'?Math.round(vorige):vorige)} kg`;
+// Sinds 22/12/2026 (werklijst nr. 5) staat een record er in een gewone zin: "Zwaarste set: 87,5 kg × 8. Je vorige record
+// was 85 kg." Vroeger was dat "Gewicht 87,5 kg × 8 was 85 kg". Bleef het gewicht gelijk, dan staan de herhalingen er
+// twee keer: "Zwaarste set: 87,5 kg × 8. Je vorige record was 87,5 kg × 7."
+function recordZin(regel){
+ const {soort,vorige,vorige_reps}=regel;
+ if(soort==='gewicht')return t('Zwaarste set: {nieuw}. Je vorige record was {oud}.',{nieuw:recordTekst(soort,regel),oud:vorige===regel.kg&&vorige_reps?setTekst({kg:vorige,reps:vorige_reps}):`${nl(vorige)} kg`});
+ if(soort==='volume')return t('Meeste volume: {nieuw}. Je vorige record was {oud}.',{nieuw:recordTekst(soort,regel),oud:`${nl(Math.round(vorige))} kg`});
+ return t('Meeste herhalingen: {nieuw}. Je vorige record was {oud}.',{nieuw:nl(regel.waarde),oud:nl(vorige)});
+}
 export function recordsVanWorkout(eerder,rij){
  // De cijfers komen van de gedeelde regels; hier komt alleen de tekst erbij, in de taal van de klant.
- return recordsVanTraining(eerder,rij).map(({sleutel,naam,regels})=>({sleutel,naam,regels:regels.map(v=>({soort:v.soort,label:t(PR_LABEL[v.soort]),tekst:recordTekst(v.soort,v),was:wasTekst(v.soort,v.vorige)}))}));
+ return recordsVanTraining(eerder,rij).map(({sleutel,naam,regels})=>({sleutel,naam,regels:regels.map(v=>({soort:v.soort,tekst:recordZin(v)}))}));
 }
 
 // De kleine keuze Man / Vrouw onder de figuur, zoals op Progressie (19/11/2026): de klant zet het lichaam op het
@@ -59,8 +67,8 @@ const lichaamKeuzeHtml=lichaam=>`<div class="klaar-lichaam" role="group" aria-la
 export function klaarHtml({naam,kaart,getraind,meeste,niveaus,records=[],oefeningen=0,lichaam=null,volume=0}){
  const rijen=getraind.slice(0,KLAAR_RIJEN).map(spier=>`<div class="klaar-rij"><span class="klaar-spier">${e(t(spier.label))}</span><span class="spier-balk" aria-hidden="true"><i style="width:${Math.max(4,Math.round(100*spier.sets/meeste))}%"></i></span><span class="spier-sets">${e(setsTekst(spier.sets))}</span></div>`).join('');
  const toon=records.slice(0,KLAAR_RECORDS),meer=records.length-toon.length;
- const recordBlok=toon.length?`<section class="klaar-records" aria-label="${records.length===1?t('Nieuw record'):t('Nieuwe records')}"><span class="klaar-confetti" aria-hidden="true">${'<i></i>'.repeat(14)}</span><p class="klaar-records-kop">${meervoud(records.length,'Nieuw record','{n} nieuwe records')}</p>${toon.map(record=>`<div class="klaar-record"><strong>${e(record.naam)}</strong>${record.regels.map(regel=>`<span class="klaar-record-regel" data-soort="${e(regel.soort)}"><b>${e(regel.label)}</b> ${e(regel.tekst)} <small>${e(t('was {waarde}',{waarde:regel.was}))}</small></span>`).join('')}</div>`).join('')}${meer>0?`<p class="klaar-records-meer">${meervoud(meer,'en nog {n} oefening met een record','en nog {n} oefeningen met een record')}</p>`:''}</section>`:'';
- return `<p class="eyebrow">${t('Workout afgerond')}</p><h2 class="titel" id="klaar-titel">${e(naam||t('Workout'))}</h2>${oefeningen>0?`
+ const recordBlok=toon.length?`<section class="klaar-records" aria-label="${records.length===1?t('Nieuw record'):t('Nieuwe records')}"><span class="klaar-confetti" aria-hidden="true">${'<i></i>'.repeat(14)}</span><p class="klaar-records-kop">${meervoud(records.length,'Nieuw record','{n} nieuwe records')}</p>${toon.map(record=>`<div class="klaar-record"><strong>${e(record.naam)}</strong>${record.regels.map(regel=>`<span class="klaar-record-regel" data-soort="${e(regel.soort)}">${e(bijeen(regel.tekst))}</span>`).join('')}</div>`).join('')}${meer>0?`<p class="klaar-records-meer">${meervoud(meer,'en nog {n} oefening met een record','en nog {n} oefeningen met een record')}</p>`:''}</section>`:'';
+ return `<p class="eyebrow">${t('Training afgerond')}</p><h2 class="titel" id="klaar-titel">${e(naam||t('Training'))}</h2>${oefeningen>0?`
   <p class="klaar-aantal">${meervoud(oefeningen,'{n} oefening gedaan','{n} oefeningen gedaan')}</p>`:''}${volume>0?`
   <p class="klaar-volume">${t('Totaal volume')} <strong>${e(nl(Math.round(volume)))} kg</strong></p>`:''}${kaart?`
   <div class="spierkaart">${kaartSvg(kaart.kanten.voor,niveaus,t('Voorkant van het lichaam'))}${kaartSvg(kaart.kanten.achter,niveaus,t('Achterkant van het lichaam'))}</div>${lichaam==='man'||lichaam==='vrouw'?`

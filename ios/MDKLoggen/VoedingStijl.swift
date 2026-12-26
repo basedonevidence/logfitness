@@ -11,104 +11,103 @@ enum VoedingKleur {
     static let spoor = Color.white.opacity(0.07)
     static let rand = Color(hex: 0x2a2a2a)
     static let kookboek = Color(hex: 0xffce2e)
+    /// De dunne rand van een ronde knop en van een knop in het blad (schetsen van 22/12/2026).
+    static let knopRand = Color(hex: 0x4d4d4d)
+    static let blad = Color(hex: 0x171717)
+    /// Een tweede keuze in tekst, zoals "Verwijderen" onder de hoofdknop.
+    static let link = Color(hex: 0xcfcfcf)
 }
 
 enum VoedingTekst {
-    /// Een getal zoals JavaScript het schrijft: zonder decimalen als het heel is, anders met een punt.
-    static func js(_ waarde: Double) -> String {
-        guard waarde.isFinite else { return "0" }
-        if waarde == waarde.rounded() { return String(Int64(waarde)) }
-        var tekst = String(format: "%.4f", waarde)
-        while tekst.hasSuffix("0") { tekst.removeLast() }
-        return tekst
-    }
-    static func rond(_ waarde: Double) -> String { String(Int64(waarde.rounded())) }
-    static func rond1(_ waarde: Double) -> String { js(Portie.rond1(waarde)) }
-    /// Eén cijfer na de komma, op zijn Nederlands.
-    static func komma(_ waarde: Double) -> String { rond1(waarde).replacingOccurrences(of: ".", with: ",") }
-    /// Duizendtallen met een punt, zoals in de ring: 1.850.
-    static func heel(_ waarde: Double) -> String { Opmaak.getal(waarde.rounded(), decimalen: 0) }
+    /// Een getal met hoogstens één cijfer na de komma: "71,3", "120", "2.300".
+    static func komma(_ waarde: Double) -> String { waarde.isFinite ? Opmaak.getal(Portie.rond1(waarde)) : "0" }
+    static func js(_ waarde: Double) -> String { komma(waarde) }
+    static func rond1(_ waarde: Double) -> String { komma(waarde) }
+    /// Een heel getal, duizendtallen met een punt: "1.850".
+    static func heel(_ waarde: Double) -> String { Opmaak.getal(waarde.isFinite ? waarde.rounded() : 0, decimalen: 0) }
+    static func rond(_ waarde: Double) -> String { heel(waarde) }
 
+    /// "105 kcal"
+    static func kcal(_ waarde: Double) -> String { t("{kcal} kcal", ["kcal": heel(waarde)]) }
+    /// "1,3 g eiwit, 27 g koolhydraten, 0,4 g vet, 3,1 g vezels"; zonder vezels als de bron ze niet kent (een recept).
+    static func macros(_ m: Macro, vezels: Bool = true) -> String {
+        let vul = ["eiwit": komma(m.eiwit), "kh": komma(m.kh), "vet": komma(m.vet), "vezels": komma(m.vezels)]
+        return vezels ? t("{eiwit} g eiwit, {kh} g koolhydraten, {vet} g vet, {vezels} g vezels", vul) : t("{eiwit} g eiwit, {kh} g koolhydraten, {vet} g vet", vul)
+    }
+
+    /// De dag bovenaan de pagina: "Vandaag", "Gisteren", "Morgen", anders voluit ("20 december").
     static func dagLabel(_ iso: String) -> String {
         let nu = Date(), k = Calendar(identifier: .gregorian)
-        if iso == Opmaak.iso(nu) { return "Vandaag" }
-        if iso == Opmaak.iso(k.date(byAdding: .day, value: -1, to: nu) ?? nu) { return "Gisteren" }
-        if iso == VoedingModel.morgen { return "Morgen" }
+        if iso == Opmaak.iso(nu) { return t("Vandaag") }
+        if iso == Opmaak.iso(k.date(byAdding: .day, value: -1, to: nu) ?? nu) { return t("Gisteren") }
+        if iso == VoedingModel.morgen { return t("Morgen") }
         guard let d = Opmaak.dag(iso) else { return iso }
-        let f = DateFormatter(); f.locale = Opmaak.locale; f.timeZone = TimeZone(identifier: "Europe/Brussels"); f.dateFormat = "EEE d MMM"
-        let kort = f.string(from: d).replacingOccurrences(of: ".", with: "")
-        return kort.prefix(1).uppercased() + kort.dropFirst()
+        let f = DateFormatter(); f.locale = Taal.nu.locale; f.timeZone = TimeZone(identifier: "Europe/Brussels")
+        f.dateFormat = iso.prefix(4) == Opmaak.iso(nu).prefix(4) ? "d MMMM" : "d MMMM yyyy"
+        return f.string(from: d)
     }
     /// dd/mm, zoals in de dagkiezer van "Mijn voeding-data".
     static func ddmm(_ iso: String) -> String {
         let delen = iso.prefix(10).split(separator: "-")
         return delen.count == 3 ? "\(delen[2])/\(delen[1])" : iso
     }
-
-    static let bronnen = ["mdk": "MDK-voedingsdatabase", "off": "Open Food Facts", "manual": "Zelf ingevuld", "openai": "Fotoschatting", "saved": "Mijn maaltijden",
-                          "claude": "Fotoschatting", "scherm": "Schermafbeelding", "kookboek": "MDK-kookboek"]
-
-    /// Het pictogram naast een item, dezelfde keuze als de web-app (icoonVoor in pagina-voeding.js).
-    static func icoon(_ naam: String) -> String {
-        let n = naam.lowercased()
-        func heeft(_ patroon: String) -> Bool { n.range(of: patroon, options: .regularExpression) != nil }
-        if heeft("kip|chicken|kalkoen") { return "🍗" }
-        if heeft("zalm|vis|tonijn|kabeljauw|forel|haring|sardien|makreel|garna|scampi") { return "🐟" }
-        if heeft("rijst|risotto|quinoa|couscous|bulgur") { return "🍚" }
-        if heeft("brood|toast|panini|wrap|pita|beschuit|crack") { return "🍞" }
-        if heeft("pasta|spaghetti|macaroni|carbonara|bolognese|noedel|penne") { return "🍝" }
-        if heeft("pizza") { return "🍕" }
-        if heeft("burger|hamburger") { return "🍔" }
-        if heeft("salade|sla|rucola") { return "🥗" }
-        if heeft("melk|yoghurt|skyr|kwark|kaas") { return "🥛" }
-        if heeft("whey|prote|shake") { return "🥤" }
-        if heeft("koffie|espresso|cappucc|thee") { return "☕" }
-        if heeft("bier|wijn|spritz|cocktail") { return "🍷" }
-        if heeft("banaan|appel|peer|kiwi|fruit|mango|aardbei|bes|druif|sinaas") { return "🍌" }
-        if heeft("groente|broccoli|spinazie|wortel|courgette|paprika|tomaat|komkommer|champ|kool|boon|erwt") { return "🥦" }
-        if heeft("\\bei\\b|eieren|omelet|roerei") { return "🍳" }
-        if heeft("noten|amandel|cashew|pinda|walnoot") { return "🥜" }
-        if heeft("choc|praline|koek|cake|snoep|wafel") { return "🍫" }
-        if heeft("aardappel|friet|patat|puree") { return "🥔" }
-        if heeft("haver|muesli|granola|cornflakes") { return "🥣" }
-        return "🍽️"
-    }
 }
 
 // MARK: knoppen
 
-/// De tweede knop van de web-app (.knop--stil): zelfde letter als de hoofdknop, met een rand in plaats van een vlak.
+/// De tweede knop naast of onder de hoofdknop: doorzichtig met een dunne rand.
 struct VoedingStilKnop: ButtonStyle {
+    @Environment(\.isEnabled) private var aan
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.kop(20)).foregroundStyle(Kleur.tekst).multilineTextAlignment(.center)
-            .frame(maxWidth: .infinity, minHeight: 50).padding(.horizontal, 12)
-            .background(Color.white.opacity(configuration.isPressed ? 0.06 : 0))
-            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).stroke(Kleur.lijn, lineWidth: 1))
+            .font(.tekst(17, .semibold)).foregroundStyle(Color(hex: 0xececec)).multilineTextAlignment(.center)
+            .padding(.horizontal, 12).padding(.vertical, 8).frame(maxWidth: .infinity, minHeight: 52)
+            .background(Color.white.opacity(configuration.isPressed ? 0.07 : 0))
+            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(Color(hex: 0x4a4a4a), lineWidth: 1))
+            .contentShape(Rectangle()).opacity(aan ? 1 : 0.5)
     }
 }
 
-/// De grijze knop met stippellijn (.knop-eigen): "+ Eigen maaltijd toevoegen".
-struct VoedingGrijsKnop: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.tekst(11.5, .medium)).tracking(1.4).textCase(.uppercase).multilineTextAlignment(.center)
-            .foregroundStyle(configuration.isPressed ? Kleur.accent : Kleur.dim)
-            .frame(maxWidth: .infinity, minHeight: 48).padding(.horizontal, 12)
-            .background(Kleur.veld).clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(configuration.isPressed ? Kleur.accent : Kleur.lijn, style: StrokeStyle(lineWidth: 1, dash: [4, 3])))
-    }
-}
-
-/// De knop met een dunne rand (.knop-merk): "Zoek ... bij merkproducten".
+/// Een knop in het blad (schets eten, kolom 1): "Beschrijf het", "Foto", "Streepjescode", "Mijn maaltijden".
 struct VoedingRandKnop: ButtonStyle {
+    @Environment(\.isEnabled) private var aan
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.tekst(14)).foregroundStyle(configuration.isPressed ? Kleur.accent : Kleur.tekst).multilineTextAlignment(.center)
-            .frame(maxWidth: .infinity, minHeight: 48).padding(.horizontal, 12)
-            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(configuration.isPressed ? Kleur.accent : Kleur.lijn, lineWidth: 1))
-            .contentShape(Rectangle())
+            .font(.tekst(15, .semibold)).foregroundStyle(configuration.isPressed ? Kleur.accent : Kleur.tekst).multilineTextAlignment(.center)
+            .padding(.horizontal, 10).padding(.vertical, 6).frame(maxWidth: .infinity, minHeight: 48)
+            .overlay(RoundedRectangle(cornerRadius: 13, style: .continuous).stroke(configuration.isPressed ? Kleur.accent : VoedingKleur.knopRand, lineWidth: 1))
+            .contentShape(Rectangle()).opacity(aan ? 1 : 0.5)
+    }
+}
+
+/// Een tekstknop onder de hoofdknop, 44 hoog: "Verwijderen", "Terug".
+struct VoedingLinkKnop: ButtonStyle {
+    var kleur: Color = VoedingKleur.link
+    var midden = true
+    @Environment(\.isEnabled) private var aan
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.tekst(16, .medium)).foregroundStyle(kleur).multilineTextAlignment(midden ? .center : .leading)
+            .frame(maxWidth: midden ? .infinity : nil, minHeight: 44).contentShape(Rectangle()).opacity(configuration.isPressed || !aan ? 0.5 : 1)
+    }
+}
+
+/// De ronde plus (44 groot) die meteen iets toevoegt. Na het toevoegen staat er even een vinkje.
+struct VoedingPlus: View {
+    let naam: String
+    var bezig = false
+    var klaar = false
+    let actie: () -> Void
+    var body: some View {
+        Button(action: actie) {
+            ZStack {
+                if bezig { ProgressView().tint(Kleur.accent) }
+                else { Image(systemName: klaar ? "checkmark" : "plus").font(.system(size: 18, weight: .medium)).foregroundStyle(Kleur.accent) }
+            }
+            .frame(width: 44, height: 44).overlay(Circle().stroke(klaar ? Kleur.accent : VoedingKleur.knopRand, lineWidth: 1)).contentShape(Circle())
+        }
+        .buttonStyle(.plain).disabled(bezig).accessibilityLabel(naam)
     }
 }
 
@@ -117,7 +116,7 @@ struct VoedingPaneelKnop: ButtonStyle {
     @Environment(\.isEnabled) private var aan
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.tekst(12, .semibold)).tracking(0.5).foregroundStyle(Kleur.accent)
+            .font(.tekst(15, .semibold)).foregroundStyle(Kleur.accent)
             .padding(.horizontal, 14).frame(minHeight: 44)
             .background(Kleur.accent.opacity(configuration.isPressed ? 0.22 : 0.12))
             .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
@@ -130,7 +129,7 @@ struct VoedingPaneelKnop: ButtonStyle {
 struct VoedingPillen<Waarde: Hashable>: View {
     let keuzes: [(Waarde, String)]
     @Binding var gekozen: Waarde
-    var naam = "Maaltijd"
+    var naam = t("Maaltijd")
 
     var body: some View {
         VoedingVloei(spacing: 8) {
@@ -181,22 +180,31 @@ struct VoedingVloei: Layout {
 
 // MARK: tekst en velden
 
-/// De kleine regel in hoofdletters boven een titel (.kicker).
+/// De kleine regel boven een titel.
 struct VoedingKicker: View {
     let tekst: String
     var body: some View {
-        Text(tekst.uppercased()).font(.tekst(10, .medium)).tracking(2.2).foregroundStyle(Kleur.dim).frame(maxWidth: .infinity, alignment: .leading)
+        Text(tekst).font(.tekst(14, .semibold)).foregroundStyle(Kleur.dim).frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// Een tussenkop in een blad: "Zelfde als gisteren", "Vaak bij je lunch".
+struct VoedingTussenkop: View {
+    let tekst: String
+    var body: some View {
+        Text(tekst).font(.tekst(16, .semibold)).foregroundStyle(Kleur.tekst).fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading).accessibilityAddTraits(.isHeader)
     }
 }
 
 struct VoedingLabel: View {
     let tekst: String
-    var body: some View { Text(tekst).font(.tekst(13)).foregroundStyle(Kleur.dim).frame(maxWidth: .infinity, alignment: .leading) }
+    var body: some View { Text(tekst).font(.tekst(15)).foregroundStyle(Kleur.dim).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading) }
 }
 
 struct VoedingStil: View {
     let tekst: String
-    var body: some View { Text(tekst).font(.tekst(13)).foregroundStyle(Kleur.dim).lineSpacing(4).frame(maxWidth: .infinity, alignment: .leading).fixedSize(horizontal: false, vertical: true) }
+    var body: some View { Text(tekst).font(.tekst(15)).foregroundStyle(Kleur.dim).lineSpacing(3).frame(maxWidth: .infinity, alignment: .leading).fixedSize(horizontal: false, vertical: true) }
 }
 
 /// De melding van de web-app (.melding): info, gelukt of fout.
@@ -206,11 +214,11 @@ struct VoedingMeldingRegel: View {
     private var kleur: Color { soort == .fout ? Kleur.fout : soort == .ok ? VoedingKleur.groen : Kleur.dim }
     var body: some View {
         if let tekst, !tekst.isEmpty {
-            Text(tekst).font(.tekst(14)).foregroundStyle(soort == .info ? Kleur.tekst : kleur).lineSpacing(3)
+            Text(tekst).font(.tekst(15)).foregroundStyle(soort == .info ? Kleur.tekst : kleur).lineSpacing(3).fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading).padding(12)
                 .background(kleur.opacity(0.08)).clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(kleur.opacity(0.45), lineWidth: 1))
-                .accessibilityLabel(soort == .fout ? "Fout: \(tekst)" : tekst)
+                .accessibilityLabel(soort == .fout ? t("Fout: {tekst}", ["tekst": tekst]) : tekst)
         }
     }
 }
@@ -263,8 +271,8 @@ struct VoedingBlad<Inhoud: View>: View {
             VStack(alignment: .leading, spacing: 12) {
                 HStack(alignment: .center) {
                     if let kicker { VoedingKicker(tekst: kicker) } else { Spacer() }
-                    Button(action: sluit) { Image(systemName: "xmark").font(.system(size: 15, weight: .medium)).foregroundStyle(Kleur.dim).frame(width: 44, height: 44) }
-                        .buttonStyle(.plain).accessibilityLabel("Sluiten")
+                    Button(action: sluit) { Image(systemName: "xmark").font(.system(size: 15, weight: .medium)).foregroundStyle(Kleur.dim).frame(width: 44, height: 44).contentShape(Rectangle()) }
+                        .buttonStyle(.plain).accessibilityLabel(t("Sluiten"))
                 }
                 inhoud()
             }
@@ -276,34 +284,59 @@ struct VoedingBlad<Inhoud: View>: View {
     }
 }
 
-/// De kop van een portievenster: de naam links, de kcal rechts in het geel.
-struct VoedingPortieKop: View {
-    let naam: String
-    let kcal: String
+/// Een blad met een grote titel (schets eten): het grijpstreepje van iOS, de titel, een kruisje, de inhoud.
+struct VoedingVenster<Inhoud: View>: View {
+    @Environment(\.stapTerug) private var stapTerug
+    let titel: String
+    var onder: String? = nil
+    /// Hoe hoog de inhoud is, voor een laag blad dat precies past (`presentationDetents`).
+    var hoogte: Binding<CGFloat>? = nil
+    /// Er wordt iets bewaard: tot dat klaar is, gaat deze stap niet terug. Het kruisje werkt wel.
+    var bezig = false
+    var sluit: () -> Void
+    @ViewBuilder var inhoud: () -> Inhoud
+
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 12) {
-            Text(naam).font(.tekst(17, .semibold)).foregroundStyle(Kleur.tekst).frame(maxWidth: .infinity, alignment: .leading).fixedSize(horizontal: false, vertical: true)
-            Text(kcal).font(.tekst(21, .bold)).foregroundStyle(Kleur.accent).fixedSize()
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                if let stapTerug {
+                    HStack(alignment: .top, spacing: 8) { PaginaTerugKnop(naar: stapTerug.naam, actie: stapTerug.actie).disabled(bezig); Spacer(minLength: 0); kruis }
+                    VoedingTitel(tekst: titel).padding(.top, 2)
+                } else {
+                    HStack(alignment: .top, spacing: 8) { VoedingTitel(tekst: titel).padding(.top, 4); kruis }
+                }
+                if let onder { Text(onder).font(.tekst(16)).foregroundStyle(Kleur.dim).fixedSize(horizontal: false, vertical: true).contentTransition(.numericText()).padding(.top, 2) }
+                inhoud()
+            }
+            .padding(.horizontal, 18).padding(.top, 18).padding(.bottom, 22).frame(maxWidth: .infinity, alignment: .leading)
+            .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { hoogte?.wrappedValue = $0 }
         }
+        .scrollBounceBehavior(.basedOnSize).scrollDismissesKeyboard(.interactively)
+        .background(VoedingKleur.blad.ignoresSafeArea())
+        .terugVegen(eerst: bezig ? { false } : nil)
+        .preferredColorScheme(.dark)
+    }
+
+    private var kruis: some View {
+        Button(action: sluit) { Image(systemName: "xmark").font(.system(size: 17, weight: .medium)).foregroundStyle(Kleur.dim).frame(width: 44, height: 44).contentShape(Rectangle()) }
+            .buttonStyle(.plain).accessibilityLabel(t("Sluiten"))
     }
 }
 
-/// Het merkje met de herkomst van een item (.bron-badge).
-struct VoedingBronMerk: View {
+/// De knop "‹ Lunch" boven een stap in een blad: hoe het vorige scherm heet, en hoe je er komt.
+struct StapTerug { let naam: String; let actie: () -> Void }
+private struct StapTerugSleutel: EnvironmentKey { static let defaultValue: StapTerug? = nil }
+extension EnvironmentValues { var stapTerug: StapTerug? { get { self[StapTerugSleutel.self] } set { self[StapTerugSleutel.self] = newValue } } }
+
+/// De grote titel in het smalle lettertype, met het verloop van wit naar grijs.
+struct VoedingTitel: View {
     let tekst: String
-    var geel = false
+    var maat: CGFloat = 42
     var body: some View {
-        Text(tekst.uppercased()).font(.tekst(10)).tracking(0.6).foregroundStyle(geel ? Kleur.accent : Kleur.dim).lineLimit(1)
-            .padding(.horizontal, 5).padding(.vertical, 1)
-            .overlay(RoundedRectangle(cornerRadius: 6).stroke(geel ? Kleur.accent : VoedingKleur.rand, lineWidth: 1))
-    }
-}
-
-struct VoedingIcoon: View {
-    let naam: String
-    var body: some View {
-        Text(VoedingTekst.icoon(naam)).font(.system(size: 18)).frame(width: 38, height: 38)
-            .background(Kleur.veld).clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous)).accessibilityHidden(true)
+        Text(tekst.uppercased()).font(.kop(maat)).lineLimit(3).minimumScaleFactor(0.6)
+            .foregroundStyle(LinearGradient(colors: [.white, Color(hex: 0xb4b4b4)], startPoint: UnitPoint(x: 0.5, y: 0.1), endPoint: UnitPoint(x: 0.5, y: 0.85)))
+            .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityLabel(tekst).accessibilityAddTraits(.isHeader)
     }
 }
 
@@ -314,7 +347,7 @@ enum VoedingNet {
     /// Rijen verwijderen die aan de filters voldoen (de gedeelde `Rest` kent geen DELETE). Geeft het aantal terug.
     static func verwijder(_ tabel: String, _ vraag: [String: String], _ sessie: Sessie) async throws -> Int {
         let config = try await RuntimeConfig.haal()
-        guard var delen = URLComponents(string: config.supabaseUrl + "/rest/v1/" + tabel) else { throw AppFout("De app kan de server niet bereiken. Probeer opnieuw.") }
+        guard var delen = URLComponents(string: config.supabaseUrl + "/rest/v1/" + tabel) else { throw AppFout(t("De app kan de server niet bereiken. Probeer opnieuw.")) }
         delen.queryItems = vraag.sorted { $0.key < $1.key }.map { URLQueryItem(name: $0.key, value: $0.value) }
         func stuur(_ token: String) async throws -> (Data, Int) {
             var verzoek = URLRequest(url: delen.url!)
@@ -323,21 +356,12 @@ enum VoedingNet {
             verzoek.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
             verzoek.setValue("return=representation", forHTTPHeaderField: "Prefer")
             do { let (data, antwoord) = try await URLSession.shared.data(for: verzoek); return (data, (antwoord as? HTTPURLResponse)?.statusCode ?? 0) }
-            catch { throw AppFout("Geen verbinding. Kijk je internet na en probeer opnieuw.") }
+            catch { throw AppFout(t("Geen verbinding. Kijk je internet na en probeer opnieuw.")) }
         }
         var (data, status) = try await stuur(sessie.geldigToken())
         if status == 401 { (data, status) = try await stuur(sessie.vernieuw().access) }
-        guard (200...299).contains(status) else { throw AppFout("Verwijderen is niet bevestigd. Probeer opnieuw.", status: status) }
+        guard (200...299).contains(status) else { throw AppFout(t("Verwijderen is niet bevestigd. Probeer opnieuw."), status: status) }
         return ((try? JSONDecoder().decode([JSON].self, from: data)) ?? []).count
-    }
-
-    /// Heeft de klant de AI-herkenning van maaltijden aangezet (pagina Meer)? Zonder keuze staat ze uit. Lukt het
-    /// lezen niet, dan laat de app door en beslist de server.
-    static func eisMaaltijdAi(_ sessie: Sessie) async throws {
-        guard let wie = sessie.tokens?.userId,
-              let rijen = try? await Rest(sessie: sessie).lees("consents", ["select": "data,created_at", "user_id": "eq.\(wie)", "order": "created_at.desc", "limit": "200"]) else { return }
-        let rij = rijen.first { ["ja", "nee"].contains($0["data"]["ai_maaltijd"].tekst ?? "") && ($0["data"]["versie"].tekst ?? "") >= "2026-11-26-anthropic" }
-        if rij?["data"]["ai_maaltijd"].tekst != "ja" { throw AppFout("AI-herkenning van maaltijden staat uit. Zet ze aan op de pagina Meer.") }
     }
 
     /// Een maaltijd bewaren in Mijn maaltijden (rpc `save_personal_meal`), in de vorm die de databank verwacht.
@@ -345,7 +369,7 @@ enum VoedingNet {
         let data = try VoedingMaaltijdVorm.normaal(naam: naam, items: items)
         do { _ = try await Rest(sessie: sessie).roep("save_personal_meal", ["p_data": data]) }
         catch let fout as AppFout where fout.status == 401 || fout.status == nil { throw fout }
-        catch { throw AppFout("Je maaltijd kon niet in je bibliotheek worden bewaard. Probeer opnieuw.") }
+        catch { throw AppFout(t("Je maaltijd kon niet in je bibliotheek worden bewaard. Probeer opnieuw.")) }
     }
 }
 
@@ -355,22 +379,22 @@ enum VoedingMaaltijdVorm {
     static let velden = ["grams", "kcal", "eiwit", "vet", "kh", "vezels"]
 
     static func normaal(naam: String?, items: [JSON]) throws -> JSON {
-        guard (1...30).contains(items.count) else { throw AppFout("Deze maaltijd bevat geen geldige ingrediënten.") }
+        guard (1...30).contains(items.count) else { throw AppFout(t("Deze maaltijd bevat geen geldige ingrediënten.")) }
         let schoon = try items.map { item -> JSON in
             let n = (item["name"].tekst ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !n.isEmpty, n.count <= 200 else { throw AppFout("Geef elk ingrediënt een naam van maximaal 200 tekens.") }
+            guard !n.isEmpty, n.count <= 200 else { throw AppFout(t("Geef elk ingrediënt een naam van maximaal 200 tekens.")) }
             var uit: JSON = ["name": .tekst(n)]
             for veld in velden {
                 switch item[veld] {
                 case .null: uit[veld] = .null
                 case .getal(let d) where d.isFinite && d >= 0 && d <= 50_000: uit[veld] = .getal(d)
-                default: throw AppFout("Controleer de portie en voedingswaarden.")
+                default: throw AppFout(t("Controleer de portie en voedingswaarden."))
                 }
             }
             return uit
         }
         let titel = (naam?.trimmingCharacters(in: .whitespacesAndNewlines)).flatMap { $0.isEmpty ? nil : $0 } ?? (schoon[0]["name"].tekst ?? "")
-        guard !titel.isEmpty, titel.count <= 200 else { throw AppFout("Geef de maaltijd een naam van maximaal 200 tekens.") }
+        guard !titel.isEmpty, titel.count <= 200 else { throw AppFout(t("Geef de maaltijd een naam van maximaal 200 tekens.")) }
         return ["name": .tekst(titel), "items": .lijst(schoon)]
     }
 

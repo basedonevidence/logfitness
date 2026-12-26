@@ -183,23 +183,26 @@ test('een tekening wordt één keer opgehaald; een mislukte poging mag opnieuw, 
  assert.equal(await toonTekening(element,'bestaat-niet',{fetchImpl:net([404])}),false);
 });
 
-test('de workoutpagina toont de animatie als knop (terugval: de tekening), met een groot venster en de verplichte bronvermelding bij een tekening',()=>{
- const pagina=lees('app/workout.html');
+test('de trainingspagina: Uitleg opent een groot venster met de video, anders de animatie, anders de tekening met haar bronvermelding',()=>{
+ const pagina=lees('app/workout.html'),stijl=lees('assets/features/client/training.css');
  assert.match(pagina,/import \{ bronvermeldingHtml \} from '\/assets\/features\/client\/oefenbeeld\.js';/);
  assert.match(pagina,/import \{ toonAnimatie \} from '\/assets\/features\/client\/oefenanimatie\.js';/);
- assert.match(pagina,/\$\{ex\.art \? `<button type="button" class="oefenbeeld" id="knop-oefenbeeld" aria-label="Uitvoering van \$\{escapeHtml\(ex\.name_nl\)\} groter bekijken"><\/button>`\n\s+: ex\.image_url \? `<img /,'eerst de tekening, anders een eigen beeld');
- assert.match(pagina,/<div class="demo-terugval" \$\{ex\.art \|\| ex\.image_url \? 'style="display:none;"' : ''\}>/);
- assert.match(pagina,/toonKleineVideo\(beeldKnop, ex\.id\)\.then\(\(video\) => video \|\| !beeldKnop\.isConnected \? true : toonAnimatie\(beeldKnop, ex\.art\)\)\.then\(\(gelukt\) => \{\n\s+if \(gelukt \|\| !beeldKnop\.isConnected\) return;\n\s+beeldKnop\.hidden = true;\n\s+beeldKnop\.nextElementSibling\.style\.display = 'flex';/,'lukt het laden niet, dan staat het vervangblok er');
+ // Sinds 22/12/2026 staat er één knop Uitleg naast de naam, in plaats van een bewegend beeld en een tweede knop eronder.
+ // Alleen een oefening van een coach zonder video of tekening houdt haar eigen demolink. Sinds 23/12/2026 staat onder het
+ // woord een venster waarin de beweging al speelt.
+ assert.match(pagina,/if \(beeldAdres\(videoIndex, ex\.id\) \|\| ex\.art\) return `<button type="button" class="oefenblad-uitleg" id="knop-oefenbeeld" aria-label="\$\{naam\}">\$\{kop\}<span class="oefenblad-venster" aria-hidden="true"><\/span><\/button>`;/);
+ assert.match(pagina,/return ex\.demo_url \? `<a class="oefenblad-uitleg" href="\$\{escapeHtml\(ex\.demo_url\)\}" target="_blank" rel="noopener"/);
+ // Eerst de eigen video; is die er niet, dan de animatie; lukt er niets, dan staat dat er.
+ assert.match(pagina,/toonOefenvideo\(plek, ex\.id, \{ titel: ex\.name_nl \}\)\.then\(\(getoond\) => \{ if \(!getoond && plek\.isConnected\) toonBeeld\(\); \}\);/);
+ assert.match(pagina,/getoond = await toonAnimatie\(groot, ex\.art\);\n    if \(!groot\.isConnected\) return;\n    if \(!getoond\) plek\.innerHTML = `<p class="leeg">\$\{t\('De uitleg laadt niet\. Kijk je verbinding na en probeer opnieuw\.'\)\}<\/p>`;/);
  assert.match(pagina,/<div class="modal-achtergrond" id="modal-oefenbeeld" aria-hidden="true">\n\s+<div class="modal">\n\s+<button class="modal-sluit" data-sluit aria-label="Sluiten">×<\/button>\n\s+<div id="oefenbeeld-body"><\/div>/);
- assert.match(pagina,/'modal-oefenbeeld': 'Uitvoering van deze oefening'/);
+ assert.match(pagina,/'modal-oefenbeeld': 'Uitleg bij deze oefening'/);
  // De vermelding van Workout Guide staat bij haar tekeningen, niet bij een eigen figuur.
- assert.match(pagina,/if \(getoond !== 'tekening' \|\| !groot\.isConnected \|\| !bronvermeldingHtml\(ex\.art\)\) return;/);
- // Waar de link naar MuscleWiki of wger stond: een knop die de animatie groot opent. Alleen een oefening van een
- // coach zonder tekening houdt haar eigen demolink.
- assert.match(pagina,/\$\{ex\.art \? `<button class="demo-video" id="knop-uitvoering" type="button">\$\{t\('Uitvoering'\)\}<\/button>`\n\s+: ex\.demo_url \?/);
- assert.match(pagina,/\$\{ex\.image_note \? `<p class="exercise-image-note">\$\{escapeHtml\(ex\.image_note\)\}<\/p>` : ''\}/,'de notitie bij een variant staat nog onder de oefening');
+ assert.match(pagina,/else if \(getoond === 'tekening' && bronvermeldingHtml\(ex\.art\)\) plek\.insertAdjacentHTML/);
+ assert.match(pagina,/\$\{ex\.image_note \? `<p class="oefenbeeld-notitie">\$\{escapeHtml\(ex\.image_note\)\}<\/p>` : ''\}/,'de notitie bij een variant staat onder het beeld');
  // De beweging valt weg bij minder beweging: dan blijft de beginpose staan.
- assert.match(pagina,/\.oefenbeeld-pose--2 \{ opacity: 0; \}\n\s+@media \(prefers-reduced-motion: no-preference\) \{\n\s+\.oefenbeeld-pose--1 \{ animation: oefenbeeld-een 2\.6s ease-in-out infinite; \}\n\s+\.oefenbeeld-pose--2 \{ animation: oefenbeeld-twee 2\.6s ease-in-out infinite; \}/);
+ assert.match(pagina,/<link rel="stylesheet" href="\/assets\/features\/client\/training\.css">/);
+ assert.match(stijl,/\.oefenbeeld-pose--2 \{ opacity: 0; \}\n@media \(prefers-reduced-motion: no-preference\) \{\n  \.oefenbeeld-pose--1 \{ animation: oefenbeeld-een 2\.6s ease-in-out infinite; \}\n  \.oefenbeeld-pose--2 \{ animation: oefenbeeld-twee 2\.6s ease-in-out infinite; \}/);
  assert.equal(bronvermeldingHtml('mdk-clean'),'');assert.equal(isEigenFiguur('mdk-clean'),true);assert.equal(isEigenFiguur('clean'),false);assert.equal(isEigenFiguur(undefined),false);
  assert.equal(bronvermeldingHtml('squat'),bronvermeldingHtml());
  const vermelding=bronvermeldingHtml('svend-press');

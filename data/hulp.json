@@ -1,0 +1,46 @@
+{
+ "versie": 1,
+ "mail": "info@example.com",
+ "vragen": [
+  {
+   "nl": {"v": "Hoe log ik een training?", "a": "Open Training en start je volgende training. Vul per set je herhalingen en je kilo’s in en tik op Volgende. Bij de laatste oefening tik je op Training afronden."},
+   "en": {"v": "How do I log a workout?", "a": "Open Training and start your next workout. Enter your reps and kilos for each set and tap Next. On the last exercise, tap Finish workout."}
+  },
+  {
+   "nl": {"v": "Wat vul ik in als ik enkel mijn eigen gewicht gebruik?", "a": "Vul 0 in bij kg. Zo telt je set gewoon mee."},
+   "en": {"v": "What do I enter if I only use my own body weight?", "a": "Enter 0 for kg. That way your set still counts."}
+  },
+  {
+   "nl": {"v": "Het toestel is bezet. Hoe kies ik een andere oefening?", "a": "Open de oefening en tik op Wissel oefening. Bovenaan staan oefeningen die erop lijken, daaronder kan je zoeken. Dit geldt enkel voor vandaag, je schema blijft zoals het is."},
+   "en": {"v": "The machine is taken. How do I choose another exercise?", "a": "Open the exercise and tap Swap exercise. Similar exercises are at the top, and you can search below them. This only applies today, your programme stays as it is."}
+  },
+  {
+   "nl": {"v": "Ik gaf een foute portie in. Hoe pas ik dat aan?", "a": "Tik in Voeding op het product. Pas de hoeveelheid aan en tik op Bewaren. Verwijder je iets per ongeluk, tik dan meteen op Zet terug."},
+   "en": {"v": "I entered the wrong portion. How do I change it?", "a": "Tap the food in Nutrition. Change the amount and tap Save. If you remove something by accident, tap Undo straight away."}
+  },
+  {
+   "nl": {"v": "Werkt de app zonder internet?", "a": "Ja, blijf gewoon loggen: het staat op je toestel en wordt verstuurd zodra je weer verbinding hebt. Log intussen niet uit, want dan ben je het kwijt. Voor het MDK’tje en voor foto’s heb je wel verbinding nodig."},
+   "en": {"v": "Does the app work without internet?", "a": "Yes, just keep logging: it stays on your device and is sent as soon as you are back online. Do not log out in the meantime, or you will lose it. You do need a connection for MDK’tje and for photos."}
+  },
+  {
+   "nl": {"v": "Hoe komen mijn stappen en mijn slaap vanzelf in de app?", "a": "Ga in de app op je telefoon naar Meer en open Gezondheidsgegevens. Zet daar de koppeling aan en kies wat de app mag lezen. In de browser kan dit niet."},
+   "en": {"v": "How do my steps and my sleep get into the app automatically?", "a": "In the app on your phone, go to More and open Health data. Turn on the connection there and choose what the app may read. This does not work in the browser."}
+  },
+  {
+   "nl": {"v": "Wat ziet mijn coach?", "a": "Je trainingen, je voeding met de foto’s, je metingen en je dagboek, ook wat je schrijft bij Iets voor je coach. Je gesprekken met het MDK’tje staan daar niet bij. Enkel als jij dat aanzet, bewaart MDK een kopie zonder je naam."},
+   "en": {"v": "What does my coach see?", "a": "Your workouts, your nutrition with the photos, your measurements and your journal, also what you write under Something for your coach. Not your chats with MDK’tje. Only if you allow it, MDK keeps a copy without your name."}
+  },
+  {
+   "nl": {"v": "Wat mag het MDK’tje zien, en hoe zet ik dat uit?", "a": "Enkel wat jij aanzet: je logboek en je foto’s. Die gaan naar Anthropic, in de VS, en de app stuurt je naam niet mee. Aan- en uitzetten doe je bij Meer, onder Wat het MDK’tje mag zien."},
+   "en": {"v": "What can MDK’tje see, and how do I turn that off?", "a": "Only what you turn on: your logbook and your photos. These go to Anthropic, in the US, and the app does not send your name along. You turn this on and off in More, under What MDK’tje can see."}
+  },
+  {
+   "nl": {"v": "Ik kreeg geen mail met een code. Wat nu?", "a": "Kijk eerst bij ongewenste mail, en of je het e-mailadres gebruikte dat je coach van je heeft. Nog niets na een minuut? Vraag een nieuwe code, of mail ons."},
+   "en": {"v": "I did not get an email with a code. What now?", "a": "First check your spam folder, and whether you used the email address your coach has for you. Still nothing after a minute? Ask for a new code, or email us."}
+  },
+  {
+   "nl": {"v": "Hoe verwijder ik mijn account?", "a": "Ga naar Meer, open Account en gegevens en tik op Account verwijderen. Typ VERWIJDER en bevestig. Je account, je gegevens en je foto’s zijn dan meteen weg uit de app, en dat kan je niet terugdraaien."},
+   "en": {"v": "How do I delete my account?", "a": "Go to More, open Account and data and tap Delete account. Type VERWIJDER and confirm. Your account, your data and your photos are then gone from the app straight away, and you cannot undo this."}
+  }
+ ]
+}

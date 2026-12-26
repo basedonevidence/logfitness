@@ -41,6 +41,19 @@ enum AfwerkingToetsenbord {
         }
     }
 
+    /// Hoe hoog de balk met "Klaar" nu is, 0 als ze er niet staat. Een scherm dat zelf boven het toetsenbord blijft, telt
+    /// ze erbij.
+    static var balkHoogte: CGFloat { balk?.frame.height ?? 0 }
+
+    /// Schuift het veld waarin je typt in beeld, in de lijst waarin het staat (bijvoorbeeld een kaart in de chat).
+    static func toonVeld(rustig: Bool) {
+        guard let veld = actief as? UIView, veld.isFirstResponder else { return }
+        var boven = veld.superview
+        while let v = boven, !(v is UIScrollView) { boven = v.superview }
+        guard let lijst = boven as? UIScrollView else { return }
+        lijst.scrollRectToVisible(veld.convert(veld.bounds, to: lijst).insetBy(dx: 0, dy: -28), animated: !rustig)
+    }
+
     private static func plaats(_ kader: CGRect?) {
         guard let veld = actief, let invoer = veld as? UITextInputTraits, zonderReturn(invoer.keyboardType ?? .default),
               let venster = (veld as? UIView)?.window, let kader, kader.height > 100, kader.minY < venster.screen.bounds.height else { verberg(); return }
@@ -70,24 +83,35 @@ final class AfwerkingKlaarBalk: UIView {
         autoresizingMask = [.flexibleWidth]
         backgroundColor = UIColor(red: 0x16 / 255, green: 0x16 / 255, blue: 0x16 / 255, alpha: 1)
 
+        // Loopt een stukje door achter het toetsenbord: dat laat door, en een gele knop erachter gaf een geel randje.
+        let achter = UIView()
+        achter.backgroundColor = backgroundColor
+        achter.isUserInteractionEnabled = false
+        achter.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(achter)
+
         let lijn = UIView()
         lijn.backgroundColor = UIColor(white: 1, alpha: 0.18)
         lijn.translatesAutoresizingMaskIntoConstraints = false
         addSubview(lijn)
 
         var stijl = UIButton.Configuration.plain()
-        var titel = AttributedString("Klaar")
+        var titel = AttributedString(t("Klaar"))
         titel.font = Self.lettertype(17, .semibold)
         titel.foregroundColor = UIColor(red: 0xf9 / 255, green: 0xd4 / 255, blue: 0x41 / 255, alpha: 1)
         stijl.attributedTitle = titel
         stijl.contentInsets = NSDirectionalEdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16)
         let knop = UIButton(configuration: stijl, primaryAction: UIAction { [weak self] _ in self?.sluit() })
         knop.translatesAutoresizingMaskIntoConstraints = false
-        knop.accessibilityLabel = "Klaar"
-        knop.accessibilityHint = "Sluit het toetsenbord"
+        knop.accessibilityLabel = t("Klaar")
+        knop.accessibilityHint = t("Sluit het toetsenbord")
         addSubview(knop)
 
         NSLayoutConstraint.activate([
+            achter.topAnchor.constraint(equalTo: bottomAnchor),
+            achter.leadingAnchor.constraint(equalTo: leadingAnchor),
+            achter.trailingAnchor.constraint(equalTo: trailingAnchor),
+            achter.heightAnchor.constraint(equalToConstant: 40),
             lijn.topAnchor.constraint(equalTo: topAnchor),
             lijn.leadingAnchor.constraint(equalTo: leadingAnchor),
             lijn.trailingAnchor.constraint(equalTo: trailingAnchor),

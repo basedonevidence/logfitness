@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {ALLE_AI_JA} from './toestemming-hulp.mjs';
 import {Readable} from 'node:stream';
 import {readFileSync} from 'node:fs';
-import {VRAAG_GRENZEN,VRAAG_SCHERM,schoonBericht,leesVraag,knipGesprek,geldigGesprek,leesBewaard,leesBewaardId,bewaarbaar,vraagPlaats,veegMag,welkomBericht,WELKOM_MERK,WELKOM_ZINNEN,GESPREK_GRENZEN,gesprekTitel,voorOpslag,uitOpslag,gesprekDatum,restTekst} from '../assets/features/client/vraag-model.js';
+import {VRAAG_GRENZEN,VRAAG_SCHERM,schoonBericht,leesVraag,knipGesprek,geldigGesprek,leesBewaard,leesBewaardId,bewaarbaar,vraagPlaats,veegMag,welkomBericht,WELKOM_MERK,WELKOM_ZINNEN,GESPREK_GRENZEN,gesprekTitel,voorOpslag,uitOpslag,gesprekDatum,restTekst,leesOpeningen,kiesOpening,leesGetoond,metGetoond,openingBijVraag} from '../assets/features/client/vraag-model.js';
 import {createVraagHandler,leesIdLijst,leesKlantFeiten,krimpFeiten,totLaatsteZin,DEEPSEEK_URL,STANDAARD_MODEL,STANDAARD_LIMIETEN} from '../lib/server/vraag-handler.mjs';
 import {systeemprompt,standNu,voorBegeleiding,MASTERPROMPT,MASTERPROMPT_VERSIE,MASTERPROMPT_BEGELEIDING,BEGELEIDING_PLAATSEN,GRENZEN_ZONDER_FEITEN,GRENZEN_MET_FEITEN,GRENZEN_VOORSTEL,GRENZEN_GEEN_VOORSTEL,GRENZEN_BEGELEIDING,GRENZEN_OPZOEKEN,PRIVACY_ZIN,PRIVACY_ZIN_EN,PRIVACY_ZIN_FR,CONTROLE_VOOR_ANTWOORD} from '../lib/server/vraag-masterprompt.mjs';
 import {canCacheRequest} from '../assets/ui/pwa-policy.js';
@@ -37,7 +37,7 @@ test('gesprekken: titel, datum, wat naar de databank gaat en het aantal vragen d
  assert.equal(gesprekDatum('2026-11-17T13:05:00Z',nu),'vandaag 14:05');
  assert.equal(gesprekDatum('2026-11-16T23:30:00Z',nu),'vandaag 00:30','na middernacht in België is het al vandaag');
  assert.equal(gesprekDatum('2026-11-16T10:00:00Z',nu),'gisteren');
- assert.equal(gesprekDatum('2026-11-12T10:00:00Z',nu),'12 nov');
+ assert.equal(gesprekDatum('2026-11-12T10:00:00Z',nu),'12 november');
  assert.equal(gesprekDatum('geen datum',nu),'');
  // Hoeveel vragen er nog kunnen: pas zichtbaar vanaf vijf, en nooit verwijtend.
  assert.equal(restTekst(6),'');assert.equal(restTekst(null),'');assert.equal(restTekst(undefined),'');assert.equal(restTekst(2.5),'');
@@ -77,12 +77,44 @@ test('het eerste bericht: het MDK’tje begint zelf, met de voornaam, en dat ber
  assert.match(pagina,/const merk=WELKOM_MERK\+gebruiker;\n try\{if\(berichten\.length\|\|opslag\(\)\?\.getItem\(merk\)\)return;\}catch\{return;\}/,'geen welkom als er al een gesprek is of het al eens getoond is');
  assert.match(pagina,/berichten\.push\(\{role:'assistant',content:welkomBericht\(sessie\.profile\?\.voornaam\|\|sessie\.user\.user_metadata\?\.voornaam,\{voorstellen:magVoorstel,vertaal:t\}\)\}\);sinds=Date\.now\(\);bewaar\(\);/,'het welkom staat in het gesprek en blijft bewaard');
  assert.match(pagina,/magVoorstel=status\.voorstellen===true;/,'of de zin over een voorstel erbij staat, zegt de server');
- assert.match(pagina,/if\(!beschikbaar\)toonFout\(t\('[^']*'\)\);\n  else begroet\(sessie\)/,'staat de chat niet aan, dan begroet het MDK’tje niet');
+ assert.match(pagina,/if\(!beschikbaar\)toonFout\(t\('[^']*'\)\);\n  else geopend\.then\(klaar=>klaar\?null:begroet\(sessie\)\)/,'staat de chat niet aan, dan begroet het MDK’tje niet; begon het al zelf, dan komt het vaste welkom niet');
  assert.doesNotMatch(pagina.match(/async function begroet[\s\S]*?\n\}\n/)[0],/askQuestion|fetch\(/,'het welkom vraagt niets aan de assistent');
  assert.match(pagina,/const gevraagd=berichten\.some\(b=>b\.role==='user'\);/);
  assert.match(pagina,/nieuw\.hidden=gesprekken!==null\|\|!gevraagd\|\|bezig;/,'Nieuw gesprek pas als de klant zelf iets vroeg');
  assert.match(pagina,/if\(gesprekken\?\.length\)\{try\{opslag\(\)\?\.setItem\(merk,'1'\);\}catch\{[^}]*\}return;\}/,'wie al gesprekken heeft in de databank, krijgt geen welkom meer, ook op een nieuw toestel');
 });
+test('de opening: de eerste soort die vandaag nog niet getoond is, daarna altijd "later"',()=>{
+ const drie=[{soort:'gegeten',tekst:'Hey Sam, je hebt vandaag nog 1.449 kcal. Zal ik iets voorstellen voor vanavond?'},{soort:'klaar',tekst:'Hey Sam, Full Body B is je volgende training. Past die vandaag?'},{soort:'later',tekst:'Waarmee kan ik nog helpen, Sam?'}];
+ assert.equal(kiesOpening(drie).soort,'gegeten');assert.equal(kiesOpening(drie,['gegeten']).soort,'klaar');
+ assert.equal(kiesOpening(drie,['gegeten','klaar']).soort,'later');assert.equal(kiesOpening(drie,['gegeten','klaar','later']).soort,'later','"later" mag altijd opnieuw');
+ // Rommel van de server geeft geen bericht, nooit een fout.
+ for(const rommel of [null,undefined,{},[],'x',[{soort:'klaar'}],[{tekst:'zonder soort'}],[{soort:'klaar',tekst:' '}],[{soort:'klaar',tekst:'x'.repeat(301)}]])assert.equal(kiesOpening(rommel),null);
+ assert.deepEqual(leesOpeningen([{soort:'later',tekst:' Hallo \u0000 ',extra:1}]),[{soort:'later',tekst:'Hallo'}]);
+ // Wat er vandaag al stond, per dag; een andere dag telt niet meer, en kapotte opslag is een lege lijst.
+ const na=metGetoond(null,'2026-12-22','gegeten');
+ assert.deepEqual(leesGetoond(na,'2026-12-22'),['gegeten']);assert.deepEqual(leesGetoond(na,'2026-12-23'),[]);
+ assert.deepEqual(leesGetoond(metGetoond(na,'2026-12-22','klaar'),'2026-12-22'),['gegeten','klaar']);
+ assert.deepEqual(leesGetoond(metGetoond(na,'2026-12-23','klaar'),'2026-12-23'),['klaar'],'een nieuwe dag begint leeg');
+ assert.deepEqual(leesGetoond(metGetoond(na,'2026-12-22','gegeten'),'2026-12-22'),['gegeten'],'geen dubbele');
+ for(const kapot of [null,'','{','[]','{"dag":"2026-12-22"}','{"dag":"2026-12-22","soorten":[1,null]}'])assert.deepEqual(leesGetoond(kapot,'2026-12-22'),[]);
+});
+
+test('de opening gaat mee met de eerste vraag, en alleen dan',()=>{
+ const zin='Hey Sam, Full Body B is je volgende training. Past die vandaag?',opening={role:'assistant',content:zin,opening:true};
+ assert.equal(openingBijVraag([opening]),zin);
+ assert.equal(openingBijVraag([]),null);assert.equal(openingBijVraag(null),null);
+ assert.equal(openingBijVraag([{role:'assistant',content:'Hey Sam, ik ben jouw MDK’tje.'}]),null,'het vaste welkom van de app gaat niet mee');
+ assert.equal(openingBijVraag([opening,{role:'user',content:'Ja'},{role:'assistant',content:'Goed.'}]),null,'vanaf de tweede vraag kent het gesprek zichzelf');
+ // Ze blijft bij het gesprek in deze browser (herladen voor de eerste vraag), en gaat niet als merkteken naar de databank.
+ const terug=leesBewaard(bewaarbaar([opening],Date.now()));
+ assert.deepEqual(terug,[opening]);assert.equal(openingBijVraag(terug),zin);
+ assert.equal(leesBewaard(bewaarbaar([{role:'user',content:'x',opening:true}],Date.now()))[0].opening,undefined,'nooit bij een vraag van de klant');
+ assert.equal(voorOpslag([opening]),null,'een gesprek zonder vraag wordt niet bewaard');
+ assert.deepEqual(voorOpslag([opening,{role:'user',content:'Ja'}]),[{role:'assistant',content:zin},{role:'user',content:'Ja'}]);
+ // Naar de assistent gaat het gesprek zelf nog altijd vanaf de eerste vraag van de klant.
+ assert.deepEqual(knipGesprek([opening,{role:'user',content:'Ja'}]),[{role:'user',content:'Ja'}]);
+});
+
 test('een vraag wordt opgeschoond en begrensd',()=>{
  assert.equal(schoonBericht('  hoi \r\n\r\n\r\n\r\nvraag\u0000  '),'hoi\n\nvraag');
  assert.deepEqual(leesVraag('   '),{ok:false,fout:'Typ eerst je vraag.'});
@@ -665,16 +697,14 @@ test('Jouw MDK’tje: een tegel met het botje op het beginscherm van elke klant 
  const schil=lees('assets/ui/shell.js');
  assert.doesNotMatch(schil,/\/app\/vraag\.html/,'geen tab in het menu');
  // Sinds 13/11 is Meer de vijfde tab (keuze van Maxime); Vraag je raak blijft een kaart, geen tab.
- assert.match(schil,/const CLIENT_NAV=\[\['vandaag'.*\['progressie','Progressie','\/app\/progressie\.html','▥'\],\['meer','Meer','\/app\/meer\.html','⋯'\]\];/,'het menu heeft vijf tabs, met Meer als laatste');
+ assert.match(schil,/const CLIENT_NAV=\[\['vandaag'.*\['progressie','Progressie','\/app\/progressie\.html','progressie'\],\['meer','Meer','\/app\/meer\.html','meer'\]\];/,'het menu heeft vijf tabs, met Meer als laatste');
  assert.deepEqual([...schil.match(/const CLIENT_NAV=(\[\[.*?\]\]);/)[1].matchAll(/\['([a-z]+)','/g)].map(m=>m[1]),['vandaag','training','voeding','progressie','meer'],'precies vijf tabs');
- // Op het beginscherm staat de tegel sinds 19/11/2026 bij elke klant (tot dan alleen bij een Kompas-lid). De
- // Kompas-status komt in dezelfde ronde mee en kiest alleen de ondertitel: lukt die lezing niet, dan staat de tegel
- // er met de ondertitel die niets belooft over aanpassen.
+ // Op het beginscherm staat de tegel sinds 19/11/2026 bij elke klant (tot dan alleen bij een Kompas-lid). Sinds
+ // 22/12/2026 staat er bij iedereen "Stel je vraag": het beginscherm vraagt de Kompas-status dus niet meer op.
  const vandaag=lees('assets/features/client/today.js');
  // Sinds 13/11 vraagt het beginscherm de afgeschafte weekreflectie niet meer op.
- assert.match(vandaag,/const \[o,kompas\]=await Promise\.all\(\[getClientOverview\(s\.user\.id\),getKompasAccess\(s\.user\.id\)\.catch\(\(\)=>null\)\]\);/,'de Kompas-status in dezelfde ronde, een mislukte lezing geeft de gewone ondertitel');
- assert.match(vandaag,/\n const lid=kompas\?\.enabled===true;\n/);
- assert.match(vandaag,/,\['mdktje','Jouw MDK’tje','\/app\/vraag\.html',lid\?t\('Stel je vraag of laat iets aanpassen'\):t\('Stel je vraag over voeding of training'\),false\]\];\n/,'de vierde tegel, bij elke klant; alleen een Kompas-lid leest dat hij iets kan laten aanpassen');
+ assert.doesNotMatch(vandaag,/getKompasAccess|kompas\b/,'geen Kompas-status meer op het beginscherm');
+ assert.match(vandaag,/,\['mdktje','Jouw MDK’tje',\{href:'\/app\/vraag\.html',detail:t\('Stel je vraag'\),klaar:false\}\]\];\n/,'de vierde tegel, bij elke klant dezelfde');
  assert.doesNotMatch(vandaag,/if\(lid\)|home-tegel--breed/,'geen opstelling met drie tegels meer');
  // Het botje staat naast de naam op die kaart (17/11), en nergens anders op het beginscherm.
  // Het botje is het pictogram van zijn tegel (18/11), en staat nergens anders op het beginscherm.

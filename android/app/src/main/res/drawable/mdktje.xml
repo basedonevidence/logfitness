@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="66dp" android:height="66dp" android:viewportWidth="64" android:viewportHeight="64">
+  <path android:pathData="M21.3 45L21.5 47.7L21.7 50.1L21.8 52.3L21.9 54.3L22 56.1L22 57.9L22.3 60L23.5 61.6L25.4 62.5L27.5 62.2L29.1 61L30 59.1L30.5 57.3L31 55.3L31.5 53.1L32 50.7L32.4 48L32.8 45Z" android:fillColor="#F9D441" />
+  <path android:pathData="M33.3 45L33.6 48L34 50.7L34.5 53.1L35 55.3L35.5 57.3L36 59.1L36.9 61L38.5 62.2L40.6 62.5L42.5 61.6L43.7 60L44 57.9L44 56.1L44.1 54.3L44.2 52.3L44.3 50.1L44.5 47.7L44.8 45Z" android:fillColor="#F9D441" />
+  <path android:pathData="M33 5.5C42.5 5.5 48 12 48.5 21C48.8 27.5 53.5 32 53.5 40.5C53.5 49.5 45.5 54.5 33 54.5C20.5 54.5 12.5 49.5 12.5 40.5C12.5 32 17.2 27.5 17.5 21C18 12 23.5 5.5 33 5.5Z" android:fillColor="#F9D441" />
+  <path android:pathData="M28.799999999999997 14.5H28.8A1.9 1.9 0 0 1 30.7 16.4V24.1A1.9 1.9 0 0 1 28.8 26.0H28.799999999999997A1.9 1.9 0 0 1 26.9 24.1V16.4A1.9 1.9 0 0 1 28.799999999999997 14.5Z" android:fillColor="#0F0F0F" />
+  <path android:pathData="M37.199999999999996 14.5H37.199999999999996A1.9 1.9 0 0 1 39.099999999999994 16.4V24.1A1.9 1.9 0 0 1 37.199999999999996 26.0H37.199999999999996A1.9 1.9 0 0 1 35.3 24.1V16.4A1.9 1.9 0 0 1 37.199999999999996 14.5Z" android:fillColor="#0F0F0F" />
+  <group android:translateX="20" android:translateY="34">
+  <path android:pathData="M-0.9 -6.9L-3.5 -6.1L-6 -5.1L-8.3 -3.9L-10.4 -2.5L-12.2 -0.9L-13.7 0.8L-15 2.7L-16 4.7L-16.7 6.8L-17.2 8.9L-17.3 11L-17.3 13.1L-17.1 15.3L-16.7 17.4L-16.1 19.6L-15.4 21.8L-14.6 23.1L-13.3 23.9L-11.7 23.9L-10.4 23.1L-9.6 21.8L-9.6 20.2L-9.8 18.3L-9.9 16.6L-9.9 14.9L-9.7 13.4L-9.4 12.1L-8.9 11L-8.4 10L-7.7 9.2L-7.1 8.5L-6.3 8L-5.5 7.6L-4.5 7.2L-3.4 7L-2.2 6.8L-0.8 6.8L0.9 6.9Z" android:fillColor="#F9D441" />
+  </group>
+  <group android:translateX="46" android:translateY="34">
+  <path android:pathData="M-0.9 6.9L0.8 6.8L2.2 6.8L3.4 7L4.5 7.2L5.5 7.6L6.3 8L7.1 8.5L7.7 9.2L8.4 10L8.9 11L9.4 12.1L9.7 13.4L9.9 14.9L9.9 16.6L9.8 18.3L9.6 20.2L9.6 21.8L10.4 23.1L11.7 23.9L13.3 23.9L14.6 23.1L15.4 21.8L16.1 19.6L16.7 17.4L17.1 15.3L17.3 13.1L17.3 11L17.2 8.9L16.7 6.8L16 4.7L15 2.7L13.7 0.8L12.2 -0.9L10.4 -2.5L8.3 -3.9L6 -5.1L3.5 -6.1L0.9 -6.9Z" android:fillColor="#F9D441" />
+  </group>
+</vector>

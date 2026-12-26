@@ -1,8 +1,61 @@
-/* De pagina Meer (13/11/2026): de toestemmingen voor de AI-functies als schakelaars. Beslissing van Maxime: op
-   deze pagina, en standaard aan. Alleen de regel en de schakelaar, geen uitleg. */
-.mdk-shell--client .meer-toestemmingen{margin-top:28px}
-.mdk-shell--client .schakel-rij{display:flex;align-items:center;justify-content:space-between;gap:16px;cursor:default}
-.mdk-shell--client .schakel-rij .row-title{flex:1 1 auto;min-width:0}
+/* De pagina Meer (nr. 22 van de werklijst, 22/12/2026, volgens de schets): één rij per onderwerp in drie kaarten, met
+   Uitloggen eronder. Hulp, Over jou en Wat het MDK'tje mag zien zijn delen van dezelfde pagina, met deze stijl. De
+   kaart en de rijen staan ook op Account en gegevens. */
+.mdk-shell--client .meer-kop{margin-bottom:0;padding-bottom:0;border:0}
+.mdk-shell--client .meer-kop h1{text-wrap:balance;margin:0}
+/* Een deel zet zijn titel zelf: zolang die er niet staat, blijft de kop leeg in plaats van even "Meer" te tonen. */
+.mdk-shell--client .meer-kop:where([data-deel] *){visibility:hidden}
+.mdk-shell--client .meer-kaart{margin-top:12px;padding:0 16px;background:#181818;border:1px solid #2e2e2e;border-radius:16px}
+.mdk-shell--client .meer-kop+div>:is(.meer-kaart,.error-state):first-child{margin-top:16px}
+.mdk-shell--client .meer-rij{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:66px;padding:10px 0;color:var(--text);text-decoration:none;-webkit-tap-highlight-color:transparent}
+.mdk-shell--client .meer-kaart>*+*{border-top:1px solid #2a2a2a}
+.mdk-shell--client .meer-rij:active .meer-rij-naam{color:var(--accent)}
+.mdk-shell--client .meer-rij-tekst{display:block;flex:1 1 auto;min-width:0}
+.mdk-shell--client .meer-rij-naam{display:block;font-size:16px;font-weight:600;line-height:1.35;overflow-wrap:anywhere}
+.mdk-shell--client .meer-rij-regel{display:block;margin-top:1px;font-size:14px;line-height:1.4;color:#b0b0b0;overflow-wrap:anywhere}
+.mdk-shell--client .meer-pijl{flex:none;font-size:20px;line-height:1;color:#8d8d8d}
+.mdk-shell--client .meer-uitloggen{display:block;width:100%;min-height:44px;margin-top:14px;padding:6px 0;border:0;background:none;color:#cfcfcf;font:inherit;text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.mdk-shell--client .meer-uitloggen:disabled{opacity:.5}
+/* Wat zonder verbinding is ingevuld en nog weg moet. */
+.mdk-shell--client .meer-wacht{margin-top:16px;padding:14px 16px 4px;border:1px solid #6d5d22;border-radius:16px;background:#181818}
+.mdk-shell--client .meer-wacht h2{margin:0;font-family:var(--font-body);font-size:16px;font-weight:600;letter-spacing:0;text-transform:none}
+.mdk-shell--client .meer-wacht>p{margin:2px 0 6px;font-size:14px;line-height:1.45;color:#b0b0b0}
+.mdk-shell--client .meer-wacht-rij{display:flex;align-items:center;gap:12px;min-height:66px;border-top:1px solid #2a2a2a}
+.mdk-shell--client .meer-wacht-rij .knop{flex:none;width:auto;min-height:44px;margin:0;padding:8px 14px;font-size:15px}
+.mdk-shell--client .meer-wacht+.meer-kaart{margin-top:12px}
+/* Hulp: een vraag klapt open, daaronder mailen of de groep op Skool. */
+.mdk-shell--client .meer-vraag summary{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:56px;padding:10px 0;cursor:pointer;list-style:none;-webkit-tap-highlight-color:transparent}
+.mdk-shell--client .meer-vraag summary::-webkit-details-marker{display:none}
+.mdk-shell--client .meer-vraag .meer-pijl{transition:rotate .18s ease}
+.mdk-shell--client .meer-vraag[open] .meer-pijl{rotate:90deg}
+.mdk-shell--client .meer-antwoord{padding:0 0 14px}
+.mdk-shell--client .meer-antwoord p{margin:0;font-size:15px;line-height:1.5;color:#cfcfcf;overflow-wrap:anywhere}
+.mdk-shell--client .meer-antwoord p+p{margin-top:8px}
+.mdk-shell--client .meer-contact{margin-top:22px;padding:0;background:none;border:0}
+.mdk-shell--client .meer-contact h2{margin:0;font-family:var(--font-body);font-size:16px;font-weight:600;letter-spacing:0;text-transform:none}
+.mdk-shell--client .meer-contact .knop{margin-top:12px}
+.mdk-shell--client .meer-mail{margin:8px 0 4px;font-size:14px;color:#b0b0b0;text-align:center;overflow-wrap:anywhere}
+/* Van je coach: elk bericht is een kaart, met de volgende stap eronder. */
+.mdk-shell--client .coach-bericht{padding:14px 16px 16px}
+.mdk-shell--client .coach-bericht>*+*{border-top:0}
+.mdk-shell--client .coach-bericht h2{margin:0 0 6px;font-family:var(--font-body);font-size:15px;font-weight:600;line-height:1.35;letter-spacing:0;text-transform:none;color:#b0b0b0}
+.mdk-shell--client .coach-bericht p{margin:0;font-size:16px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere}
+.mdk-shell--client .coach-stap{margin-top:14px;padding:2px 0 2px 14px;border-left:3px solid var(--accent)}
+.mdk-shell--client .coach-stap h3{margin:0 0 2px;font-family:var(--font-body);font-size:15px;font-weight:600;line-height:1.35;letter-spacing:0;text-transform:none}
+.mdk-shell--client .meer-kop+div>.meer-uitleg+.knop{margin-top:20px}
+.mdk-shell--client .meer-kop+div>.error-state+.knop{margin-top:12px}
+/* Over jou (18/11/2026): geslacht, geboortejaar en beroep. */
+.mdk-shell--client .meer-uitleg{margin:10px 0 0;font-size:15px;line-height:1.5;color:#b0b0b0}
+.mdk-shell--client .meer-kenmerken label{display:block;margin:14px 0 6px;font-size:15px;color:var(--text)}
+.mdk-shell--client .meer-kenmerken input,.mdk-shell--client .meer-kenmerken select{width:100%;min-height:48px;margin:0;font-size:16px}
+/* Safari tekent een keuzeveld anders te laag (26 px): eigen vorm, met een pijltje uit twee kleurvlakken. */
+.mdk-shell--client .meer-kenmerken select{-webkit-appearance:none;appearance:none;padding-right:36px;background-image:linear-gradient(45deg,transparent 50%,var(--text-dim) 50%),linear-gradient(135deg,var(--text-dim) 50%,transparent 50%);background-position:calc(100% - 19px) 50%,calc(100% - 14px) 50%;background-size:5px 5px,5px 5px;background-repeat:no-repeat}
+.mdk-shell--client .kenmerken-rij{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.mdk-shell--client .kenmerken-rij>div{min-width:0}
+.mdk-shell--client .meer-kenmerken .knop{margin-top:20px}
+/* Wat het MDK'tje mag zien (13/11/2026): de toestemmingen voor de AI-functies als schakelaars. */
+.mdk-shell--client .schakel-rij{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:72px;padding:14px 0}
+.mdk-shell--client .schakel-rij .meer-rij-naam{flex:1 1 auto;min-width:0}
 .mdk-shell--client .schakelaar{flex:none;position:relative;width:56px;height:32px;min-height:32px;padding:0;border-radius:999px;border:1px solid var(--line);background:var(--input-bg);cursor:pointer;transition:background-color .18s ease,border-color .18s ease}
 /* Het tikvlak is groter dan de schakelaar zelf. */
 .mdk-shell--client .schakelaar::after{content:"";position:absolute;inset:-8px -6px}
@@ -11,18 +64,9 @@
 .mdk-shell--client .schakelaar[aria-checked="true"] span{translate:24px 0;background:#0f0f0f}
 .mdk-shell--client .schakelaar:disabled{opacity:.6;cursor:default}
 .mdk-shell--client .schakelaar:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
-/* Over jou (18/11/2026): geslacht, geboortejaar en beroep, onder de schakelaar van de bewaarde gesprekken. */
-.mdk-shell--client .meer-kenmerken{margin-top:28px}
-.mdk-shell--client .meer-kenmerken .stil{margin:4px 0 6px}
-.mdk-shell--client .meer-kenmerken label{display:block;margin-top:12px}
-.mdk-shell--client .meer-kenmerken input,.mdk-shell--client .meer-kenmerken select{width:100%;min-height:48px}
-/* Safari tekent een keuzeveld anders te laag (26 px): eigen vorm, met een pijltje uit twee kleurvlakken. */
-.mdk-shell--client .meer-kenmerken select{-webkit-appearance:none;appearance:none;padding-right:36px;background-image:linear-gradient(45deg,transparent 50%,var(--text-dim) 50%),linear-gradient(135deg,var(--text-dim) 50%,transparent 50%);background-position:calc(100% - 19px) 50%,calc(100% - 14px) 50%;background-size:5px 5px,5px 5px;background-repeat:no-repeat}
-.mdk-shell--client .kenmerken-rij{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.mdk-shell--client .kenmerken-rij>div{min-width:0}
-.mdk-shell--client .meer-kenmerken .knop{margin-top:16px}
-/* Taal (18/11/2026): Nederlands of Engels, twee knoppen naast elkaar; de gekozen taal is aangeduid. */
-.mdk-shell--client .meer-taal{margin-top:28px}
-.mdk-shell--client .taal-keuze{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:8px}
-.mdk-shell--client .taal-knop{width:100%;min-width:0;min-height:48px;margin:0}
-.mdk-shell--client .taal-knop[aria-pressed="true"]{border-color:var(--accent);color:var(--accent)}
+/* De volledige uitleg achter "Lees meer", op Meer en op Account. */
+.mdk-shell--client .meer-leesmeer{margin-top:6px}
+.mdk-shell--client .meer-leesmeer summary{display:inline-flex;align-items:center;min-height:44px;font-size:15px;color:var(--accent);text-decoration:underline;text-underline-offset:4px;cursor:pointer;list-style:none;-webkit-tap-highlight-color:transparent}
+.mdk-shell--client .meer-leesmeer summary::-webkit-details-marker{display:none}
+.mdk-shell--client .meer-leesmeer p{margin:4px 0 10px;font-size:15px;line-height:1.5;color:#b0b0b0}
+.mdk-shell--client .meer-leesmeer a{display:inline-flex;align-items:center;min-height:44px;color:var(--text)}

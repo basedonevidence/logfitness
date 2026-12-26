@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {ddmm,toNumber,dayOptions,MEAL_ORDER,MEAL_LABELS,nutritionTotals,mealGroups,macroBadge,setVolume,topSet,sessionShape,topSetText,volumeDelta,groupSessionsByWorkout,compareSessions,JOURNAL_FIELDS,journalRows} from '../assets/features/client/data-panel-model.js';
+import {toNumber,dayOptions,MEAL_ORDER,MEAL_LABELS,nutritionTotals,mealGroups,doelVerschil,setVolume,topSet,sessionShape,JOURNAL_FIELDS,journalRows} from '../assets/features/client/data-panel-model.js';
 
-test('dates render as dd/mm and day options list the logged days newest first',()=>{
- assert.equal(ddmm('2026-09-12'),'12/09');assert.equal(ddmm('2026-09-12T10:00:00Z'),'12/09');assert.equal(ddmm(''),'');assert.equal(ddmm(null),'');
+// Sinds 22/12/2026 (werklijst nr. 26) staan de datums voluit in de keuzelijst: het model geeft enkel de dagen.
+test('day options list the logged days newest first',()=>{
  const rows=[{log_date:'2026-09-10'},{log_date:'2026-09-12'},{log_date:'2026-09-10'},{log_date:'2026-09-11'}];
- assert.deepEqual(dayOptions(rows),[{value:'2026-09-12',label:'12/09'},{value:'2026-09-11',label:'11/09'},{value:'2026-09-10',label:'10/09'}]);
+ assert.deepEqual(dayOptions(rows),['2026-09-12','2026-09-11','2026-09-10']);
  assert.deepEqual(dayOptions([]),[]);assert.deepEqual(dayOptions(null),[]);
  assert.equal(dayOptions(Array.from({length:40},(_,i)=>({log_date:`2026-08-${String(i%28+1).padStart(2,'0')}`}))).length,28);
  assert.equal(dayOptions(rows,{limit:2}).length,2);
@@ -28,14 +28,15 @@ test('nutrition totals and meal groups read the Loggen 2 nutrition_logs rows',()
  assert.deepEqual(MEAL_ORDER,['ontbijt','lunch','diner','snack']);assert.equal(MEAL_LABELS.snack,'Snack');
 });
 
-test('the macro badge keeps the Loggen 1 thresholds and never invents a target',()=>{
- assert.equal(macroBadge(2700,null),null);assert.equal(macroBadge(2700,0),null);assert.equal(macroBadge(null,2700),null);
- assert.deepEqual(macroBadge(2700,2700),{tone:'ok',text:'+0',delta:0});
- assert.deepEqual(macroBadge(2970,2700),{tone:'ok',text:'+270',delta:270});      // exact 10%
- assert.deepEqual(macroBadge(2971,2700),{tone:'warn',text:'+271',delta:271});
- assert.deepEqual(macroBadge(2025,2700),{tone:'warn',text:'-675',delta:-675});   // exact 25%
- assert.deepEqual(macroBadge(10,2700),{tone:'bad',text:'-2690',delta:-2690});
- assert.deepEqual(macroBadge(2820,2700),{tone:'ok',text:'+120',delta:120});
+// In de plaats van de badge met "-1174" in het rood (22/12/2026, werklijst nr. 26): hoeveel het nog is of hoeveel het
+// erboven zit, zonder minteken en zonder oordeel.
+test('the distance to a target is a plain amount, over or to go, and never invents a target',()=>{
+ assert.equal(doelVerschil(2700,null),null);assert.equal(doelVerschil(2700,0),null);assert.equal(doelVerschil(null,2700),null);assert.equal(doelVerschil('x',2700),null);
+ assert.deepEqual(doelVerschil(1126,2300),{rest:1174,boven:false});
+ assert.deepEqual(doelVerschil(2820,2700),{rest:120,boven:true});
+ assert.deepEqual(doelVerschil(2700,2700),{rest:0,boven:false});
+ assert.deepEqual(doelVerschil(2700.3,2700),{rest:0,boven:false},'minder dan een halve kcal is geen verschil');
+ assert.deepEqual(doelVerschil('71,3','165'),{rest:94,boven:false},'een getal met een komma telt mee');
 });
 
 test('a workout row becomes a session with per-exercise top sets and volume',()=>{
@@ -51,9 +52,6 @@ test('a workout row becomes a session with per-exercise top sets and volume',()=
  assert.deepEqual(session.exercises[0],{name:'Bankdrukken',best:{reps:8,weight:100,rpe:null},volume:2040});
  assert.deepEqual(session.exercises[1],{name:'Dips',best:{reps:10,weight:0,rpe:null},volume:0});
  assert.equal(session.raw,row.data);
- assert.equal(topSetText(session.exercises[0]),'8×100kg');
- assert.equal(topSetText({best:{reps:6,weight:100,rpe:9}}),'6×100kg @9');
- assert.equal(topSetText({best:null}),'-');
  assert.equal(setVolume({reps:'6',kg:'100'}),600);                   // legacy field names
  assert.equal(setVolume({reps_done:5,weight_kg:20}),100);
  assert.deepEqual(topSet([]),null);
@@ -61,35 +59,12 @@ test('a workout row becomes a session with per-exercise top sets and volume',()=
  assert.equal(sessionShape({id:2,log_date:'2026-09-01',data:{}}).workoutId,'sessie');
 });
 
-test('only workouts with two sessions are comparable and the delta follows volume',()=>{
- // In Loggen 2 is workout_id een UUID; de klant mag dat nooit te zien krijgen.
- const PUSH='3f8c1f6e-52d1-4a0b-9c77-2b6de1f0a441',PULL='9a2d4c30-7e11-4b88-8f2a-1c6b0d5e7c92';
- const make=(id,date,workout,name,volume)=>({id,log_date:date,data:{workout_id:workout,workout_name:name,sets:[{exercise_id:'sq',exercise_name:'Squat',reps:10,weight_kg:volume/10}]}});
- const sessions=[make(4,'2026-09-12',PUSH,'Dag 2 Push',1440),make(3,'2026-09-10',PUSH,'Dag 2 Push',1200),make(2,'2026-09-09',PULL,'Dag 1 Pull',900),make(1,'2026-09-05',PUSH,'Dag 2 Push',1000)].map(sessionShape);
- const groups=groupSessionsByWorkout(sessions);
- assert.equal(groups.length,1);
- assert.deepEqual({key:groups[0].key,name:groups[0].name,label:groups[0].label,count:groups[0].count},{key:PUSH,name:'Dag 2 Push',label:'Dag 2 Push (3)',count:3});
- assert.ok(!groups[0].label.includes(PUSH),'de klant ziet de workoutnaam, nooit het UUID');
- const [latest,previous]=groups[0].sessions;
- assert.equal(latest.id,4);assert.equal(previous.id,3);
- const rows=compareSessions(previous,latest);
- assert.deepEqual(rows.map(r=>r.name),['Squat']);
- assert.deepEqual(rows[0].delta,{direction:'up',value:240,text:'▲ +240'});
- assert.deepEqual(volumeDelta({volume:1440},{volume:1400}),{direction:'down',value:-40,text:'▼ -40'});
- assert.deepEqual(volumeDelta({volume:100},{volume:100}),{direction:'eq',value:0,text:'='});
- assert.deepEqual(volumeDelta(null,{volume:100}),{direction:'none',value:0,text:'·'});
- assert.deepEqual(groupSessionsByWorkout([]),[]);
- // An exercise that only appears in one of the two sessions still shows, with no delta.
- const onlyLatest=compareSessions(sessionShape(make(5,'2026-09-01','a1b2c3d4-0000-4000-8000-000000000000','Dag 3 Benen',100)),latest);
- assert.deepEqual(onlyLatest.map(r=>r.name),['Squat']);
-});
-
 test('the journal panel shows the filled fields of a Loggen 2 daily log, in the Loggen 1 order',()=>{
  assert.deepEqual(JOURNAL_FIELDS.map(([key])=>key),['gewicht','slaap','slaapScore','stappen','energie','stemming','stress','training']);
  const rows=journalRows({type:'daglog',datum:'2026-09-12',gewicht:'82,4',slaap:'7',slaapScore:'85',stappen:'9000',energie:'4',stemming:'',stress:'3',training:'ja',notities:'Zware dag'});
  assert.deepEqual(rows,[
   {label:'Gewicht',value:'82,4 kg'},{label:'Slaap',value:'7'},{label:'Slaapscore',value:'85'},{label:'Stappen',value:'9000'},
-  {label:'Energie',value:'4'},{label:'Stress',value:'3'},{label:'Training',value:'ja'},{label:'Notities',value:'Zware dag'},
+  {label:'Gevoel',value:'4'},{label:'Stress',value:'3'},{label:'Training',value:'ja'},{label:'Notities',value:'Zware dag'},
  ]);
  assert.deepEqual(journalRows({notes:'Engels veld'}),[{label:'Notities',value:'Engels veld'}]);
  assert.deepEqual(journalRows({}),[]);assert.deepEqual(journalRows(null),[]);
@@ -97,7 +72,7 @@ test('the journal panel shows the filled fields of a Loggen 2 daily log, in the 
 
 // Whiteboard 30/10, blok 4 (punten 4 en 5). De dagboek-cirkels van punt 2 zijn
 // op het whiteboard van 31/10 weer geschrapt ("hier geen cirkels").
-import {volumeTrend,workoutOptions,exerciseOptions,exerciseTrend,metricDelta} from '../assets/features/client/data-panel-model.js';
+import {volumeTrend,workoutOptions,exerciseOptions,exerciseTrend,besteReeks} from '../assets/features/client/data-panel-model.js';
 
 const sessie=(id,date,workout,sets)=>sessionShape({id,log_date:date,data:{workout_id:workout,workout_name:workout,sets}});
 const set=(name,reps,kg)=>({exercise_id:name,exercise_name:name,reps,weight_kg:kg});
@@ -131,10 +106,16 @@ test('de oefening-vergelijker kiest per oefening en meet topgewicht of volume',(
  assert.deepEqual(trend.map(p=>p.best.weight),[200,300]);
  assert.deepEqual(trend.map(p=>p.volume),[2000,2100]);
  assert.deepEqual(exerciseTrend(sessies,'Bestaat niet'),[]);
- // De schakelaar: topgewicht stijgt met 100, volume met 100.
- assert.deepEqual(metricDelta(200,300),{direction:'up',value:100,text:'▲ +100'});
- assert.deepEqual(metricDelta(300,250),{direction:'down',value:-50,text:'▼ -50'});
- assert.deepEqual(metricDelta(75,75),{direction:'eq',value:0,text:'='});
- assert.deepEqual(metricDelta(null,80),{direction:'none',value:0,text:'·'});
- assert.deepEqual(metricDelta(62.5,63.75),{direction:'up',value:1.3,text:'▲ +1.3'});
+});
+
+// De lijn onder "Per oefening" (22/12/2026): één getal per keer, in de eenheid die bij de oefening past.
+test('de beste sets als één reeks: kilo\'s, op lichaamsgewicht herhalingen, bij cardio minuten',()=>{
+ assert.deepEqual(besteReeks(exerciseTrend(sessies,'Leg Press')),{soort:'kg',punten:[{date:'2026-10-21',waarde:200},{date:'2026-10-29',waarde:300}]});
+ const los=[sessie(5,'2026-10-29','Dag 1',[set('Pull-up',12,0)]),sessie(4,'2026-10-21','Dag 1',[set('Pull-up',10,0)])];
+ assert.deepEqual(besteReeks(exerciseTrend(los,'Pull-up')),{soort:'reps',punten:[{date:'2026-10-21',waarde:10},{date:'2026-10-29',waarde:12}]});
+ const fiets=(id,date,min)=>sessionShape({id,log_date:date,data:{workout_id:'Dag 1',workout_name:'Dag 1',sets:[{exercise_id:'fiets',exercise_name:'Fiets',duration_min:min}]}});
+ assert.deepEqual(besteReeks(exerciseTrend([fiets(7,'2026-10-29',30),fiets(6,'2026-10-21',25)],'Fiets')),{soort:'min',punten:[{date:'2026-10-21',waarde:25},{date:'2026-10-29',waarde:30}]});
+ // Een keer zonder kilo's bij een oefening met kilo's is een gat in de lijn, geen nul.
+ assert.deepEqual(besteReeks([{date:'2026-10-21',best:{weight:60,reps:8}},{date:'2026-10-22',best:{weight:0,reps:8}},{date:'2026-10-23',best:null}]),{soort:'kg',punten:[{date:'2026-10-21',waarde:60}]});
+ assert.deepEqual(besteReeks([]),{soort:'reps',punten:[]});assert.deepEqual(besteReeks(null),{soort:'reps',punten:[]});
 });

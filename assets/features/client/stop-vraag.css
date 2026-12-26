@@ -1,0 +1,12 @@
+/* "Stoppen zonder te bewaren?" (stop-vraag.js, 23/12/2026): een kleine vraag midden op het scherm. */
+dialog.stop-vraag { margin: auto; width: min(calc(100% - 48px), 360px); max-height: 92dvh; padding: 22px 16px 16px; border: 1px solid #3d3d3d; border-radius: 26px; background: #232323; color: #fff; overflow-y: auto; }
+dialog.stop-vraag::backdrop { background: rgba(0, 0, 0, .62); }
+.stop-vraag h2 { margin: 0 8px; font-family: 'Hanken Grotesk', system-ui, sans-serif; font-size: 19px; font-weight: 700; line-height: 1.25; letter-spacing: 0; text-transform: none; text-wrap: balance; }
+.stop-vraag p { margin: 6px 8px 18px; font-size: 16px; line-height: 1.4; color: #b0b0b0; text-wrap: balance; }
+.stop-vraag .knop { display: block; width: 100%; min-height: 52px; margin: 10px 0 0; border-radius: 26px; font-size: 17px; }
+.mdk-shell--client .stop-vraag .stop-vraag-stop { border-color: #4a4a4a; color: #ff8a80; }
+.stop-vraag .knop:focus-visible { outline: 2px solid #f9d441; outline-offset: 3px; }
+@media (prefers-reduced-motion: no-preference) {
+  dialog.stop-vraag { animation: stop-vraag-op .18s ease-out; }
+  @keyframes stop-vraag-op { from { opacity: 0; transform: scale(1.04); } }
+}

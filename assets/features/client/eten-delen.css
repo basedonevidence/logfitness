@@ -1,0 +1,31 @@
+/* Wat Voeding en Mijn maaltijden allebei tonen (22/12/2026): de hoeveelheid kiezen (portie-blad.js) en de balk
+   "Toegevoegd · Zet terug" (terugzet-balk.js). */
+
+/* Een naam voor de schermlezer, waar het veld zelf al zegt wat het is. */
+.alleen-lezer{position:absolute!important;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
+
+/* ---- 1. Hoeveel: −, "1 stuk", + met het gewicht eronder ---- */
+.portie-stap{display:flex;align-items:center;justify-content:center;gap:16px;margin-top:26px}
+.portie-knop{flex:none;display:grid;place-items:center;width:56px;height:56px;padding:0 0 3px;border:1px solid #4d4d4d;border-radius:50%;background:none;color:var(--accent);font-size:30px;line-height:1;cursor:pointer}
+.portie-knop:disabled{opacity:.35;cursor:default}
+.portie-midden{min-width:130px;text-align:center;font-size:30px;font-weight:700;line-height:1.2}
+.portie-aantal{display:block}
+.portie-gewicht{display:inline-flex;align-items:baseline;justify-content:center;gap:6px}
+.nutrition-page .modal .portie-gewicht input{width:3.4ch;min-height:52px;padding:0;border:0;border-bottom:1px solid #6a6a6a;border-radius:0;background:none;color:inherit;font:inherit;font-size:30px!important;text-align:center}
+.portie-onder{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;column-gap:14px;min-height:44px;margin-top:4px;font-size:16px;color:#b0b0b0}
+.portie-wissel{min-height:44px;padding:0;border:0;background:none;color:var(--accent);font-size:16px;cursor:pointer}
+.portie-macro{margin-top:10px;font-size:14px;line-height:1.5;color:#b0b0b0;text-align:center;text-wrap:balance}
+/* Op een smal scherm (320 breed) blijft "1½ porties" zo op één regel: anders springt het blad bij elke tik. */
+@media(max-width:359px){.portie-stap{gap:8px}.portie-knop{width:52px;height:52px}.portie-midden{font-size:26px}.nutrition-page .modal .portie-gewicht input{font-size:26px!important}}
+
+/* ---- 2. "Toegevoegd · Zet terug" ---- */
+.terugzet-vak{pointer-events:none}
+#terugzet-pagina{position:fixed;left:0;right:0;bottom:calc(84px + env(safe-area-inset-bottom));z-index:60;max-width:540px;margin:0 auto;padding:0 max(16px,env(safe-area-inset-left))}
+.modal .terugzet-vak{position:absolute;left:16px;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:2}
+.toetsenbord>.modal .terugzet-vak{bottom:10px}
+.terugzet{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:54px;padding:4px 16px;border-radius:14px;background:#ececec;color:#161616;box-shadow:0 8px 30px #0009;font-size:16px;line-height:1.35;pointer-events:auto;animation:mdk-terugzet .22s ease-out}
+.terugzet-tekst{min-width:0;overflow-wrap:anywhere}
+.terugzet-knop{flex:none;min-height:44px;margin-right:-8px;padding:0 8px;border:0;background:none;color:#5a4700;font-size:16px;font-weight:700;cursor:pointer}
+.terugzet-knop:disabled{opacity:.55}
+@keyframes mdk-terugzet{from{opacity:0;translate:0 10px}}
+@media(prefers-reduced-motion:reduce){.terugzet{animation:none}}

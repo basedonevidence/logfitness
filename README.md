@@ -61,9 +61,10 @@ free. More detail (in Dutch): [docs/local-development.md](docs/local-development
    ```
 
    Then log in at `/coach/login.html` with "Inloggen met mailcode".
-5. Replace the example addresses `app.example.com` and `info@example.com`, and write your own `privacy.html`. The
-   current one names MDK Coaching BV as the data controller, which is not true for your installation.
-6. Replace the two links to MDK: the Skool card in `assets/features/client/today.js` and the cookbook in
+5. Replace the example addresses `app.example.com` and `info@example.com` (the mail address lives in
+   `assets/ui/adressen.js` and `data/hulp.json`), and write your own `privacy.html` and `privacy-en.html`. The current
+   ones name MDK Coaching BV as the data controller, which is not true for your installation.
+6. Replace the links to MDK: the Skool address in `assets/ui/adressen.js` and `app/login.html`, and the cookbook in
    `assets/features/client/kookboek-model.js`.
 
 The local steps were checked with a fresh download and an empty database (16 December 2026). The steps to put the app
@@ -71,7 +72,10 @@ online have not been tested from start to finish yet.
 
 ## What differs from the app MDK runs
 
-- **Exercises**: the open list of 1,615 exercises. 1,613 of them come with a video made by MDK.
+- **Exercises**: the open list of 1,615 exercises. 1,613 of them come with a video made by MDK. "Similar exercises"
+  works for 1,555 of them; the groups in `scripts/oefening-families.mjs` were made for a larger list.
+- **Apps**: `ios/` (Swift) and `android/` (Kotlin) hold the source of the iPhone and Android apps. For your own app you
+  need your own app id, your own developer accounts and your own server address; headings use Bebas Neue here.
 - **AI assistant**: `lib/server/vraag-masterprompt.mjs` holds a short example text. Write your own approach there.
 - **Cookbook**: `lib/server/kookboek-recepten.mjs` is empty.
 - **Typeface**: Bebas Neue for headings.

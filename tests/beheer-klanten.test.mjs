@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import {Readable} from 'node:stream';
 import {readFileSync,existsSync} from 'node:fs';
 import {createBeheerHandler,tokenInhoud} from '../lib/server/beheer-handler.mjs';
-import {filterKlanten,zaakVanSelectie,coachOpties,bouwToewijzing,heeftWijziging,beschrijfToewijzing} from '../assets/features/beheer/klanten-model.js';
+import {filterKlanten,zaakVanSelectie,coachOpties,bouwToewijzing,heeftWijziging,beschrijfToewijzing,aantalKlanten,dubbeleNamen,klantRegels,wieTekst} from '../assets/features/beheer/klanten-model.js';
 
 const b64=o=>Buffer.from(JSON.stringify(o)).toString('base64url');
 const token=(sub,aal='aal2')=>`${b64({alg:'HS256'})}.${b64({sub,aal})}.handtekening`;
@@ -167,6 +167,25 @@ test('het rekenwerk van de pagina: filteren, doelzaak, coachkeuzes en het verzoe
  const zin=beschrijfToewijzing(klanten.slice(0,2),bouwToewijzing(klanten.slice(0,2),{extra:{[FLEUR]:'erbij'}}),{coachNaam:id=>id===FLEUR?'Fleur':''});
  assert.equal(zin,'Fleur ziet deze klanten voortaan ook.');
  assert.doesNotMatch(beschrijfToewijzing(klanten.slice(0,1),vol,{zaakNaam:()=>'Fitters Gym',coachNaam:()=>'Eva'}),/[—\u{1F300}-\u{1FAFF}]/u);
+});
+
+test('een klant in de lijst: naam en coach, het e-mailadres enkel als je twee klanten anders niet uit elkaar houdt',()=>{
+ const coachNaam=id=>({[LOTTE]:'Lotte',[FLEUR]:'Fleur',[MAX]:'Max'})[id]||'';
+ const klant=(voornaam,extra={})=>({id:voornaam,email:`${String(voornaam).toLowerCase()}@mdk.example.test`,voornaam,zaakId:MDK,coachId:null,extraCoachIds:[],...extra});
+ const sofie=klant('Sofie',{coachId:LOTTE}),bram=klant('Bram',{coachId:MAX,extraCoachIds:[LOTTE,FLEUR]}),tom=klant('Tom'),nog=klant('Tom',{email:'tom.twee@mdk.example.test',coachId:FLEUR}),leeg=klant(null,{email:'geen.naam@mdk.example.test'});
+ const dubbel=dubbeleNamen([sofie,bram,tom,nog,leeg]),regels=k=>klantRegels(k,{coachNaam,dubbel});
+ assert.deepEqual([...dubbel],['tom']);
+ assert.deepEqual(regels(sofie),{naam:'Sofie',email:'',coach:'Coach Lotte'});
+ assert.deepEqual(regels(bram),{naam:'Bram',email:'',coach:'Coach Max, ook Lotte en Fleur'});
+ assert.deepEqual(regels(tom),{naam:'Tom',email:'tom@mdk.example.test',coach:'Geen coach'});
+ assert.equal(regels(nog).email,'tom.twee@mdk.example.test');
+ assert.deepEqual(regels(leeg),{naam:'geen.naam@mdk.example.test',email:'',coach:'Geen coach'},'zonder naam staat het e-mailadres er één keer');
+ assert.equal(regels(klant('An',{extraCoachIds:[FLEUR]})).coach,'Geen eigen coach, wel Fleur');
+ assert.equal(dubbeleNamen([klant('An'),klant(' an ',{email:'b@mdk.example.test'})]).size,1,'hoofdletters en spaties tellen niet');
+ assert.deepEqual([0,1,3].map(aantalKlanten),['0 klanten','1 klant','3 klanten']);
+ assert.equal(wieTekst([sofie]),'Sofie');
+ assert.equal(wieTekst([sofie,bram,tom],dubbel),'Sofie, Bram en Tom (tom@mdk.example.test)');
+ assert.equal(wieTekst([sofie,bram,tom,nog,leeg]),'Sofie, Bram en nog 3 klanten');
 });
 
 test('de beheeromgeving staat op zichzelf: eigen map, eigen navigatie, mee in de build en de routing',()=>{

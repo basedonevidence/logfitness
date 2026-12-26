@@ -291,7 +291,7 @@ enum TrainingSpieren {
             for (spier, gewicht) in p { telling[spier, default: 0] += gewicht }
         }
         return telling.filter { $0.value > 0 }
-            .map { Stand(spier: $0.key, label: namen[$0.key] ?? $0.key, sets: ($0.value * 10).rounded() / 10) }
+            .map { Stand(spier: $0.key, label: namen[$0.key].map { t($0) } ?? $0.key, sets: ($0.value * 10).rounded() / 10) }
             .sorted { $0.sets != $1.sets ? $0.sets > $1.sets : $0.label < $1.label }
     }
 
@@ -303,5 +303,5 @@ enum TrainingSpieren {
     }
 
     /// "12 sets", "7,5 sets", "1 set".
-    static func setsTekst(_ sets: Double) -> String { "\(TrainingTekst.js(sets).replacingOccurrences(of: ".", with: ",")) \(sets == 1 ? "set" : "sets")" }
+    static func setsTekst(_ sets: Double) -> String { t(sets == 1 ? "{n} set" : "{n} sets", ["n": TrainingTekst.nl(sets)]) }
 }

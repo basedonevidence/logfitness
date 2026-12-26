@@ -54,11 +54,16 @@ export function createAuth(client) {
     let result;
     try { result = await auth().signInWithOtp({ email, options: { shouldCreateUser: false } }); }
     catch (error) { if (error instanceof AppError) throw error; throw new AppError('De mailservice is niet bereikbaar. Probeer opnieuw.', 'NETWORK_ERROR'); }
+    // Eén code per minuut per adres ("... after 43 seconds"): de vorige is dan net verstuurd. Dat antwoord komt enkel voor een
+    // bekend adres; `onderweg` laat het inlogscherm van de klant hetzelfde tonen als bij een onbekend adres.
+    if (result.error?.code === 'over_email_send_rate_limit' && /after \d+ seconds?/i.test(result.error.message || '')) throw Object.assign(new AppError('Te veel pogingen. Wacht even en probeer opnieuw.', 'RATE_LIMIT'), { onderweg: true });
     if (result.error?.status === 429 || ['over_email_send_rate_limit', 'over_request_rate_limit'].includes(result.error?.code)) throw new AppError('Te veel pogingen. Wacht even en probeer opnieuw.', 'RATE_LIMIT');
     if (result.error?.code === 'signup_disabled') throw new AppError('Open eerst de uitnodigingsmail om je account te activeren. Geen uitnodiging ontvangen? Neem contact op met je beheerder.', 'INVITATION_REQUIRED');
     if (result.error?.status >= 500) throw new AppError('De mailservice kan je code nu niet versturen. Probeer later opnieuw of neem contact op met je beheerder.', 'MAIL_UNAVAILABLE');
-    // Account existence stays private; transport/configuration errors stay visible.
-    if (result.error?.code !== 'user_not_found') resultData(result, 'De inlogcode kon niet worden aangevraagd. Probeer opnieuw.');
+    // Account existence stays private; transport/configuration errors stay visible. Een adres zonder account geeft
+    // `otp_disabled` (422, "Signups not allowed for otp"), want we vragen nooit om een account aan te maken; een oudere
+    // aanmeldserver gaf `user_not_found`.
+    if (!['user_not_found', 'otp_disabled'].includes(result.error?.code)) resultData(result, 'De inlogcode kon niet worden aangevraagd. Probeer opnieuw.');
     return { ok: true };
   }
   async function verifieerCode(value, valueCode) {

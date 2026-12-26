@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Een foto van je eten nemen en een streepjescode scannen. De app vraagt het pas als de klant erop tikt; een toestel
+         zonder camera kan de app gewoon gebruiken. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera.any" android:required="false" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Weten wanneer het internet terugkomt, om te versturen wat zonder verbinding bewaard werd. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- De taak die dat verstuurt als de app dicht is, blijft ook na een herstart van het toestel ingepland. -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- Health Connect: enkel lezen, en enkel deze vijf. Geen schrijfrecht, niet op de achtergrond
+         (READ_HEALTH_DATA_IN_BACKGROUND) en niet verder dan dertig dagen terug (READ_HEALTH_DATA_HISTORY). De klant
+         beslist per soort. Komt er hier iets bij, dan moet de vragenlijst in Google Play opnieuw ingevuld worden. -->
+    <uses-permission android:name="android.permission.health.READ_STEPS" />
+    <uses-permission android:name="android.permission.health.READ_SLEEP" />
+    <uses-permission android:name="android.permission.health.READ_WEIGHT" />
+    <uses-permission android:name="android.permission.health.READ_RESTING_HEART_RATE" />
+    <uses-permission android:name="android.permission.health.READ_HEART_RATE_VARIABILITY" />
+
+    <!-- Kijken of Health Connect op het toestel staat (Android 9 tot 13; vanaf 14 zit het in Android zelf), en of Instagram
+         en TikTok er staan: enkel dan krijgt een deelkaart er een knop voor. TikTok heet niet in elk land hetzelfde. -->
+    <queries>
+        <package android:name="com.google.android.apps.healthdata" />
+        <package android:name="com.instagram.android" />
+        <package android:name="com.zhiliaoapp.musically" />
+        <package android:name="com.ss.android.ugc.trill" />
+    </queries>
+
+    <!-- Geen back-up naar de cloud: de aanmelding en de gezondheidsgegevens blijven op dit toestel. -->
+    <!-- enableOnBackInvokedCallback: ook op Android 13 tot 15 schuift het scherm mee met de terugveeg van de telefoon.
+         Op Android 16 staat dat vanzelf aan. -->
+    <application
+        android:name=".MdkApp"
+        android:allowBackup="false"
+        android:dataExtractionRules="@xml/geen_backup"
+        android:fullBackupContent="false"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_naam"
+        android:supportsRtl="true"
+        android:enableOnBackInvokedCallback="true"
+        android:networkSecurityConfig="@xml/netwerk"
+        android:theme="@style/Thema">
+        <activity
+            android:name=".MainActivity"
+            android:configChanges="uiMode|orientation|screenSize|smallestScreenSize|screenLayout"
+            android:exported="true"
+            android:screenOrientation="portrait"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <!-- De uitleg over je gezondheidsgegevens, die Health Connect zelf opent: tot Android 13 rechtstreeks, vanaf
+             Android 14 via de alias eronder. -->
+        <activity
+            android:name=".GezondheidUitleg"
+            android:exported="true"
+            android:screenOrientation="portrait">
+            <intent-filter>
+                <action android:name="androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE" />
+            </intent-filter>
+        </activity>
+        <activity-alias
+            android:name=".GezondheidUitlegAndroid14"
+            android:exported="true"
+            android:permission="android.permission.START_VIEW_PERMISSION_USAGE"
+            android:targetActivity=".GezondheidUitleg">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW_PERMISSION_USAGE" />
+                <category android:name="android.intent.category.HEALTH_PERMISSIONS" />
+            </intent-filter>
+        </activity-alias>
+        <service
+            android:name=".VerzendTaak"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+        <!-- Een deelkaart van Progressie doorgeven aan de app die de klant kiest. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.delen"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/delen" />
+        </provider>
+    </application>
+</manifest>

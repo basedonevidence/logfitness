@@ -1,9 +1,24 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {schaalItem,schattingText,standaardMaaltijd,mealTextPayload,MEAL_TYPES,NUTRIENTS} from '../assets/features/client/meal-review-model.js';
+import {schaalItem,werkIngredientBij,schattingText,standaardMaaltijd,mealTextPayload,MEAL_TYPES,NUTRIENTS} from '../assets/features/client/meal-review-model.js';
 import {validateMealText,validateMealTextResult,mealTextSchema,mealTextInstructions,MEAL_TEXT_MIN,MEAL_TEXT_MAX} from '../lib/server/ai-model.mjs';
 
 const item=()=>({name:'Boterham met kaas',grams:35,kcal:90,eiwit:3,vet:1,kh:16,vezels:2});
+
+// Wie "150" typt, gaat langs 1 en 15 gram: elke toets is een wijziging (16/12/2026).
+test('cijfer per cijfer typen geeft dezelfde waarden als in één keer',()=>{
+ const kwark=()=>({name:'Magere kwark',grams:200,kcal:122,eiwit:20.8,vet:0.4,kh:8,vezels:0}),getypt=kwark();
+ for(const gram of [1,15,150])assert.equal(werkIngredientBij(getypt,'grams',gram),getypt,'hetzelfde ingrediënt wordt bijgewerkt');
+ assert.deepEqual(getypt,schaalItem(kwark(),'grams',150));
+ assert.equal(getypt.kh,6);assert.equal(getypt.vet,0.3);
+ // Met de schuif heen en weer: terug op het begin staat alles zoals het was.
+ for(const gram of [3,1,700,200])werkIngredientBij(getypt,'grams',gram);
+ assert.deepEqual(getypt,kwark());
+ // Een verbeterde waarde is de nieuwe basis; de naam wijzigen verandert daar niets aan.
+ werkIngredientBij(getypt,'kh',10);werkIngredientBij(getypt,'name','Kwark');werkIngredientBij(getypt,'grams',1);werkIngredientBij(getypt,'name','Mijn kwark');werkIngredientBij(getypt,'grams',100);
+ assert.deepEqual(getypt,{name:'Mijn kwark',grams:100,kcal:61,eiwit:10.4,vet:0.2,kh:5,vezels:0});
+ assert.deepEqual(Object.keys(getypt),Object.keys(kwark()),'de basis gaat niet mee in de registratie');
+});
 
 test('een grotere portie schaalt alle voedingswaarden evenredig mee',()=>{
  assert.deepEqual(schaalItem(item(),'grams',70),{name:'Boterham met kaas',grams:70,kcal:180,eiwit:6,vet:2,kh:32,vezels:4});

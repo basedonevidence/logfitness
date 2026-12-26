@@ -2,10 +2,10 @@
 // De recepten staan tussen de zoekresultaten van de voedingspagina (receptZoekItems); er is geen aparte knop meer.
 // Het kookboek kent per recept drie porties (small, medium, large) met vaste waarden; er is geen gewicht
 // en er zijn geen vezels. Een gelogd recept is daarom één item zonder gram, met de waarden van de gekozen portie.
-// Taalkeuze (fase 2): de regel met de macro's en de melding gaan door t(). De titels van de recepten en de
+// Taalkeuze (fase 2): de melding gaat door t(). De titels van de recepten en de
 // namen van de porties (Small, Medium, Large) komen uit het kookboek en blijven wat ze zijn; ook de naam
 // waaronder een recept bewaard wordt, verandert niet.
-import {t,taal} from '../../ui/taal.js';
+import {t} from '../../ui/taal.js';
 export const PORTIES=[['small','Small'],['medium','Medium'],['large','Large']];
 export const CATEGORIEEN=[['ontbijt','Ontbijt'],['lunch','Lunch'],['diner','Diner'],['snack','Snack'],['drink','Drank']];
 // Loggen 2 kent vier maaltijdmomenten; een drankje hoort bij de snacks.
@@ -51,10 +51,6 @@ export function receptItem(recept,portie){
  if(!geldigePortie(p))throw new Error(t('Deze portie bestaat niet voor dit recept.'));
  return {name:`${recept.titel} (${portieLabel(portie)})`,kcal:p.kcal,eiwit:p.eiwit,vet:p.vet,kh:p.kh,vezels:0,source:'kookboek',confidence:'high',edited:false,sourceId:`${recept.id}:${portie}`};
 }
-
-// Eén cijfer na de komma; in het Engels met een punt.
-const komma=n=>{const tekst=String(Math.round(n*10)/10);return taal()==='nl'?tekst.replace('.',','):tekst;};
-export const portieRegel=p=>t('{eiwit}g eiwit · {kh}g KH · {vet}g vet',{eiwit:komma(p.eiwit),kh:komma(p.kh),vet:komma(p.vet)});
 
 // Een recept als zoekresultaat tussen de voedingsmiddelen: dezelfde vorm als een item uit de voedingsdatabank,
 // zodat food-search.js het mee rangschikt. De rij toont de standaardportie; de keuze van portie volgt na de tik.

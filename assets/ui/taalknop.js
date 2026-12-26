@@ -7,8 +7,8 @@
 // half in twee talen staat. De keuze gaat daarna ook naar het account (taal-account.js).
 //
 // Niet-bewaarde invoer. Herladen wist wat de klant typte en nog niet bewaarde. Daarom:
-//   - de check-in, de weeklog en de workout bewaren elke toets zelf als concept (per dag of per week, in de
-//     browser) en zetten het na het herladen terug: daar wisselt de taal zonder vraag;
+//   - het Dagboek, een meting en de workout bewaren zelf wat de klant typt, in de browser, en tonen het na het herladen
+//     terug: daar wisselt de taal zonder vraag;
 //   - op elke andere pagina komt er eerst een bevestiging, maar alleen als de klant zelf een veld aanraakte dat nu
 //     anders staat dan toen het getekend werd. Een zoekveld of een datumkiezer telt niet mee. Een pagina die haar
 //     formulier na het bewaren laat staan, meldt met de gebeurtenis mdk:bewaard dat er niets meer openstaat.
@@ -19,9 +19,10 @@ export const TAAL_KORT=Object.freeze({nl:'NL',en:'EN'});
 // aria-label, met de korte code erbij zodat ook spraakbediening de knop vindt.
 export const taalknopHtml=({actief=taal(),inlog=false}={})=>`<span class="taalknop${inlog?' taalknop--inlog':''}" role="group" aria-label="${t('Taal')}">${TALEN.map(code=>`<button type="button" data-taal="${code}" lang="${code}" title="${TAALNAMEN[code]}" aria-label="${TAALNAMEN[code]} (${TAAL_KORT[code]})" aria-pressed="${code===actief}">${TAAL_KORT[code]}</button>`).join('')}</span>`;
 
-// Pagina's die elke toets zelf als concept bewaren en het na herladen terugzetten.
-export const CONCEPT_PAGINAS=Object.freeze(['/app/daglog.html','/app/weeklog.html','/app/workout.html']);
-// De check-in bewaart zijn concept 400 ms na de laatste toets: zo lang wacht het herladen minstens.
+// Pagina's die zelf bewaren wat de klant typt en het na herladen terug tonen.
+export const CONCEPT_PAGINAS=Object.freeze(['/app/daglog.html','/app/metingen.html','/app/workout.html']);
+// Zo lang na de laatste toets wacht het herladen, zodat de pagina eerst kan bewaren. Het Dagboek (sinds 22/12/2026
+// een kaart die vanzelf bewaart) doet dat ook nog bij het verlaten van de pagina.
 export const CONCEPT_WACHT_MS=600;
 
 const VELD='input,textarea,select,[contenteditable]:not([contenteditable="false"])';
@@ -43,7 +44,7 @@ export function isGewijzigd(el){
  if(tag==='input'||tag==='textarea')return String(el.value??'')!==String(el.defaultValue??'');
  return String(el.textContent||'').trim()!=='';
 }
-// Een pagina die haar formulier na het bewaren laat staan (de metingen), meldt zelf dat alles bewaard is.
+// Een pagina die haar formulier na het bewaren laat staan (Over jou), meldt zelf dat alles bewaard is.
 export const BEWAARD_GEBEURTENIS='mdk:bewaard';
 // Houdt bij welke velden de klant zelf aanraakte. Wat een script invult (een bewaarde meting, een concept), telt
 // dus niet mee; wat na het bewaren opnieuw getekend wordt of als bewaard gemeld is, ook niet meer.

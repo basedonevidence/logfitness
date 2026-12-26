@@ -5,7 +5,7 @@ import {DOEL_SOORTEN,DOEL_GETALVELDEN,doelenVan,controleerDoelen,DoelFout,doelen
 import {beginschermStand} from '../assets/services/beginscherm-doelen.js';
 import {createLogHandler} from '../lib/server/log-handler.mjs';
 import {parseTargetInput,goalFields} from '../assets/features/coach/target-fields.js';
-import {lijnVan,volumeWekenVan,wekenVan,voedingDagenVan,staafSchaal} from '../assets/features/client/progressie-model.js';
+import {lijnVan,volumeWekenVan,wekenVan,voedingDagenVan} from '../assets/features/client/progressie-model.js';
 import {doelenLijstHtml,doelLabel,waardeTekst,restTekst} from '../assets/features/client/doelen-kaart.js';
 import {totaalVolume} from '../assets/services/training-rekenen.js';
 
@@ -77,7 +77,7 @@ test('de coach zet de doelen in de doeleneditor; een oudere oproep zonder die ve
  // Alleen een doel volstaat om een doelversie te bewaren.
  assert.equal(parseTargetInput({valid_from:'2026-12-11',doel_gewicht_kg:'70'},{},{today:'2026-12-11'}).data.doel_gewicht_kg,70);
 });
-test('de grafieken: de doellijn past in het vlak, volume per week, voeding per dag en lijnen in een staafgrafiek',()=>{
+test('de grafieken: de doellijn past in het vlak, volume per week en voeding per dag',()=>{
  const punten=[{datum:'2026-12-01',waarde:83},{datum:'2026-12-10',waarde:81}];
  const zonder=lijnVan(punten),met=lijnVan(punten,{doel:78});
  assert.equal(zonder.doel,null);assert.equal(met.doel.waarde,78);
@@ -93,23 +93,22 @@ test('de grafieken: de doellijn past in het vlak, volume per week, voeding per d
  // Een dag zonder log telt niet mee in het gemiddelde.
  assert.deepEqual([dagen.gelogd,dagen.gemiddeldKcal,dagen.gemiddeldEiwit],[2,2000,132.7]);
  assert.deepEqual([voedingDagenVan([],vandaag).gelogd,voedingDagenVan(null,vandaag).gemiddeldKcal],[0,null]);
- const schaal=staafSchaal([1800,2200],[{waarde:2200,soort:'doel'},{waarde:2600,soort:'onderhoud'},{waarde:null,soort:'weg'}]);
- assert.deepEqual(schaal.lijnen.map(l=>l.soort),['doel','onderhoud']);
- assert.ok(schaal.lijnen[1].hoogte>schaal.lijnen[0].hoogte&&schaal.lijnen[1].hoogte<100);assert.ok(schaal.hoogte(2200)===schaal.lijnen[0].hoogte);
- assert.equal(staafSchaal([],[]).hoogte(5),0);
 });
+// Sinds 22/12/2026 (werklijst nrs. 5 en 16) een eigen pagina "Jouw doelen": de datum voluit, stand en doel op één regel,
+// en Training in de plaats van workouts.
 test('de lijst op Progressie: de stand groot, de datum en het doel erbij, een balk waar meer beter is',()=>{
  const stand={doelen:doelenStand(doelData,bronnen,vandaag)};
- const lijst=doelenLijstHtml(stand);
+ const lijst=doelenLijstHtml(stand,vandaag);
  assert.equal((lijst.match(/class="doel-rij /g)||[]).length,5);assert.equal((lijst.match(/class="doel-balk"/g)||[]).length,3);
- assert.match(lijst,/<div class="doel-rij doel-rij--gewicht"><div class="doel-hoofd"><strong>Gewicht<\/strong><span class="doel-wanneer">gelogd 10 dec<\/span><\/div><div class="doel-cijfers"><b>81,1 kg<\/b><span>Doel 78 kg<\/span><\/div><p class="doel-rest">Nog 3,1 kg<\/p><\/div>/);
- assert.match(lijst,/<strong>Workouts 2026<\/strong><span class="doel-wanneer">dit jaar<\/span>/);
+ assert.match(lijst,/<div class="doel-rij doel-rij--gewicht"><div class="doel-hoofd"><strong>Gewicht<\/strong><span class="doel-wanneer">gisteren<\/span><\/div><p class="doel-cijfers"><b>81,1 kg<\/b> <span>doel 78 kg, nog 3,1 kg<\/span><\/p><\/div>/);
+ assert.match(lijst,/<strong>Trainingen 2026<\/strong><span class="doel-wanneer">dit jaar<\/span>/);
+ assert.match(doelenLijstHtml(stand,'2026-12-14'),/<strong>Gewicht<\/strong><span class="doel-wanneer">10 december<\/span>/);
  assert.match(lijst,/aria-label="82 % van je doel"><i style="width:82%"><\/i>/);
  assert.equal(doelenLijstHtml(null),'');
  // De naam van een oefening is van de klant: ze wordt ontsnapt, niet vertaald.
- assert.match(doelenLijstHtml({doelen:[{soort:'oefening',naam:'<b>Squat</b>',eenheid:'kg',doel:100,huidig:null,datum:null,rest:null,richting:null,deel:null}]}),/<strong>&lt;b&gt;Squat&lt;\/b&gt;<\/strong><span class="doel-wanneer">Nog niets gelogd<\/span>.*<b>–<\/b>/);
- assert.equal(doelLabel({soort:'workouts',jaar:2026}),'Workouts 2026');assert.equal(waardeTekst(8200,''),'8.200');assert.equal(waardeTekst(null,'kg'),'');
- assert.equal(restTekst({huidig:80,richting:'gehaald',rest:0,eenheid:'kg'}),'Doel gehaald');assert.equal(restTekst({huidig:null}),'');
+ assert.match(doelenLijstHtml({doelen:[{soort:'oefening',naam:'<b>Squat</b>',eenheid:'kg',doel:100,huidig:null,datum:null,rest:null,richting:null,deel:null}]}),/<strong>&lt;b&gt;Squat&lt;\/b&gt;<\/strong><span class="doel-wanneer"><\/span><\/div><p class="doel-cijfers"><span>doel 100 kg, nog niets gelogd<\/span><\/p><\/div>/);
+ assert.equal(doelLabel({soort:'workouts',jaar:2026}),'Trainingen 2026');assert.equal(waardeTekst(8200,''),'8.200');assert.equal(waardeTekst(null,'kg'),'');
+ assert.equal(restTekst({huidig:80,richting:'gehaald',rest:0,eenheid:'kg'}),'gehaald');assert.equal(restTekst({huidig:null}),'nog niets gelogd');
 });
 
 // --- de serveractie doelen -----------------------------------------------------------------------------

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {geschatte1RM,oefenSleutel,sessiesPerOefening,besteVan,recordVerloop,nieuweRecords,verloopVan,oefenOverzicht,soortenVan,SOORT_LABEL,STATUS_LABEL,VERLOOP,nl,setTekst,recordTekst} from '../assets/features/client/records-model.js';
+import {geschatte1RM,oefenSleutel,sessiesPerOefening,besteVan,recordVerloop,nieuweRecords,verloopVan,oefenOverzicht,soortenVan,SOORT_LABEL,STATUS_LABEL,VERLOOP,nl,setTekst,recordTekst,recordZin} from '../assets/features/client/records-model.js';
 import {estimateOneRepMax} from '../assets/features/coach/client-progress-model.js';
 
 // Een workoutlog zoals de app hem bewaart: sets als [id, naam, kg, herhalingen].
@@ -43,9 +43,9 @@ test('records: de eerste sessie zet de lat, gelijk is geen record, en bij gelijk
  const [b]=sessiesPerOefening([log('2026-10-01',[bench(80,8),bench(80,7)]),log('2026-10-08',[bench(82.5,6),bench(80,8),bench(60,12)]),log('2026-10-15',[bench(82.5,7)]),log('2026-10-22',[bench(82.5,7)])]);
  assert.deepEqual(soortenVan(b),['gewicht','e1rm','volume']);
  assert.deepEqual(recordVerloop(b),[
-  {sleutel:'ex_001',naam:'Bench Press',soort:'gewicht',datum:'2026-10-08',waarde:82.5,reps:6,kg:82.5,vorige:80},
+  {sleutel:'ex_001',naam:'Bench Press',soort:'gewicht',datum:'2026-10-08',waarde:82.5,reps:6,kg:82.5,vorige:80,vorige_reps:8},
   {sleutel:'ex_001',naam:'Bench Press',soort:'volume',datum:'2026-10-08',waarde:1855,vorige:1200},
-  {sleutel:'ex_001',naam:'Bench Press',soort:'gewicht',datum:'2026-10-15',waarde:82.5,reps:7,kg:82.5,vorige:82.5},
+  {sleutel:'ex_001',naam:'Bench Press',soort:'gewicht',datum:'2026-10-15',waarde:82.5,reps:7,kg:82.5,vorige:82.5,vorige_reps:6},
   {sleutel:'ex_001',naam:'Bench Press',soort:'e1rm',datum:'2026-10-15',waarde:101.75,kg:82.5,reps:7,vorige:101.33},
  ]);
  assert.deepEqual(besteVan(b),{gewicht:{waarde:82.5,reps:7,kg:82.5,datum:'2026-10-15'},e1rm:{waarde:101.75,kg:82.5,reps:7,datum:'2026-10-15'},volume:{waarde:1855,datum:'2026-10-08'}});
@@ -101,7 +101,8 @@ test('verloop: sterker, plateau of terugval, en geen uitspraak bij te weinig of 
  assert.equal(verloopVan(oud,dag(VANDAAG,-33)).status,'sterker');assert.equal(verloopVan(oud,dag(VANDAAG,-34)),null);
  assert.equal(verloopVan(oud,dag(VANDAAG,3)),null,'de laatste sessie ligt dan in de toekomst: drie tellen er nog');
  assert.deepEqual(VERLOOP,{minSessies:4,venster:6,terugval:-0.05,maxDagenStil:35});
- assert.deepEqual(STATUS_LABEL,{sterker:'Sterker',plateau:'Plateau',terugval:'Terugval'});
+ // De woorden sinds 22/12/2026 (werklijst nrs. 5 en 16); de regels erachter bleven gelijk.
+ assert.deepEqual(STATUS_LABEL,{sterker:'Gaat vooruit',plateau:'Blijft gelijk',terugval:'Iets minder'});
 });
 
 test('het overzicht: de recentst getrainde oefening eerst, met beste waarden, verloop en de laatste tien sessies',()=>{
@@ -123,5 +124,18 @@ test('getallen zoals de klant ze leest',()=>{
  assert.equal(setTekst({kg:82.5,reps:6}),'82,5 kg × 6');assert.equal(setTekst({kg:0,reps:12}),'12 herhalingen');
  assert.equal(recordTekst('gewicht',{waarde:82.5,kg:82.5,reps:7}),'82,5 kg × 7');assert.equal(recordTekst('e1rm',{waarde:101.75}),'101,75 kg');
  assert.equal(recordTekst('volume',{waarde:1855.4}),'1.855 kg');assert.equal(recordTekst('reps',{waarde:15}),'15 herhalingen');
- assert.deepEqual(SOORT_LABEL,{gewicht:'Zwaarste set',e1rm:'Geschatte 1RM',volume:'Meeste volume',reps:'Meeste herhalingen'});
+ assert.equal(setTekst({kg:0,reps:1}),'1 herhaling');assert.equal(recordTekst('reps',{waarde:1}),'1 herhaling');
+ assert.deepEqual(SOORT_LABEL,{gewicht:'Zwaarste set',e1rm:'Geschat maximum',volume:'Meeste volume',reps:'Meeste herhalingen'});
+});
+
+// Een record als gewone zin (22/12/2026, werklijst nr. 5): vroeger stond er "87,5 kg × 8 was 87,5 kg".
+test('een record in een gewone zin, met wat het vorige beste was',()=>{
+ assert.equal(recordZin({soort:'gewicht',waarde:87.5,kg:87.5,reps:8,ervoor:{waarde:85,kg:85,reps:8}}),'87,5 kg, 8 keer. Je vorige record was 85 kg.');
+ // Hetzelfde gewicht, vaker: dan staan de herhalingen er twee keer, anders zegt de zin niets.
+ assert.equal(recordZin({soort:'gewicht',waarde:87.5,kg:87.5,reps:8,ervoor:{waarde:87.5,kg:87.5,reps:7}}),'87,5 kg, 8 keer. Je vorige record was 87,5 kg, 7 keer.');
+ assert.equal(recordZin({soort:'gewicht',waarde:100,kg:100,reps:1,ervoor:{waarde:97.5,kg:97.5,reps:2}}),'100 kg, 1 keer. Je vorige record was 97,5 kg.');
+ assert.equal(recordZin({soort:'reps',waarde:15,ervoor:{waarde:12}}),'15 keer. Je vorige record was 12 keer.');
+ assert.equal(recordZin({soort:'volume',waarde:1855.4,ervoor:{waarde:1800}}),'In totaal 1.855 kg in één training. Je vorige record was 1.800 kg.');
+ assert.equal(recordZin({soort:'e1rm',waarde:101.75,ervoor:{waarde:99.166}}),'Geschat maximum: 101,8 kg. Je vorige record was 99,2 kg.');
+ assert.equal(recordZin({soort:'gewicht',waarde:60,kg:60,reps:10}),'60 kg, 10 keer.','zonder vorige beste enkel het nieuwe');
 });

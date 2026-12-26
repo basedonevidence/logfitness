@@ -14,6 +14,7 @@ import {MEAL_TYPES} from './meal-review-model.js';
 import {laatsteSchemas,norm} from './mdktje-voorstel.js';
 import {volumeVan,workoutVolume} from './volume-model.js';
 import {geldigeOvername,overnameRegel} from './mdktje-scherm.js';
+import {trainingSleutel,leesTrainingStaat,EXTRA_MARKER,extraOefeningen,extraSleutel,voegExtraToe,verwijderExtra,extraNotitie,setIngevuld,ontbreekt} from './training-staat.js';
 
 export const ACTIE_GRENZEN=Object.freeze({tekstTekens:600,naamTekens:120,aanroepen:1});
 
@@ -41,7 +42,7 @@ export const ACTIE_ZIN=Object.freeze({
  voeding:'Ik zet het voor je klaar. Kijk de porties na en voeg het toe aan je dag.',
  voedingLeeg:'Beschrijf wat je at of dronk. Ik zet de porties voor je klaar.',
  voedingFoto:'Ik zet je foto klaar. Kijk de porties na en voeg het toe aan je dag.',
- training:'Kies je workout. Ik loop de oefeningen met je door.',
+ training:'Kies je training. Ik loop de oefeningen met je door.',
  // Een schermafbeelding van een andere app (mdktje-scherm.js): de kaart toont wat erop staat.
  scherm:'Dit las ik op je schermafbeelding. Kijk het na en tik op Bewaren als het klopt.',
  schermDag:'Dit las ik op je schermafbeelding. Van welke dag is ze? Kies de dag en tik op Bewaren als het klopt.',
@@ -131,86 +132,68 @@ export function sorteerOpNaam(workouts,naam){
  return [...workouts].sort((a,b)=>past(b)-past(a));
 }
 
-// De toestand van een training op dit toestel: dezelfde sleutel en dezelfde vorm als de workoutpagina
-// (app/workout.html). Wie in de chat begint en op de workoutpagina verdergaat, of omgekeerd, ziet dezelfde sets, en
-// het afronden levert op beide plaatsen dezelfde ene training op.
-export const trainingSleutel=(gebruiker,programId,workoutId,datum)=>`mdk2-wo-${gebruiker}-${programId}-${workoutId}-${datum}`;
-export function leesTrainingStaat(ruw){
- let s;try{s=JSON.parse(ruw||'{}');}catch{s={};}
- if(!s||typeof s!=='object'||Array.isArray(s))s={};
- for(const veld of ['sets','swaps','notes'])if(!s[veld]||typeof s[veld]!=='object'||Array.isArray(s[veld]))s[veld]={};
- s.extra=geldigeExtra(s.extra);
- return s;
-}
-// Extra oefeningen (wens Max 2/12/2026): de klant voegt tijdens of op het einde van een workout zelf een oefening uit
-// de oefenlijst toe. Ze staan in de toestand als staat.extra = [{id, exercise}], na de oefeningen van het schema,
-// met een eigen sleutel voor hun sets en notitie, zodat het weghalen van de ene de sets van een andere niet verschuift.
-// Het schema van de coach blijft ongewijzigd; in het logboek draagt elke set van zo'n oefening EXTRA_MARKER in de notitie.
-export const EXTRA_MARKER='[Extra oefening]';
-const geldigeExtra=lijst=>(Array.isArray(lijst)?lijst:[]).filter(x=>x&&typeof x.id==='string'&&x.id&&x.exercise&&typeof x.exercise==='object'&&String(x.exercise.id||'')!=='');
-export const extraOefeningen=staat=>geldigeExtra(staat?.extra);
-export const extraSleutel=extra=>`x-${extra.id}_${extra.exercise.id}`;
-export function voegExtraToe(staat,oefening,id){
- if(!oefening||String(oefening.id||'')==='')throw new Error('Geen oefening gekozen.');
- const extra={id:String(id),exercise:oefening};
- staat.extra=[...extraOefeningen(staat),extra];
- staat.sets[extraSleutel(extra)]=[{reps:'',kg:'',rpe:'',done:false}];
- return extra;
-}
-export function verwijderExtra(staat,id){
- const extra=extraOefeningen(staat).find(x=>x.id===id);if(!extra)return false;
- staat.extra=extraOefeningen(staat).filter(x=>x.id!==id);
- delete staat.sets[extraSleutel(extra)];delete staat.notes?.[extraSleutel(extra)];
- return true;
-}
-export const extraNotitie=eigen=>{eigen=String(eigen||'').trim();return eigen?`${EXTRA_MARKER} ${eigen}`:EXTRA_MARKER;};
-// De oefening op een plaats in de workout: de gewisselde als de klant op de workoutpagina wisselde.
+// De toestand op het toestel staat in training-staat.js; wie hier importeerde, vindt alles nog altijd hier.
+export {trainingSleutel,leesTrainingStaat,EXTRA_MARKER,extraOefeningen,extraSleutel,voegExtraToe,verwijderExtra,extraNotitie,setIngevuld};
+// De oefening op een plaats in de workout: de gewisselde als de klant op de workoutpagina wisselde. `opzoek(id,slot)`
+// zoekt ze in de oefenlijst, op id en anders op naam (oefening-op-naam.js). Kent niemand ze, dan draagt ze `onbekend`
+// en de naam uit het schema.
 export function slotOefening(workout,staat,idx,opzoek=()=>null){
  const wissel=staat?.swaps?.[idx];if(wissel?.exercise?.id)return wissel.exercise;
- const slot=workout.exercises[idx],uit=opzoek(slot.exercise_id);
- return uit||{id:slot.exercise_id,name_nl:slot.exercise_name||slot.exercise_id,spiergroep:slot.spiergroep||'overig',cardio:false};
+ const slot=workout.exercises[idx],uit=opzoek(slot.exercise_id,slot);
+ return uit||{id:slot.exercise_id,name_nl:slot.exercise_name||slot.exercise_id,spiergroep:slot.spiergroep||'overig',cardio:false,onbekend:true};
 }
-export const setSleutel=(idx,oefening)=>`${idx}_${oefening.id}`;
-export const setIngevuld=(set,cardio=false)=>Boolean(set)&&(cardio?(set.min??'')!=='':(set.reps??'')!==''&&(set.kg??'')!=='');
+// Wat het schema vraagt op een plaats in de workout. Wisselde de klant van oefening, dan valt het gewicht weg: dat hoort bij
+// de oefening van het schema, niet bij wat hij in de plaats doet. De sets en de herhalingen blijven gelden.
+export function slotVoor(workout,staat,idx){
+ const slot=workout.exercises[idx];
+ return staat?.swaps?.[idx]?.exercise?.id?{...slot,weight_target_kg:null}:slot;
+}
+// De sets op het toestel staan onder het id zoals het in het schema staat, ook als de oefening op naam gevonden is: wat
+// al ingevuld was, blijft staan, en het beginscherm telt dezelfde sets (telSets in open-training-model.js).
+export const setSleutel=(idx,oefening)=>`${idx}_${'sleutelId' in oefening?oefening.sleutelId:oefening.id}`;
+const legeSet=()=>({reps:'',kg:'',rpe:'',done:false});
 // De sets van een oefening in de toestand; bestaan ze nog niet, dan zoveel lege als het schema vraagt.
 export function setsVoor(workout,staat,idx,oefening){
  const sleutel=setSleutel(idx,oefening);
- if(!Array.isArray(staat.sets[sleutel]))staat.sets[sleutel]=Array.from({length:Math.max(1,Number(workout.exercises[idx].sets)||1)},()=>({reps:'',kg:'',rpe:'',done:false}));
+ if(!Array.isArray(staat.sets[sleutel]))staat.sets[sleutel]=Array.from({length:Math.max(1,Number(workout.exercises[idx].sets)||1)},legeSet);
  return staat.sets[sleutel];
 }
+const setsBij=(staat,sleutel)=>Array.isArray(staat?.sets?.[sleutel])?staat.sets[sleutel]:[];
+// Alle oefeningen van een training zoals de klant ze ziet: die van het schema, en daarna wat hij er zelf bijzette. De
+// trainingspagina, de chat en de rij voor het logboek lezen deze ene lijst.
+export function oefeningenInTraining(workout,staat,opzoek){
+ const vast=Array.isArray(workout?.exercises)?workout.exercises:[];
+ return [
+  ...vast.map((_,idx)=>{
+   const oefening=slotOefening(workout,staat,idx,opzoek),sleutel=setSleutel(idx,oefening);
+   return {idx,slot:slotVoor(workout,staat,idx),oefening,cardio:Boolean(oefening.cardio),sleutel,wissel:staat?.swaps?.[idx]||null,extra:null,sets:setsBij(staat,sleutel)};
+  }),
+  ...extraOefeningen(staat).map((extra,i)=>{
+   const sleutel=extraSleutel(extra);
+   return {idx:vast.length+i,slot:null,oefening:extra.exercise,cardio:Boolean(extra.exercise.cardio),sleutel,wissel:null,extra,sets:setsBij(staat,sleutel)};
+  }),
+ ];
+}
 // De rij voor het logboek, in exact de vorm van de workoutpagina. `valideer` en `valideerCardio` zijn de controles
-// van de workoutpagina (workout-validation.js); een fout noemt de oefening en de set.
+// van de workoutpagina (workout-validation.js); een fout noemt de oefening en de set. Een set waar niets in staat, is
+// niet gedaan en telt niet. Een set die begonnen is maar waar iets ontbreekt, geeft een fout: ze mag nooit stil
+// verdwijnen. De schermen vragen eerst wat er ontbreekt (set-vraag.js); dit is het vangnet.
 export function trainingRij({gebruiker,datum,programId,workout,staat,opzoek,valideer,valideerCardio}){
  const sets=[];
- workout.exercises.forEach((_,idx)=>{
-  const oefening=slotOefening(workout,staat,idx,opzoek),cardio=Boolean(oefening.cardio),wissel=staat.swaps?.[idx],sleutel=setSleutel(idx,oefening);
+ for(const {oefening,cardio,sleutel,wissel,extra,sets:rijen} of oefeningenInTraining(workout,staat,opzoek)){
   const eigen=String(staat.notes?.[sleutel]||'').trim(),gewisseld=wissel?`[Gewisseld van: ${wissel.original_name}]`:'';
-  const notes=gewisseld&&eigen?`${gewisseld} ${eigen}`:(gewisseld||eigen);
-  (Array.isArray(staat.sets?.[sleutel])?staat.sets[sleutel]:[]).forEach((set,i)=>{
-   if(!setIngevuld(set,cardio))return;
+  const notes=extra?extraNotitie(eigen):gewisseld&&eigen?`${gewisseld} ${eigen}`:(gewisseld||eigen);
+  rijen.forEach((set,i)=>{
+   if(!setIngevuld(set,cardio)&&!ontbreekt(set,cardio))return;
    let ok;try{ok=cardio?valideerCardio(set):valideer(set);}catch(error){throw new Error(`${oefening.name_nl}, set ${i+1}: ${error.message}`);}
    sets.push({exercise_id:String(oefening.id||''),exercise_name:String(oefening.name_nl||''),set_num:i+1,
     ...(cardio?{duration_min:ok.duration_min,distance_km:ok.distance_km}:{reps:ok.reps,weight_kg:ok.weight_kg}),
     rpe:ok.rpe,notes,original_exercise_id:wissel?String(wissel.original_id||''):'',original_exercise_name:wissel?String(wissel.original_name||''):''});
-  });
- });
- // De oefeningen die de klant zelf toevoegde, na die van het schema.
- for(const extra of extraOefeningen(staat)){
-  const oefening=extra.exercise,cardio=Boolean(oefening.cardio),sleutel=extraSleutel(extra),notes=extraNotitie(staat.notes?.[sleutel]);
-  (Array.isArray(staat.sets?.[sleutel])?staat.sets[sleutel]:[]).forEach((set,i)=>{
-   if(!setIngevuld(set,cardio))return;
-   let ok;try{ok=cardio?valideerCardio(set):valideer(set);}catch(error){throw new Error(`${oefening.name_nl}, set ${i+1}: ${error.message}`);}
-   sets.push({exercise_id:String(oefening.id||''),exercise_name:String(oefening.name_nl||''),set_num:i+1,
-    ...(cardio?{duration_min:ok.duration_min,distance_km:ok.distance_km}:{reps:ok.reps,weight_kg:ok.weight_kg}),
-    rpe:ok.rpe,notes,original_exercise_id:'',original_exercise_name:''});
   });
  }
  return {user_id:gebruiker,log_date:datum,data:{datum,program_id:programId,workout_id:String(workout.workout_id),workout_name:workout.workout_name||String(workout.workout_id),sets}};
 }
 // Het volume van wat er tot nu ingevuld is, voor de regel onder de oefening.
 export function volumeTotNu(workout,staat,opzoek){
- let alle=[];
- workout.exercises.forEach((_,idx)=>{const oefening=slotOefening(workout,staat,idx,opzoek);if(oefening.cardio)return;alle=alle.concat((staat.sets?.[setSleutel(idx,oefening)]||[]).filter(s=>setIngevuld(s)));});
- for(const extra of extraOefeningen(staat))if(!extra.exercise.cardio)alle=alle.concat((staat.sets?.[extraSleutel(extra)]||[]).filter(s=>setIngevuld(s)));
- return volumeVan(alle);
+ return volumeVan(oefeningenInTraining(workout,staat,opzoek).filter(rij=>!rij.cardio).flatMap(rij=>rij.sets.filter(set=>setIngevuld(set))));
 }

@@ -243,7 +243,7 @@ test('een dagboek met alleen kcal per product: de macro’s zijn geschat, dat st
  // De voedingspagina telt de macro’s van die dag mee.
  await page.goto(`${origin}/app/voeding.html`);
  await expect(page.locator('body')).toContainText('Havermout');await expect(page.locator('body')).toContainText('Kip met rijst');
- await expect(page.locator('#totalen')).toContainText(/768\s*kcal gegeten[\s\S]*Eiwit\s*50 g[\s\S]*Koolhydraten\s*93 g[\s\S]*Vet\s*18[.,]5 g[\s\S]*Vezels\s*9 g/);
+ await expect(page.locator('#totalen')).toContainText(/768\s*kcal gegeten[\s\S]*Eiwit\s*50 g[\s\S]*Koolhydraten\s*93 g[\s\S]*Vet\s*19 g[\s\S]*Vezels\s*9 g/);
 });
 
 test('dezelfde schermafbeelding twee keer: de kaart zegt dat het al in het dagboek staat en bewaart pas na een tweede tik',async({page})=>{

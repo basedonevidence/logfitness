@@ -167,7 +167,7 @@ const kaart=JSON.parse(lees('data/spierkaart/vrouw.json')),stand=spierenVanWorko
 const KEUZE=/<div class="klaar-lichaam" role="group" aria-label="([^"]+)"><button type="button" data-lichaam="man" aria-pressed="(true|false)">([^<]+)<\/button><button type="button" data-lichaam="vrouw" aria-pressed="(true|false)">([^<]+)<\/button><\/div>/;
 
 test('het blad: met een lichaam staat onder de figuur de keuze Man / Vrouw, het getoonde lichaam ingedrukt',()=>{
- const records=[{sleutel:'ex_001',naam:'Bench',regels:[{soort:'gewicht',label:'Gewicht',tekst:'65 kg × 8',was:'62,5 kg'}]}];
+ const records=[{sleutel:'ex_001',naam:'Bench',regels:[{soort:'gewicht',tekst:'Zwaarste set: 65 kg × 8. Je vorige record was 62,5 kg.'}]}];
  const vrouw=klaarHtml({naam:'Bovenlichaam',kaart,...stand,records,oefeningen:1,lichaam:'vrouw'});
  assert.deepEqual(vrouw.match(KEUZE).slice(1),['Lichaam','false','Man','true','Vrouw']);
  assert.deepEqual(klaarHtml({naam:'x',kaart,...stand,lichaam:'man'}).match(KEUZE).slice(1),['Lichaam','true','Man','false','Vrouw']);
@@ -198,12 +198,12 @@ test('de workoutpagina: het lichaam wordt bij het laden gelezen, zonder het blad
  assert.match(pagina,/import \{ lokaalLichaam, leesLichaam, bewaarLichaam \} from '\/assets\/features\/client\/lichaam\.js';/);
  // Eerst wat het toestel al weet; de regel volgt bij het laden, en daarna wordt de figuur alvast opgehaald.
  assert.match(pagina,/let lichaam = lokaalLichaam\(\);/);
- assert.match(pagina,/\n        render\(\);\n(?:        \/\/[^\n]*\n)+        leesLichaam\(\)\.then\(\(model\) => \{ if \(!lichaamGekozen\) lichaam = model; laadSpierkaart\(\); \}\);\n/);
+ assert.match(pagina,/\n    render\(\);\n(?:    \/\/[^\n]*\n)+    leesLichaam\(\)\.then\(\(model\) => \{ if \(!lichaamGekozen\) lichaam = model; laadSpierkaart\(\); \}\);\n/);
  assert.doesNotMatch(pagina,/await leesLichaam\(\)/,'het laden van de workout en het blad wachten er niet op');
  // Het blad zelf wacht alleen op de figuur, hoogstens 2,5 seconden, zoals voorheen.
  assert.match(pagina,/const kaart = await Promise\.race\(\[laadSpierkaart\(\), new Promise\(\(klaar\) => setTimeout\(\(\) => klaar\(null\), 2500\)\)\]\);/);
  // Wisselen: de keuze wordt bewaard en het blad hertekend zonder opkomst en zonder confetti.
- assert.match(pagina,/lichaam = gekozen; lichaamGekozen = true;\n      bewaarLichaam\(gekozen\);\n      tekenKlaar\(kaart, true\);/);
+ assert.match(pagina,/lichaam = gekozen; lichaamGekozen = true;\n  bewaarLichaam\(gekozen\);\n  tekenKlaar\(kaart, true\);/);
  assert.match(pagina,/body\.classList\.toggle\('klaar-venster--stil', stil\);/);
  const stijl=lees('assets/features/client/workout-klaar.css');
  assert.match(stijl,/\.klaar-venster--stil \.klaar-records, \.klaar-venster--stil \.klaar-confetti i, \.klaar-venster--stil :is\(\.spier--1, \.spier--2, \.spier--3\) \{ animation: none; \}/);
@@ -213,15 +213,17 @@ test('de workoutpagina: het lichaam wordt bij het laden gelezen, zonder het blad
 });
 
 test('Progressie volgt dezelfde regel: de spierkaart en de deelkaart tonen het lichaam van het blad, en een keuze gaat naar het account',()=>{
- const code=lees('assets/features/client/progress.js');
- assert.match(code,/import \{lokaalLichaam,leesLichaam,bewaarLichaam\} from '\.\/lichaam\.js';/);
- assert.match(code,/listAllRecords\('feedback',\{userId:s\.user\.id\}\)\.catch\(\(\)=>\[\]\),leesLichaam\(\),[^\n]*\n[^\n]*\]\);\n(?: [^\n]*\n){0,6} lichaam=gelezenLichaam;/,'tegelijk met de trainingen, voor de kaart getekend wordt');
- assert.match(code,/if\(await laadKaart\(gekozen\)\)\{lichaam=gekozen;bewaarLichaam\(gekozen\);wisselSpieren\(\);/);
- // De spierkaart, de deelkaart en haar gegevens lezen alle drie hetzelfde lichaam.
- assert.match(code,/const kaart=kaarten\.get\(lichaam\);/);
- assert.match(code,/tekenDeelkaart\(canvas,gegevens,\{logo,kaart:kaarten\.get\(lichaam\)\}\);/);
- assert.match(code,/catalogus:kaarten\.get\(lichaam\)\?catalogus:null/);
- assert.doesNotMatch(code,/localStorage|saveKenmerken|klant_kenmerken/);
+ const bron=lees('assets/features/client/progressie-bron.js'),spieren=lees('assets/features/client/progressie-spieren.js'),delen=lees('assets/features/client/progressie-delen.js');
+ // Eén keer gelezen per bezoek, voor de kaart getekend wordt; de spierkaart en de deelkaart krijgen hetzelfde lichaam.
+ assert.match(bron,/ lichaam:\(\)=>eens\('lichaam',leesLichaam\),/);
+ assert.match(spieren,/const lichaamVan=gekozen=>gekozen==='vrouw'\?'vrouw':'man';/);
+ assert.match(spieren,/const \[trainingen,catalogus,gekozen\]=await Promise\.all\(\[bron\.trainingen\(\),bron\.catalogus\(\),bron\.lichaam\(\)\]\);\n let lichaam=lichaamVan\(gekozen\),tekening=await bron\.spierkaart\(lichaam\)/);
+ assert.match(spieren,/bron\.lichaam\(\)\.then\(bron\.spierkaart\)/,'ook de figuur op het hoofdscherm');
+ assert.match(delen,/bron\.lichaam\(\)\.then\(bron\.spierkaart\)/);assert.match(delen,/tekenDeelkaart\(canvas,gegevens\.get\(gekozen\),\{logo,kaart:tekening\}\);/);
+ assert.match(delen,/catalogus:tekening\?catalogus:null/,'zonder tekening is er geen spierenkaart om te delen');
+ // Een keuze geldt meteen voor de rest van het bezoek en gaat naar het account.
+ assert.match(spieren,/lichaam=keuze;tekening=nieuw;bron\.zet\('lichaam',keuze\);bewaarLichaam\(keuze\);bron\.vergeet\('deelkaartjes'\);/,'de kleine deelkaarten worden met het nieuwe lichaam getekend');
+ assert.doesNotMatch(bron+spieren+delen,/localStorage|saveKenmerken|klant_kenmerken/);
 });
 
 test('het coachportaal blijft zoals het is: de coach kiest zelf, per klant onthouden in zijn browser',()=>{
@@ -229,6 +231,6 @@ test('het coachportaal blijft zoals het is: de coach kiest zelf, per klant ontho
  assert.match(coach,/const LICHAAM_SLEUTEL=`mdk2-coach-spierkaart-\$\{userId\}`,spierkaarten=new Map\(\);/);
  assert.doesNotMatch(coach,/lichaam\.js|lichaam-model\.js|leesLichaam|bewaarLichaam|bewaarVoorkeur/);
  // Het blad van de coach krijgt geen lichaam mee: zijn eigen keuze blijft de enige onder de figuur.
- assert.match(coach,/klaarHtml\(\{naam:`\$\{saved\.data\?\.workout_name\|\|'Workout'\} · \$\{clientName\}`,kaart:stand\.getraind\.length\?figuur:null,\.\.\.stand,records,oefeningen:oefeningenVanWorkout\(saved\),volume:workoutVolume\(saved\)\}\)/);
+ assert.match(coach,/klaarHtml\(\{naam:`\$\{saved\.data\?\.workout_name\|\|'Training'\} · \$\{clientName\}`,kaart:stand\.getraind\.length\?figuur:null,\.\.\.stand,records,oefeningen:oefeningenVanWorkout\(saved\),volume:workoutVolume\(saved\)\}\)/);
  assert.equal(LICHAAM_SLEUTEL,'mdk2-spierkaart-lichaam');assert.equal(LICHAAM_WACHT_SLEUTEL,'mdk2-spierkaart-lichaam-wacht');
 });

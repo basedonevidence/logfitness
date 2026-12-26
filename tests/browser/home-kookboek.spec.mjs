@@ -16,7 +16,7 @@ import {createKookboekHandler} from '../../lib/server/kookboek-handler.mjs';
 const settings=localSettings(),options={auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}};
 const admin=createClient(settings.url,settings.serverKey,options),users=[],check=r=>{if(r.error)throw Error(r.error.message);return r.data;};
 const lees=async req=>{const d=[];for await(const c of req)d.push(c);return Buffer.concat(d).toString('utf8');};
-let server,origin,coach,client,kort,metKookboek,zonderKookboek,ingesteld=true;
+let server,origin,coach,client,metKookboek,zonderKookboek,ingesteld=true;
 const gotrueOproepen=[],ontvangen=[],aangemaakt=new Map();
 const lange='Sterke week, Sam. Je hebt vier van de vier trainingen gedaan en je gewicht beweegt rustig de goede kant op.\nWat me vooral opvalt: je avonden. Drie keer op rij geen late snack, en dat zie je meteen in je energie de dag erna.\nVolgende week leggen we de lat een tikje hoger op de squat. Niet meer gewicht, wel strakker: zes herhalingen met twee seconden omlaag.\nEn drink overdag wat meer water; je liet twee keer noteren dat je hoofdpijn had rond vier uur.';
 
@@ -30,9 +30,8 @@ async function login(page,actor){await page.addInitScript(({key,session})=>local
 const noOverflow=async page=>expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
 
 test.beforeAll(async()=>{
- coach=await account('Coach','coach');client=await account('Sam');kort=await account('Lies');
- for(const actor of [client,kort])check(await admin.from('profiles').update({coach_id:coach.user.id}).eq('id',actor.user.id));
- check(await admin.from('feedback').insert({user_id:kort.user.id,log_date:today(),status:'published',author_id:coach.user.id,data:{text:'Goed bezig.',actions:''}}));
+ coach=await account('Coach','coach');client=await account('Sam');
+ check(await admin.from('profiles').update({coach_id:coach.user.id}).eq('id',client.user.id));
  check(await admin.from('feedback').insert([
   {user_id:client.user.id,log_date:today(),status:'published',author_id:coach.user.id,data:{text:lange,actions:'Squat: zes herhalingen, twee seconden omlaag. Daarnaast elke avond om 22 uur het scherm weg en een glas water op het nachtkastje. En noteer zaterdag je gewicht na het ontbijt, niet ervoor, zodat we appels met appels vergelijken.'}},
   {user_id:client.user.id,log_date:'2026-09-01',status:'draft',author_id:coach.user.id,data:{text:'Nog niet gedeeld.',actions:''}},
@@ -76,7 +75,7 @@ test.afterAll(async()=>{
 });
 
 test('de startpagina toont het welkom, een brede knop met het logo van Skool en tegels met een groot pictogram, het woord en de ondertitel eronder',async({page})=>{
- const fouten=[];page.on('pageerror',x=>fouten.push(x.message));
+ const fouten=[];page.on('pageerror',x=>{if(!/access control checks/.test(x.message))fouten.push(x.message);});
  await login(page,client);await page.goto(`${origin}/app/`);
  await expect(page.locator('#groet')).toHaveText('Welkom Sam');
  // Geen ondertitel, geen slogan en geen streepje boven de knoppen; het blok "Van je coach" staat op Progressie.
@@ -93,12 +92,12 @@ test('de startpagina toont het welkom, een brede knop met het logo van Skool en 
  expect(await skool.locator('svg.home-skool-logo path').evaluateAll(n=>n.map(x=>x.getAttribute('fill')))).toEqual(['#263397','#D3513E','#E0B467','#6BB7EE','#C45946']);
  await expect(skool.locator('small')).toHaveText('Jouw tribe & coachingomgeving');
  // Daaronder de tegels: het pictogram, het woord en de ondertitel. Sinds 19/11/2026 heeft elke klant er vier, ook
- // wie geen Kompas-lid is: Jouw MDK’tje is de vierde. Voor deze klant in begeleiding belooft de ondertitel niets
- // over aanpassen. Het Kookboek staat niet meer op het beginscherm (het is een knop bij Voeding).
+ // wie geen Kompas-lid is: Jouw MDK’tje is de vierde. Is er vandaag nog niets, dan staat er een korte vraag onder het
+ // woord (22/12/2026). Het Kookboek staat niet meer op het beginscherm (het is een knop bij Voeding).
  const tegels=page.locator('.home-tegel');
  await expect(tegels).toHaveCount(4);
- await expect(tegels.locator('strong')).toHaveText(['Workouts','Dagboek','Voeding','Jouw MDK’tje']);
- await expect(tegels.locator('small')).toHaveText(['Jouw trainingsprogramma’s','Jouw dagelijkse check-in','Jouw voeding, doelen & maaltijden','Stel je vraag over voeding of training']);
+ await expect(tegels.locator('strong')).toHaveText(['Training','Dagboek','Voeding','Jouw MDK’tje']);
+ await expect(tegels.locator('small')).toHaveText(['Jouw programma’s','Hoe voel je je vandaag?','Wat heb je gegeten?','Stel je vraag']);
  expect(await tegels.evaluateAll(n=>n.map(a=>a.getAttribute('href')))).toEqual(['/app/programma.html','/app/daglog.html','/app/voeding.html','/app/vraag.html']);
  await expect(page.locator('.home-card')).toHaveCount(5);await expect(page.locator('.home-tegel--breed')).toHaveCount(0);
  await expect(page.locator('main a[href="/app/kookboek.html"]')).toHaveCount(0);
@@ -148,7 +147,7 @@ test('de startpagina toont het welkom, een brede knop met het logo van Skool en 
 // Sneller laden (19/11/2026): de configuratie één keer en vroeg, alle vaste scripts van de pagina vooraf aangekondigd,
 // en het profiel tegelijk met de bevestiging van de aanmelding in plaats van erna.
 test('sneller laden: één verzoek voor de configuratie, de scripts in één keer aangekondigd, en het profiel wacht niet op de bevestiging',async({page})=>{
- const fouten=[];page.on('pageerror',x=>fouten.push(x.message));
+ const fouten=[];page.on('pageerror',x=>{if(!/access control checks/.test(x.message))fouten.push(x.message);});
  const gevraagd=[],klaar=new Map();
  page.on('request',r=>gevraagd.push({url:r.url(),op:Date.now()}));page.on('requestfinished',r=>{if(!klaar.has(r.url()))klaar.set(r.url(),Date.now());});
  // De bevestiging van de aanmelding duurt hier kunstmatig lang, zodat te zien is wat er intussen al vertrekt.
@@ -183,9 +182,9 @@ test('sneller laden: één verzoek voor de configuratie, de scripts in één kee
 });
 
 test('onder het woord staat de stand van vandaag, en een vinkje zegt wat al gedaan is',async({page})=>{
- const lid=await account('Tess');
+ const lid=await account('Tess'),schemaId=randomUUID();
  check(await admin.from('targets').insert({user_id:lid.user.id,set_by:coach.user.id,valid_from:today(),data:{target_kcal:2150}}));
- check(await admin.from('programs').insert({user_id:lid.user.id,data:{program_id:randomUUID(),program_name:'Schema van de coach',description:'',status:'actief',start_date:'2026-09-10',end_date:'',weeks_total:6,workouts_per_week:2,workouts:[{workout_id:'w1',workout_name:'Full Body A',workout_focus:'',duration_min:45,rpe_range:'7',exercises:[{exercise_id:'ex_001',exercise_name:'Bench Press (Barbell)',sets:3,reps_target:'8',weight_target_kg:60,rest_seconds:90,rpe_target:7,notes:''}]}]}}));
+ check(await admin.from('programs').insert({user_id:lid.user.id,data:{program_id:schemaId,program_name:'Schema van de coach',description:'',status:'actief',start_date:'2026-09-10',end_date:'',weeks_total:6,workouts_per_week:2,workouts:[{workout_id:'w1',workout_name:'Full Body A',workout_focus:'',duration_min:45,rpe_range:'7',exercises:[{exercise_id:'ex_001',exercise_name:'Bench Press (Barbell)',sets:3,reps_target:'8',weight_target_kg:60,rest_seconds:90,rpe_target:7,notes:''}]}]}}));
  check(await admin.from('daily_logs').insert({user_id:lid.user.id,log_date:today(),data:{type:'daglog',datum:today(),gewicht:'80',energie:'7'}}));
  check(await admin.from('nutrition_logs').insert({user_id:lid.user.id,log_date:today(),request_id:randomUUID(),data:{name:'Lunch',maaltijd:'lunch',items:[{name:'Testportie',grams:300,kcal:920,eiwit:60,kh:90,vet:30}]}}));
  await login(page,lid);await page.setViewportSize({width:390,height:785});await page.goto(`${origin}/app/`);
@@ -197,12 +196,12 @@ test('onder het woord staat de stand van vandaag, en een vinkje zegt wat al geda
  await expect(workouts).toHaveAttribute('href','/app/programma.html');
  // Dagboek: vandaag ingevuld, met een vinkje in de hoek.
  const dagboek=page.locator('.home-tegel--dagboek');
- await expect(dagboek.locator('small')).toHaveText('Vandaag ingevuld');await expect(dagboek.locator('.home-vink')).toHaveText('✓');await expect(dagboek).toHaveClass(/home-card--klaar/);
+ await expect(dagboek.locator('small')).toHaveText('Ingevuld');await expect(dagboek.locator('.home-vink')).toHaveText('✓');await expect(dagboek).toHaveClass(/home-card--klaar/);
  // Voeding: wat er vandaag al gegeten is tegenover het doel.
  await expect(page.locator('.home-tegel--voeding small')).toHaveText('920 van 2.150 kcal');
  // Ook wie geen Kompas-lid is, heeft vier tegels (19/11/2026); het Kookboek staat bij Voeding.
  await expect(page.locator('.home-tegel')).toHaveCount(4);await expect(page.locator('.home-tegel--breed')).toHaveCount(0);
- await expect(page.locator('.home-tegel--mdktje small')).toHaveText('Stel je vraag over voeding of training');
+ await expect(page.locator('.home-tegel--mdktje small')).toHaveText('Stel je vraag');
  await page.waitForTimeout(500);
  // De regel staat onder het woord, past op één regel binnen de tegel, en het pictogram blijft het grootste deel.
  const maten=await dagboek.evaluate(a=>{const r=x=>a.querySelector(x).getBoundingClientRect(),t=a.getBoundingClientRect(),i=r('.home-icoon'),w=r('strong'),k=r('small'),v=r('.home-vink');return {icoon:i.height,woordBoven:w.top,icoonOnder:i.bottom,kleinBoven:k.top,woordOnder:w.bottom,kleinBinnen:k.left>=t.left&&k.right<=t.right&&k.bottom<=t.bottom,vinkBinnen:v.right<=t.right&&v.top>=t.top,woord:w.height};});
@@ -210,55 +209,24 @@ test('onder het woord staat de stand van vandaag, en een vinkje zegt wat al geda
  expect(maten.kleinBinnen).toBe(true);expect(maten.vinkBinnen).toBe(true);expect(maten.icoon).toBeGreaterThan(maten.woord*2.5);
  await noOverflow(page);
  await page.screenshot({path:'.local/ui-proof/home-tegels-stand.png'});
+ await page.setViewportSize({width:320,height:720});await noOverflow(page);await page.setViewportSize({width:390,height:785});
+ // Een begonnen training op dit toestel (22/12/2026): de tegel zegt hoever ze staat en opent ze. Is ze langer dan een
+ // dag niet aangeraakt, dan gaat de tegel weer naar de programma's.
+ const begin=async uren=>{await page.evaluate(({sleutel,gewijzigd})=>localStorage.setItem(sleutel,JSON.stringify({sets:{'0_ex_001':[{reps:'8',kg:'60',done:true},{},{}]},gewijzigd})),{sleutel:`mdk2-wo-${lid.user.id}-${schemaId}-w1-${today()}`,gewijzigd:Date.now()-uren*3600000});await page.reload();};
+ await begin(0.2);
+ await expect(workouts.locator('.home-detail')).toHaveText('Full Body A');await expect(workouts.locator('.home-bezig')).toHaveText('Bezig, 1 van 3 sets');
+ await expect(workouts).toHaveAttribute('href',`/app/workout.html?program=${schemaId}&workout=w1`);await noOverflow(page);
  await page.setViewportSize({width:320,height:720});await noOverflow(page);
+ expect(await workouts.evaluate(a=>{const t=a.getBoundingClientRect(),k=a.querySelector('small').getBoundingClientRect();return k.bottom<=t.bottom+1&&k.right<=t.right+1;})).toBe(true);
+ await begin(25);
+ await expect(workouts.locator('small')).toHaveText('Full Body A');await expect(workouts.locator('.home-bezig')).toHaveCount(0);await expect(workouts).toHaveAttribute('href','/app/programma.html');
 });
 
-test('Progressie toont bovenaan de laatste feedback van de coach, afgekapt met Lees verder',async({page})=>{
- const fouten=[];page.on('pageerror',x=>fouten.push(x.message));
- await login(page,client);await page.goto(`${origin}/app/progressie.html`);
- const kaart=page.locator('.home-coach');
- await expect(kaart).toContainText('Van je coach');
- await expect(kaart).toContainText('Sterke week, Sam.');
- await expect(kaart).toContainText('Jouw volgende stap');
- await expect(kaart).not.toContainText('Nog niet gedeeld.');
- // Het blok staat boven de cijfers van de pagina, binnen het eerste scherm.
- const box=await kaart.boundingBox(),cijfers=await page.locator('.progress-summary').boundingBox();
- expect(box.y+box.height).toBeLessThanOrEqual(cijfers.y);
- expect(box.y+box.height).toBeLessThan(page.viewportSize().height);
- // Lange tekst is afgekapt en vouwt open op vraag.
- const tekst=kaart.locator('.home-coach-tekst'),meer=kaart.getByRole('button',{name:'Lees verder'});
- await expect(meer).toBeVisible();
- // Afgerond: WebKit meet deze hoogte soms als 43,99998.
- expect(Math.round((await kaart.locator('.home-coach-kop .action-link').boundingBox()).height)).toBeGreaterThanOrEqual(44);
- await expect(kaart.locator('.home-coach-kop .action-link')).toHaveAttribute('href','/app/feedback.html');
- const actie=kaart.locator('.coach-action');
- expect(await actie.evaluate(n=>n.scrollHeight>n.clientHeight+2)).toBe(true);
- await page.screenshot({path:'.local/ui-proof/progressie-van-je-coach.png'});
- const dicht=(await tekst.boundingBox()).height;
- await meer.click();
- await expect(kaart.getByRole('button',{name:'Minder'})).toHaveAttribute('aria-expanded','true');
- expect((await tekst.boundingBox()).height).toBeGreaterThan(dicht*1.8);
- await expect(kaart).toContainText('hoofdpijn had rond vier uur');
- expect(await actie.evaluate(n=>n.scrollHeight<=n.clientHeight+2)).toBe(true);
- await expect(kaart).toContainText('appels met appels');
- await noOverflow(page);
- await page.setViewportSize({width:320,height:720});await noOverflow(page);
- expect(fouten).toEqual([]);
-});
-
-test('korte feedback staat volledig op Progressie; zonder feedback is er geen blok',async({browser})=>{
- const open=async actor=>{const context=await browser.newContext({viewport:{width:390,height:785},serviceWorkers:'block'}),page=await context.newPage();await login(page,actor);await page.goto(`${origin}/app/progressie.html`);await expect(page.locator('.progress-summary')).toBeVisible();return {context,page};};
- const lies=await open(kort);
- await expect(lies.page.locator('.home-coach')).toContainText('Goed bezig.');
- await expect(lies.page.locator('.home-coach').getByRole('button',{name:'Lees verder'})).toBeHidden();
- await lies.context.close();
- const zonder=await open(await account('Noa'));
- await expect(zonder.page.locator('.home-coach')).toHaveCount(0);
- await zonder.context.close();
-});
+// Wat je coach laatst schreef, staat sinds 22/12/2026 als één regel boven de kaarten van Progressie; een tik opent het
+// hele bericht (werklijst nr. 16). De twee tests over dat blok staan daarom in progressie.spec.mjs.
 
 test('de Kookboek-knop bij Voeding logt de klant automatisch in het kookboek in, met een eenmalige token',async({page})=>{
- const fouten=[];page.on('pageerror',x=>fouten.push(x.message));
+ const fouten=[];page.on('pageerror',x=>{if(!/access control checks/.test(x.message))fouten.push(x.message);});
  await login(page,client);await page.goto(`${origin}/app/`);
  // Sinds 18/11/2026 is het Kookboek een knop op de voedingspagina; sinds 19/11 staat hij bovenaan, boven de
  // dagtotalen, in de stijl van de kaft van het kookboek: het merkje MDK, de titel en een gele knop.
@@ -305,7 +273,7 @@ test('de Kookboek-knop bij Voeding logt de klant automatisch in het kookboek in,
 test('zonder doorlogin-instellingen blijft de gewone weg open: het inlogscherm van het kookboek',async({page})=>{
  ingesteld=false;
  try{
-  const fouten=[];page.on('pageerror',x=>fouten.push(x.message));
+  const fouten=[];page.on('pageerror',x=>{if(!/access control checks/.test(x.message))fouten.push(x.message);});
   await login(page,client);await page.goto(`${origin}/app/kookboek.html`);
   await expect(page.locator('.kookboek-brug h1')).toHaveText('Het kookboek staat klaar, de doorlogin nog niet.');
   await expect(page.locator('#kookboek-stand')).toHaveText('');

@@ -108,7 +108,7 @@ test('zonder startdatum telt de score vanaf de eerste echte registratie',()=>{
  const result=score({daily:rows(days),nutrition:rows(days),workouts:rows(days)},{client:{id:'a'}});
  assert.equal(result.from,days[0]);assert.equal(result.days,7);assert.equal(result.score,100);
  const leeg=calculateAdherence({client:{id:'a'},sources:{daily:[],weekly:[],nutrition:[],workouts:[],metrics:[],targets:[]},errors:{},window,today});
- assert.equal(leeg.score,null);assert.match(leeg.reason,/nog geen registratie/);
+ assert.equal(leeg.score,null);assert.match(leeg.reason,/logde nog niets/);
  // Een weekreflectie is ook een echte registratie en mag het startpunt zijn.
  const weekly=calculateAdherence({client:{id:'a'},sources:{daily:[],weekly:[{id:1,log_date:'2026-09-07'}],nutrition:[],workouts:[],metrics:[],targets:[target('2026-08-01',[0,7,0])]},errors:{},window,today});
  assert.equal(weekly.from,'2026-09-07');assert.equal(weekly.days,2);
@@ -146,7 +146,7 @@ test('zonder afspraak volgt de workoutverwachting het programma, met twee per we
  const metProgramma=score({targets:[]},{trainingenPerWeek:4});
  assert.equal(component(metProgramma,'workouts').expected,7.429);
  assert.equal(component(metProgramma,'workouts').assumed,true);
- assert.deepEqual(metProgramma.assumed.find(a=>a.key==='workouts'),{key:'workouts',field:'workouts_per_week',label:'Workouts',perWeek:4,uitProgramma:true});
+ assert.deepEqual(metProgramma.assumed.find(a=>a.key==='workouts'),{key:'workouts',field:'workouts_per_week',label:'Training',eenheid:'trainingen',perWeek:4,uitProgramma:true});
  // Zonder programma blijft het de ondergrens, en dan staat er geen programmagetal op de kaart.
  const zonder=score({targets:[]});
  assert.equal(component(zonder,'workouts').expected,3.714);

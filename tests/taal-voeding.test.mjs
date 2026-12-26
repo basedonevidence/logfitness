@@ -10,8 +10,9 @@ import {ingredientCards,mealChooser,macroRegel} from '../assets/features/client/
 import {MAALTIJD_AI_UIT,eisMaaltijdAi,vergeetAiToestemming} from '../assets/features/client/ai-toestemming.js';
 import {KOMPAS_TARGET_FIELDS} from '../assets/features/client/kompas-targets-model.js';
 import {validateMealPhoto,mealPhotoPayload,describeMeal,photoTriggerState,parseSavedPhotoQuery,MEALS} from '../assets/features/client/photo-model.js';
-import {komma,decimaal,totalenRegel,maaltijdTotalen,maaltijdItems} from '../assets/features/client/mijn-maaltijden-model.js';
-import {portieRegel,receptItem,receptMaaltijd,receptZoekItems,portieLabel} from '../assets/features/client/kookboek-loggen-model.js';
+import {maaltijdTotalen,maaltijdItems} from '../assets/features/client/mijn-maaltijden-model.js';
+import {komma,decimaal,macroTekst} from '../assets/features/client/macro-tekst.js';
+import {receptItem,receptMaaltijd,receptZoekItems,portieLabel} from '../assets/features/client/kookboek-loggen-model.js';
 import {vertaalVasteTekst,VASTE_ATTRIBUTEN} from '../assets/features/client/vaste-tekst.js';
 import {formatDate} from '../assets/ui/shell.js';
 
@@ -21,7 +22,7 @@ import {formatDate} from '../assets/ui/shell.js';
 // sleutel bewaard.
 const inEngels=async werk=>{await gebruikTaal('en');try{return await werk();}finally{await gebruikTaal('nl');}};
 const C='assets/features/client/';
-const SCRIPTS=['meals','meal-review','meal-review-model','meal-text-flow','mijn-maaltijden-flow','mijn-maaltijden-model','photo','photo-flow','photo-model','saved-photo','recept-portie','kookboek-loggen-model'].map(naam=>`${C}${naam}.js`);
+const SCRIPTS=['meals','meal-review','meal-review-model','meal-text-flow','mijn-maaltijden-flow','mijn-maaltijden-model','photo','photo-flow','photo-model','saved-photo','recept-portie','kookboek-loggen-model','eten-blad','macro-tekst','portie-blad','voeding-kompas','maaltijden-kaart','blad-stap'].map(naam=>`${C}${naam}.js`);
 const PAGINAS=['app/voeding.html','app/maaltijden.html','app/foto.html'];
 
 // --- De vaste tekst van app/voeding.html ------------------------------------------------------------------------
@@ -40,8 +41,10 @@ function vasteTekst(html){
  const titel=html.match(/<title>([^<]*)<\/title>/);assert.ok(titel);uit.add(titel[1]);
  return [...uit];
 }
-// Vaste tekst die in beide talen dezelfde is: tekens, getallen, de naam Kompas en de link naar het beginscherm.
-const BLIJFT=['‹','›','×','…','—','0','100','Kompas','← Portal'];
+// Vaste tekst die in beide talen dezelfde is: tekens en getallen. Sinds 22/12/2026 zonder de streepjes en de puntjes
+// van een dag die nog laadt (die ring blijft dan leeg) en zonder de kop Kompas (die staat in voeding-kompas.js). Sinds
+// 23/12/2026 ook zonder "0" en "100": in de velden van een eigen maaltijd staat een voorbeeld ("bv. 350").
+const BLIJFT=['‹','›','×'];
 
 // Tekst die via een variabele door t() gaat: hier uit haar bron gehaald, zodat een wijziging aan de Nederlandse
 // tekst deze test laat falen tot het woordenboek volgt.
@@ -49,24 +52,25 @@ function dynamischeSleutels(){
  const uit=[],voeding=lees('app/voeding.html');
  // De vaste HTML van de voedingspagina.
  const vast=vasteTekst(voeding);
- assert.ok(vast.length>=60,`slechts ${vast.length} vaste teksten gevonden`);
+ assert.ok(vast.length>=55,`slechts ${vast.length} vaste teksten gevonden`);
  for(const tekst of vast){
   if(BLIJFT.includes(tekst)){assert.ok(!Object.hasOwn(woordenboek,tekst),`${tekst} blijft staan en hoort niet in het woordenboek`);continue;}
   uit.push(tekst);
  }
  for(const tekst of BLIJFT)assert.ok(vast.includes(tekst),`${tekst} staat niet meer in de vaste HTML`);
- // Waar een item vandaan komt, en de namen van de vensters (voor schermlezers).
- const bron=voeding.match(/const bron = \{([^}]*)\}\[bronKey\] \|\| '([^']+)';/);assert.ok(bron);
- const bronnen=[...bron[1].matchAll(/:'([^']+)'/g)].map(m=>m[1]);assert.equal(bronnen.length,8);uit.push(...bronnen,bron[2]);
- assert.match(voeding,/<span class="bron-badge \$\{bronKey === 'mdk' \? 'mdk' : ''\}">\$\{escapeHtml\(t\(bron\)\)\}<\/span>/);
+ // Waar een product vandaan komt, enkel als dat iets zegt over hoe zeker de cijfers zijn (22/12/2026, nr. 5): in de
+ // zin onder de naam, niet meer als merkje. Bij de eigen voedingslijst en bij Mijn maaltijden staat er niets.
+ const bron=voeding.match(/const BRON = \{([^}]*)\};/);assert.ok(bron);
+ assert.deepEqual([...bron[1].matchAll(/([a-z]+): (?:t\()?'([^']+)'\)?/g)].map(m=>[m[1],m[2]]),[['off','Open Food Facts'],['manual','zelf ingevuld'],['openai','fotoschatting'],['claude','fotoschatting'],['scherm','schermafbeelding'],['kookboek','recept']]);
+ assert.doesNotMatch(voeding,/MDK-voedingsdatab|bron-badge/);
+ // De namen van de vensters (voor schermlezers).
  const vensters=voeding.match(/const modalLabels = \{([^}]*)\};/);assert.ok(vensters);
- const namen=[...vensters[1].matchAll(/:\s*'([^']+)'/g)].map(m=>m[1]);assert.equal(namen.length,7);uit.push(...namen);
+ const namen=[...vensters[1].matchAll(/:\s*'([^']+)'/g)].map(m=>m[1]);assert.equal(namen.length,8);uit.push(...namen);
  assert.equal(voeding.split("setAttribute('aria-label',t(modalLabels[").length-1,2);
  // De doelen van een Kompas-lid: de velden staan in kompas-targets-model.js (Kompas, fase 3) en worden hier bij
- // het tekenen vertaald; in de regel onder het paneel staat de naam zonder de eenheid.
- uit.push(...KOMPAS_TARGET_FIELDS.map(veld=>veld.label),...KOMPAS_TARGET_FIELDS.map(veld=>veld.label.split(' (')[0]));
+ // het tekenen vertaald. De regel met alle doelen onder het paneel is er niet meer: ze staan in de ring en de balken.
+ uit.push(...KOMPAS_TARGET_FIELDS.map(veld=>veld.label));
  assert.match(voeding,/<label>\$\{escapeHtml\(t\(field\.label\)\)\}<input name=/);
- assert.match(voeding,/`\$\{t\(field\.label\.split\(' \('\)\[0\]\)\} \$\{rond1\(Number\(v\)\)\} \$\{field\.unit\}`/);
  // Het bevestigingsscherm: de namen van de voedingswaarden en van de maaltijden.
  uit.push(...Object.values(NUTRIENT_LABELS),...Object.values(MEAL_LABELS));
  const scherm=lees(`${C}meal-review.js`);
@@ -76,13 +80,14 @@ function dynamischeSleutels(){
  const tekstFlow=lees(`${C}meal-text-flow.js`),voorbeeld=tekstFlow.match(/export const VOORBEELDTEKST = '([^']+)';/);assert.ok(voorbeeld);
  uit.push(voorbeeld[1],MAALTIJD_AI_UIT);
  assert.match(tekstFlow,/placeholder="\$\{e\(t\(VOORBEELDTEKST\)\)\}"/);
- assert.match(lees(`${C}ai-toestemming.js`),/throw new Error\(t\(MAALTIJD_AI_UIT\)\);/);
+ const toestemming=lees(`${C}ai-toestemming.js`);
+ assert.match(toestemming,/throw new Error\(t\(melding\)\);/);assert.match(toestemming,/eisFotoToestemming\(userId,lees,MAALTIJD_AI_UIT,vraag\)/);
  const recept=lees(`${C}recept-portie.js`).match(/knop\.textContent=t\(klaar\?'([^']+)':'([^']+)'\);/);assert.ok(recept);uit.push(recept[1],recept[2]);
  return uit;
 }
 
 test('volledigheid: elke tekst van de voedingspagina\'s staat in en-voeding.js, en dat woordenboek bevat niets ongebruikts',()=>{
- const gebruikt=controleerDeel({naam:'en-voeding.js',woordenboek,scripts:SCRIPTS,paginas:PAGINAS,dynamisch:dynamischeSleutels(),minimum:330});
+ const gebruikt=controleerDeel({naam:'en-voeding.js',woordenboek,scripts:SCRIPTS,paginas:PAGINAS,dynamisch:dynamischeSleutels(),minimum:300});
  assert.equal(gebruikt.size,Object.keys(woordenboek).length);
  // De scripts zonder eigen letterlijke sleutel gebruiken t() toch: hun tekst zit hierboven bij de dynamische.
  assert.equal(sleutelsUitScript(lees(`${C}ai-toestemming.js`)).length,0);
@@ -108,24 +113,25 @@ test('het woordenboek: gewone tekst, zelfde plaatshouders en opmaak, Brits Engel
  }
  // Een laadtekst blijft in het Engels een laadtekst voor de vloeiende overgang (vloei.js): ze eindigt op "loading…".
  const laden=Object.keys(woordenboek).filter(nl=>/laden…$/i.test(nl));
- assert.ok(laden.length>=7,`${laden.length} laadteksten`);
+ assert.ok(laden.length>=6,`${laden.length} laadteksten`);
  for(const nl of laden){assert.match(woordenboek[nl],/loading…$/i,nl);assert.equal(isLaadtekst({textContent:woordenboek[nl]}),true,woordenboek[nl]);}
  // De voorbeelden van zoekwoorden in de voedingsdatabank zijn sinds fase 4 Engels: de lijst heeft nu Engelse
  // namen en zoekwoorden (tests/voedingslijst-engels.test.mjs).
- assert.equal(woordenboek['Bv. kipfilet, banaan, kip wrap…'],'E.g. chicken breast, banana, oats…');
  assert.equal(woordenboek['Bv. kipfilet'],'E.g. chicken breast');
 });
 
 // --- Het bevestigingsscherm --------------------------------------------------------------------------------------
 const ITEMS=[{name:'Lunch <b>',grams:150,kcal:210.4,eiwit:12.5,vet:3,kh:30,vezels:2}];
-// Exact de uitvoer van voor de taalkeuze (commit 73eea12), voor dezelfde invoer.
-const KAART_NL='<article class="photo-ingredient" data-ingredient="0"><div class="photo-ingredient-head"><strong>Lunch &lt;b&gt;</strong><span data-kcal>210 kcal</span><button type="button" data-remove="0" aria-label="Verwijder Lunch &lt;b&gt;">×</button></div><p data-macros>12.5g E · 3g V · 30g KH</p><div class="photo-portion"><input type="range" min="1" max="1000" step="1" value="150" data-item="0" data-field="grams" aria-label="Portie Lunch &lt;b&gt;"><input type="number" min="1" max="50000" step="any" inputmode="decimal" required value="150" data-item="0" data-field="grams" aria-label="Gram Lunch &lt;b&gt;"><span>g</span></div><details class="photo-corrections"><summary>Voedingswaarden aanpassen</summary><label>Naam<input data-item="0" data-field="name" value="Lunch &lt;b&gt;" maxlength="200" required></label><div class="photo-form-grid"><label>Kcal<input data-item="0" data-field="kcal" type="number" inputmode="decimal" min="0" max="50000" step="any" value="210.4" required></label><label>Eiwit<input data-item="0" data-field="eiwit" type="number" inputmode="decimal" min="0" max="50000" step="any" value="12.5" required></label><label>Vet<input data-item="0" data-field="vet" type="number" inputmode="decimal" min="0" max="50000" step="any" value="3" required></label><label>Koolhydraten<input data-item="0" data-field="kh" type="number" inputmode="decimal" min="0" max="50000" step="any" value="30" required></label><label>Vezels<input data-item="0" data-field="vezels" type="number" inputmode="decimal" min="0" max="50000" step="any" value="2" required></label></div></details></article>';
+// Exact de uitvoer van voor de taalkeuze (commit 73eea12), voor dezelfde invoer. Alleen de zin met de macro's is sinds
+// 22/12/2026 anders (nr. 5): voluit, met een komma en met een spatie voor de g, zoals overal in de app.
+const KAART_NL='<article class="photo-ingredient" data-ingredient="0"><div class="photo-ingredient-head"><strong>Lunch &lt;b&gt;</strong><span data-kcal>210 kcal</span><button type="button" data-remove="0" aria-label="Verwijder Lunch &lt;b&gt;">×</button></div><p data-macros>12,5 g eiwit, 30 g koolhydraten, 3 g vet</p><div class="photo-portion"><input type="range" min="1" max="1000" step="1" value="150" data-item="0" data-field="grams" aria-label="Portie Lunch &lt;b&gt;"><input type="number" min="1" max="50000" step="any" inputmode="decimal" required value="150" data-item="0" data-field="grams" aria-label="Gram Lunch &lt;b&gt;"><span>g</span></div><details class="photo-corrections"><summary>Voedingswaarden aanpassen</summary><label>Naam<input data-item="0" data-field="name" value="Lunch &lt;b&gt;" maxlength="200" required></label><div class="photo-form-grid"><label>Kcal<input data-item="0" data-field="kcal" type="number" inputmode="decimal" min="0" max="50000" step="any" value="210.4" required></label><label>Eiwit<input data-item="0" data-field="eiwit" type="number" inputmode="decimal" min="0" max="50000" step="any" value="12.5" required></label><label>Vet<input data-item="0" data-field="vet" type="number" inputmode="decimal" min="0" max="50000" step="any" value="3" required></label><label>Koolhydraten<input data-item="0" data-field="kh" type="number" inputmode="decimal" min="0" max="50000" step="any" value="30" required></label><label>Vezels<input data-item="0" data-field="vezels" type="number" inputmode="decimal" min="0" max="50000" step="any" value="2" required></label></div></details></article>';
 const KEUZE_NL='<fieldset class="photo-meals"><legend>Maaltijd</legend><label class="photo-meal "><input type="radio" name="meal" value="ontbijt" >Ontbijt</label><label class="photo-meal selected"><input type="radio" name="meal" value="lunch" checked>Lunch</label><label class="photo-meal "><input type="radio" name="meal" value="diner" >Diner</label><label class="photo-meal "><input type="radio" name="meal" value="snack" >Snacks</label></fieldset>';
 
 test('het bevestigingsscherm: Nederlands exact zoals het was; Engels vertaalt de vaste tekst, niet de naam van het product en niet wat bewaard wordt',async()=>{
  assert.equal(ingredientCards(ITEMS),KAART_NL);
+ assert.match(ingredientCards([{...ITEMS[0],kcal:1250.4}]),/<span data-kcal>1\.250 kcal<\/span>/,'een punt bij duizend, zoals op de rest van Voeding');
  assert.equal(mealChooser('lunch'),KEUZE_NL);
- assert.equal(macroRegel({eiwit:12.5,vet:3,kh:30}),'12.5g E · 3g V · 30g KH');
+ assert.equal(macroRegel({eiwit:12.5,vet:3,kh:30}),'12,5 g eiwit, 30 g koolhydraten, 3 g vet');
  assert.equal(schattingText({items:[]}),'Je hebt alle porties zelf gecontroleerd.');
  assert.equal(schattingText({items:[{edited:false}]}),'Eén portie is een schatting. Controleer ze en pas aan waar nodig.');
  assert.equal(schattingText({items:[{},{},{edited:true}]}),'2 porties zijn schattingen. Controleer ze en pas aan waar nodig.');
@@ -136,7 +142,8 @@ test('het bevestigingsscherm: Nederlands exact zoals het was; Engels vertaalt de
   const kaart=ingredientCards(ITEMS);
   // De naam van het product is "Lunch": een woord dat ook in het woordenboek staat. Ze blijft staan.
   assert.match(kaart,/<strong>Lunch &lt;b&gt;<\/strong><span data-kcal>210 kcal<\/span><button type="button" data-remove="0" aria-label="Delete Lunch &lt;b&gt;">/);
-  assert.match(kaart,/<p data-macros>12\.5g P · 3g F · 30g C<\/p>/);
+  assert.match(kaart,/<p data-macros>12\.5 g protein, 30 g carbs, 3 g fat<\/p>/);
+  assert.match(ingredientCards([{...ITEMS[0],kcal:1250.4}]),/<span data-kcal>1,250 kcal<\/span>/);
   assert.match(kaart,/aria-label="Portion Lunch &lt;b&gt;">.*aria-label="Grams Lunch &lt;b&gt;">/);
   assert.match(kaart,/<summary>Adjust nutritional values<\/summary><label>Name<input data-item="0" data-field="name" value="Lunch &lt;b&gt;"/);
   assert.deepEqual([...kaart.matchAll(/<label>([A-Za-z]+)<input data-item="0" data-field="([a-z]+)" type="number"/g)].map(m=>[m[1],m[2]]),[['Kcal','kcal'],['Protein','eiwit'],['Fat','vet'],['Carbs','kh'],['Fibre','vezels']],'de velden houden hun Nederlandse sleutel');
@@ -207,17 +214,17 @@ test('Mijn maaltijden en de recepten: getallen met een komma in het Nederlands e
  const havermout={naam:'Havermout',items:[{name:'Havermout',grams:80,kcal:300,eiwit:28.13,kh:43,vet:4.6,vezels:8}]};
  const recept={id:'r1',titel:'Kip wrap',categorie:'lunch',porties:{medium:{kcal:500,eiwit:33,kh:65.5,vet:7.5}}};
  const kookboek={naam:'Kip wrap (Medium)',items:[{name:'Kip wrap (Medium)',grams:null,kcal:500,eiwit:33,kh:65.5,vet:7.5,vezels:0}]};
- assert.equal(totalenRegel(maaltijdTotalen(havermout,1.5)),'42,2g eiwit · 64,5g KH · 6,9g vet');
+ assert.equal(macroTekst(maaltijdTotalen(havermout,1.5)),'42,2 g eiwit, 64,5 g koolhydraten, 6,9 g vet, 12 g vezels');
  assert.equal(komma(1.25),'1,3');assert.equal(decimaal(1.25),'1,3');assert.equal(decimaal(2),'2');
- assert.equal(portieRegel(recept.porties.medium),'33g eiwit · 65,5g KH · 7,5g vet');
+ assert.equal(macroTekst(recept.porties.medium,{vezels:false}),'33 g eiwit, 65,5 g koolhydraten, 7,5 g vet');
  assert.equal(maaltijdItems(kookboek,1.5)[0].name,'Kip wrap (Medium) × 1,5');
  assert.throws(()=>maaltijdItems(havermout,0),{message:'Kies een aantal porties groter dan 0.'});
  assert.throws(()=>receptItem(recept,'large'),{message:'Deze portie bestaat niet voor dit recept.'});
  const nl={item:receptItem(recept,'medium'),maaltijd:receptMaaltijd(recept,'medium'),zoek:receptZoekItems([recept]),items:maaltijdItems(havermout,2)};
  await inEngels(()=>{
-  assert.equal(totalenRegel(maaltijdTotalen(havermout,1.5)),'42.2g protein · 64.5g carbs · 6.9g fat');
+  assert.equal(macroTekst(maaltijdTotalen(havermout,1.5)),'42.2 g protein, 64.5 g carbs, 6.9 g fat, 12 g fibre');
   assert.equal(decimaal(1.25),'1.3');
-  assert.equal(portieRegel(recept.porties.medium),'33g protein · 65.5g carbs · 7.5g fat');
+  assert.equal(macroTekst(recept.porties.medium,{vezels:false}),'33 g protein, 65.5 g carbs, 7.5 g fat');
   assert.throws(()=>maaltijdItems(havermout,0),{message:'Choose a number of portions greater than 0.'});
   assert.throws(()=>receptItem(recept,'large'),{message:'This portion does not exist for this recipe.'});
   // De naam die in de databank komt, blijft de Nederlandse schrijfwijze houden; de titel van een recept en de
@@ -236,12 +243,12 @@ function el(naam,attributen={},kinderen=[]){return {nodeType:1,nodeName:naam,att
 function nepPagina(){
  const knop=el('BUTTON',{id:'knop-foto'},[el('svg',{'aria-hidden':'true'}),tekst(' Foto toevoegen')]);
  const dag=el('BUTTON',{'aria-label':'Naar vandaag'},[tekst('Vandaag')]);
- const invoer=el('INPUT',{placeholder:'Bv. kipfilet, banaan, kip wrap…',title:'Havermout'});
- const regel=el('P',{},[tekst('Doel '),el('B',{},[tekst('…')])]);
+ const invoer=el('INPUT',{placeholder:'Zoek een product',title:'Havermout'});
+ const regel=el('P',{},[tekst('Eiwit '),el('B',{},[tekst('…')])]);
  const vrij=el('DIV',{},[tekst('Havermout met banaan')]);
  const script=el('SCRIPT',{},[tekst('Voeding')]);
  const main=el('MAIN',{},[tekst('\n  '),knop,dag,invoer,regel,vrij,script]);
- return {doc:{title:'Voeding — MDK Loggen'},main,knop,dag,invoer,regel,vrij,script};
+ return {doc:{title:'Voeding | MDK'},main,knop,dag,invoer,regel,vrij,script};
 }
 test('vertaalVasteTekst: bij Nederlands gebeurt er niets; bij Engels krijgt alleen wat letterlijk in het woordenboek staat zijn vertaling',async()=>{
  const nl=nepPagina(),voor=JSON.stringify(nl);
@@ -250,12 +257,12 @@ test('vertaalVasteTekst: bij Nederlands gebeurt er niets; bij Engels krijgt alle
  await inEngels(()=>{
   const en=nepPagina();
   assert.equal(vertaalVasteTekst(en.doc,[en.main,null]),true);
-  assert.equal(en.doc.title,'Nutrition · MDK Loggen');
+  assert.equal(en.doc.title,'Nutrition | MDK');
   assert.equal(en.knop.childNodes[1].nodeValue,' Add photo','de spatie na het pictogram blijft staan');
   assert.equal(en.dag.childNodes[0].nodeValue,'Today');assert.equal(en.dag.attributen['aria-label'],'Go to today');
-  assert.equal(en.invoer.attributen.placeholder,'E.g. chicken breast, banana, oats…');
+  assert.equal(en.invoer.attributen.placeholder,'Search for a product');
   assert.equal(en.invoer.attributen.title,'Havermout','een attribuut zonder vertaling blijft staan');
-  assert.equal(en.regel.childNodes[0].nodeValue,'Target ');assert.equal(en.regel.childNodes[1].childNodes[0].nodeValue,'…');
+  assert.equal(en.regel.childNodes[0].nodeValue,'Protein ');assert.equal(en.regel.childNodes[1].childNodes[0].nodeValue,'…');
   assert.equal(en.vrij.childNodes[0].nodeValue,'Havermout met banaan','tekst zonder vertaling blijft staan');
   assert.equal(en.script.childNodes[0].nodeValue,'Voeding','een script wordt overgeslagen');
   assert.equal(en.knop.attributen.id,'knop-foto');
@@ -275,23 +282,28 @@ test('de voedingspagina: geen data-t, vertaald voor ze iets tekent, getallen en 
  // De sleutels die bewaard worden, staan er zoals voorheen; alleen de naam op het scherm volgt de taal.
  assert.match(voeding,/const MAALTIJDEN = \['ontbijt', 'lunch', 'diner', 'snack'\];/);
  assert.match(voeding,/const MAALTIJD_LABEL = \{ ontbijt: t\('Ontbijt'\), lunch: t\('Lunch'\), diner: t\('Diner'\), snack: t\('Snacks'\) \};/);
- assert.match(voeding,/const voegItemToe = \(item, maaltijd, remember=true\) => voegRijToe\(\{ datum: dag, maaltijd, items: \[item\], photoUrl: null, remember \}\);/);
- assert.match(voeding,/data-toevoegen="\$\{m\}"/);assert.match(voeding,/data-maaltijd="\$\{m\}">\$\{MAALTIJD_LABEL\[m\]\}<\/button>/);
+ // Sinds 22/12/2026 hoort het blad bij de maaltijd van de plus: actieMaaltijd draagt de Nederlandse sleutel.
+ assert.match(voeding,/const rijVan = \(items, maaltijd, extra = \{\}\) => \(\{ datum: dag, maaltijd, items, photoUrl: null, remember: false, \.\.\.extra \}\);/);
+ assert.match(voeding,/data-toevoegen="\$\{m\}"/);assert.match(voeding,/b\.addEventListener\('click', \(\) => openEten\(b\.dataset\.toevoegen\)\)/);
+ assert.match(voeding,/actieMaaltijd = pendingMaaltijd = maaltijd \|\| raadMaaltijd\(\);/);
  // Getallen en datums: nergens nog een vaste Nederlandse locale.
  assert.doesNotMatch(voeding.slice(voeding.indexOf('<script type="module">')),/nl-BE/);
- assert.match(voeding,/new Intl\.DateTimeFormat\(locale\(\), \{ weekday: 'short', day: 'numeric', month: 'short', timeZone:'Europe\/Brussels' \}\)/);
- assert.equal(voeding.split('toonGetal(').length-1,5);
+ assert.match(voeding,/new Intl\.DateTimeFormat\(locale\(\), \{ day: 'numeric', month: 'long', timeZone:'Europe\/Brussels' \}\)/,'de maand voluit (nr. 5)');
+ assert.equal(voeding.split('toonGetal(').length-1,7);
+ // Kcal staat sinds 22/12/2026 op elk scherm van voeding met dezelfde functie, ook in het blad na een foto of een
+ // beschrijving: "1.250 kcal", in het Engels "1,250 kcal".
+ for(const pad of ['photo-flow.js','meal-text-flow.js','meal-review.js','recept-portie.js','meals.js'].map(naam=>`${C}${naam}`).concat('app/voeding.html'))assert.doesNotMatch(lees(pad),/Math\.round\([^`]*\} kcal`/,pad);
  // Invoer met een komma blijft werken, los van de taal.
  assert.match(voeding,/const rauw = \$\(`eigen-\$\{veld\}`\)\.value\.trim\(\)\.replace\(',', '\.'\);/);
  // De naam van een voedingsmiddel, een recept of een eigen maaltijd gaat nooit door t().
- assert.match(voeding,/<div class="item-naam">\$\{escapeHtml\(it\.name \|\| '\?'\)\}<\/div>/);
- assert.match(voeding,/<div class="zoek-naam">\$\{escapeHtml\(item\.name\)\}<\/div>/);
- assert.match(voeding,/<h2>\$\{escapeHtml\(item\.name\)\}<\/h2>/);
- assert.match(voeding,/<span class="maaltijd-items">\$\{escapeHtml\(namen\)\}<\/span>/);
- for(const pad of SCRIPTS)assert.doesNotMatch(lees(pad),/\bt\(\s*(?:e\()?(?:item|it|meal|m|row\.data|recept|gekozen)\.(?:name|naam|titel)\b/,pad);
- // De andere scripts: de locale komt uit taal.js; alleen het zoeken in de eigen maaltijden vergelijkt nog in het Nederlands.
- for(const pad of SCRIPTS){const bron=lees(pad).replace(/\/\/[^\n]*/g,'');assert.equal((bron.match(/nl-BE/g)||[]).length,pad.endsWith('/meals.js')?3:0,pad);}
- assert.match(lees(`${C}meals.js`),/toLocaleLowerCase\('nl-BE'\)/);
+ assert.match(voeding,/<span class="item-naam">\$\{escapeHtml\(naam\)\}<\/span>/);assert.match(voeding,/naam = schermNaam\(it\);/);
+ assert.match(lees(`${C}eten-blad.js`),/maak\('span','zoek-naam',naam\)/);
+ assert.match(lees(`${C}portie-blad.js`),/export const bladTitel=naam=>`<h2 class="blad-titel[^`]*\$\{e\(naam\)\}<\/h2>`;/);
+ for(const pad of [...SCRIPTS,'app/voeding.html'])assert.doesNotMatch(lees(pad),/\bt\(\s*(?:e\()?(?:item|it|meal|m|row\.data|recept|gekozen|product)\.(?:name|naam|titel)\b/,pad);
+ // De andere scripts: de locale komt uit taal.js. Zoeken in de eigen maaltijden loopt sinds 22/12/2026 ook op de pagina
+ // Mijn maaltijden via zoekMaaltijden() (mijn-maaltijden-model.js), dus ook daar staat geen vaste locale meer.
+ for(const pad of SCRIPTS)assert.doesNotMatch(lees(pad).replace(/\/\/[^\n]*/g,''),/nl-BE/,pad);
+ assert.match(lees(`${C}meals.js`),/const zichtbaar=zoekMaaltijden\(lijst,\$\('meal-search'\)\.value\);/);
  assert.match(lees(`${C}meal-text-flow.js`),/herkenner\.lang = locale\(\);/);
  // De twee kleine pagina's dragen data-t en roepen vertaalPagina op na de schil.
  for(const [pad,script] of [['app/maaltijden.html','meals.js'],['app/foto.html','photo.js']]){

@@ -69,30 +69,34 @@ test('de notitie van een extra oefening',()=>{
 });
 
 test('de workoutpagina: een echte knop onder de oefeningen, kiezen in het zoekvenster, weghalen in het oefenvenster',()=>{
- // De gedeelde toestand en de gedeelde notitie: afronden in de chat of op de pagina geeft dezelfde training.
- assert.match(pagina,/import \{ leesTrainingStaat, extraOefeningen, extraSleutel, voegExtraToe, verwijderExtra, extraNotitie \} from '\/assets\/features\/client\/mdktje-actie\.js';/);
- assert.match(pagina,/try \{ return leesTrainingStaat\(localStorage\.getItem\(STATE_KEY\)\); \}/);
- assert.match(pagina,/const notes = slots\[idx\]\.extra \? extraNotitie\(eigenNotitie\) :/);
- // De knop: een button in de stijl van "+ Set toevoegen", alleen zolang de workout niet opgeslagen is.
- assert.match(pagina,/if \(!state\.completedId\) \{\n        const erbij = document\.createElement\('button'\);\n        erbij\.type = 'button'; erbij\.id = 'knop-oefening-erbij'; erbij\.className = 'set-toevoegen oefening-erbij';/);
+ // De gedeelde toestand en de gedeelde rij voor het logboek: afronden in de chat of op de pagina geeft dezelfde training.
+ // Sinds 22/12/2026 maakt de pagina die rij niet meer zelf, maar met trainingRij (mdktje-actie.js), notitie inbegrepen.
+ assert.match(pagina,/import \{ trainingSleutel, leesTrainingStaat, raakAan, ontbreekt, voegExtraToe, verwijderExtra \} from '\/assets\/features\/client\/training-staat\.js';/);
+ assert.match(pagina,/import \{ oefeningenInTraining, slotOefening, trainingRij \} from '\/assets\/features\/client\/mdktje-actie\.js';/);
+ assert.match(pagina,/return leesTrainingStaat\(ruw\);/);
+ assert.match(pagina,/const logRij = \(\) => trainingRij\(\{ gebruiker: sessie\.user\.id, datum, programId, workout, staat: state, opzoek,/);
+ // De knop: een echte button, alleen zolang de training niet bewaard is.
+ assert.match(pagina,/if \(!state\.completedId\) \{\n    const erbij = document\.createElement\('button'\);\n    erbij\.type = 'button'; erbij\.id = 'knop-oefening-erbij'; erbij\.className = 'training-link oefening-erbij';/);
  assert.match(pagina,/erbij\.addEventListener\('click', \(\) => openWissel\(null\)\);/);
  assert.match(pagina,/document\.getElementById\('knop-oefening-erbij'\)\?\.remove\(\);/);
- // Het zoekvenster: zonder uitlegtekst, met dezelfde zoekfunctie als wisselen.
- const kiezer=pagina.match(/body\.innerHTML = toevoegen \? `([\s\S]*?)` : `/)[1];
- assert.doesNotMatch(kiezer,/class="sub|<p /,'geen uitlegtekst');
- assert.match(kiezer,/<h2 class="titel zoek-blad-kop">\$\{t\('Oefening toevoegen'\)\}<\/h2>/);
- assert.match(pagina,/const kies = \(e\) => toevoegen \? voegOefeningToe\(e\) : pasWisselToe\(idx, e\);/);
- assert.match(pagina,/\? zoekOefeningen\(anderen, query, \{ vertaal: t \}\)/);
+ // Het zoekvenster: zonder uitlegtekst (de regel en "Lijkt hierop" staan er enkel bij het wisselen), met dezelfde
+ // zoekfunctie.
+ assert.match(pagina,/<h2 class="titel zoek-blad-kop">\$\{huidig \? t\('Wissel oefening'\) : t\('Oefening toevoegen'\)\}<\/h2>/);
+ assert.match(pagina,/\$\{huidig \? `<p class="sub zoek-blad-bij">/);
+ assert.match(pagina,/const lijkt = huidig \? zoeker\.gelijkaardige\(huidig\.id\)\.filter\(\(e\) => kiesbaar\.has\(e\)\) : \[\];/);
+ assert.match(pagina,/const kies = \(e\) => \(huidig \? pasWisselToe\(idx, e\) : voegOefeningToe\(e\)\);/);
+ assert.match(pagina,/query \? zoekOefeningen\(anderen, query, \{ vertaal: t \}\)/);
  // Na het kiezen staat het venster om sets te loggen meteen open.
- assert.match(pagina,/function voegOefeningToe\(oefening\) \{\n      voegExtraToe\(state, oefening, crypto\.randomUUID\(\)\);\n      bewaarState\(\);\n      bouwSlots\(\);\n      sluitModal\('modal-wissel'\);\n      render\(\);/);
- assert.match(pagina,/openOefening\(idx\);\n    \}\n\n    function pasWisselToe/);
- // In het oefenvenster van een extra oefening: weghalen in plaats van wisselen, en geen doel van de coach.
- assert.match(pagina,/\$\{slot\.extra \? `<button class="demo-wissel" id="knop-extra-weg" type="button">\$\{t\('Oefening verwijderen'\)\}<\/button>`/);
- assert.match(pagina,/\$\{slot\.extra \? '' : `<p class="doel-compact"/);
+ assert.match(pagina,/function voegOefeningToe\(oefening\) \{\n  voegExtraToe\(state, oefening, crypto\.randomUUID\(\)\); bewaarState\(\);\n  sluitModal\('modal-wissel'\); render\(\); openOefening\(rijen\.length - 1\);\n\}/);
+ // In het oefenblad van een extra oefening: weghalen in plaats van wisselen, en geen doel van de coach. Staan er al sets
+ // in, dan vraagt de app het eerst.
+ assert.match(pagina,/\$\{extra \? `<button type="button" id="knop-extra-weg" aria-label="\$\{t\('Deze oefening weghalen'\)\}">\$\{t\('Weghalen'\)\}<\/button>` : `<button type="button" id="knop-wissel">\$\{t\('Wissel oefening'\)\}<\/button>`\}/);
+ assert.match(pagina,/\$\{extra \? `<p class="oefenblad-onder">\$\{t\('Zelf toegevoegd'\)\}<\/p>` : ''\}/);
+ assert.match(pagina,/if \(isBegonnen\(rij\)\) vraagWeghalen\(rij\); else haalExtraWeg\(extra\);/);
  // Een nieuwe sessie begint zonder extra oefeningen.
- assert.match(pagina,/state=\{sets:\{\},swaps:\{\},notes:\{\},extra:\[\],sessionId:crypto\.randomUUID\(\)\};bewaarState\(\);bouwSlots\(\);/);
+ assert.match(pagina,/state = \{ \.\.\.leesTrainingStaat\(null\), sessionId: crypto\.randomUUID\(\) \};/);
 });
 
 test('de nieuwe teksten hebben hun Engelse vertaling',()=>{
- for(const [nl,en] of [['Oefening toevoegen','Add exercise'],['+ Oefening toevoegen','+ Add exercise'],['Oefening verwijderen','Remove exercise'],['extra','extra']])assert.equal(woordenboek[nl],en,nl);
+ for(const [nl,en] of [['Oefening toevoegen','Add exercise'],['+ Oefening toevoegen','+ Add exercise'],['Weghalen','Remove'],['Zelf toegevoegd','Added by you']])assert.equal(woordenboek[nl],en,nl);
 });

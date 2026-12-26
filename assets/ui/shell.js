@@ -1,15 +1,17 @@
 import './pwa.js';
 import {t,taal,taalKlaar,locale} from './taal.js';
+import {MENU_ICONEN} from './iconen.js';
 // Whiteboard 31/10 (2e ronde): het tabblad Meer is weg; de pagina zelf blijft
 // bereikbaar via de Account-kaart op de Vandaag-portal.
 // 10/11: "Vraag je raak" (chat met het MDK Kompas) staat bewust niet in dit menu.
 // 11/11: de ingang is een kaart op het beginscherm van een Kompas-lid, plus een link in het Kompas-gedeelte (kop
 // van het datapaneel en de Kompas-pagina); de chatpagina zelf markeert het tabblad Vandaag.
 // Meer is de vijfde tab (keuze van Maxime, 13/11/2026): uitloggen, metingen, coachfeedback, account en de toestemmingen.
-const CLIENT_NAV=[['vandaag','Vandaag','/app/','◉'],['training','Training','/app/programma.html','↗'],['voeding','Voeding','/app/voeding.html','◔'],['progressie','Progressie','/app/progressie.html','▥'],['meer','Meer','/app/meer.html','⋯']];
+// 22/12: het menu draagt de lijntekeningen van de tegels (assets/ui/iconen.js) in plaats van losse tekens.
+const CLIENT_NAV=[['vandaag','Vandaag','/app/','vandaag'],['training','Training','/app/programma.html','training'],['voeding','Voeding','/app/voeding.html','voeding'],['progressie','Progressie','/app/progressie.html','progressie'],['meer','Meer','/app/meer.html','meer']];
 // De beheeromgeving (27/11/2026): eigen navigatie, zelfde login als de coach. Alleen beheerders komen er binnen.
-const BEHEER_NAV=[['klanten','Klanten','/beheer/','◉'],['zaken','Zaken en coaches','/beheer/zaken.html','▥'],['coach','Coachomgeving','/coach/','↩']];
-const COACH_NAV=[['klanten','Klanten','/coach/','◉'],['programmas','Programma’s','/coach/programmas.html','↗'],['voedingsmiddelen','Voeding','/coach/voedingsmiddelen.html','◔'],['oefeningen','Oefeningen','/coach/oefeningen.html','▥'],['beheer','Account','/coach/beheer.html','⚙']];
+const BEHEER_NAV=[['klanten','Klanten','/beheer/','klanten'],['zaken','Zaken en coaches','/beheer/zaken.html','zaken'],['coach','Coachomgeving','/coach/','terug']];
+const COACH_NAV=[['klanten','Klanten','/coach/','klanten'],['programmas','Programma’s','/coach/programmas.html','training'],['voedingsmiddelen','Voeding','/coach/voedingsmiddelen.html','voeding'],['oefeningen','Oefeningen','/coach/oefeningen.html','oefeningen'],['beheer','Account','/coach/beheer.html','account']];
 export function escapeHtml(value=''){return String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 export function formatDate(iso){if(!iso)return '—';if(/^\d{4}-W\d{2}$/.test(String(iso)))return `Week ${String(iso).slice(6)} · ${String(iso).slice(0,4)}`;const d=new Date(String(iso).length===10?`${iso}T12:00:00Z`:iso);return Number.isNaN(+d)?'—':d.toLocaleDateString(locale(),{day:'numeric',month:'short',year:'numeric',timeZone:'Europe/Brussels'});}
 export function renderEmpty(title,detail=''){return `<div class="empty-state"><strong>${escapeHtml(title)}</strong>${detail?`<p>${escapeHtml(detail)}</p>`:''}</div>`;}
@@ -20,7 +22,7 @@ export function toast(message,{error=false}={}){let el=document.getElementById('
 // De tekst van de klant-schil gaat door t() (assets/ui/taal.js): in het Nederlands blijft ze exact wat ze was. De
 // coach-kant wordt niet vertaald.
 export const brandbarHtml=coach=>`<a class="skip-link" href="#main-content">${coach?'Naar inhoud':t('Naar inhoud')}</a><span class="brandbar-kant"></span><a class="mdk-wordmark" aria-label="${coach?'MDK coach':t('MDK vandaag')}" href="${coach==='beheer'?'/beheer/':coach?'/coach/':'/app/'}"><img src="/assets/icons/logo-mdk.png" alt="" width="167" height="120" class="mdk-logo"><span>PERSONAL COACHING</span></a><span class="brandbar-kant brandbar-kant--rechts"><span class="workspace-label">${coach==='beheer'?'Beheer':coach?'Coach workspace':t('Jouw traject')}</span><span id="mdk-environment"></span></span>`;
-export const navigatieHtml=(coach,active)=>(coach==='beheer'?BEHEER_NAV:coach?COACH_NAV:CLIENT_NAV).map(([key,label,url,icon])=>`<a href="${url}" ${key===active?'aria-current="page"':''}><span class="nav-icon" aria-hidden="true">${icon}</span><span>${coach?label:t(label)}</span></a>`).join('');
+export const navigatieHtml=(coach,active)=>(coach==='beheer'?BEHEER_NAV:coach?COACH_NAV:CLIENT_NAV).map(([key,label,url,icon])=>`<a href="${url}" ${key===active?'aria-current="page"':''}><span class="nav-icon" aria-hidden="true">${MENU_ICONEN[icon]}</span><span>${coach?label:t(label)}</span></a>`).join('');
 // De balk en het menu die al in de HTML staan, dragen Nederlandse tekst. Koos de klant Engels, dan krijgen ze hier
 // hun vertaling; lang="en" zegt een schermlezer dat dit stuk Engels is, ook op een pagina die nog Nederlands is.
 function vertaalSchil(brand,nav){
@@ -39,10 +41,10 @@ export async function mountShell({role='client',active='vandaag',title='',subtit
  const klant=!['coach','admin'].includes(role);
  if(klant)import('./taal-account.js').then(module=>module.volgAccountTaalEens()).catch(()=>{});
  const taalknop=klant?import('./taalknop.js').catch(()=>null):null;
- // Het eenmalige keuzevenster voor de AI-functies (ai-keuze-eens.js): alleen bij de klant, achteraf ingeladen.
  // De balk "Geen verbinding" (offline-balk.js): alleen bij de klant, achteraf ingeladen.
+ // Het venster over AI (ai-keuze-eens.js) opent sinds 22/12/2026 niet meer hier, bij het openen van de app, maar pas
+ // bij de eerste keer chat of een foto van eten (nr. 7 van de werklijst).
  if(klant)import('./offline-balk.js').then(module=>module.startOfflineBalk()).catch(()=>{});
- if(klant)import('./ai-keuze-eens.js').then(module=>module.vraagAiKeuzeEens()).catch(()=>{});
  // Koos de klant Engels, dan eerst het woordenboek: wat hierna getekend wordt, staat dan meteen in de juiste taal.
  // In het Nederlands valt hier niets te wachten.
  if(taal()!=='nl')await taalKlaar();
@@ -56,6 +58,8 @@ export async function mountShell({role='client',active='vandaag',title='',subtit
  // Alleen in de klant-app: elke tik geeft een korte, zichtbare respons. Achteraf ingeladen en vrijblijvend,
  // net als het logo hieronder; de coach-kant laadt dit niet.
  if(!coach)import('./tik.js').then(({startTik})=>startTik()).catch(()=>{});
+ // Terugvegen (terugveeg.js, 23/12/2026): een veeg naar rechts is één stap terug. ouder = het tabblad waar deze pagina bij hoort.
+ if(!coach)import('./terugveeg.js').then(({startTerugveeg})=>startTerugveeg({ouder:CLIENT_NAV.find(([key])=>key===active)?.[2]})).catch(()=>{});
  const main=document.querySelector('main');if(main){main.classList.add('mdk-main');main.id||='main-content';if(!main.querySelector('h1')&&title){const h=document.createElement('header');h.className='page-heading';h.innerHTML=`<p class="eyebrow">${coach?'Coach workspace':'Personal coaching'}</p><h1>${escapeHtml(title)}</h1>${subtitle?`<p class="stil">${escapeHtml(subtitle)}</p>`:''}`;main.prepend(h);}}
  const brand=vasteBalk||document.createElement('header');
  if(vasteBalk)brand.removeAttribute('data-statisch');else{brand.className='mdk-brandbar';brand.innerHTML=brandbarHtml(coach);document.body.prepend(brand);}

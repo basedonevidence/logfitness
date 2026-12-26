@@ -2,63 +2,24 @@
 <html lang="nl">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-  <title>Mijn schema — MDK Loggen</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>Training · MDK Loggen</title>
   <link rel="stylesheet" href="/assets/stijl.css">
   <link rel="stylesheet" href="/assets/features/client/kompas.css">
-  <style>
-    .sectie-label {
-      font-family: var(--font-display); font-size: 0.7rem; letter-spacing: 0.15em;
-      text-transform: uppercase; color: var(--text-dim); margin: 24px 0 10px;
-    }
-    .prog-actief {
-      display: block; text-decoration: none; color: var(--text);
-      background: var(--card); border: 1px solid var(--accent); border-radius: var(--radius);
-      padding: 20px; margin-top: 10px;
-    }
-    .prog-actief .badge {
-      font-family: var(--font-display); font-size: 0.65rem; letter-spacing: 0.2em;
-      text-transform: uppercase; color: var(--accent); font-weight: 700;
-    }
-    .prog-actief .naam {
-      font-family: var(--font-editorial); font-size: 2rem; letter-spacing: 0.02em;
-      line-height: 1; margin: 8px 0 4px;
-    }
-    .prog-actief .omschrijving { color: var(--text-dim); font-size: 0.85rem; }
-    .prog-vorig {
-      display: flex; align-items: center; gap: 12px; text-decoration: none; color: var(--text);
-      background: var(--card); border: 1px solid #222; border-radius: 10px;
-      padding: 14px 16px; margin-top: 8px;
-    }
-    .prog-vorig:hover { border-color: var(--accent); }
-    .prog-vorig .marker { width: 4px; height: 32px; background: var(--text-dimmer); border-radius: 2px; flex-shrink: 0; }
-    .prog-vorig .naam { font-weight: 500; font-size: 0.95rem; }
-    .prog-vorig .sub { color: var(--text-dim); font-size: 0.78rem; margin-top: 2px; }
-
-    .workout-kaart {
-      display: flex; align-items: center; gap: 12px; text-decoration: none; color: var(--text);
-      background: var(--card); border: 1px solid #222; border-radius: 10px;
-      padding: 14px 16px; margin-top: 8px;
-    }
-    .workout-kaart:hover { border-color: var(--accent); }
-    .workout-kaart.vandaag { border-color: var(--accent); }
-    .workout-kaart .icoon {
-      width: 40px; height: 40px; border-radius: 10px; background: var(--input-bg);
-      display: flex; align-items: center; justify-content: center; font-size: 1.1rem; flex-shrink: 0;
-    }
-    .workout-kaart .info { flex: 1; min-width: 0; }
-    .workout-kaart .naam { font-weight: 500; font-size: 0.95rem; }
-    .workout-kaart .focus { color: var(--text-dim); font-size: 0.78rem; margin-top: 2px; }
-    .workout-kaart .meta {
-      font-family: var(--font-display); font-size: 0.72rem; color: var(--text-dim);
-      text-align: right; flex-shrink: 0;
-    }
-    .leeg { color: var(--text-dim); font-size: 0.9rem; text-align: center; padding: 28px 16px; }
-  </style>
-<!--klant-schil:kop--><link rel="manifest" href="/manifest.json"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="MDK"><link rel="apple-touch-icon" href="/assets/icons/apple-touch-icon.png"><script>window.__mdkConfig=fetch('/runtime-config.json',{cache:'no-store'}).then(function(r){if(!r.ok)throw Error('config');return r.json()}).then(function(c){try{var l=document.createElement('link');l.rel='preconnect';l.href=new URL(c.supabaseUrl).origin;l.crossOrigin='anonymous';document.head.appendChild(l)}catch(e){}return c});window.__mdkConfig.catch(function(){});window.__mdkInvoer=[];(function(){function n(e){var l=window.__mdkInvoer;if(l&&e&&e.target)l.push(e.target)}addEventListener('input',n,true);addEventListener('change',n,true);addEventListener('mdk:bewaard',function(){if(window.__mdkInvoer)window.__mdkInvoer.length=0},true)})();</script><link rel="preload" href="/assets/fonts/hanken-grotesk-variable.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="/assets/fonts/bebas-neue.ttf" as="font" type="font/woff2" crossorigin><link rel="modulepreload" href="/assets/vendor/supabase-js.mjs"><link rel="modulepreload" href="/assets/services/index.js"><link rel="modulepreload" href="/assets/services/core.js"><link rel="modulepreload" href="/assets/supabase.js"><link rel="modulepreload" href="/assets/services/session-core.js"><link rel="modulepreload" href="/assets/ui/shell.js"><link rel="modulepreload" href="/assets/ui/taal.js"><link rel="modulepreload" href="/assets/ui/vloei.js"><link rel="modulepreload" href="/assets/features/client/pagina-programma.js"><link rel="modulepreload" href="/assets/features/client/program-availability.js"><link rel="modulepreload" href="/assets/features/client/data-panel.js"><link rel="modulepreload" href="/assets/services/kopie.js"><link rel="modulepreload" href="/assets/services/log-api.js"><link rel="modulepreload" href="/assets/services/taal-brug.js"><link rel="modulepreload" href="/assets/services/food.js"><link rel="modulepreload" href="/assets/services/vraag.js"><link rel="modulepreload" href="/assets/services/account.js"><link rel="modulepreload" href="/assets/services/kenmerken.js"><link rel="modulepreload" href="/assets/services/voorkeuren.js"><link rel="modulepreload" href="/assets/services/outbox.js"><link rel="modulepreload" href="/assets/ui/pwa.js"><link rel="modulepreload" href="/assets/services/ai.js"><link rel="modulepreload" href="/assets/features/client/kompas-ai-aan.js"><link rel="modulepreload" href="/assets/features/client/kompas-advice-model.js"><link rel="modulepreload" href="/assets/features/client/training-helpers.js"><link rel="modulepreload" href="/assets/features/client/kompas-model.js"><link rel="modulepreload" href="/assets/features/client/voedingslijst-taal.js"><link rel="modulepreload" href="/assets/features/client/data-panel-model.js"><link rel="modulepreload" href="/assets/services/login-state.js"><link rel="modulepreload" href="/assets/services/opslag-wissen.js"><link rel="modulepreload" href="/assets/features/client/kompas-targets-model.js"><link rel="modulepreload" href="/assets/services/doelen-rekenen.js"><link rel="modulepreload" href="/assets/features/client/kenmerken-model.js"><link rel="modulepreload" href="/assets/features/client/voorkeuren-model.js"><link rel="modulepreload" href="/assets/features/client/consent-model.js"><link rel="modulepreload" href="/assets/features/client/ai-toestemming.js"><link rel="modulepreload" href="/assets/services/voeding-rekenen.js"><link rel="modulepreload" href="/assets/services/training-rekenen.js"><link rel="modulepreload" href="/assets/features/client/progressie-model.js"><style>@media (prefers-reduced-motion:no-preference){@view-transition{navigation:auto}}</style><link rel="stylesheet" href="/assets/ui/vloei.css"><script>(function(){var TABS=["/app/","/app/programma.html","/app/voeding.html","/app/progressie.html","/app/meer.html"],DIEP={"/app/workout.html":2,"/app/account.html":2,"/app/metingen.html":2,"/app/feedback.html":2,"/app/foto.html":2,"/app/weeklog.html":2,"/app/dagboek.html":2},ZONDER=["/app/login.html","/app/offline.html"];function plek(adres){
+  <link rel="stylesheet" href="/assets/features/client/training.css">
+<!--klant-schil:kop--><link rel="manifest" href="/manifest.json"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="MDK"><link rel="apple-touch-icon" href="/assets/icons/apple-touch-icon.png"><script>window.__mdkConfig=fetch('/runtime-config.json',{cache:'no-store'}).then(function(r){if(!r.ok)throw Error('config');return r.json()}).then(function(c){try{var l=document.createElement('link');l.rel='preconnect';l.href=new URL(c.supabaseUrl).origin;l.crossOrigin='anonymous';document.head.appendChild(l)}catch(e){}return c});window.__mdkConfig.catch(function(){});window.__mdkInvoer=[];(function(){function n(e){var l=window.__mdkInvoer;if(l&&e&&e.target)l.push(e.target)}addEventListener('input',n,true);addEventListener('change',n,true);addEventListener('mdk:bewaard',function(){if(window.__mdkInvoer)window.__mdkInvoer.length=0},true)})();</script><script>(function(){var h=document.documentElement,nu=1;function letterFactor(px,gewoon=GEWONE_LETTER,grootst=GROOTSTE_FACTOR){
+ return px>gewoon?Math.min(grootst,Math.round(px/gewoon*100)/100):1;
+}
+function meet(){if(!window.CSS||!CSS.supports||!CSS.supports('font','-apple-system-body'))return;
+var p=document.createElement('span');p.style.cssText='position:absolute;visibility:hidden;font:-apple-system-body;-webkit-text-size-adjust:100%';
+h.appendChild(p);var f=letterFactor(parseFloat(getComputedStyle(p).fontSize),17,1.3);h.removeChild(p);
+if(f===nu)return;nu=f;if(f>1)h.style.setProperty('-webkit-text-size-adjust',Math.round(f*100)+'%');else h.style.removeProperty('-webkit-text-size-adjust')}
+function straks(){try{if(document.visibilityState!=='hidden')meet()}catch(e){}}
+straks();addEventListener('pageshow',straks);document.addEventListener('visibilitychange',straks)})();</script><link rel="preload" href="/assets/fonts/hanken-grotesk-variable.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="/assets/fonts/bebas-neue.ttf" as="font" type="font/woff2" crossorigin><link rel="modulepreload" href="/assets/vendor/supabase-js.mjs"><link rel="modulepreload" href="/assets/services/index.js"><link rel="modulepreload" href="/assets/services/core.js"><link rel="modulepreload" href="/assets/supabase.js"><link rel="modulepreload" href="/assets/services/session-core.js"><link rel="modulepreload" href="/assets/ui/shell.js"><link rel="modulepreload" href="/assets/ui/taal.js"><link rel="modulepreload" href="/assets/ui/vloei.js"><link rel="modulepreload" href="/assets/features/client/pagina-programma.js"><link rel="modulepreload" href="/assets/features/client/start.js"><link rel="modulepreload" href="/assets/features/client/program-availability.js"><link rel="modulepreload" href="/assets/features/client/volgende-training.js"><link rel="modulepreload" href="/assets/features/client/open-training-model.js"><link rel="modulepreload" href="/assets/services/kopie.js"><link rel="modulepreload" href="/assets/services/log-api.js"><link rel="modulepreload" href="/assets/services/taal-brug.js"><link rel="modulepreload" href="/assets/services/food.js"><link rel="modulepreload" href="/assets/services/vraag.js"><link rel="modulepreload" href="/assets/services/account.js"><link rel="modulepreload" href="/assets/services/kenmerken.js"><link rel="modulepreload" href="/assets/services/voorkeuren.js"><link rel="modulepreload" href="/assets/services/outbox.js"><link rel="modulepreload" href="/assets/ui/pwa.js"><link rel="modulepreload" href="/assets/ui/iconen.js"><link rel="modulepreload" href="/assets/features/client/today-model.js"><link rel="modulepreload" href="/assets/features/client/training-staat.js"><link rel="modulepreload" href="/assets/services/login-state.js"><link rel="modulepreload" href="/assets/services/opslag-wissen.js"><link rel="modulepreload" href="/assets/features/client/kompas-targets-model.js"><link rel="modulepreload" href="/assets/services/doelen-rekenen.js"><link rel="modulepreload" href="/assets/features/client/kenmerken-model.js"><link rel="modulepreload" href="/assets/features/client/voorkeuren-model.js"><link rel="modulepreload" href="/assets/services/voeding-rekenen.js"><link rel="modulepreload" href="/assets/services/dagboek-kaart.js"><link rel="modulepreload" href="/assets/features/client/progressie-model.js"><link rel="modulepreload" href="/assets/services/training-rekenen.js"><link rel="modulepreload" href="/assets/services/log-regels.js"><link rel="modulepreload" href="/assets/services/gezondheid-regels.js"><link rel="modulepreload" href="/assets/services/dagboek-vragen.js"><style>@media (prefers-reduced-motion:no-preference){@view-transition{navigation:auto}}</style><link rel="stylesheet" href="/assets/ui/vloei.css"><script>(function(){var TABS=["/app/","/app/programma.html","/app/voeding.html","/app/progressie.html","/app/meer.html"],DIEP={"/app/workout.html":2,"/app/account.html":2,"/app/metingen.html":2,"/app/feedback.html":2,"/app/foto.html":2,"/app/weeklog.html":2,"/app/dagboek.html":2},ZONDER=["/app/login.html","/app/offline.html"];function plek(adres){
  var delen=String(adres||'').split('#')[0].split('?'),pad=delen[0],vraag=delen[1]||'';
  if(pad==='/app/index.html'||pad==='/app')pad='/app/';
- return pad==='/app/programma.html'&&/(^|&)id=/.test(vraag)?pad+'?id':pad;
+ if(pad==='/app/programma.html'&&/(^|&)id=/.test(vraag))return pad+'?id';
+ return (pad==='/app/meer.html'||pad==='/app/progressie.html')&&/(^|&)deel=/.test(vraag)?pad+'?deel':pad;
 }
 function overgangSoort(van,naar,terug=false,tabs=TABS,diep=DIEP,zonder=ZONDER){
  van=plek(van);naar=plek(naar);
@@ -71,7 +32,7 @@ function overgangSoort(van,naar,terug=false,tabs=TABS,diep=DIEP,zonder=ZONDER){
  if(da!==db)return db>da?'vooruit':'terug';
  return terug?'terug':'vooruit';
 }
-var h=document.documentElement,hersteld=false;
+var h=document.documentElement,hersteld=false;if(/[?&]deel=/.test(location.search))h.setAttribute('data-deel','');
 function hier(){return location.pathname+location.search}
 function richting(){var van='';try{van=sessionStorage.getItem("mdk-vorige")||''}catch(e){}
 var n=performance.getEntriesByType?performance.getEntriesByType('navigation')[0]:null;
@@ -86,14 +47,14 @@ addEventListener('pagehide',function(){try{sessionStorage.setItem("mdk-vorige",h
 <body class="mdk-shell--client"><!--klant-schil:balk--><header class="mdk-brandbar" data-statisch><a class="skip-link" href="#main-content">Naar inhoud</a><span class="brandbar-kant"></span><a class="mdk-wordmark" aria-label="MDK vandaag" href="/app/"><img src="/assets/icons/logo-mdk.png" alt="" width="167" height="120" class="mdk-logo"><span>PERSONAL COACHING</span></a><span class="brandbar-kant brandbar-kant--rechts"><span class="workspace-label">Jouw traject</span><span id="mdk-environment"></span></span></header><!--/klant-schil:balk-->
   <main id="main-content" class="mdk-main scherm">
     <header>
-      <p class="kicker"><a id="terug" href="/app/" style="color:inherit; text-decoration:none;">← Portal</a></p>
-      <h1 id="titel">Mijn schema</h1>
+      <a id="terug" class="terug" href="/app/programma.html" hidden></a>
+      <h1 id="titel">Training</h1>
+      <p class="training-onder" id="subtitel"></p>
     </header>
 
-    <div id="melding" class="melding"></div>
-    <div id="inhoud"><p class="stil" style="margin-top:16px;">Programma's laden…</p></div>
+    <div id="inhoud"><p class="training-onder">Je programma’s laden…</p></div>
   </main>
 
   <script type="module" src="/assets/features/client/pagina-programma.js"></script>
-<!--klant-schil:menu--><nav class="mdk-navigation" aria-label="Hoofdnavigatie" data-statisch><a href="/app/" ><span class="nav-icon" aria-hidden="true">◉</span><span>Vandaag</span></a><a href="/app/programma.html" aria-current="page"><span class="nav-icon" aria-hidden="true">↗</span><span>Training</span></a><a href="/app/voeding.html" ><span class="nav-icon" aria-hidden="true">◔</span><span>Voeding</span></a><a href="/app/progressie.html" ><span class="nav-icon" aria-hidden="true">▥</span><span>Progressie</span></a><a href="/app/meer.html" ><span class="nav-icon" aria-hidden="true">⋯</span><span>Meer</span></a></nav><!--/klant-schil:menu--></body>
+<!--klant-schil:menu--><nav class="mdk-navigation" aria-label="Hoofdnavigatie" data-statisch><a href="/app/" ><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false" aria-hidden="true"><path d="M4 11.2 12 4l8 7.2V19a1 1 0 0 1-1 1h-4.2v-5.6H9.2V20H5a1 1 0 0 1-1-1z"/></svg></span><span>Vandaag</span></a><a href="/app/programma.html" aria-current="page"><span class="nav-icon" aria-hidden="true"><svg class="home-icoon-svg" viewBox="0 0 64 64" focusable="false" aria-hidden="true"><g transform="rotate(-45 32 32)"><path d="M19 32H45"/><rect x="11" y="17" width="8" height="30" rx="4"/><rect x="45" y="17" width="8" height="30" rx="4"/><rect x="4" y="23" width="7" height="18" rx="3.5"/><rect x="53" y="23" width="7" height="18" rx="3.5"/></g></svg></span><span>Training</span></a><a href="/app/voeding.html" ><span class="nav-icon" aria-hidden="true"><svg class="home-icoon-svg" viewBox="0 0 64 64" focusable="false" aria-hidden="true"><path d="M32 21.4C26.8 16.6 15.4 16.8 12.8 28.8C10.2 41.2 18.2 56.6 26 56.6C28.6 56.6 30 55.4 32 55.4C34 55.4 35.4 56.6 38 56.6C45.8 56.6 53.8 41.2 51.2 28.8C48.6 16.8 37.2 16.6 32 21.4Z"/><path d="M32 21.2C31.8 17.4 32.8 14.2 35 11.6"/><path class="hi-fijn" d="M35.4 16.6C36.2 10.6 41.2 7.2 47.2 7.6C46.8 13.6 41.4 17.4 35.4 16.6Z"/></svg></span><span>Voeding</span></a><a href="/app/progressie.html" ><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false" aria-hidden="true"><path d="M4 5v14h16M7.5 14.5l3.8-4.6 3 2.8L19.5 7"/></svg></span><span>Progressie</span></a><a href="/app/meer.html" ><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false" aria-hidden="true"><path d="M6 12h.01M12 12h.01M18 12h.01" stroke-width="3.4"/></svg></span><span>Meer</span></a></nav><!--/klant-schil:menu--></body>
 </html>

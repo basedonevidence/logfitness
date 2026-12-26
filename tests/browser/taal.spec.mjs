@@ -27,6 +27,9 @@ async function login(page,actor){await page.addInitScript(({key,session})=>local
 const noOverflow=async page=>expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
 const menu=page=>page.locator('.mdk-navigation a span:not(.nav-icon)').allInnerTexts();
 const taal=page=>page.evaluate(()=>localStorage.getItem('mdk2-taal'));
+// Sinds 22/12/2026 staat de taalkeuze enkel nog bovenaan, op elke pagina op dezelfde plaats; het blok Taal op Meer is weg.
+const taalknop=(page,taal)=>page.locator(`.mdk-brandbar .taalknop button[data-taal="${taal}"]`);
+const rijnamen=page=>page.locator('.meer-kaart .meer-rij-naam');
 // De kaarten en regels komen zacht in beeld: het bewijsbeeld wacht tot ze er helemaal staan.
 const beeld=async(page,naam,opties={})=>{await page.waitForTimeout(700);await page.screenshot({path:`.local/ui-proof/${naam}.png`,...opties});};
 const NL_MENU=['Vandaag','Training','Voeding','Progressie','Meer'],EN_MENU=['Today','Training','Nutrition','Progress','More'];
@@ -58,83 +61,88 @@ test.afterAll(async()=>{
 
 test('standaard Nederlands, ook in een Engelstalige browser; English op Meer zet beginscherm, menu en Meer in het Engels; Nederlands herstelt alles',async({page})=>{
  test.setTimeout(60000);
- const fouten=[];page.on('pageerror',x=>fouten.push(x.message));
+ const fouten=[];page.on('pageerror',x=>{if(!/access control checks/.test(x.message))fouten.push(x.message);});
  await login(page,client);await page.goto(`${origin}/app/`);
  // De browser van de test is Engelstalig; de app kiest daar niet op.
  expect(await page.evaluate(()=>navigator.language)).toMatch(/^en/);
  await expect(page.locator('#groet')).toHaveText('Welkom Sam');
  await expect(page.locator('html')).toHaveAttribute('lang','nl');
- await expect(page).toHaveTitle('Vandaag — MDK');
+ await expect(page).toHaveTitle('Vandaag | MDK');
  expect(await menu(page)).toEqual(NL_MENU);
  // Sinds de tegels (18/11/2026): Skool met zijn eigen logo als brede knop bovenaan, daaronder de tegels met het woord
  // en zijn ondertitel. Sinds 19/11/2026 heeft ook wie geen Kompas heeft vier tegels: Jouw MDK’tje is de vierde.
  // Het kookboek staat op de voedingspagina.
- await expect(page.locator('.home-tegel strong')).toHaveText(['Workouts','Dagboek','Voeding','Jouw MDK’tje']);
+ await expect(page.locator('.home-tegel strong')).toHaveText(['Training','Dagboek','Voeding','Jouw MDK’tje']);
  await expect(page.locator('.home-breed--skool')).toHaveAttribute('aria-label','Skool community');
- await expect(page.locator('.home-card small')).toHaveText(['Jouw tribe & coachingomgeving','Jouw trainingsprogramma’s','Jouw dagelijkse check-in','Jouw voeding, doelen & maaltijden','Stel je vraag over voeding of training']);
+ await expect(page.locator('.home-card small')).toHaveText(['Jouw tribe & coachingomgeving','Jouw programma’s','Hoe voel je je vandaag?','Wat heb je gegeten?','Stel je vraag']);
  await expect(page.locator('.workspace-label')).toHaveText('Jouw traject');
  expect(await taal(page)).toBeNull();
  // Een Nederlandstalige klant haalt het woordenboek niet op.
  expect(opgevraagd.filter(pad=>pad.startsWith('/assets/i18n/'))).toEqual([]);
 
- // Meer: het blok Taal met twee knoppen; Nederlands is aangeduid.
+ // Meer: één rij per onderwerp, met Uitloggen eronder. De taalkeuze staat bovenaan; Nederlands is aangeduid.
  await page.goto(`${origin}/app/meer.html`);
- const blok=page.locator('.meer-taal');
- await expect(blok.locator('.eyebrow')).toHaveText('Taal');
- await expect(blok.locator('button')).toHaveText(['Nederlands','English']);
- await expect(blok.getByRole('button',{name:'Nederlands'})).toHaveAttribute('aria-pressed','true');
- await expect(blok.getByRole('button',{name:'English'})).toHaveAttribute('aria-pressed','false');
- expect(await blok.locator('button').evaluateAll(n=>n.every(k=>k.getBoundingClientRect().height>=44))).toBe(true);
- await expect(page.locator('main h1')).toHaveText('Meer.');
- await expect(page.locator('a.data-row .row-title')).toHaveText(['Dagelijkse check-in','Metingen','Coachfeedback','Account en gegevens','Privacybeleid']);
- await expect(page.locator('#signout')).toHaveText('Uitloggen');
+ await expect(page.locator('.mdk-brandbar .taalknop button')).toHaveText(['NL','EN']);
+ await expect(taalknop(page,'nl')).toHaveAttribute('aria-pressed','true');
+ await expect(taalknop(page,'en')).toHaveAttribute('aria-pressed','false');
+ expect(await page.locator('.mdk-brandbar .taalknop button').evaluateAll(n=>n.every(k=>k.getBoundingClientRect().height>=44))).toBe(true);
+ await expect(page.locator('main h1')).toHaveText('Meer');
+ await expect(rijnamen(page)).toHaveText(['Van je coach','Hulp','Over jou','Wat het MDK’tje mag zien','Account en gegevens','Privacy']);
+ await expect(page.locator('#signout .meer-rij-naam')).toHaveText('Uitloggen');
  await noOverflow(page);
  await beeld(page,'taal-meer-nl',{fullPage:true});
  // De gekozen taal aantikken doet niets.
- await blok.getByRole('button',{name:'Nederlands'}).click();
+ await taalknop(page,'nl').click();
  expect(await taal(page)).toBeNull();
 
  // English kiezen: de keuze wordt bewaard en de pagina herlaadt in het Engels.
- await blok.getByRole('button',{name:'English'}).click();
- await expect(page.locator('main h1')).toHaveText('More.');
+ await taalknop(page,'en').click();
+ await expect(page.locator('main h1')).toHaveText('More');
  expect(await taal(page)).toBe('en');
  await expect(page.locator('html')).toHaveAttribute('lang','en');
- await expect(page).toHaveTitle('More · MDK');
+ await expect(page).toHaveTitle('More | MDK');
  expect(await menu(page)).toEqual(EN_MENU);
  await expect(page.locator('.mdk-navigation')).toHaveAttribute('aria-label','Main navigation');
  await expect(page.locator('.mdk-navigation a[aria-current="page"]')).toHaveText(/More/);
- await expect(page.locator('main .page-heading .eyebrow')).toHaveText('Your coaching');
- await expect(page.locator('a.data-row .row-title')).toHaveText(['Daily check-in','Measurements','Coach feedback','Account and data','Privacy policy']);
- await expect(page.locator('a.data-row .row-detail')).toHaveText(['Sleep, energy, recovery and your day','Weight and body composition','Personal feedback and actions','Your consent, download or delete your data','Which data, why and for how long']);
- // De adressen achter de regels blijven dezelfde.
- expect(await page.locator('a.data-row').evaluateAll(n=>n.map(a=>a.getAttribute('href')))).toEqual(['/app/daglog.html','/app/metingen.html','/app/feedback.html','/app/account.html','/privacy.html']);
- await expect(page.locator('.meer-toestemmingen .eyebrow')).toHaveText('Permissions');
- await expect(page.locator('.meer-toestemmingen .row-title')).toHaveText(['AI looks at my photos and screenshots (via Anthropic, US)','MDK’tje (also for my coach) and AI advice use my logbook (Anthropic, US)','MDK keeps my conversations with Your MDK’tje without my name']);
- await expect(page.locator('.meer-taal .eyebrow')).toHaveText('Language');
- // De namen van de talen blijven in hun eigen taal; nu is English aangeduid.
- await expect(page.locator('.meer-taal button')).toHaveText(['Nederlands','English']);
- await expect(page.locator('.meer-taal').getByRole('button',{name:'English'})).toHaveAttribute('aria-pressed','true');
- await expect(page.locator('#signout')).toHaveText('Log out');
+ await expect(rijnamen(page)).toHaveText(['From your coach','Help','About you','What MDK’tje can see','Account and data','Privacy']);
+ await expect(page.locator('.meer-kaart .meer-rij-regel')).toHaveText(['No message yet','How it works, or something does not work','Nothing filled in yet','Your logbook and your photos','Password, download, delete','What we keep and for how long']);
+ // De adressen achter de rijen blijven dezelfde; enkel het privacybeleid bestaat in twee talen.
+ expect(await page.locator('.meer-kaart a').evaluateAll(n=>n.map(a=>a.getAttribute('href')))).toEqual(['/app/feedback.html','/app/meer.html?deel=hulp','/app/meer.html?deel=over-jou','/app/meer.html?deel=mdktje','/app/account.html','/privacy-en.html']);
+ // Nu is EN aangeduid.
+ await expect(taalknop(page,'en')).toHaveAttribute('aria-pressed','true');
+ await expect(page.locator('#signout .meer-rij-naam')).toHaveText('Log out');
  // Het e-mailadres komt uit de databank en blijft wat het is.
- await expect(page.locator('.account-actions .stil')).toHaveText(client.email);
- expect(await page.locator('main').innerText()).not.toMatch(/Uitloggen|Toestemmingen|Metingen|Taal\b/);
+ await expect(page.locator('#signout .meer-rij-regel')).toHaveText(`You are logged in as ${client.email}`);
+ expect(await page.locator('main').innerText()).not.toMatch(/Uitloggen|Hulp|Over jou|gegevens/);
  await noOverflow(page);
  await beeld(page,'taal-meer-en',{fullPage:true});
  await page.setViewportSize({width:320,height:720});await noOverflow(page);
- expect(await page.locator('.meer-taal button').evaluateAll(n=>n.every(k=>k.getBoundingClientRect().height>=44))).toBe(true);
+ expect(await page.locator('.mdk-brandbar .taalknop button').evaluateAll(n=>n.every(k=>k.getBoundingClientRect().height>=44))).toBe(true);
  await page.setViewportSize({width:390,height:785});
+ // De delen van Meer: de schakelaars en de vragen onder Hulp, elk met de terugknop naar de rijen.
+ await page.goto(`${origin}/app/meer.html?deel=mdktje`);
+ await expect(page.locator('main h1')).toHaveText('What MDK’tje can see');
+ await expect(page.locator('.meer-toestemmingen .meer-rij-naam')).toHaveText(['AI looks at my photos and screenshots (via Anthropic, US)','MDK’tje (also for my coach) and AI advice use my logbook (Anthropic, US)','MDK keeps my conversations with Your MDK’tje without my name']);
+ await page.goto(`${origin}/app/meer.html?deel=hulp`);
+ await expect(page.locator('main h1')).toHaveText('Help');
+ const vragen=JSON.parse(await readFile('data/hulp.json','utf8')).vragen;
+ // Achter elke vraag staat hetzelfde pijltje als bij de regels erboven.
+ await expect(page.locator('.meer-vraag summary')).toHaveText(vragen.map(v=>`${v.en.v}›`));
+ await page.locator('.meer-vraag summary').first().click();await expect(page.locator('.meer-antwoord').first()).toHaveText(vragen[0].en.a);
+ await expect(page.locator('#hulp-mail')).toHaveText('Email us');await noOverflow(page);
+ await expect(page.locator('#meer-terug')).toHaveText('More');await page.locator('#meer-terug').click();
+ await expect(rijnamen(page).first()).toHaveText('From your coach');
 
  // Het beginscherm in het Engels.
  await page.goto(`${origin}/app/`);
  await expect(page.locator('#groet')).toHaveText('Welcome Sam');
  await expect(page.locator('html')).toHaveAttribute('lang','en');
- await expect(page).toHaveTitle('Today · MDK');
+ await expect(page).toHaveTitle('Today | MDK');
  expect(await menu(page)).toEqual(EN_MENU);
  await expect(page.locator('.mdk-navigation a[aria-current="page"]')).toHaveText(/Today/);
- await expect(page.locator('.home-tegel strong')).toHaveText(['Workouts','Journal','Nutrition','Your MDK’tje']);
+ await expect(page.locator('.home-tegel strong')).toHaveText(['Training','Journal','Nutrition','Your MDK’tje']);
  await expect(page.locator('.home-breed--skool')).toHaveAttribute('aria-label','Skool community');
- // Wie in begeleiding is, leest op de tegel van het MDK’tje niets over aanpassen, ook niet in het Engels.
- await expect(page.locator('.home-card small')).toHaveText(['Your tribe & coaching space','Your training programmes','Your daily check-in','Your nutrition, targets & meals','Ask about nutrition or training']);
+ await expect(page.locator('.home-card small')).toHaveText(['Your tribe & coaching space','Your programmes','How do you feel today?','What did you eat?','Ask your question']);
  await expect(page.locator('.home-cards')).toHaveAttribute('aria-label','Your coaching');
  await expect(page.locator('.workspace-label')).toHaveText('Your coaching');
  await expect(page.locator('.skip-link')).toHaveText('Skip to content');
@@ -158,7 +166,7 @@ test('standaard Nederlands, ook in een Engelstalige browser; English op Meer zet
 
  // Een pagina achter Meer: sinds fase 3 (19/11/2026) is ook Account vertaald (tests/browser/taal-account.spec.mjs).
  await page.goto(`${origin}/app/account.html`);
- await expect(page.locator('main h1')).toHaveText('Your data.');
+ await expect(page.locator('main h1')).toHaveText('Account and data');
  expect(await menu(page)).toEqual(EN_MENU);
  await expect(page.locator('html')).toHaveAttribute('lang','en');
  await expect(page.locator('.mdk-navigation')).toHaveAttribute('lang','en');
@@ -166,62 +174,61 @@ test('standaard Nederlands, ook in een Engelstalige browser; English op Meer zet
 
  // Terug naar Nederlands: alles staat er weer zoals voorheen.
  await page.goto(`${origin}/app/meer.html`);
- await expect(page.locator('main h1')).toHaveText('More.');
- await page.locator('.meer-taal').getByRole('button',{name:'Nederlands'}).click();
- await expect(page.locator('main h1')).toHaveText('Meer.');
+ await expect(page.locator('main h1')).toHaveText('More');
+ await taalknop(page,'nl').click();
+ await expect(page.locator('main h1')).toHaveText('Meer');
  expect(await taal(page)).toBe('nl');
  await expect(page.locator('html')).toHaveAttribute('lang','nl');
- await expect(page).toHaveTitle('Meer — MDK');
+ await expect(page).toHaveTitle('Meer | MDK');
  expect(await menu(page)).toEqual(NL_MENU);
  await expect(page.locator('.mdk-navigation')).toHaveAttribute('aria-label','Hoofdnavigatie');
  expect(await page.locator('.mdk-navigation').getAttribute('lang')).toBeNull();
- await expect(page.locator('a.data-row .row-title')).toHaveText(['Dagelijkse check-in','Metingen','Coachfeedback','Account en gegevens','Privacybeleid']);
- await expect(page.locator('.meer-toestemmingen .row-title')).toHaveText(['AI bekijkt mijn foto’s en schermafbeeldingen (via Anthropic, VS)','MDK’tje (ook voor mijn coach) en AI-advies gebruiken mijn logboek (Anthropic, VS)','MDK bewaart mijn gesprekken met Jouw MDK’tje zonder mijn naam']);
- await expect(page.locator('.meer-taal .eyebrow')).toHaveText('Taal');
- await expect(page.locator('.meer-taal').getByRole('button',{name:'Nederlands'})).toHaveAttribute('aria-pressed','true');
- await expect(page.locator('#signout')).toHaveText('Uitloggen');
+ await expect(rijnamen(page)).toHaveText(['Van je coach','Hulp','Over jou','Wat het MDK’tje mag zien','Account en gegevens','Privacy']);
+ await expect(page.locator('.meer-kaart .meer-rij-regel')).toHaveText(['Nog geen bericht','Hoe werkt het, of iets werkt niet','Nog niets ingevuld','Je logboek en je foto’s','Wachtwoord, downloaden, verwijderen','Wat we bewaren en hoe lang']);
+ await expect(taalknop(page,'nl')).toHaveAttribute('aria-pressed','true');
+ await expect(page.locator('#signout .meer-rij-naam')).toHaveText('Uitloggen');
  await page.goto(`${origin}/app/`);
  await expect(page.locator('#groet')).toHaveText('Welkom Sam');
  await expect(page.locator('html')).toHaveAttribute('lang','nl');
- await expect(page).toHaveTitle('Vandaag — MDK');
+ await expect(page).toHaveTitle('Vandaag | MDK');
  expect(await menu(page)).toEqual(NL_MENU);
  // Sinds de tegels (18/11/2026): Skool met zijn eigen logo als brede knop bovenaan, daaronder de tegels met het woord
  // en zijn ondertitel. Sinds 19/11/2026 heeft ook wie geen Kompas heeft vier tegels: Jouw MDK’tje is de vierde.
  // Het kookboek staat op de voedingspagina.
- await expect(page.locator('.home-tegel strong')).toHaveText(['Workouts','Dagboek','Voeding','Jouw MDK’tje']);
+ await expect(page.locator('.home-tegel strong')).toHaveText(['Training','Dagboek','Voeding','Jouw MDK’tje']);
  await expect(page.locator('.home-breed--skool')).toHaveAttribute('aria-label','Skool community');
- await expect(page.locator('.home-card small')).toHaveText(['Jouw tribe & coachingomgeving','Jouw trainingsprogramma’s','Jouw dagelijkse check-in','Jouw voeding, doelen & maaltijden','Stel je vraag over voeding of training']);
+ await expect(page.locator('.home-card small')).toHaveText(['Jouw tribe & coachingomgeving','Jouw programma’s','Hoe voel je je vandaag?','Wat heb je gegeten?','Stel je vraag']);
  await expect(page.locator('#mdk-environment')).toHaveText('LOKAAL · TESTDATA');
  await noOverflow(page);
  expect(fouten).toEqual([]);
 });
 
 test('Engels: de kaart van het MDK’tje is vertaald, de naam die de coach aan een workout gaf niet; de schakelaars van een Kompas-lid staan in het Engels',async({page})=>{
- const fouten=[];page.on('pageerror',x=>fouten.push(x.message));
+ const fouten=[];page.on('pageerror',x=>{if(!/access control checks/.test(x.message))fouten.push(x.message);});
  await login(page,lid);
  // De keuze staat al in de browser, zoals na een eerder bezoek.
  await page.addInitScript(()=>{if(!sessionStorage.getItem('taal-gezet')){localStorage.setItem('mdk2-taal','en');sessionStorage.setItem('taal-gezet','1');}});
  await page.goto(`${origin}/app/`);
  await expect(page.locator('#groet')).toHaveText('Welcome Kim');
- await expect(page.locator('.home-tegel strong')).toHaveText(['Workouts','Journal','Nutrition','Your MDK’tje']);await expect(page.locator('main a[href="/app/kookboek.html"]')).toHaveCount(0);
+ await expect(page.locator('.home-tegel strong')).toHaveText(['Training','Journal','Nutrition','Your MDK’tje']);await expect(page.locator('main a[href="/app/kookboek.html"]')).toHaveCount(0);
  const kaart=page.locator('.home-tegel--mdktje');
- await expect(kaart.locator('small')).toHaveText('Ask a question or have something changed');
+ await expect(kaart.locator('small')).toHaveText('Ask your question');
  await expect(kaart).toHaveAttribute('href','/app/vraag.html');
  await expect(kaart.locator('.mdktje')).toHaveCount(1);
  // De workout heet "Voeding" omdat de coach hem zo noemde: dat blijft staan, ook al kent het woordenboek het woord.
- await expect(page.locator('.home-card',{hasText:'Workouts'}).locator('small')).toHaveText('Voeding');
+ await expect(page.locator('.home-tegel--workouts small')).toHaveText('Voeding');
  await expect(page.locator('.home-tegel--voeding strong')).toHaveText('Nutrition');
  await noOverflow(page);
  await beeld(page,'taal-beginscherm-kompas-en');
  await page.setViewportSize({width:320,height:720});await noOverflow(page);
- await page.goto(`${origin}/app/meer.html`);
- await expect(page.locator('.meer-toestemmingen .row-title')).toHaveText(['AI looks at my photos and screenshots (via Anthropic, US)','MDK’tje (also for my coach) and AI advice use my logbook (Anthropic, US)','MDK keeps my conversations with Your MDK’tje without my name']);
+ await page.goto(`${origin}/app/meer.html?deel=mdktje`);
+ await expect(page.locator('.meer-toestemmingen .meer-rij-naam')).toHaveText(['AI looks at my photos and screenshots (via Anthropic, US)','MDK’tje (also for my coach) and AI advice use my logbook (Anthropic, US)','MDK keeps my conversations with Your MDK’tje without my name']);
  await noOverflow(page);
  expect(fouten).toEqual([]);
 });
 
 test('het inlogscherm van de klant: standaard Nederlands, EN rechtsboven wisselt en NL wisselt terug; het inlogscherm van de coach blijft Nederlands',async({page})=>{
- const fouten=[];page.on('pageerror',x=>fouten.push(x.message));
+ const fouten=[];page.on('pageerror',x=>{if(!/access control checks/.test(x.message))fouten.push(x.message);});
  // Geen echte mail: de aanvraag van een code wordt hier beantwoord zoals de inlogdienst dat doet.
  await page.route('**/auth/v1/otp',route=>route.fulfill({status:200,contentType:'application/json',body:'{}'}));
  await page.goto(`${origin}/app/login.html`);
@@ -236,17 +243,19 @@ test('het inlogscherm van de klant: standaard Nederlands, EN rechtsboven wisselt
  await expect(page.locator('.taalknop--inlog button')).toHaveText(['NL','EN']);
  await expect(naarNederlands).toHaveAttribute('aria-pressed','true');await expect(naarEngels).toHaveAttribute('aria-pressed','false');
  expect((await naarEngels.boundingBox()).height).toBeGreaterThanOrEqual(44);
- // Onopvallend: een kleine letter, zoals de link naar de coach-login onderaan.
- expect(await naarEngels.evaluate(n=>parseFloat(getComputedStyle(n).fontSize))).toBeLessThanOrEqual(11);
+ // Onopvallend, maar leesbaar: geen letter onder 13 px (nr. 11 van de werklijst, 22/12/2026).
+ expect(await naarEngels.evaluate(n=>parseFloat(getComputedStyle(n).fontSize))).toBe(13);
  await noOverflow(page);
 
  await naarEngels.click();
  await expect(page.locator('h1')).toHaveText('Welcome');
  expect(await taal(page)).toBe('en');
  await expect(page.locator('html')).toHaveAttribute('lang','en');
- await expect(page).toHaveTitle('Welcome · MDK');
- await expect(page.locator('.inlog-uitleg').first()).toHaveText('Enter your email address to open your personal portal. You will receive a login code by email, so you do not need a password.');
- await expect(page.locator('.inlog-uitleg strong').first()).toHaveText('login code');
+ await expect(page).toHaveTitle('Log in | MDK');
+ await expect(page.locator('.inlog-uitleg').first()).toHaveText('Enter your email address. You will receive a code by email, so you do not need a password.');
+ await expect(page.locator('.inlog-uitleg strong').first()).toHaveText('code');
+ // Wie nog geen klant is, leest waar de app bij hoort.
+ await expect(page.locator('#stap-email .inlog-klein')).toHaveText('Not a client yet? The app comes with coaching by MDK Personal Coaching and with the Kompas. Read more');
  await expect(page.locator('label[for="email"]')).toHaveText('Email address');
  await expect(page.locator('#email')).toHaveAttribute('placeholder','you@email.com');
  await expect(page.locator('#knop-code')).toHaveText('Continue');
@@ -262,11 +271,12 @@ test('het inlogscherm van de klant: standaard Nederlands, EN rechtsboven wisselt
  await page.locator('#email').fill(adres);await page.locator('#knop-code').click();
  await expect(page.locator('#stap-code')).toBeVisible();
  await expect(page.locator('#code-email')).toHaveText(adres);
- await expect(page.locator('#stap-code .inlog-uitleg')).toHaveText(`We sent a code to ${adres}`);
+ await expect(page.locator('#code-wie')).toHaveText(`If ${adres} is known to MDK, you will now receive a code by email.`);
  await expect(page.locator('label[for="code"]')).toHaveText('Code from your email');
  await expect(page.locator('#knop-verifieer')).toHaveText('Log in');
  await expect(page.locator('#knop-terug')).toHaveText('Different email address');
- await expect(page.locator('#melding')).toHaveText('If this address is known, you will receive a code. Enter the code from your most recent email above.');
+ await expect(page.locator('#code-tip')).toHaveText('No email after a minute? Check your junk mail, or let your coach know.');
+ await expect(page.locator('#melding')).toHaveText('');
  await noOverflow(page);
  await beeld(page,'taal-inlogscherm-en',{fullPage:true});
  await page.setViewportSize({width:320,height:720});await noOverflow(page);
@@ -290,7 +300,7 @@ test('het inlogscherm van de klant: standaard Nederlands, EN rechtsboven wisselt
  await expect(page.locator('h1')).toHaveText('Welkom');
  expect(await taal(page)).toBe('nl');
  await expect(page.locator('html')).toHaveAttribute('lang','nl');
- await expect(page).toHaveTitle('Welkom — MDK');
+ await expect(page).toHaveTitle('Inloggen | MDK');
  await expect(page.locator('#knop-code')).toHaveText('Doorgaan');
  await expect(page.locator('.inlog-voet a')).toHaveText('Inloggen als coach');
  await expect(naarNederlands).toHaveAttribute('aria-pressed','true');

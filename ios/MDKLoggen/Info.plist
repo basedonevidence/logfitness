@@ -8,15 +8,20 @@
 		<string>hanken-grotesk-variable.ttf</string>
 	</array>
 	<key>NSHealthUpdateUsageDescription</key>
-	<string>De app schrijft geen gegevens in Apple Health. Ze leest alleen wat je zelf toelaat.</string>
+	<string>De app schrijft geen gegevens in Apple Gezondheid. Ze leest alleen wat je zelf toelaat.</string>
 	<key>NSHealthShareUsageDescription</key>
-	<string>De app leest je stappen, slaap, gewicht, rusthartslag en HRV uit Apple Health en zet ze in je dagboek. De app schrijft niets in Apple Health.</string>
+	<string>De app leest je stappen, slaap, gewicht, rusthartslag en hartslagvariatie uit Apple Gezondheid en zet ze in je dagboek. De app schrijft niets in Apple Gezondheid.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>De app gebruikt de camera om een streepjescode of een maaltijd te scannen.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>De app bewaart een afbeelding in je foto's wanneer je daar zelf voor kiest.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>De app gebruikt je foto's wanneer je er zelf een kiest om door te sturen of te bewaren.</string>
+	<key>LSApplicationQueriesSchemes</key>
+	<array>
+		<string>instagram</string>
+		<string>snssdk1233</string>
+	</array>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>NSAppTransportSecurity</key>

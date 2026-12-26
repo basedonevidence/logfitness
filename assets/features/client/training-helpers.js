@@ -4,20 +4,33 @@
 import {getal} from '../../ui/taal.js';
 // De doelen uit een doelenrij. De regel zelf staat bij de andere rekenregels van voeding.
 export {doelenVan as nutritionTargets} from '../../services/voeding-rekenen.js';
-export function previousPerformance(rows,exerciseId,{excludeId}={}) {
+// Namen van oefeningen vergelijken: kleine letters, spaties aan de randen weg, dubbele spaties één. Dezelfde regel
+// als in data/oefening-extra.json.
+export const normaalNaam=naam=>String(naam??'').trim().replace(/\s+/g,' ').toLowerCase();
+// Hoort een gelogde set bij deze oefening? `wie` is een id, of {id,naam}: sets met dat id, en sets die nog onder de
+// getypte naam uit het schema gelogd zijn (22/12/2026, nr. 36). Een leeg id past nooit: een set zonder id kan van om het
+// even welke oefening zijn die iemand intypte. Vroeger werden twee lege ids gelijk gesteld, en toonde "Vorige keer" de
+// kilo's van een andere oefening.
+function hoortBij(wie){
+  const bron=wie!==null&&typeof wie==='object'?wie:{id:wie};
+  const id=String(bron.id??'').trim(),naam=normaalNaam(bron.naam);
+  return set=>Boolean(set)&&((id!==''&&String(set.exercise_id??'').trim()===id)||(naam!==''&&normaalNaam(set.exercise_name)===naam));
+}
+export function previousPerformance(rows,wie,{excludeId}={}) {
+  const past=hoortBij(wie);
   const ordered=[...rows].filter(row=>String(row.id)!==String(excludeId)).sort((a,b)=>String(b.log_date).localeCompare(String(a.log_date))||String(b.created_at||'').localeCompare(String(a.created_at||'')));
-  for(const row of ordered){const sets=(Array.isArray(row.data?.sets)?row.data.sets:[]).filter(set=>String(set.exercise_id)===String(exerciseId));if(sets.length)return {date:row.log_date,sets};}
+  for(const row of ordered){const sets=(Array.isArray(row.data?.sets)?row.data.sets:[]).filter(past);if(sets.length)return {date:row.log_date,sets};}
   return null;
 }
-export function remainingRestSeconds(endsAt,now=Date.now()) {return Number.isFinite(endsAt)?Math.max(0,Math.ceil((endsAt-now)/1000)):0;}
 // Alle sessies waarin deze oefening voorkomt, nieuwste eerst. Voedt het historiekvenster.
 // Dezelfde volgorde en dezelfde filtering als previousPerformance, zodat "vorige keer" altijd
 // de eerste regel van deze lijst is.
-export function exerciseHistory(rows,exerciseId,{excludeId,limit=20}={}) {
+export function exerciseHistory(rows,wie,{excludeId,limit=20}={}) {
+  const past=hoortBij(wie);
   const ordered=[...rows].filter(row=>String(row.id)!==String(excludeId)).sort((a,b)=>String(b.log_date).localeCompare(String(a.log_date))||String(b.created_at||'').localeCompare(String(a.created_at||'')));
   const sessies=[];
   for(const row of ordered){
-    const sets=(Array.isArray(row.data?.sets)?row.data.sets:[]).filter(set=>String(set.exercise_id)===String(exerciseId));
+    const sets=(Array.isArray(row.data?.sets)?row.data.sets:[]).filter(past);
     if(sets.length)sessies.push({date:row.log_date,sets});
     if(sessies.length>=limit)break;
   }

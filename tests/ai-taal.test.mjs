@@ -218,7 +218,7 @@ test('een Engels antwoord doorstaat dezelfde controle en wordt bewaard zoals het
  // De coachkant leest dit schema en deze maaltijd zoals elke andere inhoud: de sleutels zijn dezelfde, de tekst
  // is vrije tekst. De samenvatting van de intake (coach/kompas.js) blijft Nederlands, want de keuzes zijn sleutels.
  assert.equal(intakeSummary(p.uit.data.intake),'Sterker worden · 1× per week · Beginner · Volledige gym, Dumbbells');
- assert.equal(programSummary(p.uit.data),'1 workout · 1 oefening');
+ assert.equal(programSummary(p.uit.data),'1 training, 1 oefening');
  assert.equal(validateProgramDraft({...p.uit.data,status:'actief'}).workouts[0].workout_name,'Day 1');
  assert.equal(latestKompasPrograms([{id:1,created_at:'2026-11-19',data:p.uit.data}]).length,1);
  const bewaardeMaaltijd=mealTextPayload({datum:VANDAAG,maaltijd:'lunch',name:r.uit.data.name,items:r.uit.data.items,confidence:r.uit.data.confidence});

@@ -57,8 +57,10 @@ Werk je met Claude Code, open dan deze map en vraag: "Lees de README en start de
    ```
 
    Meld je daarna aan op `/coach/login.html` met "Inloggen met mailcode".
-5. Vervang de voorbeeldadressen `app.example.com` en `info@example.com`, en schrijf een eigen `privacy.html`.
-6. Vervang de twee links naar MDK: de Skool-kaart in `assets/features/client/today.js` en het kookboek in
+5. Vervang de voorbeeldadressen `app.example.com` en `info@example.com` (het mailadres staat in
+   `assets/ui/adressen.js` en `data/hulp.json`), en schrijf een eigen `privacy.html` en `privacy-en.html`. De huidige
+   noemen MDK Coaching BV als verantwoordelijke, wat voor jouw installatie niet klopt.
+6. Vervang de links naar MDK: het adres van Skool in `assets/ui/adressen.js` en `app/login.html`, en het kookboek in
    `assets/features/client/kookboek-model.js`.
 
 De stappen voor lokaal gebruik zijn nagelopen met een verse download en een lege databank (16/12/2026). De stappen
@@ -66,7 +68,11 @@ om de app online te zetten zijn nog niet van begin tot einde getest.
 
 ## Wat anders is dan de app van MDK
 
-- **Oefeningen**: de open lijst van 1.615 oefeningen. Bij 1.613 hoort een eigen video van MDK.
+- **Oefeningen**: de open lijst van 1.615 oefeningen. Bij 1.613 hoort een eigen video van MDK. "Lijkt hierop" werkt
+  voor 1.555 ervan; de groepen in `scripts/oefening-families.mjs` zijn gemaakt voor een grotere lijst.
+- **Apps**: `ios/` (Swift) en `android/` (Kotlin) zijn de broncode van de iPhone- en Android-app. Voor een eigen app
+  heb je een eigen app-nummer, eigen ontwikkelaarsaccounts en je eigen serveradres nodig; het lettertype van de koppen
+  is hier Bebas Neue.
 - **AI-assistent**: `lib/server/vraag-masterprompt.mjs` bevat een korte voorbeeldtekst. Schrijf daar je eigen aanpak.
 - **Kookboek**: `lib/server/kookboek-recepten.mjs` is leeg.
 - **Lettertype**: Bebas Neue voor de koppen.

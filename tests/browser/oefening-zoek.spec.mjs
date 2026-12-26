@@ -53,48 +53,50 @@ test('de klant zoekt een alternatief op naam, spier en materiaal, in het Nederla
  await login(page,klant);await page.goto(origin+klant.workoutUrl);await sluitAiKeuze(page);
  await page.locator('[data-exercise-index="0"]').click();
  const blad=page.locator('#oefening-body');await expect(blad.locator('.titel')).toHaveText('Bench Press (Barbell)');
+ // Nog nooit gedaan: in de lege vakken staat wat het schema vraagt, en niets ervoor (Maxime, 23/12/2026).
+ const doel=page.locator('[data-exercise-index="0"] .doel'),vakken=()=>blad.locator('#set-lijst input').evaluateAll(n=>n.map(v=>v.placeholder));
+ await expect(doel).toHaveText('2 sets van 8, met 20 kg');expect(await vakken()).toEqual(['8','20','1 tot 10','8','20','1 tot 10']);
  await blad.locator('#knop-wissel').click();
  const zoek=page.locator('#wissel-zoek');await expect(zoek).toHaveAttribute('placeholder','Zoek op naam, spier of materiaal');
  // Zonder zoekvraag: zestig oefeningen, en eerst die voor dezelfde spiergroep als de oefening die vervangen wordt.
  await expect(page.locator('#wissel-lijst .wissel-item')).toHaveCount(60);
  const groepen=await page.locator('#wissel-lijst .wissel-item .sub').allInnerTexts();
- expect(groepen.every(tekst=>tekst.startsWith('borst')),'zonder zoekvraag eerst de borstoefeningen').toBe(true);
+ // De regel noemt de spieren met de belangrijkste eerst, zoals op het oefenblad (23/12/2026): bij Dips is dat "Triceps, borst, schouders".
+ expect(groepen.filter(tekst=>!/borst/i.test(tekst)),'zonder zoekvraag eerst de borstoefeningen').toEqual([]);
  expect(await namen(page)).not.toContain('Bench Press (Barbell)');
  // De naam die klopt, staat bovenaan.
  await zoek.fill('lat pulldown');expect((await namen(page))[0]).toBe('Lat Pulldown');
  await zoek.fill('deadlift');expect((await namen(page))[0]).toBe('Deadlift');
- // Meerdere woorden, in het Nederlands: materiaal en spiergroep.
+ // Meerdere woorden, in het Nederlands: materiaal en spiergroep. Het materiaal staat niet op de rij, wel in de lijst.
  await zoek.fill('kabel rug');
- const kabel=await page.locator('#wissel-lijst .wissel-item').evaluateAll(rijen=>rijen.map(rij=>rij.textContent.replace(/\s+/g,' ').trim()));
- expect(kabel.length).toBeGreaterThan(20);expect(kabel.every(tekst=>/cable/i.test(tekst))).toBe(true);expect(kabel.some(tekst=>/shrug/i.test(tekst)&&!/rug ·/.test(tekst))).toBe(false);
+ const kabel=await page.locator('#wissel-lijst .wissel-item').evaluateAll(rijen=>rijen.map(rij=>({naam:rij.querySelector('.naam').textContent.trim(),spieren:rij.querySelector('.sub').textContent.trim()})));
+ const materiaal=new Map(JSON.parse(await readFile('data/exercises.json','utf8')).exercises.map(o=>[o.name_nl,o.equipment]));
+ expect(kabel.length).toBeGreaterThan(20);expect(kabel.filter(o=>!/cable/i.test(`${o.naam} ${materiaal.get(o.naam)}`)).map(o=>o.naam)).toEqual([]);expect(kabel.filter(o=>!/\brug\b|bovenrug|onderrug|lats|trapezius/i.test(o.spieren)).map(o=>`${o.naam}: ${o.spieren}`)).toEqual([]);
  // Streepjes en spaties maken niet uit, en een Nederlands woord vindt de Engelse naam.
  for(const vraag of ['pushup','push up','opdrukken']){await zoek.fill(vraag);const gevonden=await namen(page);expect(gevonden.length,vraag).toBeGreaterThan(20);expect(gevonden.slice(0,10).every(naam=>/push ?-?ups?/i.test(naam)),`${vraag}: ${gevonden.slice(0,10)}`).toBe(true);}
  await zoek.fill('foam roller rug');expect((await namen(page)).length).toBeGreaterThanOrEqual(5);
- await zoek.fill('zzzz');await expect(page.locator('#wissel-lijst .leeg')).toHaveText('Geen oefening gevonden.');
+ await zoek.fill('zzzz');await expect(page.locator('#wissel-lijst .leeg')).toHaveText('Niets gevonden. Probeer een ander woord, bijvoorbeeld een spier of een toestel.');
  // Zoeken blijft vlot in de lijst van ruim 5.000: tien zoekvragen na elkaar.
  const duur=await page.evaluate(async()=>{const veld=document.getElementById('wissel-zoek'),start=performance.now();for(const vraag of ['p','pr','pre','pres','press','press d','press du','press dum','press dumb','press dumbbell']){veld.value=vraag;veld.dispatchEvent(new Event('input',{bubbles:true}));}return performance.now()-start;});
  expect(duur,`tien zoekvragen duurden ${Math.round(duur)} ms`).toBeLessThan(500);
  await page.screenshot({path:'.local/ui-proof/oefening-zoek-wisselvenster.png'});
- // Een oefening uit openGym kiezen: ze staat op de kaart, met de tekening van de basisbeweging en haar notitie.
+ // Een oefening uit openGym kiezen: ze staat op de kaart. Haar notitie staat bij de uitleg, niet op het blad (22/12/2026).
  await zoek.fill('archer pull up');expect((await namen(page))[0]).toBe('Archer Pull Up');
  await page.locator('#wissel-lijst .wissel-item').first().click();
- // Het blad van de oefening staat meteen op de nieuwe oefening, met haar notitie onder de tekening.
+ // Het blad van de oefening staat meteen op de nieuwe oefening.
  await expect(page.locator('[data-exercise-index="0"]')).toHaveAttribute('aria-label',/^Archer Pull Up loggen/);
- await expect(page.locator('#oefening-body .exercise-image-note')).toHaveText('Basisbeweging getoond; greep, houding of materiaal van deze variant kunnen anders zijn.');
  await expect(page.locator('#oefening-body .titel')).toHaveText('Archer Pull Up');
+ // Het gewicht hoorde bij de oefening van het schema; de sets en de herhalingen blijven.
+ await expect(doel.first()).toHaveText('2 sets van 8');expect(await vakken()).toEqual(['8','','1 tot 10','8','','1 tot 10']);
  await page.locator('#knop-oefenbeeld').click();
- await expect(page.locator('#modal-oefenbeeld .oefenbeeld-notitie')).toHaveText('Basisbeweging getoond; greep, houding of materiaal van deze variant kunnen anders zijn.');
- await expect(page.locator('#oefenbeeld-groot svg path').first()).toBeVisible();
- await page.screenshot({path:'.local/ui-proof/oefening-zoek-tekening.png'});
- // Een oefening zonder passende tekening draagt het eigen figuur van haar bewegingsfamilie, met een andere notitie
- // en zonder de vermelding van Workout Guide.
+ await expect(page.locator('#modal-oefenbeeld video.oefenvideo')).toHaveCount(1);
+ await page.screenshot({path:'.local/ui-proof/oefening-zoek-video.png'});
+ // Kiezen kan uit de publieke lijst met video en uit Workout Guide (16/12/2026); deze oefening hoort daar niet bij.
  await page.locator('#modal-oefenbeeld .modal-sluit').click();
  await page.locator('#oefening-body #knop-wissel').click();
- await page.locator('#wissel-zoek').fill('boxing jab');await page.locator('#wissel-lijst .wissel-item').first().click();
- await expect(page.locator('#oefening-body .exercise-image-note')).toHaveText('Algemene beweging getoond; de precieze uitvoering van deze oefening kan anders zijn.');
- await page.locator('#knop-oefenbeeld').click();
- await expect(page.locator('#oefenbeeld-groot svg path').first()).toBeVisible();await expect(page.locator('#modal-oefenbeeld .oefenbeeld-bron')).toHaveCount(0);
- await page.waitForTimeout(700);await page.screenshot({path:'.local/ui-proof/oefening-zoek-basisfiguur.png'});
+ await page.locator('#wissel-zoek').fill("Boxing Jab");
+ expect(await namen(page)).not.toContain("Boxing Jab");
+ await page.locator('#wissel-zoek').fill('burpee');expect((await namen(page))[0]).toBe('Burpee');
  // Geen zijdelingse overloop op een smal scherm.
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
 });

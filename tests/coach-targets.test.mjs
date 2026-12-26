@@ -30,7 +30,7 @@ test('non-finite, negative, oversized and fractional count inputs are rejected',
 });
 test('unknown existing phase survives, arbitrary new phase and empty targets do not',()=>{
  assert.equal(parseTargetInput({...input,fase:'oude-fase'},{fase:'oude-fase'},options).data.fase,'oude-fase');
- assert.throws(()=>parseTargetInput({...input,fase:'injected'},{},options),/coachingfase/);
+ assert.throws(()=>parseTargetInput({...input,fase:'injected'},{},options),/fase uit de lijst/);
  assert.throws(()=>parseTargetInput({valid_from:'2026-09-09'},{},options),/minstens één/);
 });
 

@@ -1,250 +1,248 @@
 // Het script van app/metingen.html. Stond tot 27/11/2026 in de pagina zelf; verhuisd zodat de browser geen script
 // uit een pagina meer hoeft toe te laten (beveiligingskop zonder 'unsafe-inline', doorlichting M2).
-    import { vereisSessie } from '/assets/supabase.js';
-    import { listAllRecords, outbox, geenVerbinding } from '/assets/services/index.js';
-    import { wachtSleutelVoorMeting, metWachtende } from '/assets/features/client/metingen-offline-model.js';
-    import { verstuurWachtende, wachtenden, toonWachtrij } from '/assets/features/client/wachtrij.js';
-    import { mountShell } from '/assets/ui/shell.js';
-    import { startSessie } from '/assets/features/client/start.js';
-    // Taalkeuze (fase 3, 19/11/2026): de vaste tekst draagt data-t, de tekst die dit script maakt gaat door t().
-    // In het Nederlands verandert er niets. Wat bewaard wordt (de meting zelf) kent geen taal.
-    import { t, taal, locale, vertaalPagina } from '/assets/ui/taal.js';
-    await mountShell({active:'meer'});
-    vertaalPagina(document);
+//
+// Een meting (22/12/2026, nummer 21): eerst enkel je gewicht, met eronder wat het de vorige keer was. De rest van je
+// weegschaal en je taille zitten elk achter een tik, en alles mag leeg blijven. De regels staan in metingen-model.js, de
+// bladen in metingen-blad.js, de wachtrij voor zonder verbinding in metingen-offline-model.js. De lijst van al je metingen
+// staat bij Progressie, op de pagina Gewicht.
+import {requireSession as vereisSessie,listAllRecords,getDagboekKaart,leesVoorkeuren,geenVerbinding,outbox} from '/assets/services/index.js';
+import {mountShell} from '/assets/ui/shell.js';
+import {t,vertaalPagina} from '/assets/ui/taal.js';
+import {startSessie} from '/assets/features/client/start.js';
+import {verstuurWachtende,wachtenden} from '/assets/features/client/wachtrij.js';
+import {isGeweigerd} from '/assets/features/client/dagboek-wachtrij.js';
+import {wachtSleutelVoorMeting,metWachtende} from '/assets/features/client/metingen-offline-model.js';
+import {pasMaat} from '/assets/features/client/dagboek-blad.js';
+import {dagVanToestel,isDatum,toonDag,toonDatum,toonGetal} from '/assets/features/client/dagboek-kaart-model.js';
+import {GEWICHT,TAILLE,WEEGSCHAAL,VELDEN,conceptTekst,inVak,laatsteVan,leesConcept,metingMet,toonWaarde,vorigeKeer,waardeVan,weegschaalZin} from '/assets/features/client/metingen-model.js';
+import {maakMetingBlad} from '/assets/features/client/metingen-blad.js';
 
-    // Lukt de aanmelding niet (geen verbinding), dan komt er een melding met een knop; het formulier gaat uit beeld.
-    const sessie = await startSessie(vereisSessie, document.getElementById('start-fout'), { verberg: [document.getElementById('formulier'), document.getElementById('lijst').closest('section')] });
+await mountShell({active:'progressie'});
+// De vaste tekst draagt data-t, de tekst die dit script maakt gaat door t(). De meting zelf kent geen taal.
+vertaalPagina(document);
+// Lukt de aanmelding niet (geen verbinding), dan komt er een melding met een knop; het formulier gaat uit beeld.
+const sessie = await startSessie(vereisSessie, document.getElementById('start-fout'), { verberg: [document.getElementById('formulier'), document.getElementById('rijen')] });
+const $=id=>document.getElementById(id),userId=sessie.user.id;
+const maak=(tag,klasse='',tekst='')=>{const el=document.createElement(tag);if(klasse)el.className=klasse;if(tekst)el.textContent=tekst;return el;};
 
-    const $ = (id) => document.getElementById(id);
-    const meld = (tekst, soort = 'info') => {
-      const m = $('melding');
-      m.textContent = tekst;
-      m.className = tekst ? `melding melding--${soort}` : 'melding';
-    };
+// --- de stand van de pagina -------------------------------------------------------------------------------------
+let vandaag=dagVanToestel();
+const gevraagd=new URLSearchParams(location.search).get('datum');
+let datum=isDatum(gevraagd)&&gevraagd<=vandaag?gevraagd:vandaag;
+// De metingen: van de server, of zonder verbinding uit de kopie op het toestel; null zolang ze er niet zijn. Wat de server
+// tijdens dit bezoek bevestigde, wint van de lijst: opende je de pagina zonder verbinding, dan komt de lijst tot het
+// volgende bezoek uit de kopie, en die kent de net verstuurde meting nog niet. Wat nog wacht, ligt eroverheen.
+let serverRijen=null,vorigGewicht=null,gewichtVerborgen=false,bezig=false;
+const bevestigd=new Map();
+const wachtend=()=>wachtenden(outbox,userId,{tabel:'body_metrics'});
+const alleMetingen=()=>metWachtende([...bevestigd.values(),...(serverRijen||[])],wachtend());
+const rijVan=dag=>alleMetingen().find(rij=>rij.log_date===dag)||null;
+// Wat je typte en nog niet bewaarde, per veld. Typte je al iets voor dit script liep, dan telt dat mee.
+let getypt=$('gewicht').value?{weight:$('gewicht').value}:{};
+// Wat er onder de knop staat na een poging: {soort: wacht of fout, tekst}. Al de rest volgt uit de gegevens zelf.
+let stand=null;
 
-    // --- veld-definitie: form-id <-> payload-veld (tanita-vorm uit loggen 1) --
-    // Payload-veldnamen = de tanita-schrijfvorm van loggen 1 (Code.gs
-    // parseTanitaValues + lib/supabase-mirror.mjs type 'tanita' -> body_metrics).
-    const VELDEN = [
-      { id: 'gewicht',    veld: 'weight',        min: 30,  max: 200, label: 'Gewicht' },
-      { id: 'vet',        veld: 'fat_pct',       min: 3,   max: 60,  label: 'Vet %' },
-      { id: 'spier',      veld: 'muscle',        min: 20,  max: 100, label: 'Spiermassa' },
-      { id: 'water',      veld: 'water_pct',     min: 30,  max: 75,  label: 'Lichaamswater' },
-      { id: 'visceraal',  veld: 'visceral',      min: 1,   max: 30,  label: 'Visceraal vet' },
-      { id: 'bmr',        veld: 'bmr',           min: 500, max: 5000, label: 'BMR' },
-      { id: 'metleeftijd',veld: 'metabolic_age', min: 10,  max: 100, label: 'Metabolische leeftijd' },
-      { id: 'botmassa',   veld: 'bone_mass',     min: 1.5, max: 5,   label: 'Botmassa' },
-    ];
+// --- tekenen ----------------------------------------------------------------------------------------------------
+const VINK='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M7.6 12.4l3 3 5.8-6.2"/></svg>',TOESTEL='<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="3" width="10" height="18" rx="2.5"/><path d="M11 17.5h2"/></svg>';
+const nuVan=(veld,data)=>getypt[veld.veld]??inVak(waardeVan(data,veld));
+const isOnbewaard=velden=>velden.some(veld=>veld.veld in getypt);
+const vorigeVan=veld=>{const uitLijst=vorigeKeer(alleMetingen(),veld,datum);return veld===GEWICHT?laatsteVan(uitLijst,vorigGewicht?.datum<datum?vorigGewicht:null):uitLijst;};
+function zetFout(tekst=''){
+ $('fout').textContent=tekst;$('fout').hidden=!tekst;$('gewicht').parentElement.classList.toggle('is-fout',!!tekst);
+ if(tekst)$('gewicht').setAttribute('aria-invalid','true');else $('gewicht').removeAttribute('aria-invalid');
+}
+function tekenStand(rij){
+ const wacht=wachtend().some(entry=>entry.row?.log_date===datum),soort=stand?.soort==='fout'?'fout':isOnbewaard(VELDEN)?'':wacht?stand?.soort||'toestel':rij?'bewaard':'';
+ const tekst={fout:()=>stand.tekst,toestel:()=>t('Bewaard op je toestel. Vertrekt vanzelf als je weer verbinding hebt.'),wacht:()=>t('Bewaard op je toestel. We proberen het zo opnieuw.'),bewaard:()=>t('Bewaard.')}[soort]?.()||'';
+ const el=$('melding');
+ if(el.dataset.soort===soort&&el.dataset.tekst===tekst)return;
+ el.dataset.soort=soort;el.dataset.tekst=tekst;el.className=`dk-stand${soort==='fout'?' is-fout':''}`;
+ el.innerHTML=soort==='bewaard'?VINK:soort==='toestel'||soort==='wacht'?TOESTEL:'';
+ if(tekst)el.append(maak('span','',tekst));
+}
+function tekenRij(id,velden,{onder,waarde=''}){
+ const el=$(id),klein=el.querySelector('small'),getal=el.querySelector('.dk-rij-waarde');
+ klein.textContent=isOnbewaard(velden)?t('Nog niet bewaard'):onder;klein.hidden=!klein.textContent;
+ getal.textContent=isOnbewaard(velden)?'':waarde;getal.hidden=!getal.textContent;
+}
+function teken(){
+ const rij=rijVan(datum),data=rij?.data,vak=$('gewicht'),tekst=nuVan(GEWICHT,data);
+ const naam=toonDag(datum,vandaag);
+ if($('dag-naam').textContent!==naam)$('dag-naam').textContent=naam;
+ $('datum').max=vandaag;$('datum').value=datum;
+ if(vak.value!==tekst)vak.value=tekst;
+ pasMaat(vak);
+ const vorige=gewichtVerborgen?null:vorigeVan(GEWICHT);
+ $('vorige').hidden=!vorige;$('vorige').textContent=vorige?t('Vorige keer, {datum}: {kg} kg',{datum:toonDatum(vorige.datum,vandaag),kg:toonGetal(vorige.waarde)}):'';
+ tekenRij('rij-weegschaal',WEEGSCHAAL,{onder:weegschaalZin(data)||t('Vetpercentage, spiermassa, water')});
+ const taille=waardeVan(data,TAILLE);
+ tekenRij('rij-taille',[TAILLE],{onder:taille===null?t('Meten zonder weegschaal'):'',waarde:taille===null?'':toonWaarde(taille,TAILLE)});
+ $('alle').hidden=alleMetingen().length<2||gewichtVerborgen;
+ tekenStand(rij);
+}
+// Een melding boven de kaart, met een knop om het opnieuw te proberen. Zonder tekst gaat ze weg.
+function meld(tekst='',opnieuw=null){
+ const el=$('boodschap');el.hidden=!tekst;el.replaceChildren();
+ if(!tekst)return;
+ el.setAttribute('role',opnieuw?'alert':'status');el.append(maak('p','',tekst));
+ if(!opnieuw)return;
+ const rij=maak('div','dk-knoppen'),knop=maak('button','dk-knop dk-knop--stil',t('Opnieuw proberen'));
+ knop.type='button';knop.onclick=opnieuw;rij.append(knop);el.append(rij);
+}
 
-    // --- helpers -------------------------------------------------------------
-    const vandaagIso = () => {
-      const d = new Date();
-      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-    };
-    // Komma- én puntdecimalen accepteren; lege invoer = null.
-    const naarGetal = (v) => {
-      const s = String(v ?? '').trim().replace(',', '.');
-      if (!s) return null;
-      const n = Number(s);
-      return Number.isFinite(n) ? n : NaN;
-    };
-    // Getallen met een komma in het Nederlands en met een punt in het Engels; invoer mag in beide vormen.
-    const fmt = (n) => (n == null ? '' : String(Math.round(n * 10) / 10).replace('.', taal() === 'nl' ? ',' : '.'));
-    const NL_DATUM = new Intl.DateTimeFormat(locale(), { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
-    const datumNl = (iso) => { try { return NL_DATUM.format(new Date(iso + 'T12:00:00')); } catch { return iso; } };
+// --- wat je typt, blijft staan ----------------------------------------------------------------------------------
+// Per dag op dit toestel: wie even naar de app van de weegschaal gaat, begint niet opnieuw.
+const conceptKey=dag=>`mdk2:metingen:concept:${userId}:${dag}`;
+function bewaarConcept(){
+ try{if(Object.keys(getypt).length)localStorage.setItem(conceptKey(datum),conceptTekst(getypt,Date.now()));else localStorage.removeItem(conceptKey(datum));}
+ catch{/* de browser bewaart niets: dan blijft het enkel op dit scherm staan */}
+}
+function haalConcept(){try{return leesConcept(localStorage.getItem(conceptKey(datum)),rijVan(datum)?.updated_at||null);}catch{return {};}}
+function typ(veld,tekst){
+ // Staat er weer wat er al bewaard was, dan is er niets te bewaren.
+ if(tekst.trim()===inVak(waardeVan(rijVan(datum)?.data,VELDEN.find(v=>v.veld===veld))))delete getypt[veld];else getypt[veld]=tekst;
+ stand=null;bewaarConcept();
+}
 
-    // Oudere rijen kunnen weeklog-veldnamen dragen (backfill) — beide vormen lezen.
-    const lees = (d, ...keys) => {
-      for (const k of keys) { const n = naarGetal(d?.[k]); if (n != null && !Number.isNaN(n)) return n; }
-      return null;
-    };
-    const normaliseer = (d) => ({
-      gewicht: lees(d, 'weight', 'tanitaGewicht', 'gewicht'),
-      vet:     lees(d, 'fat_pct', 'tanitaVet'),
-      spier:   lees(d, 'muscle', 'tanitaSpier'),
-      water:   lees(d, 'water_pct', 'tanitaWater'),
-      visc:    lees(d, 'visceral', 'tanitaVisceraal'),
-    });
+// --- laden ------------------------------------------------------------------------------------------------------
+// Geeft waar als de metingen er zijn. OFFLINE = geen verbinding en ook geen kopie: dan vul je gewoon in.
+let laadCode='';
+async function laadMetingen(){
+ try{serverRijen=await listAllRecords('body_metrics', { userId: sessie.user.id });laadCode='';return true;}
+ catch(fout){laadCode=fout?.code||'SERVICE_ERROR';if(laadCode!=='OFFLINE')console.error('[metingen] laden mislukt',fout);return false;}
+}
+async function laad(){
+ meld();
+ const gelukt=await laadMetingen();
+ if(!gelukt&&serverRijen===null)meld(laadCode==='OFFLINE'?t('Geen verbinding. Je kunt gewoon invullen: alles vertrekt vanzelf als je weer verbinding hebt.'):t('Je metingen laden lukt even niet.'),laadCode==='OFFLINE'?null:laad);
+ // Wat je ondertussen al typte, gaat voor op wat er nog van vroeger stond.
+ getypt={...haalConcept(),...getypt};
+ teken();
+}
+// Je vorige gewicht kan ook uit het Dagboek komen; de server zoekt dat uit. Lukt het niet, dan telt de lijst.
+let beurt=0;
+async function laadVorige(){
+ const mijn=++beurt;vorigGewicht=null;
+ const kaart=await getDagboekKaart(datum).catch(()=>null);
+ if(mijn!==beurt||!kaart?.vorig_gewicht)return;
+ vorigGewicht={datum:kaart.vorig_gewicht.datum,waarde:kaart.vorig_gewicht.kg};teken();
+}
+function naarDag(nieuw){
+ if(bezig||!isDatum(nieuw)||nieuw>vandaag||nieuw===datum){$('datum').value=datum;return;}
+ datum=nieuw;stand=null;zetFout();getypt=haalConcept();
+ // De dag staat in het adres: na het verversen of het wisselen van taal sta je nog op dezelfde dag.
+ history.replaceState(history.state,'',datum===vandaag?location.pathname:`${location.pathname}?datum=${datum}`);
+ teken();laadVorige();
+}
 
-    // --- concepten in localStorage per datum (zoals loggen 1) ----------------
-    const conceptKey = (datum) => `mdk2:metingen:concept:${sessie.user.id}:${datum}`;
-    const bewaarConcept = () => {
-      const datum = $('datum').value;
-      if (!datum) return;
-      const raw = {};
-      for (const v of VELDEN) raw[v.id] = $(v.id).value;
-      try { localStorage.setItem(conceptKey(datum), JSON.stringify(raw)); } catch { /* quota: concept is nice-to-have */ }
-    };
-    const leesConcept = (datum) => {
-      try { return JSON.parse(localStorage.getItem(conceptKey(datum)) || 'null'); } catch { return null; }
-    };
+// --- bewaren ----------------------------------------------------------------------------------------------------
+const OPNIEUW_MS=20000;
+let wachtrijBezig=null,opnieuwTimer=null;
+const zonderVerbinding=async()=>sessie.offline===true||await geenVerbinding().catch(()=>true);
+// Zegt waarom een meting nog wacht: geen verbinding, of een storing bij de server. Dan proberen we het zelf opnieuw.
+async function zegWacht(){
+ const weg=await zonderVerbinding();
+ stand={soort:weg?'toestel':'wacht'};
+ if(!weg){clearTimeout(opnieuwTimer);opnieuwTimer=setTimeout(werkWachtrijBij,OPNIEUW_MS);}
+}
+function werkWachtrijBij(){
+ wachtrijBezig||=(async()=>{
+  try{
+   const {klaar,open}=await verstuurWachtende(outbox,userId,{tabel:'body_metrics'});
+   for(const entry of klaar)if(entry.saved?.log_date)bevestigd.set(entry.saved.log_date,entry.saved);
+   if(klaar.length)await laadMetingen();
+   if(open.length)await zegWacht();
+  }finally{wachtrijBezig=null;teken();}
+ })();
+ return wachtrijBezig;
+}
+// Bewaart alles wat voor deze dag getypt is als één meting. velden = die van het formulier waar de knop staat: enkel hun
+// fouten houden het bewaren tegen. Geeft {} (gelukt, of veilig op het toestel), {fouten} of {fout}.
+async function bewaar(velden){
+ await eersteLading;await wachtrijBezig;
+ // Zonder de metingen van de server weten we niet wat er voor deze dag al staat. Zonder verbinding kan het niet anders.
+ if(serverRijen===null&&!await laadMetingen()&&laadCode!=='OFFLINE'&&!await zonderVerbinding())return {fout:t('Bewaren lukt even niet. Probeer het zo opnieuw.')};
+ const dag=datum,bestaand=rijVan(dag)?.data||null,sleutel=wachtSleutelVoorMeting(dag),plaats=outbox.key(userId,sleutel);
+ let mee={...getypt},uit=metingMet(bestaand,mee,dag);
+ if(uit.fouten){
+  const hier=Object.fromEntries(velden.filter(({veld})=>uit.fouten[veld]).map(({veld})=>[veld,uit.fouten[veld]]));
+  if(Object.keys(hier).length)return {fouten:hier};
+  mee=Object.fromEntries(Object.entries(mee).filter(([veld])=>!uit.fouten[veld]));uit=metingMet(bestaand,mee,dag);
+ }
+ if(uit.leeg)return {fouten:{[velden[0].veld]:t(velden[0].fout)}};
+ if(!Object.keys(mee).length)return {};
+ const rij={user_id:userId,log_date:dag,data:uit.data,updated_at:new Date().toISOString()};
+ stand=null;
+ // Via de wachtrij: valt de verbinding weg, dan blijft de meting op het toestel staan en gaat ze later mee. Elke dag heeft
+ // één plaats; een nieuwe meting van dezelfde dag vervangt de vorige die nog wacht.
+ try{
+  if(wachtend().some(entry=>entry.key===plaats))outbox.acknowledge(userId,plaats);
+  const bewaard=await outbox.submit('body_metrics', rij, sleutel);
+  outbox.acknowledge(userId,plaats);
+  if(bewaard?.log_date)bevestigd.set(bewaard.log_date,bewaard);
+ }catch(fout){
+  const blijft=wachtend().some(entry=>entry.key===plaats);
+  // Geen wachtende kopie laten liggen van een meting die de server weigerde: opnieuw versturen helpt dan niet.
+  if(isGeweigerd(fout)||!blijft){
+   console.error('[metingen] bewaren mislukt',fout);
+   if(blijft)try{outbox.acknowledge(userId,plaats);}catch{/* dan ziet de klant ze nog als wachtend */}
+   return velden.some(({veld})=>veld===fout.field)?{fouten:{[fout.field]:fout.message}}:{fout:fout.message};
+  }
+  await zegWacht();
+ }
+ for(const [veld,tekst] of Object.entries(mee))if(getypt[veld]===tekst)delete getypt[veld];
+ bewaarConcept();
+ if(!stand)laadMetingen().then(teken);
+ return {};
+}
+async function metKnop(velden){
+ if(bezig)return {};
+ bezig=true;$('datum').disabled=true;
+ try{return await bewaar(velden);}finally{bezig=false;$('datum').disabled=false;teken();}
+}
+$('formulier').addEventListener('submit',async gebeurtenis=>{
+ gebeurtenis.preventDefault();
+ if(bezig)return;
+ const knop=$('knop-opslaan');
+ zetFout();knop.disabled=true;knop.textContent=t('Bezig…');
+ const uit=await metKnop([GEWICHT]).catch(fout=>({fout:fout.message}));
+ knop.disabled=false;knop.textContent=t('Bewaren');
+ if(uit.fouten){zetFout(uit.fouten.weight);$('gewicht').focus();return;}
+ if(uit.fout){stand={soort:'fout',tekst:uit.fout};teken();return;}
+ // Op een iPhone blijft het toetsenbord anders open staan, over het antwoord heen.
+ $('gewicht').blur();
+});
 
-    const maakLeeg = () => { for (const v of VELDEN) $(v.id).value = ''; };
-    const vulUitServer = (data) => {
-      maakLeeg();
-      for (const v of VELDEN) {
-        const n = lees(data, v.veld);
-        if (n != null) $(v.id).value = fmt(n);
-      }
-      // Weeklog-vorm als fallback (backfill-rijen).
-      if (!$('gewicht').value) $('gewicht').value = fmt(lees(data, 'tanitaGewicht', 'gewicht'));
-      if (!$('vet').value) $('vet').value = fmt(lees(data, 'tanitaVet'));
-      if (!$('spier').value) $('spier').value = fmt(lees(data, 'tanitaSpier'));
-      if (!$('water').value) $('water').value = fmt(lees(data, 'tanitaWater'));
-      if (!$('visceraal').value) $('visceraal').value = fmt(lees(data, 'tanitaVisceraal'));
-    };
+// --- de vakken en de bladen -------------------------------------------------------------------------------------
+$('gewicht').addEventListener('input',()=>{zetFout();typ('weight',$('gewicht').value);teken();});
+const bladen=Object.fromEntries([['rij-weegschaal',t('Meer van je weegschaal'),WEEGSCHAAL],['rij-taille',t('Taille'),[TAILLE]]].map(([id,titel,velden])=>{
+ const blad=maakMetingBlad({id:`blad-${id.slice(4)}`,titel,velden,bijTyp:typ,bewaar:()=>metKnop(velden),bijDicht:()=>{teken();$(id).focus();}});
+ $(id).addEventListener('click',()=>{
+  const data=rijVan(datum)?.data,vorige=velden.length===1?vorigeVan(velden[0]):null;
+  blad.open(Object.fromEntries(velden.map(veld=>[veld.veld,nuVan(veld,data)])),vorige?{[velden[0].veld]:t('Vorige keer, {datum}: {waarde}',{datum:toonDatum(vorige.datum,vandaag),waarde:toonWaarde(vorige.waarde,velden[0])})}:{});
+ });
+ return [id,blad];
+}));
+$('datum').addEventListener('change',()=>naarDag($('datum').value));
+// Op een computer opent een tik op de datum anders niets; op een telefoon doet het toestel dat zelf.
+$('datum').addEventListener('click',()=>{try{$('datum').showPicker?.();}catch{/* dan opent het toestel hem zelf */}});
 
-    // --- de metingen: van de server, of zonder verbinding uit de kopie op het toestel (10/12/2026) ---
-    // Eén lijst voor het formulier en voor "Laatste metingen". Wat nog op verbinding wacht, ligt eroverheen: een
-    // wachtende meting vervangt de rij van haar dag, zoals ze dat ook doet zodra ze verstuurd is.
-    let serverRijen = null;
-    const wachtend = () => wachtenden(outbox, sessie.user.id, { tabel: 'body_metrics' });
-    // Wat de server tijdens dit bezoek bevestigde, wint van de lijst: opende de klant de pagina zonder verbinding,
-    // dan komt de lijst tot het volgende bezoek uit de kopie, en die kent de net verstuurde meting nog niet.
-    const bevestigd = new Map();
-    const alleMetingen = () => metWachtende([...bevestigd.values(), ...(serverRijen || [])], wachtend());
-    async function laadMetingen() {
-      try { serverRijen = await listAllRecords('body_metrics', { userId: sessie.user.id }); return true; }
-      catch (fout) { console.error('[metingen] laden mislukt', fout); return false; }
-    }
-    function toonWachtend() { toonWachtrij($('wachtrij'), wachtend().length, () => werkWachtrijBij()); }
-    let wachtrijBezig = null;
-    function werkWachtrijBij() {
-      wachtrijBezig ||= (async () => {
-        try {
-          const { klaar } = await verstuurWachtende(outbox, sessie.user.id, { tabel: 'body_metrics' });
-          for (const entry of klaar) if (entry.saved?.log_date) bevestigd.set(entry.saved.log_date, entry.saved);
-          if (klaar.length) { await laadMetingen(); toonLijst(); }
-        } finally { wachtrijBezig = null; toonWachtend(); }
-      })();
-      return wachtrijBezig;
-    }
+// --- terugkomen -------------------------------------------------------------------------------------------------
+document.addEventListener('visibilitychange',()=>{
+ const nu=dagVanToestel();
+ if(document.visibilityState==='hidden'||nu===vandaag)return;
+ // De app stond open en het is een andere dag geworden: wie op vandaag stond en niets typte, staat op de nieuwe vandaag.
+ const mee=datum===vandaag&&!Object.keys(getypt).length&&!Object.values(bladen).some(blad=>blad.isOpen());
+ vandaag=nu;if(mee)naarDag(nu);else teken();
+});
+addEventListener('online', () => { if (wachtend().length) werkWachtrijBij(); });
+addEventListener('online',()=>{if(serverRijen===null)laad();});
 
-    // --- datum wisselen: server is de bron, concept als vangnet --------------
-    // behoudInvoer: bij het openen van de pagina. Tikte de klant al iets in terwijl de lijst nog laadde, dan blijft
-    // dat staan; het formulier wordt dan niet meer gevuld of leeggemaakt.
-    function laadVoorDatum(datum, { behoudInvoer = false } = {}) {
-      meld('');
-      if (!datum) return;
-      if (behoudInvoer && VELDEN.some((v) => $(v.id).value !== '')) return;
-      const rij = alleMetingen().find((r) => r.log_date === datum);
-      if (rij?.data) {
-        vulUitServer(rij.data);
-        meld(t('Er staat al een meting voor deze datum — opslaan overschrijft ze.'), 'info');
-        return;
-      }
-      const concept = leesConcept(datum);
-      maakLeeg();
-      if (concept) for (const v of VELDEN) $(v.id).value = concept[v.id] || '';
-    }
-
-    // --- opslaan -------------------------------------------------------------
-    async function opslaan(e) {
-      e.preventDefault();
-      meld('');
-      const datum = $('datum').value;
-      if (!datum) return meld(t('Kies eerst de datum van je meting.'), 'fout');
-      if (datum > vandaagIso()) return meld(t('Een meting in de toekomst kan niet.'), 'fout');
-
-      const payload = { type: 'tanita', datum };
-      for (const v of VELDEN) {
-        const n = naarGetal($(v.id).value);
-        if (n == null) continue;
-        if (Number.isNaN(n)) return meld(t('{veld}: dat is geen geldig getal.', { veld: t(v.label) }), 'fout');
-        if (n < v.min || n > v.max) return meld(t('{veld}: waarde buiten bereik ({min}–{max}).', { veld: t(v.label), min: v.min, max: v.max }), 'fout');
-        payload[v.veld] = n;
-      }
-      if (payload.weight == null) return meld(t('Vul minstens je gewicht in.'), 'fout');
-
-      $('knop-opslaan').disabled = true;
-      const rij = {
-        user_id: sessie.user.id,
-        log_date: datum,
-        data: payload,
-        updated_at: new Date().toISOString(),
-      };
-      // Via de wachtrij: valt de verbinding weg, dan blijft de meting op het toestel staan en gaat ze later mee.
-      // Elke dag heeft één plaats; een nieuwe meting van dezelfde dag vervangt de vorige die nog wacht.
-      const sleutel = wachtSleutelVoorMeting(datum), plaats = outbox.key(sessie.user.id, sleutel);
-      let error, wacht = false;
-      try {
-        if (wachtend().some((entry) => entry.key === plaats)) outbox.acknowledge(sessie.user.id, plaats);
-        const bewaard = await outbox.submit('body_metrics', rij, sleutel);
-        outbox.acknowledge(sessie.user.id, plaats);
-        if (bewaard?.log_date) bevestigd.set(bewaard.log_date, bewaard);
-      } catch (failure) {
-        error = failure;
-        try { wacht = wachtend().some((entry) => entry.key === plaats) && (sessie.offline === true || await geenVerbinding()); } catch { wacht = false; }
-      }
-      $('knop-opslaan').disabled = false;
-      toonWachtend();
-
-      if (error && !wacht) {
-        console.error('[metingen] opslaan mislukt', error);
-        // Geen wachtende kopie laten liggen van een meting die de server weigerde.
-        try { if (wachtend().some((entry) => entry.key === plaats)) outbox.acknowledge(sessie.user.id, plaats); } catch { /* blijft zichtbaar als wachtend */ }
-        toonWachtend();
-        return meld(t('Opslaan is niet gelukt. Controleer je verbinding en probeer opnieuw.'), 'fout');
-      }
-      try { localStorage.removeItem(conceptKey(datum)); } catch { /* geen ramp */ }
-      // Alles is bewaard: de taalkeuze rechtsboven hoeft niet meer te waarschuwen voor verloren invoer.
-      document.dispatchEvent(new CustomEvent('mdk:bewaard'));
-      if (wacht) meld(t('Geen verbinding. Je meting staat op dit toestel en wordt verstuurd zodra je weer verbinding hebt.'), 'info');
-      else { meld(t('Meting van {datum} opgeslagen.', { datum: datumNl(datum) }), 'ok'); await laadMetingen(); }
-      toonLijst();
-    }
-
-    // --- lijst: laatste 10 metingen met delta t.o.v. vorige ------------------
-    const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
-    const deltaBadge = (nu, vorig, eenheid) => {
-      if (nu == null || vorig == null) return '';
-      const d = Math.round((nu - vorig) * 10) / 10;
-      const teken = d > 0 ? '+' : '';
-      return `<span class="delta">${teken}${fmt(d)}${eenheid}</span>`;
-    };
-
-    function toonLijst() {
-      const el = $('lijst');
-      if (serverRijen === null && !wachtend().length) {
-        el.innerHTML = `<p class="stil">${t('Kon je metingen niet laden. Herlaad de pagina om het opnieuw te proberen.')}</p>`;
-        return;
-      }
-      // 11 rijen: de 10e heeft zijn voorganger nodig voor de delta.
-      const rijen = alleMetingen().slice(0, 11).map((r) => ({ datum: r.log_date, wacht: r.wacht === true, ...normaliseer(r.data) }));
-      if (!rijen.length) {
-        el.innerHTML = `<p class="stil">${t('Nog geen metingen. Log je eerste meting hierboven.')}</p>`;
-        return;
-      }
-      const html = rijen.slice(0, 10).map((r, i) => {
-        const vorig = rijen[i + 1] || null;
-        const sub = [
-          r.vet != null ? `${t('Vet {waarde}%', { waarde: fmt(r.vet) })}${deltaBadge(r.vet, vorig?.vet, '%')}` : '',
-          r.spier != null ? `${t('Spier {waarde} kg', { waarde: fmt(r.spier) })}${deltaBadge(r.spier, vorig?.spier, ' kg')}` : '',
-          r.water != null ? t('Water {waarde}%', { waarde: fmt(r.water) }) : '',
-          r.visc != null ? t('Visceraal {waarde}', { waarde: fmt(r.visc) }) : '',
-        ].filter(Boolean).join(' · ');
-        return `
-          <div class="meting-rij${r.wacht ? ' meting-rij--wacht' : ''}">
-            <div>
-              <div class="meting-datum">${esc(datumNl(r.datum))}</div>
-              ${sub ? `<div class="meting-sub">${sub}</div>` : ''}
-            </div>
-            <div class="meting-gewicht">${r.gewicht != null ? `${fmt(r.gewicht)} kg` : '—'}${deltaBadge(r.gewicht, vorig?.gewicht, ' kg')}</div>
-          </div>`;
-      }).join('');
-      el.innerHTML = html;
-    }
-
-    // --- init ----------------------------------------------------------------
-    $('datum').max = vandaagIso();
-    $('datum').value = vandaagIso();
-    $('datum').addEventListener('change', () => laadVoorDatum($('datum').value));
-    $('formulier').addEventListener('input', (e) => { if (e.target.id !== 'datum') bewaarConcept(); });
-    $('formulier').addEventListener('submit', opslaan);
-
-    await laadMetingen();
-    laadVoorDatum(vandaagIso(), { behoudInvoer: true }); toonLijst(); toonWachtend();
-    // Wat nog wacht, gaat nu mee; komt de verbinding later terug, dan opnieuw.
-    if (wachtend().length) werkWachtrijBij();
-    addEventListener('online', () => { if (wachtend().length) werkWachtrijBij(); });
-  
+// --- start ------------------------------------------------------------------------------------------------------
+teken();
+leesVoorkeuren().then(voorkeuren=>{gewichtVerborgen=voorkeuren.gewicht_verborgen===true;teken();}).catch(()=>{});
+const eersteLading=laad();
+laadVorige();
+await eersteLading;
+// Wat nog wacht, gaat nu mee; komt de verbinding later terug, dan opnieuw.
+if(wachtend().length)werkWachtrijBij();

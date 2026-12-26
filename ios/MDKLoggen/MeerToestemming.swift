@@ -22,6 +22,14 @@ enum Toestemming {
         Onderwerp(key: "mdktje_bewaren", title: "MDK bewaart mijn gesprekken met Jouw MDK’tje zonder mijn naam"),
     ]
 
+    /// De volledige uitleg bij de AI-functies, letterlijk die van de web-app (VENSTER_TEKST in ai-keuze-eens.js). Ze staat
+    /// achter "Lees meer" bij de vraag om toestemming en wordt mee bewaard als bewijs.
+    static let volledig = "Met AI bekijkt de app je foto’s en schermafbeeldingen (maaltijden, training en gezondheidsgegevens zoals gewicht, stappen en slaap) en beantwoordt Jouw MDK’tje je vragen op basis van je logboek. Met Kompas krijg je er ook AI-advies en een schemavoorstel mee. Dat gebeurt via Claude van Anthropic (VS), zonder je naam of e-mailadres. Je kunt dit altijd wijzigen bij Meer."
+
+    /// De korte vragen (nr. 13 van de werklijst) gaan pas live als Maxime ze nagelezen heeft. Tot dan staat de volledige
+    /// uitleg er meteen. Zelfde schakelaar op web (KORTE_VRAAG in ai-keuze-eens.js) en Android (Toestemming.kt).
+    static let korteVraag = false
+
     private static func jaNee(_ rij: JSON, _ key: String) -> String? {
         guard let waarde = rij["data"][key].tekst, waarde == "ja" || waarde == "nee" else { return nil }
         return waarde
@@ -48,7 +56,7 @@ enum Toestemming {
 
     /// De regel die een keuze voor een AI-functie vastlegt: dezelfde velden als `aiKeuze` in de web-app.
     static func aiKeuze(_ key: String, aan: Bool, vensterTekst: String? = nil) throws -> JSON {
-        guard let onderwerp = aiOnderwerpen.first(where: { $0.key == key }) else { throw AppFout("Deze keuze kan niet worden opgeslagen.") }
+        guard let onderwerp = aiOnderwerpen.first(where: { $0.key == key }) else { throw AppFout(t("Deze keuze kan niet worden bewaard.")) }
         var uit: JSON = [
             "type": "ai-toestemming",
             key: .tekst(aan ? "ja" : "nee"),
@@ -81,12 +89,12 @@ enum Toestemming {
         var uit: [String: Stand] = [:]
         for onderwerp in onderwerpen {
             guard let plek = rijen.firstIndex(where: { jaNee($0, onderwerp.key) != nil }) else {
-                uit[onderwerp.key] = Stand(waarde: nil, label: "Nog geen keuze geregistreerd", rij: nil)
+                uit[onderwerp.key] = Stand(waarde: nil, label: t("Je koos nog niet"), rij: nil)
                 continue
             }
             let rij = rijen[plek], waarde = jaNee(rij, onderwerp.key)!
             let ingetrokken = waarde == "nee" && (ingetrokkenIn(rij, onderwerp.key) || rijen[(plek + 1)...].contains { jaNee($0, onderwerp.key) == "ja" })
-            uit[onderwerp.key] = Stand(waarde: waarde, label: waarde == "ja" ? "Toegestaan" : ingetrokken ? "Ingetrokken" : "Niet toegestaan", rij: rij)
+            uit[onderwerp.key] = Stand(waarde: waarde, label: waarde == "ja" ? t("Toegestaan") : ingetrokken ? t("Ingetrokken") : t("Niet toegestaan"), rij: rij)
         }
         return uit
     }
@@ -98,7 +106,7 @@ enum Toestemming {
     /// De regel die de twee keuzes van de accountpagina vastlegt (zoals `consentEvent`).
     static func keuzes(_ keuzes: [String: String], stand: [String: Stand], eventId: String) throws -> JSON {
         for onderwerp in onderwerpen where keuzes[onderwerp.key] != "ja" && keuzes[onderwerp.key] != "nee" {
-            throw AppFout("Kies voor beide onderwerpen of je toestemming geeft.")
+            throw AppFout(t("Kies voor beide onderwerpen of je toestemming geeft."))
         }
         var data: JSON = [
             "type": "consent",
@@ -124,7 +132,7 @@ enum Toestemming {
 
     /// Alle regels van de klant, de recentste eerst.
     @MainActor static func lees(_ sessie: Sessie) async throws -> [JSON] {
-        guard let wie = sessie.tokens?.userId else { throw AppFout("Log opnieuw in.", status: 401) }
+        guard let wie = sessie.tokens?.userId else { throw AppFout(t("Log opnieuw in."), status: 401) }
         var alles: [JSON] = []
         var vanaf = 0
         while true {
@@ -135,9 +143,12 @@ enum Toestemming {
         }
     }
 
+    /// De titel van een onderwerp: precies wat bewaard wordt als bewijs van wat de klant koos.
+    static func titel(_ key: String) -> String { aiOnderwerpen.first { $0.key == key }?.title ?? "" }
+
     /// Een keuze als nieuwe regel bewaren. Geeft de bewaarde regel terug.
     @MainActor static func bewaar(_ data: JSON, _ sessie: Sessie) async throws -> JSON {
-        guard let wie = sessie.tokens?.userId else { throw AppFout("Log opnieuw in.", status: 401) }
+        guard let wie = sessie.tokens?.userId else { throw AppFout(t("Log opnieuw in."), status: 401) }
         return try await Rest(sessie: sessie).voegToe("consents", ["user_id": .tekst(wie), "data": data])
     }
 
@@ -146,16 +157,18 @@ enum Toestemming {
         guard let rijen = try? await lees(sessie) else { return true }
         return aiStand(rijen)["ai_maaltijd"] ?? false
     }
-    static let maaltijdAiUit = "AI-herkenning van maaltijden staat uit. Zet ze aan op de pagina Meer."
+    static var maaltijdAiUit: String { t("AI-herkenning staat uit. Zet ze aan bij Meer, Wat het MDK’tje mag zien.") }
 
-    // MARK: datum en uur zoals op de accountpagina: "11 dec 2026 · 09:42"
+    // MARK: datum en uur zoals op de accountpagina: "11 december, 09:42", met het jaar erbij als het niet dit jaar was
 
     static func stempel(_ iso: String?) -> String {
-        guard let iso, let datum = tijdstip(iso) else { return "Datum onbekend" }
-        let dag = DateFormatter(); dag.locale = Opmaak.locale; dag.timeZone = TimeZone(identifier: "Europe/Brussels"); dag.dateFormat = "d MMM yyyy"
-        let uur = DateFormatter(); uur.locale = Opmaak.locale; uur.timeZone = dag.timeZone; uur.dateFormat = "HH:mm"
-        return dag.string(from: datum).replacingOccurrences(of: ".", with: "") + " · " + uur.string(from: datum)
+        guard let iso, let datum = tijdstip(iso) else { return t("Datum onbekend") }
+        let f = DateFormatter(); f.locale = Opmaak.locale; f.timeZone = TimeZone(identifier: "Europe/Brussels"); f.dateFormat = "HH:mm"
+        return t("{datum}, {uur}", ["datum": dag(iso), "uur": f.string(from: datum)])
     }
+
+    /// De dag van een tijdstip, in België: "11 december".
+    static func dag(_ iso: String?) -> String { iso.flatMap(tijdstip).map { Opmaak.datum(Opmaak.iso($0)) } ?? "" }
 
     static func tijdstip(_ iso: String) -> Date? {
         // De databank geeft microseconden mee; die leest de standaardlezer niet altijd.

@@ -1,0 +1,33 @@
+/* Terugvegen in de klant-app (23/12/2026). assets/ui/terugveeg.js zet dit blad er zelf bij en schuift met `translate`; hier
+   staat alleen hoe het eruitziet. */
+
+/* Het vorige scherm, terwijl dit wegschuift: zijn naam, op de plaats waar ze straks staat. Balk en menu blijven erboven. */
+.mdk-veeg-strook{position:fixed;left:0;right:0;bottom:0;z-index:4;overflow:hidden;background:var(--bg);pointer-events:none;will-change:translate}
+.mdk-veeg-strook--rand{padding-top:env(safe-area-inset-top)}
+.mdk-veeg-vorig{will-change:translate,opacity}
+.mdk-shell--client .mdk-veeg-vorig.mdk-main{padding-top:18px}
+.mdk-shell--client .mdk-veeg-vorig.mdk-main h1{margin:0}
+.mdk-veeg-vorig i{position:absolute;border:1px solid #242424;background:#151515}
+/* Een zachte schaduw van het scherm dat erover schuift. */
+.mdk-veeg-strook::after{content:'';position:absolute;inset:0 0 0 auto;width:20px;background:linear-gradient(90deg,transparent,#0009)}
+main.mdk-veegt{will-change:translate}
+
+/* In een blad waar de vorige stap op dezelfde plaats getekend wordt, schuift alleen de inhoud. */
+.mdk-veeg-strook--blad{position:absolute;right:auto;bottom:auto;width:100%;background:inherit}
+.mdk-veeg-strook--blad .mdk-veeg-vorig{padding:44px 20px 0}
+.mdk-veeg-strook--blad p{margin:0;font-family:var(--font-editorial);font-size:42px;line-height:1.05;letter-spacing:.01em;text-transform:uppercase;color:#d6d6d6;overflow-wrap:anywhere}
+.mdk-shell--client .mdk-veeg-binnen{overflow:hidden}
+.mdk-shell--client .mdk-veeg-binnen>:not(.mdk-veeg-strook){translate:var(--veeg-x,0) 0!important;transition:none!important;animation:none!important}
+
+/* Een blad volgt de vinger meteen: zijn eigen overgang (vloei.css) zou achterlopen. */
+.mdk-shell--client :is(.mdk-veegt,.mdk-veeg-onder)>.modal,.mdk-shell--client dialog.mdk-veegt{transition:none!important}
+/* Achter een blad dat wegschuift, wordt de pagina weer scherp en licht. */
+.mdk-shell--client :is(.modal-achter,.modal-achtergrond).mdk-veegt{backdrop-filter:blur(0);transition:backdrop-filter .2s ease}
+.mdk-shell--client dialog.mdk-veegt[open]::backdrop{animation:none;opacity:var(--veeg-donker,1)}
+
+/* Het blad is al weg als het sluit: zijn eigen beweging komt er niet nog eens bij. */
+.mdk-shell--client .mdk-veeg-uit,.mdk-shell--client .mdk-veeg-uit::backdrop,.mdk-shell--client .mdk-veeg-uit>.modal{transition:none!important;animation:none!important}
+
+/* Het inlogscherm: de vorige stap komt zacht van links. */
+@keyframes mdk-veeg-in{from{opacity:0;translate:-28px 0}}
+.mdk-veeg-in{animation:mdk-veeg-in .28s cubic-bezier(.2,.8,.2,1) both}

@@ -11,11 +11,12 @@ const GEEN_VERBINDING = 'De verbinding met de database is mislukt. Probeer opnie
 /**
  * @param haalToken  geeft het toegangstoken van de aangemelde gebruiker, of null
  * @param fetchImpl  fetch
- * @returns {{ save(tabel, rij): Promise<object>, remove(tabel, id, userId): Promise<object>, lees(actie, vraag): Promise<object> }}
+ * @returns {{ save(tabel, rij): Promise<object>, remove(tabel, id, userId): Promise<object>, lees(actie, vraag): Promise<object>, dagboek(datum, velden, opties): Promise<object> }}
  *
  * `lees` (11/12/2026) vraagt een uitgerekende stand op (bv. `doelen`): de server rekent, de pagina toont.
+ * `dagboek` (22/12/2026) bewaart losse antwoorden van één dag: al de rest van die dag blijft staan.
  *
- * Beide gooien een AppError. Code `ROUTE_ONTBREEKT` betekent: de server heeft deze route (nog) niet
+ * Alle gooien een AppError. Code `ROUTE_ONTBREEKT` betekent: de server heeft deze route (nog) niet
  * of ze is niet ingesteld. De datalaag valt dan terug op de vroegere schrijfweg, zodat een
  * publicatie waarbij de route ontbreekt het loggen niet stillegt. Die terugval verdwijnt wanneer
  * de rechtstreekse schrijftoegang in de databank gesloten wordt.
@@ -60,5 +61,6 @@ export function createLogApi({ haalToken, fetchImpl = (...args) => fetch(...args
     save: (tabel, rij) => stuur('save', { table: tabel, row: rij }),
     remove: (tabel, id, userId) => stuur('delete', { table: tabel, id, user_id: userId }),
     lees: (actie, vraag = {}) => stuur(actie, null, vraag),
+    dagboek: (datum, velden, { userId, taal } = {}) => stuur('dagboek', { log_date: datum, velden, user_id: userId, taal }),
   };
 }

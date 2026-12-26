@@ -19,9 +19,10 @@ struct FotoItem: Codable, Identifiable, Equatable {
     var vet: Double
     var kh: Double
     var vezels: Double
+    /// De waarden van voor het typen of schuiven: een ander gewicht vertrekt altijd daarvan (zie VoedingNakijkRegels.schaal).
+    var basis: [String: Double]? = nil
 
     static let velden = ["kcal", "eiwit", "vet", "kh", "vezels"]
-    static let labels = ["kcal": "Kcal", "eiwit": "Eiwit", "vet": "Vet", "kh": "Koolhydraten", "vezels": "Vezels"]
 
     func waarde(_ veld: String) -> Double {
         switch veld { case "grams": return grams; case "kcal": return kcal; case "eiwit": return eiwit; case "vet": return vet; case "kh": return kh; default: return vezels }
@@ -30,15 +31,13 @@ struct FotoItem: Codable, Identifiable, Equatable {
         switch veld { case "grams": grams = waarde; case "kcal": kcal = waarde; case "eiwit": eiwit = waarde; case "vet": vet = waarde; case "kh": kh = waarde; default: vezels = waarde }
     }
 
-    /// De regel met de macro's onder een ingrediënt.
-    var macroRegel: String { "\(FotoGetal.toon(eiwit))g E · \(FotoGetal.toon(vet))g V · \(FotoGetal.toon(kh))g KH" }
+    /// De regel met de macro's onder een ingrediënt: "6,5 g eiwit, 27 g koolhydraten, 1,2 g vet, 3 g vezels".
+    var macroRegel: String { VoedingTekst.macros(Macro(kcal: kcal, eiwit: eiwit, vet: vet, kh: kh, vezels: vezels)) }
 }
 
 enum FotoGetal {
-    /// Een getal zoals de web-app het toont: zonder nullen achteraan, met een punt.
-    static func toon(_ waarde: Double) -> String {
-        waarde == waarde.rounded() && abs(waarde) < 1e12 ? String(Int64(waarde)) : String(waarde)
-    }
+    /// Een getal zonder nullen achteraan, met een komma: "71,3".
+    static func toon(_ waarde: Double) -> String { Getal.veld(waarde) }
     static func rond1(_ waarde: Double) -> Double { (waarde * 10).rounded() / 10 }
 }
 
@@ -66,7 +65,6 @@ struct FotoConcept: Codable {
 
 @MainActor
 final class FotoModel: ObservableObject {
-    static let maaltijden: [(sleutel: String, naam: String)] = [("ontbijt", "Ontbijt"), ("lunch", "Lunch"), ("diner", "Diner"), ("snack", "Snacks")]
     static let maxBytes = 10 * 1024 * 1024
 
     enum Fase: String { case geen = "", uploaden = "Uploaden…", herkennen = "Herkennen…", opslaan = "Opslaan…", verwijderen = "Verwijderen…" }
@@ -78,10 +76,12 @@ final class FotoModel: ObservableObject {
     @Published private(set) var voorbeeld: UIImage?
     @Published var bladOpen = false
     @Published var bevestigVerwijderen = false
+    /// De klant gaf nog geen toestemming om foto's door AI te laten bekijken: het blad vraagt het eerst (nr. 13).
+    @Published private(set) var vraagAi = false
     /// Het bewaarde concept is onleesbaar: de knop blijft dicht en de pagina zegt waarom.
     @Published private(set) var kapot: String?
 
-    private let sessie: Sessie
+    let sessie: Sessie
     private let datum: () -> String
     private let maaltijd: () -> String?
     private let klaar: (String) -> Void
@@ -99,7 +99,7 @@ final class FotoModel: ObservableObject {
         concept = FotoConcept(userId: wie, datum: datum(), maaltijd: maaltijd() ?? Self.standaardMaaltijd())
         if let data = UserDefaults.standard.data(forKey: sleutel) {
             if let bewaard = try? JSONDecoder().decode(FotoConcept.self, from: data), bewaard.version == 1, bewaard.userId == wie { concept = bewaard }
-            else { kapot = "Je fotoconcept kan niet worden hersteld. Kies je foto opnieuw." }
+            else { kapot = t("Je fotoconcept kan niet worden hersteld. Kies je foto opnieuw.") }
         }
     }
 
@@ -121,24 +121,25 @@ final class FotoModel: ObservableObject {
 
     var nakijken: Bool { concept.items != nil && !bezig && concept.payload == nil && concept.mealId == nil }
     var titel: String {
-        if bezig { return fase.rawValue }
-        if concept.mealId != nil { return "Foto koppelen" }
-        if concept.payload != nil { return "Opslag bevestigen" }
-        if concept.items != nil { return "Bevestig porties" }
-        return fout != nil ? "Foto verwerken" : "Even geduld"
+        if bezig { return t(fase.rawValue) }
+        if concept.mealId != nil { return t("Foto koppelen") }
+        if concept.payload != nil { return t("Opslag bevestigen") }
+        if concept.items != nil { return t("Bevestig porties") }
+        return fout != nil ? t("Foto verwerken") : t("Even geduld")
     }
-    var eyebrow: String {
-        if nakijken, let n = concept.items?.count { return n == 1 ? "Stap 3 / 3 · 1 item gevonden" : "Stap 3 / 3 · \(n) items gevonden" }
-        if bezig, fase == .uploaden { return "Stap 1 / 3" }
-        if bezig, fase == .herkennen { return "Stap 2 / 3" }
-        return "Je maaltijd"
+    /// De regel onder de titel: hoe ver de foto staat, of wat er op staat.
+    var onderTitel: String? {
+        if nakijken, let n = concept.items?.count { return meervoud(n, "{n} product herkend", "{n} producten herkend") }
+        if bezig, fase == .uploaden { return t("Stap 1 / 3") }
+        if bezig, fase == .herkennen { return t("Stap 2 / 3") }
+        return nil
     }
     var bezigTekst: String {
         switch fase {
-        case .uploaden: return "Je foto wordt geüpload…"
-        case .herkennen: return "Je foto wordt herkend…"
-        case .verwijderen: return "Je foto wordt verwijderd…"
-        default: return "Je foto wordt opgeslagen…"
+        case .uploaden: return t("Je foto wordt geüpload…")
+        case .herkennen: return t("Je foto wordt herkend…")
+        case .verwijderen: return t("Je foto wordt verwijderd…")
+        default: return t("Je foto wordt opgeslagen…")
         }
     }
     var magFotoActies: Bool { !bezig && concept.payload == nil && concept.mealId == nil }
@@ -154,10 +155,13 @@ final class FotoModel: ObservableObject {
     /// Een grotere portie betekent evenredig meer voedingswaarde. Alleen grammen schalen mee.
     func zet(_ id: UUID, _ veld: String, _ waarde: Double) {
         guard var items = concept.items, let i = items.firstIndex(where: { $0.id == id }) else { return }
-        if veld == "grams", waarde > 0, items[i].grams > 0 {
-            let factor = waarde / items[i].grams
-            for v in FotoItem.velden { items[i].zet(v, FotoGetal.rond1(items[i].waarde(v) * factor)) }
-        }
+        if veld == "grams" {
+            let van = items[i].basis ?? Dictionary(uniqueKeysWithValues: (["grams"] + FotoItem.velden).map { ($0, items[i].waarde($0)) })
+            items[i].basis = van
+            if waarde > 0, let oud = van["grams"], oud > 0 {
+                for v in FotoItem.velden { items[i].zet(v, FotoGetal.rond1((van[v] ?? 0) * waarde / oud)) }
+            }
+        } else { items[i].basis = nil }
         items[i].zet(veld, waarde)
         concept.items = items
         bewaarConcept()
@@ -169,7 +173,7 @@ final class FotoModel: ObservableObject {
     }
     func verwijder(_ id: UUID) {
         guard let items = concept.items else { return }
-        if items.count == 1 { fout = "Houd minstens één ingrediënt over of neem de foto opnieuw."; return }
+        if items.count == 1 { fout = t("Houd minstens één ingrediënt over of neem de foto opnieuw."); return }
         concept.items = items.filter { $0.id != id }
         bewaarConcept()
     }
@@ -190,9 +194,9 @@ final class FotoModel: ObservableObject {
     func kies(_ beeld: UIImage) async {
         guard !bezig else { return }
         guard let data = Self.jpeg(beeld), !data.isEmpty, data.count <= Self.maxBytes else {
-            fout = "Kies een foto van maximaal 10 MiB. Het bestand mag niet leeg zijn."; bladOpen = true; return
+            fout = t("Deze foto kan niet gebruikt worden. Kies een andere foto."); bladOpen = true; return
         }
-        if concept.payload != nil, !concept.attached { fout = "Bevestig eerst de opslag van je vorige maaltijd."; bladOpen = true; return }
+        if concept.payload != nil, !concept.attached { fout = t("Bevestig eerst de opslag van je vorige maaltijd."); bladOpen = true; return }
         bezig = true
         do {
             // De vorige, nog niet bevestigde foto gaat pas weg nu er een nieuwe is.
@@ -207,7 +211,7 @@ final class FotoModel: ObservableObject {
         } catch { bezig = false; fout = error.localizedDescription; bladOpen = true }
     }
 
-    func kiesMislukt() { fout = "Gebruik een JPEG-, PNG- of WebP-foto."; bladOpen = true }
+    func kiesMislukt() { fout = t("Deze foto kan niet gebruikt worden. Kies een andere foto."); bladOpen = true }
 
     func hervat() async {
         fout = nil
@@ -225,14 +229,14 @@ final class FotoModel: ObservableObject {
         bezig = true; fout = nil
         defer { bezig = false }
         do {
-            // Heeft de klant de AI-herkenning uitgezet (pagina Meer), dan wordt de foto niet geüpload en niet verstuurd.
-            if concept.items == nil, !(await Toestemming.maaltijdAiAan(sessie)) { throw AppFout(Toestemming.maaltijdAiUit) }
+            // Gaf de klant nog geen toestemming, dan wordt de foto niet geüpload en niet verstuurd: eerst de vraag.
+            if concept.items == nil, !(await Toestemming.maaltijdAiAan(sessie)) { vraagAi = true; return }
             if concept.assetId == nil {
                 fase = .uploaden
-                guard let bytes else { throw AppFout("Kies eerst een foto.") }
+                guard let bytes else { throw AppFout(t("Kies eerst een foto.")) }
                 let asset = try await upload(bytes)
                 guard let id = asset["id"].tekst, let pad = asset["path"].tekst, let staat = asset["state"].tekst, ["ready", "attached"].contains(staat) else {
-                    throw AppFout("De upload is nog niet bevestigd.")
+                    throw AppFout(t("De upload is nog niet bevestigd."))
                 }
                 concept.assetId = id; concept.assetPath = pad; concept.assetState = staat
                 bewaarConcept()
@@ -247,7 +251,7 @@ final class FotoModel: ObservableObject {
                           let vet = rij["vet"].getal, let kh = rij["kh"].getal, let vezels = rij["vezels"].getal else { return nil }
                     return FotoItem(name: naam, grams: gram, kcal: kcal, eiwit: eiwit, vet: vet, kh: kh, vezels: vezels)
                 }
-                guard !items.isEmpty, items.count == ai["items"].lijst.count else { throw AppFout("De AI gaf geen bruikbaar voorstel. Probeer opnieuw.", status: 422) }
+                guard !items.isEmpty, items.count == ai["items"].lijst.count else { throw AppFout(t("De AI gaf geen bruikbaar voorstel. Probeer opnieuw."), status: 422) }
                 concept.items = items
                 concept.naam = ai["name"].tekst ?? items[0].name
                 concept.confidence = ai["confidence"].tekst ?? "medium"
@@ -261,13 +265,24 @@ final class FotoModel: ObservableObject {
         }
     }
 
+    /// "Aanzetten": de keuze is bewaard, de foto gaat verder.
+    func aiAan() async { vraagAi = false; await verwerk() }
+
+    /// "Niet nu": er wordt niets bewaard over de keuze. Een foto die nog nergens staat, verdwijnt met het blad.
+    func nietNu() {
+        vraagAi = false; bladOpen = false
+        guard concept.assetId == nil else { return }
+        concept = vers(); bytes = nil; voorbeeld = nil
+        UserDefaults.standard.removeObject(forKey: sleutel)
+    }
+
     func bewaar() async {
         guard !bezig, !concept.attached else { return }
         bezig = true; fase = .opslaan; fout = nil
         do {
             // Eerst helemaal opbouwen, dan pas vastleggen: klopt een ingrediënt niet, dan blijft de lijst open.
             if concept.payload == nil { concept.payload = try bouwPayload(); bewaarConcept() }
-            guard let payload = concept.payload, let assetId = concept.assetId, let wie = sessie.tokens?.userId, let dag = payload["datum"].tekst else { throw AppFout("Upload en controleer eerst je foto.") }
+            guard let payload = concept.payload, let assetId = concept.assetId, let wie = sessie.tokens?.userId, let dag = payload["datum"].tekst else { throw AppFout(t("Upload en controleer eerst je foto.")) }
             if concept.mealId == nil {
                 let rijen = try await Rest(sessie: sessie).lees("nutrition_logs", ["user_id": "eq.\(wie)", "log_date": "eq.\(dag)", "select": "id,data"])
                 let rij: JSON
@@ -284,7 +299,7 @@ final class FotoModel: ObservableObject {
                         return
                     }
                 }
-                guard !rij["id"].isNull else { throw AppFout("Opslaan werd niet bevestigd. Probeer opnieuw.") }
+                guard !rij["id"].isNull else { throw AppFout(t("Opslaan werd niet bevestigd. Probeer opnieuw.")) }
                 concept.mealId = rij["id"]
                 concept.payload = rij["data"]
                 bewaarConcept()
@@ -300,7 +315,7 @@ final class FotoModel: ObservableObject {
             klaar(dag)
         } catch {
             bezig = false
-            fout = "Opslaan nog niet volledig bevestigd: \(error.localizedDescription). Probeer opnieuw; je maaltijd wordt niet dubbel toegevoegd."
+            fout = t("Opslaan nog niet volledig bevestigd: {fout}. Probeer opnieuw; je maaltijd wordt niet dubbel toegevoegd.", ["fout": Self.zonderPunt(error)])
         }
     }
 
@@ -311,7 +326,7 @@ final class FotoModel: ObservableObject {
         do { if let id = concept.assetId { try await media("delete", ["asset_id": .tekst(id)]) } }
         catch {
             bezig = false; bevestigVerwijderen = false
-            fout = "Foto verwijderen mislukt: \(error.localizedDescription). Je foto is nog niet weg; probeer opnieuw."
+            fout = t("Foto verwijderen mislukt: {fout}. Je foto is nog niet weg; probeer opnieuw.", ["fout": Self.zonderPunt(error)])
             return
         }
         concept = vers(); bytes = nil; voorbeeld = nil; bevestigVerwijderen = false; bezig = false
@@ -322,24 +337,24 @@ final class FotoModel: ObservableObject {
     // MARK: de maaltijd zoals ze bewaard wordt (mealPhotoPayload + fotoItems)
 
     private func bouwPayload() throws -> JSON {
-        guard Self.maaltijden.contains(where: { $0.sleutel == concept.maaltijd }) else { throw AppFout("Kies een maaltijdtype.") }
-        guard concept.datum.range(of: #"^\d{4}-\d{2}-\d{2}$"#, options: .regularExpression) != nil, Opmaak.dag(concept.datum) != nil else { throw AppFout("Kies een geldige datum.") }
-        guard let assetId = concept.assetId, let pad = concept.assetPath, let items = concept.items else { throw AppFout("Upload en controleer eerst je foto.") }
+        guard Maaltijd(rawValue: concept.maaltijd) != nil else { throw AppFout(t("Kies een maaltijdtype.")) }
+        guard concept.datum.range(of: #"^\d{4}-\d{2}-\d{2}$"#, options: .regularExpression) != nil, Opmaak.dag(concept.datum) != nil else { throw AppFout(t("Kies een geldige datum.")) }
+        guard let assetId = concept.assetId, let pad = concept.assetPath, let items = concept.items else { throw AppFout(t("Upload en controleer eerst je foto.")) }
         let naam = concept.naam.trimmingCharacters(in: .whitespacesAndNewlines)
-        if naam.isEmpty { throw AppFout("Geef je maaltijd een naam.") }
-        let labels = ["grams": "gewicht", "kcal": "calorieën", "eiwit": "eiwit", "vet": "vet", "kh": "koolhydraten", "vezels": "vezels"]
+        if naam.isEmpty { throw AppFout(t("Geef je maaltijd een naam.")) }
+        let labels = ["grams": t("gewicht"), "kcal": t("kcal"), "eiwit": t("eiwit"), "vet": t("vet"), "kh": t("koolhydraten"), "vezels": t("vezels")]
         for veld in ["grams"] + FotoItem.velden {
             let waarde = totaal[veld] ?? .nan
             if !waarde.isFinite || waarde < 0 || (veld == "grams" && waarde == 0) {
-                throw AppFout("Vul \(labels[veld]!) in met een geldig \(veld == "grams" ? "positief" : "niet-negatief") getal. Gebruik 0 alleen als je weet dat het 0 is.")
+                throw AppFout(t("Kijk {veld} na: vul een getal in, bijvoorbeeld 120.", ["veld": labels[veld] ?? veld]))
             }
         }
         let lijst: [JSON] = try items.map { item in
             let itemNaam = item.name.trimmingCharacters(in: .whitespacesAndNewlines)
-            if itemNaam.isEmpty || itemNaam.count > 200 { throw AppFout("Geef elk product een naam van maximaal 200 tekens.") }
+            if itemNaam.isEmpty || itemNaam.count > 200 { throw AppFout(t("Geef elk product een naam van maximaal 200 tekens.")) }
             for veld in ["grams"] + FotoItem.velden {
                 let waarde = item.waarde(veld)
-                if !waarde.isFinite || waarde < 0 || waarde > 50000 || (veld == "grams" && waarde == 0) { throw AppFout("Controleer de porties en voedingswaarden voor je toevoegt.") }
+                if !waarde.isFinite || waarde < 0 || waarde > 50000 || (veld == "grams" && waarde == 0) { throw AppFout(t("Controleer de porties en voedingswaarden voor je toevoegt.")) }
             }
             return ["name": .tekst(itemNaam), "grams": .getal(item.grams), "kcal": .getal(item.kcal), "eiwit": .getal(item.eiwit), "vet": .getal(item.vet),
                     "kh": .getal(item.kh), "vezels": .getal(item.vezels), "source": "openai", "confidence": .tekst(concept.confidence), "edited": true]
@@ -348,14 +363,20 @@ final class FotoModel: ObservableObject {
                 "name": .tekst(naam), "remember": .bool(concept.remember)]
     }
 
+    /// Een melding die in een langere zin komt te staan, zonder haar eigen punt.
+    private static func zonderPunt(_ fout: Error) -> String {
+        let tekst = fout.localizedDescription
+        return tekst.hasSuffix(".") ? String(tekst.dropLast()) : tekst
+    }
+
     // MARK: server
 
     @discardableResult
     private func media(_ actie: String, _ body: JSON) async throws -> JSON {
         do { return try await API(sessie: sessie).post("media/\(actie)", body, wacht: 45) }
         catch let fout as AppFout {
-            if fout.status == nil { throw AppFout("De fotoactie is niet bevestigd. Controleer je verbinding en probeer opnieuw.") }
-            if fout.code == nil, fout.status != 401 { throw AppFout("De fotoactie kon niet worden voltooid.", status: fout.status) }
+            if fout.status == nil { throw AppFout(t("De fotoactie is niet bevestigd. Controleer je verbinding en probeer opnieuw.")) }
+            if fout.code == nil, fout.status != 401 { throw AppFout(t("De fotoactie kon niet worden voltooid. Probeer opnieuw."), status: fout.status) }
             throw fout
         }
     }
@@ -363,18 +384,18 @@ final class FotoModel: ObservableObject {
     private func herken(_ assetId: String) async throws -> JSON {
         do { return try await API(sessie: sessie).post("ai/meal", ["request_id": .tekst(concept.aiRequestId ?? ""), "asset_id": .tekst(assetId), "consent": true], wacht: 60) }
         catch let fout as AppFout {
-            if fout.status == nil { throw AppFout("De AI-aanvraag is niet bevestigd. Controleer je verbinding en probeer opnieuw.") }
-            if fout.code == nil, fout.status != 401 { throw AppFout("De AI kon geen voorstel maken.", status: fout.status) }
+            if fout.status == nil { throw AppFout(t("De AI-aanvraag is niet bevestigd. Controleer je verbinding en probeer opnieuw.")) }
+            if fout.code == nil, fout.status != 401 { throw AppFout(t("De AI kon geen voorstel maken. Probeer opnieuw."), status: fout.status) }
             throw fout
         }
     }
 
     /// Reserveren, de bytes naar de opslag sturen, en de server laten nakijken (zoals uploadMealPhoto).
     private func upload(_ data: Data) async throws -> JSON {
-        guard let wie = sessie.tokens?.userId else { throw AppFout("Log opnieuw in.", status: 401) }
+        guard let wie = sessie.tokens?.userId else { throw AppFout(t("Log opnieuw in."), status: 401) }
         let asset = try await media("reserve", ["request_id": .tekst(concept.requestId), "content_type": "image/jpeg", "byte_size": .getal(Double(data.count))])
         guard let id = asset["id"].tekst, asset["owner_id"].tekst == wie, let pad = asset["path"].tekst, pad.hasPrefix(wie + "/"), !pad.contains("..") else {
-            throw AppFout("De uploadbestemming kon niet veilig bevestigd worden.")
+            throw AppFout(t("De uploadbestemming kon niet veilig bevestigd worden."))
         }
         if ["ready", "attached"].contains(asset["state"].tekst ?? "") { return asset }
         if asset["state"].tekst == "reserved" {
@@ -382,7 +403,7 @@ final class FotoModel: ObservableObject {
             try? await stuurBytes(data, pad: pad)
         }
         let af = try await media("complete", ["asset_id": .tekst(id), "request_id": .tekst(concept.requestId)])
-        guard ["ready", "attached"].contains(af["state"].tekst ?? "") else { throw AppFout("Je foto wordt nog verwerkt. Probeer de status opnieuw.") }
+        guard ["ready", "attached"].contains(af["state"].tekst ?? "") else { throw AppFout(t("Je foto wordt nog verwerkt. Probeer de status opnieuw.")) }
         return af
     }
 

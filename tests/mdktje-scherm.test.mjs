@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import {ALLE_AI_JA} from './toestemming-hulp.mjs';
 import {Readable} from 'node:stream';
 import {readFileSync} from 'node:fs';
-import {SCHERM_SCHEMA,SCHERM_OPDRACHT,SCHERM_GRENZEN,leesGetal,leesDuur,duurTekst,gramUit,schermDatum,schermVoorstellen,schermTekst,geldigeOvername,overnameRegel,overnameRijen,overschrijft,maaltijdGroepen,kiestMaaltijd,heeftSchatting,zoekOefening,staatAl} from '../assets/features/client/mdktje-scherm.js';
+import {SCHERM_SCHEMA,SCHERM_OPDRACHT,SCHERM_GRENZEN,leesGetal,leesDuur,duurTekst,gramUit,schermDatum,schermVoorstellen,schermTekst,geldigeOvername,overnameRegel,overnameRijen,overschrijft,maaltijdGroepen,kiestMaaltijd,heeftSchatting,zoekOefening,staatAl,setsZonderKg,zetKg} from '../assets/features/client/mdktje-scherm.js';
+import {controleerLog} from '../assets/services/log-regels.js';
 import {FOTO_OPDRACHT,FOTO_SCHEMA,FOTO_GRENZEN,GRENZEN_FOTO,leesFotoInfo,fotoNotitie} from '../assets/features/client/mdktje-foto.js';
 import {ACTIE_ZIN,geldigeActie,actieRegel} from '../assets/features/client/mdktje-actie.js';
 import {knipGesprek,leesBewaard,bewaarbaar,geldigGesprek} from '../assets/features/client/vraag-model.js';
@@ -83,6 +84,12 @@ test('gezondheidsgegevens: gewicht, stappen en slaap gaan naar de check-in; met 
  assert.deepEqual(pond.acties,[]);assert.deepEqual(pond.overig,['gewicht: 181.6 lbs','slaap: ongeveer 7 uur','stappen: 8.532']);
  const teZwaar=schermVoorstellen(leegScherm({metingen:[meting('gewicht','824','kg')]}),VANDAAG);
  assert.deepEqual(teZwaar.acties,[]);assert.deepEqual(teZwaar.overig,['gewicht: 824 kg']);
+ // Dezelfde grenzen als het logboek: 20 tot 400 kg, los of samen met een meting.
+ for(const [kg,mag] of [[19.9,false],[20,true],[400,true],[400.1,false]])for(const extra of [[],[meting('vetpercentage','18.2','%')]]){
+  const {acties}=schermVoorstellen(leegScherm({metingen:[meting('gewicht',String(kg),'kg'),...extra]}),VANDAAG),waarden=Object.assign({},...acties.map(a=>a.waarden));
+  assert.equal((waarden.gewicht??waarden.weight)===kg,mag,`${kg} kg`);
+  for(const [tabel,data] of [['daily_logs',{gewicht:String(kg)}],['body_metrics',{weight:kg}]])assert[mag?'doesNotThrow':'throws'](()=>controleerLog(tabel,data),`${tabel} ${kg} kg`);
+ }
 });
 
 test('een training: oefeningen met hun sets, of een duur met een afstand; een set zonder herhalingen valt weg en wordt gemeld',()=>{
@@ -93,7 +100,7 @@ test('een training: oefeningen met hun sets, of een duur met een afstand; een se
  assert.equal(kracht.acties.length,1);
  const kaart=kracht.acties[0];
  assert.equal(kaart.deel,'training');assert.equal(kaart.naam,'Push dag');assert.equal(kaart.duur,62);assert.equal('afstand' in kaart,false);
- assert.deepEqual(kaart.oefeningen,[{naam:'Bench Press (Barbell)',sets:[{reps:8,kg:80},{reps:7,kg:80}]},{naam:'Push-up',sets:[{reps:15}]}]);
+ assert.deepEqual(kaart.oefeningen,[{naam:'Bench Press (Barbell)',sets:[{reps:8,kg:80},{reps:7,kg:80}]},{naam:'Push-up',sets:[{reps:15,kg:null}]}],'geen kg op het scherm is niet hetzelfde als 0 kg');
  assert.equal(kaart.onleesbaar,'Bench Press (Barbell), Onleesbare oefening (cijfers niet volledig te lezen).');
  assert.equal(geldigeOvername(kaart),true);
  const loop=schermVoorstellen(leegScherm({app:'Strava',datum:VANDAAG,training:{naam:'Ochtendloop',duur_min:'31.5',afstand_km:'5.2',oefeningen:[]}}),VANDAAG).acties[0];
@@ -134,9 +141,33 @@ test('wat naar het logboek gaat: de vorm van de app, bij de gekozen dag, zonder 
  const training={soort:'overname',deel:'training',app:'Hevy',datum:GISTEREN,naam:'Push dag',duur:62,oefeningen:[{naam:'Bench Press (Barbell)',sets:[{reps:8,kg:80}]},{naam:'Push-up',sets:[{reps:15}]}],stand:'open',ids:['x']};
  const [log]=overnameRijen(training,{gebruiker,catalogus});
  assert.equal(log.tabel,'workout_logs');assert.equal(log.rij.request_id,'x');assert.equal(log.rij.log_date,GISTEREN);
- assert.deepEqual({...log.rij.data,sets:log.rij.data.sets.map(s=>[s.exercise_id,s.exercise_name,s.set_num,s.reps,s.weight_kg])},{datum:GISTEREN,program_id:'',workout_id:'',workout_name:'Push dag',bron:'schermafbeelding',bron_app:'Hevy',duration_min:62,sets:[['ex_001','Bench Press (Barbell)',1,8,80],['','Push-up',1,15,0]]});
+ assert.deepEqual({...log.rij.data,sets:log.rij.data.sets.map(s=>[s.exercise_id,s.exercise_name,s.set_num,s.reps,s.weight_kg])},{datum:GISTEREN,program_id:'',workout_id:'',workout_name:'Push dag',bron:'schermafbeelding',bron_app:'Hevy',duration_min:62,sets:[['ex_001','Bench Press (Barbell)',1,8,80],['','Push-up',1,15,null]]},'de app vult nooit zelf 0 kg in');
  const [loop]=overnameRijen({soort:'overname',deel:'training',datum:VANDAAG,naam:'Ochtendloop',duur:31.5,afstand:5.2,oefeningen:[],stand:'open',ids:['y']},{gebruiker});
  assert.deepEqual(loop.rij.data.sets.map(s=>[s.exercise_name,s.duration_min,s.distance_km]),[['Ochtendloop',31.5,5.2]]);
+});
+
+// Nr. 1 van de werklijst (22/12/2026): een set zonder gewicht wordt niet stil 0 kg. Vroeger las de app "geen kg op het
+// scherm" als lichaamsgewicht en bewaarde ze 0; nu blijft het "ontbreekt", zodat een scherm ernaar kan vragen.
+test('een set zonder kg op het scherm blijft herkenbaar, en de klant kan het gewicht invullen of leeg laten',()=>{
+ const scherm=leegScherm({app:'Hevy',datum:GISTEREN,training:{naam:'Push dag',duur_min:'',afstand_km:'',oefeningen:[
+  {naam:'Bench Press',sets:[{herhalingen:'8',kg:'80'},{herhalingen:'8',kg:''},{herhalingen:'6',kg:''}]},{naam:'Push-up',sets:[{herhalingen:'15',kg:''},{herhalingen:'12',kg:'0'}]},{naam:'Squat',sets:[{herhalingen:'5',kg:'100'}]}]}});
+ const kaart=schermVoorstellen(scherm,VANDAAG).acties[0],[bench,push,squat]=kaart.oefeningen;
+ assert.deepEqual(kaart.oefeningen.map(setsZonderKg),[[1,2],[0],[]]);
+ assert.match(schermTekst(scherm,VANDAAG),/Bench Press 8x80 kg, 8x zonder kg op het scherm, 6x zonder kg op het scherm; Push-up 15x zonder kg op het scherm, 12x0 kg/,'de assistent hoort dat het er niet staat');
+ // Leeg gelaten: "niet gekend" gaat naar het logboek, en de regels van het logboek aanvaarden dat.
+ const gewichten=()=>overnameRijen({...kaart,ids:['x']},{gebruiker:'11111111-2222-4333-8444-555555555555'})[0].rij.data;
+ assert.deepEqual(gewichten().sets.map(s=>s.weight_kg),[80,null,null,null,0,100]);assert.doesNotThrow(()=>controleerLog('workout_logs',gewichten()));
+ // Ingevuld: enkel de sets waar het ontbrak veranderen. Nog eens typen past dezelfde sets aan.
+ zetKg(bench,8);zetKg(bench,82.5);zetKg(push,0);
+ assert.deepEqual(bench.sets,[{reps:8,kg:80},{reps:8,kg:82.5},{reps:6,kg:82.5}]);assert.deepEqual(setsZonderKg(bench),[1,2]);
+ assert.deepEqual(gewichten().sets.map(s=>s.weight_kg),[80,82.5,82.5,0,0,100]);assert.equal(geldigeOvername(kaart),true);
+ // Weer leeggemaakt is weer niet gekend.
+ zetKg(bench,null);assert.deepEqual(gewichten().sets.map(s=>s.weight_kg),[80,null,null,0,0,100]);assert.equal(geldigeOvername(kaart),true);
+ // Een kaart van een vroegere versie, die nog in een gesprek op het toestel staat, heeft geen veld kg.
+ const vroeger={...kaart,oefeningen:[{naam:'Push-up',sets:[{reps:15}]}]};
+ assert.equal(geldigeOvername(vroeger),true);assert.deepEqual(setsZonderKg(vroeger.oefeningen[0]),[0]);
+ assert.equal(geldigeOvername({...kaart,oefeningen:[{naam:'Push-up',sets:[{reps:15,kg:'0'}]}]}),false,'een tekst is geen gewicht');
+ assert.deepEqual(setsZonderKg(squat),[]);
 });
 
 test('de kaart blijft in het gesprek staan en de assistent leest in het vervolg of de klant ze bewaarde',()=>{

@@ -13,6 +13,9 @@ final class ChatVoedingStroom: ObservableObject {
     struct Maaltijd { var naam: String; var items: [JSON]; var note: String; var confidence: String }
 
     @Published var open = false
+    /// De stap bovenop de beschrijving: "Klopt dit?" met de herkende producten. Vegen gaat terug naar de beschrijving.
+    enum Stap: Hashable { case klopt }
+    @Published var pad: [Stap] = []
     @Published var tekst = "" { didSet { bewaarTekst() } }
     @Published var maaltijd: Maaltijd?
     @Published var vraag = ""
@@ -23,6 +26,7 @@ final class ChatVoedingStroom: ObservableObject {
     private var aanvraagId: String?
     private var verwerkt = ""
     private var sleutel = ""
+    private var klaar = false
     /// Na het bewaren: wat er in de dag kwam (de data van de rij).
     var bewaard: (JSON) -> Void = { _ in }
 
@@ -39,19 +43,22 @@ final class ChatVoedingStroom: ObservableObject {
     /// beschrijving in het blad wijkt.
     func verwerkTekst(_ nieuw: String, maaltijd voorkeur: String?, _ sessie: Sessie) {
         let invoer = nieuw.trimmingCharacters(in: .whitespacesAndNewlines)
-        if invoer != tekst.trimmingCharacters(in: .whitespacesAndNewlines) { tekst = invoer; maaltijd = nil; vraag = ""; fout = nil }
+        if invoer != tekst.trimmingCharacters(in: .whitespacesAndNewlines) { tekst = invoer; maaltijd = nil; pad = []; vraag = ""; fout = nil }
         open = true
         if let voorkeur, ChatRegels.maaltijden.contains(voorkeur) { keuze = voorkeur }
-        if maaltijd == nil, invoer.count >= 3 { Task { await verwerk(sessie) } }
+        if maaltijd != nil { pad = [.klopt] } else if invoer.count >= 3 { Task { await verwerk(sessie) } }
     }
 
     func verwerk(_ sessie: Sessie) async {
         guard !bezig else { return }
         let invoer = tekst.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard invoer.count >= 3 else { fout = "Beschrijf eerst kort wat je gegeten hebt."; return }
+        guard invoer.count >= 3 else { fout = t("Beschrijf eerst kort wat je gegeten hebt."); return }
+        // Dezelfde beschrijving: haar lijst staat er nog, met de porties die de klant al aanpaste.
+        if maaltijd != nil, invoer == verwerkt { fout = nil; pad = [.klopt]; return }
         // Dezelfde beschrijving opnieuw versturen hergebruikt de aanvraagcode: de server geeft dan het eerdere
         // antwoord terug in plaats van een tweede AI-aanvraag te verbruiken.
-        if invoer != verwerkt || aanvraagId == nil { aanvraagId = UUID().uuidString.lowercased(); verwerkt = invoer }
+        // Wat er nog van een andere beschrijving stond, gaat weg: mislukt deze, dan mag haar lijst hier niet verschijnen.
+        if invoer != verwerkt || aanvraagId == nil { aanvraagId = UUID().uuidString.lowercased(); verwerkt = invoer; maaltijd = nil }
         bezig = true; fout = nil; vraag = ""
         defer { bezig = false }
         do {
@@ -59,7 +66,10 @@ final class ChatVoedingStroom: ObservableObject {
             if !(await Toestemming.maaltijdAiAan(sessie)) { throw AppFout(Toestemming.maaltijdAiUit) }
             let uit: JSON = try await API(sessie: sessie).post("ai/meal", ["request_id": .tekst(aanvraagId ?? ""), "text": .tekst(invoer), "consent": true], wacht: 60)
             if uit["needsClarification"].bool == true { vraag = uit["question"].tekst ?? ""; aanvraagId = nil }
-            else { maaltijd = Maaltijd(naam: uit["name"].tekst ?? "", items: uit["items"].lijst, note: uit["note"].tekst ?? "", confidence: uit["confidence"].tekst ?? "medium") }
+            else {
+                maaltijd = Maaltijd(naam: uit["name"].tekst ?? "", items: uit["items"].lijst, note: uit["note"].tekst ?? "", confidence: uit["confidence"].tekst ?? "medium")
+                pad = [.klopt]
+            }
         } catch {
             let f = error as? AppFout
             if f?.code == "AI_RESTART" || (f?.status != nil && f?.status != 409) { aanvraagId = nil }
@@ -70,18 +80,12 @@ final class ChatVoedingStroom: ObservableObject {
     // MARK: de lijst nakijken (meal-review-model.js)
 
     static let waarden = ["kcal", "eiwit", "vet", "kh", "vezels"]
-    static let labels = ["kcal": "Kcal", "eiwit": "Eiwit", "vet": "Vet", "kh": "Koolhydraten", "vezels": "Vezels"]
 
     /// Een grotere portie betekent evenredig meer voedingswaarde. Alleen grammen schalen mee. De klant heeft deze
     /// portie dan zelf gecontroleerd: ze telt niet langer als schatting.
     func zet(_ plek: Int, _ veld: String, _ waarde: Double) {
         guard var m = maaltijd, m.items.indices.contains(plek) else { return }
-        var item = m.items[plek]
-        if veld == "grams", waarde.isFinite, waarde > 0, let oud = item["grams"].getal, oud > 0 {
-            let f = waarde / oud
-            for w in Self.waarden { if let n = item[w].getal, n.isFinite { item[w] = .getal((n * f * 10).rounded() / 10) } }
-        }
-        item[veld] = .getal(waarde)
+        var item = VoedingNakijkRegels.schaal(m.items[plek], veld, waarde)
         item["edited"] = true
         m.items[plek] = item
         maaltijd = m
@@ -93,39 +97,40 @@ final class ChatVoedingStroom: ObservableObject {
     }
     func haalWeg(_ plek: Int) {
         guard var m = maaltijd, m.items.indices.contains(plek) else { return }
-        if m.items.count == 1 { fout = "Houd minstens één product over, of pas je beschrijving aan."; return }
+        if m.items.count == 1 { fout = t("Houd minstens één product over, of pas je beschrijving aan."); return }
         m.items.remove(at: plek); maaltijd = m; fout = nil
     }
 
     var schatting: String {
         let aantal = (maaltijd?.items ?? []).filter { $0["edited"].bool != true }.count
-        if aantal == 0 { return "Je hebt alle porties zelf gecontroleerd." }
-        return aantal == 1 ? "Eén portie is een schatting. Controleer ze en pas aan waar nodig." : "\(aantal) porties zijn schattingen. Controleer ze en pas aan waar nodig."
+        if aantal == 0 { return t("Je hebt alle porties zelf gecontroleerd.") }
+        return meervoud(aantal, "Eén portie is een schatting. Controleer ze en pas aan waar nodig.", "{n} porties zijn schattingen. Controleer ze en pas aan waar nodig.")
     }
     var kcal: Double { (maaltijd?.items ?? []).reduce(0) { $0 + ($1["kcal"].getal ?? 0) } }
 
     /// De rij zoals mealTextPayload ze maakt: datum, maaltijd, items, photoUrl null, remember, name, bron "tekst".
     static func payload(datum: String, maaltijd: String, naam: String, items: [JSON], onthoud: Bool, confidence: String) throws -> JSON {
-        guard ChatRegels.maaltijden.contains(maaltijd) else { throw AppFout("Kies een maaltijdtype.") }
-        guard !items.isEmpty else { throw AppFout("Er is geen ingrediënt om toe te voegen.") }
+        guard ChatRegels.maaltijden.contains(maaltijd) else { throw AppFout(t("Kies een maaltijdtype.")) }
+        guard !items.isEmpty else { throw AppFout(t("Er is geen ingrediënt om toe te voegen.")) }
         let schoon: [JSON] = try items.map { item in
             let n = (item["name"].tekst ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !n.isEmpty, n.count <= 200 else { throw AppFout("Geef elk product een naam van maximaal 200 tekens.") }
+            guard !n.isEmpty, n.count <= 200 else { throw AppFout(t("Geef elk product een naam van maximaal 200 tekens.")) }
             var rij: JSON = ["name": .tekst(n), "source": "openai", "confidence": .tekst(confidence.isEmpty ? "medium" : confidence), "edited": .bool(item["edited"].bool == true)]
             for veld in ["grams"] + waarden {
-                guard let w = item[veld].getal, w.isFinite, w >= 0, w <= 50_000, !(veld == "grams" && w == 0) else { throw AppFout("Controleer de porties en voedingswaarden voor je toevoegt.") }
+                guard let w = item[veld].getal, w.isFinite, w >= 0, w <= 50_000, !(veld == "grams" && w == 0) else { throw AppFout(t("Controleer de porties en voedingswaarden voor je toevoegt.")) }
                 rij[veld] = .getal(w)
             }
             return rij
         }
         let getypt = naam.trimmingCharacters(in: .whitespacesAndNewlines)
         let titel = getypt.isEmpty ? (schoon[0]["name"].tekst ?? "") : getypt
-        guard !titel.isEmpty, titel.count <= 200 else { throw AppFout("Geef je maaltijd een naam van maximaal 200 tekens.") }
+        guard !titel.isEmpty, titel.count <= 200 else { throw AppFout(t("Geef je maaltijd een naam van maximaal 200 tekens.")) }
         return ["datum": .tekst(datum), "maaltijd": .tekst(maaltijd), "items": .lijst(schoon), "photoUrl": nil, "remember": .bool(onthoud), "name": .tekst(titel), "bron": "tekst"]
     }
 
     func bewaar(_ sessie: Sessie) async {
         guard !bezig, let m = maaltijd, let wie = sessie.tokens?.userId else { return }
+        let van = verwerkt
         bezig = true; fout = nil
         defer { bezig = false }
         do {
@@ -134,62 +139,88 @@ final class ChatVoedingStroom: ObservableObject {
             if aanvraagId == nil { aanvraagId = UUID().uuidString.lowercased() }
             // Dezelfde aanvraagcode bij een tweede tik levert dezelfde rij op in plaats van een tweede maaltijd.
             do { _ = try await API(sessie: sessie).bewaar(tabel: "nutrition_logs", rij: ["user_id": .tekst(wie), "log_date": .tekst(datum), "request_id": .tekst(aanvraagId ?? ""), "data": data]) }
-            catch { throw AppFout("Nog niet opgeslagen: \(error.localizedDescription) Probeer opnieuw; je maaltijd wordt niet dubbel toegevoegd.") }
+            catch { throw AppFout(t("Nog niet opgeslagen: {fout} Probeer opnieuw; je maaltijd wordt niet dubbel toegevoegd.", ["fout": error.localizedDescription])) }
             NotificationCenter.default.post(name: .voedingGewijzigd, object: nil)
-            tekst = ""; maaltijd = nil; vraag = ""; verwerkt = ""; aanvraagId = nil
-            open = false
             bewaard(data)
+            // Begon de klant intussen aan een andere beschrijving, dan blijft die staan.
+            guard van == tekst.trimmingCharacters(in: .whitespacesAndNewlines) else { return }
+            klaar = true
+            if open { open = false } else { naSluiten() }
         } catch { fout = error.localizedDescription }
+    }
+
+    /// Het blad is dicht. Kwam de maaltijd in de dag, dan begint het de volgende keer leeg.
+    func naSluiten() {
+        guard klaar else { return }
+        klaar = false; pad = []; tekst = ""; maaltijd = nil; vraag = ""; verwerkt = ""; aanvraagId = nil
     }
 }
 
-/// Het blad zelf: eerst "Wat heb je gegeten?", na het verwerken "Klopt dit?" met de porties.
+/// Het blad zelf: eerst "Wat heb je gegeten?", na het verwerken "Klopt dit?" met de porties als volgende stap.
 struct ChatPortieBlad: View {
     @EnvironmentObject private var sessie: Sessie
     @ObservedObject var stroom: ChatVoedingStroom
     @FocusState private var focus: Bool
     @State private var open: Set<Int> = []
 
-    static let voorbeeld = "2 boterhammen met kaas, een banaan en een koffie met melk."
-
     var body: some View {
+        NavigationStack(path: $stroom.pad) {
+            stap(t("Voeding beschrijven"), t("Wat heb je gegeten?")) {
+                if !stroom.vraag.isEmpty { Text(stroom.vraag).font(.tekst(15)).foregroundStyle(Kleur.accent) }
+                melding
+                invoer
+            }
+            .onAppear { if stroom.maaltijd == nil, !stroom.bezig { focus = true } }
+            .navigationDestination(for: ChatVoedingStroom.Stap.self) { _ in
+                stap(meervoud(stroom.maaltijd?.items.count ?? 0, "{n} product herkend", "{n} producten herkend"), t("Klopt dit?"), terug: t("Wat heb je gegeten?")) { melding; nakijken }
+            }
+        }
+        .presentationDetents([.large]).presentationDragIndicator(.visible).presentationCornerRadius(24)
+        .preferredColorScheme(.dark)
+    }
+
+    private func stap<Inhoud: View>(_ boven: String, _ titel: String, terug: String? = nil, @ViewBuilder _ inhoud: () -> Inhoud) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
+                if let terug { HStack(alignment: .top) { PaginaTerugKnop(naar: terug) { stroom.pad = [] }.disabled(stroom.bezig); Spacer(minLength: 8); kruis } }
                 HStack(alignment: .top) {
                     VStack(alignment: .leading, spacing: 10) {
-                        Eyebrow(tekst: stroom.maaltijd.map { $0.items.count == 1 ? "1 product herkend" : "\($0.items.count) producten herkend" } ?? "Voeding beschrijven")
-                        Text(stroom.maaltijd == nil ? "WAT HEB JE GEGETEN?" : "KLOPT DIT?").font(.kop(32)).foregroundStyle(Kleur.tekst).accessibilityAddTraits(.isHeader)
+                        Eyebrow(tekst: boven)
+                        Text(titel.uppercased()).font(.kop(32)).foregroundStyle(Kleur.tekst).fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
                     }
                     Spacer(minLength: 8)
-                    Button { stroom.open = false } label: { Image(systemName: "xmark").font(.system(size: 18)).foregroundStyle(Kleur.dim).frame(width: 44, height: 44) }
-                        .buttonStyle(.plain).accessibilityLabel("Sluiten")
+                    if terug == nil { kruis }
                 }
-                if stroom.maaltijd == nil, !stroom.vraag.isEmpty { Text(stroom.vraag).font(.tekst(15)).foregroundStyle(Kleur.accent) }
-                if let fout = stroom.fout { Text(fout).font(.tekst(14)).foregroundStyle(Color(hex: 0xffb8ad)).fixedSize(horizontal: false, vertical: true) }
-                else if stroom.bezig, stroom.maaltijd == nil { Text("Je beschrijving wordt verwerkt…").font(.tekst(14)).foregroundStyle(Kleur.dim) }
-                if stroom.maaltijd != nil { nakijken } else { invoer }
+                inhoud()
             }
             .padding(.horizontal, 20).padding(.top, 22).padding(.bottom, 30)
         }
         .scrollDismissesKeyboard(.interactively)
-        .background(Color(hex: 0x111111).ignoresSafeArea())
-        .presentationDetents([.large]).presentationDragIndicator(.visible).presentationCornerRadius(24)
-        .preferredColorScheme(.dark)
-        .onAppear { if stroom.maaltijd == nil, !stroom.bezig { focus = true } }
+        .stapInBlad(Color(hex: 0x111111), bezig: terug != nil && stroom.bezig)
+    }
+
+    private var kruis: some View {
+        Button { stroom.open = false } label: { Image(systemName: "xmark").font(.system(size: 18)).foregroundStyle(Kleur.dim).frame(width: 44, height: 44).contentShape(Rectangle()) }
+            .buttonStyle(.plain).accessibilityLabel(t("Sluiten"))
+    }
+
+    @ViewBuilder private var melding: some View {
+        if let fout = stroom.fout { Text(fout).font(.tekst(14)).foregroundStyle(Color(hex: 0xffb8ad)).fixedSize(horizontal: false, vertical: true) }
+        else if stroom.bezig, stroom.maaltijd == nil { Text(t("Je beschrijving wordt verwerkt…")).font(.tekst(14)).foregroundStyle(Kleur.dim) }
     }
 
     @ViewBuilder private var invoer: some View {
-        Text("Beschrijf wat je gegeten of gedronken hebt. Hoeveelheden mogen bij benadering.").font(.tekst(14)).foregroundStyle(Kleur.dim).fixedSize(horizontal: false, vertical: true)
+        Text(t("Beschrijf wat je gegeten of gedronken hebt. Hoeveelheden mogen bij benadering.")).font(.tekst(14)).foregroundStyle(Kleur.dim).fixedSize(horizontal: false, vertical: true)
         ZStack(alignment: .topLeading) {
-            if stroom.tekst.isEmpty { Text(Self.voorbeeld).font(.tekst(16)).foregroundStyle(Kleur.dim.opacity(0.7)).padding(.horizontal, 14).padding(.vertical, 14).allowsHitTesting(false) }
+            if stroom.tekst.isEmpty { Text(t("2 boterhammen met kaas, een banaan en een koffie met melk.")).font(.tekst(16)).foregroundStyle(Kleur.dim.opacity(0.7)).padding(.horizontal, 14).padding(.vertical, 14).allowsHitTesting(false) }
             TextEditor(text: $stroom.tekst).font(.tekst(16)).foregroundStyle(Kleur.tekst).tint(Kleur.accent).scrollContentBackground(.hidden)
                 .focused($focus).disabled(stroom.bezig).padding(.horizontal, 9).padding(.vertical, 6).frame(minHeight: 120)
-                .accessibilityLabel("Beschrijf wat je gegeten of gedronken hebt")
+                .accessibilityLabel(t("Beschrijf wat je gegeten of gedronken hebt"))
                 .onChange(of: stroom.tekst) { if stroom.tekst.count > 1000 { stroom.tekst = String(stroom.tekst.prefix(1000)) } }
         }
         .background(Kleur.veld).clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(focus ? Kleur.accent : Kleur.lijn, lineWidth: 1))
-        Button(stroom.bezig ? "Bezig met verwerken…" : "Verwerk mijn voeding") { focus = false; Task { await stroom.verwerk(sessie) } }
+        Button(stroom.bezig ? t("Bezig met verwerken…") : t("Verwerk mijn voeding")) { focus = false; Task { await stroom.verwerk(sessie) } }
             .buttonStyle(HoofdKnop()).disabled(stroom.bezig)
     }
 
@@ -197,7 +228,7 @@ struct ChatPortieBlad: View {
         let items = stroom.maaltijd?.items ?? []
         ForEach(Array(items.enumerated()), id: \.offset) { plek, item in ingredient(plek, item) }
         Text(stroom.schatting + ((stroom.maaltijd?.note ?? "").isEmpty ? "" : " \(stroom.maaltijd?.note ?? "")")).font(.tekst(14)).foregroundStyle(Kleur.dim).fixedSize(horizontal: false, vertical: true)
-        Text("Maaltijd").font(.tekst(14)).foregroundStyle(Kleur.dim).padding(.top, 2)
+        Text(t("Maaltijd")).font(.tekst(14)).foregroundStyle(Kleur.dim).padding(.top, 2)
         HStack(spacing: 8) {
             ForEach(ChatRegels.maaltijden, id: \.self) { soort in
                 let gekozen = stroom.keuze == soort
@@ -213,17 +244,17 @@ struct ChatPortieBlad: View {
         Button { stroom.onthoud.toggle() } label: {
             HStack(spacing: 10) {
                 Image(systemName: stroom.onthoud ? "checkmark.square.fill" : "square").font(.system(size: 20)).foregroundStyle(stroom.onthoud ? Kleur.accent : Kleur.dim).accessibilityHidden(true)
-                Text("Bewaar in Mijn maaltijden").font(.tekst(15)).foregroundStyle(Kleur.dim)
+                Text(t("Bewaar in Mijn maaltijden")).font(.tekst(15)).foregroundStyle(Kleur.dim)
             }
             .frame(minHeight: 44, alignment: .leading).contentShape(Rectangle())
         }
-        .buttonStyle(.plain).accessibilityLabel("Bewaar in Mijn maaltijden").accessibilityValue(stroom.onthoud ? "Aan" : "Uit").accessibilityAddTraits(.isToggle)
+        .buttonStyle(.plain).accessibilityLabel(t("Bewaar in Mijn maaltijden")).accessibilityValue(stroom.onthoud ? t("Aan") : t("Uit")).accessibilityAddTraits(.isToggle)
         Button { Task { await stroom.bewaar(sessie) } } label: {
-            HStack(spacing: 10) { Text(stroom.bezig ? "BEZIG…" : "TOEVOEGEN AAN DAG"); Text("\(Int(stroom.kcal.rounded())) KCAL").opacity(0.7) }
+            HStack(spacing: 10) { Text(stroom.bezig ? t("Bezig…") : t("Toevoegen aan dag")); Text(t("{kcal} kcal", ["kcal": Opmaak.getal(stroom.kcal, decimalen: 0)])).opacity(0.7) }
         }
         .buttonStyle(HoofdKnop()).disabled(stroom.bezig)
-        Button { stroom.maaltijd = nil; stroom.fout = nil; focus = true } label: {
-            Text("Beschrijving aanpassen").font(.tekst(14)).underline().foregroundStyle(Kleur.dim).frame(maxWidth: .infinity, minHeight: 44)
+        Button { stroom.fout = nil; stroom.pad = [] } label: {
+            Text(t("Beschrijving aanpassen")).font(.tekst(14)).underline().foregroundStyle(Kleur.dim).frame(maxWidth: .infinity, minHeight: 44)
         }
         .buttonStyle(.plain).disabled(stroom.bezig)
     }
@@ -235,33 +266,33 @@ struct ChatPortieBlad: View {
             HStack(alignment: .firstTextBaseline, spacing: 10) {
                 Text(naam).font(.tekst(16, .semibold)).foregroundStyle(Kleur.tekst).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
                 Text("\(Int((item["kcal"].getal ?? 0).rounded())) kcal").font(.tekst(15, .medium)).foregroundStyle(Kleur.accent).lineLimit(1).fixedSize()
-                Button { stroom.haalWeg(plek); open = [] } label: { Image(systemName: "xmark").font(.system(size: 14)).foregroundStyle(Kleur.dim).frame(width: 44, height: 44) }
-                    .buttonStyle(.plain).accessibilityLabel("Verwijder \(naam)")
+                Button { stroom.haalWeg(plek); open = [] } label: { Image(systemName: "xmark").font(.system(size: 14)).foregroundStyle(Kleur.dim).frame(width: 44, height: 44).contentShape(Rectangle()) }
+                    .buttonStyle(.plain).accessibilityLabel(t("Verwijder {naam}", ["naam": naam]))
             }
-            Text("\(FotoGetal.toon(item["eiwit"].getal ?? 0))g E · \(FotoGetal.toon(item["vet"].getal ?? 0))g V · \(FotoGetal.toon(item["kh"].getal ?? 0))g KH").font(.tekst(14)).foregroundStyle(Kleur.dim)
+            Text(VoedingTekst.macros(Macro(kcal: 0, eiwit: item["eiwit"].getal ?? 0, vet: item["vet"].getal ?? 0, kh: item["kh"].getal ?? 0, vezels: 0), vezels: false)).font(.tekst(14)).foregroundStyle(Kleur.dim)
             HStack(spacing: 10) {
                 Slider(value: Binding(get: { min(gram, boven) }, set: { stroom.zet(plek, "grams", max(1, $0.rounded())) }), in: 1...boven)
-                    .tint(Kleur.accent).accessibilityLabel("Portie \(naam)").accessibilityValue("\(FotoGetal.toon(gram)) gram")
-                ChatGetalVeld(waarde: gram, minimum: 1, label: "Gram \(naam)") { stroom.zet(plek, "grams", $0) }.frame(width: 84)
+                    .tint(Kleur.accent).accessibilityLabel(t("Portie {naam}", ["naam": naam])).accessibilityValue(t("{n} gram", ["n": FotoGetal.toon(gram)]))
+                ChatGetalVeld(waarde: gram, minimum: 1, label: t("Gram {naam}", ["naam": naam])) { stroom.zet(plek, "grams", $0) }.frame(width: 84)
                 Text("g").font(.tekst(15)).foregroundStyle(Kleur.dim)
             }
             Button { if open.contains(plek) { open.remove(plek) } else { open.insert(plek) } } label: {
                 HStack(spacing: 8) {
                     Image(systemName: open.contains(plek) ? "chevron.down" : "chevron.right").font(.system(size: 11, weight: .semibold)).accessibilityHidden(true)
-                    Text("Voedingswaarden aanpassen").font(.tekst(14))
+                    Text(t("Voedingswaarden aanpassen")).font(.tekst(14))
                 }
                 .foregroundStyle(Kleur.dim).frame(minHeight: 44, alignment: .leading).contentShape(Rectangle())
             }
-            .buttonStyle(.plain).accessibilityValue(open.contains(plek) ? "Open" : "Dicht")
+            .buttonStyle(.plain).accessibilityValue(open.contains(plek) ? t("Open") : t("Dicht"))
             if open.contains(plek) {
-                Text("Naam").font(.tekst(13)).foregroundStyle(Kleur.dim)
+                Text(t("Naam")).font(.tekst(13)).foregroundStyle(Kleur.dim)
                 TextField("", text: Binding(get: { stroom.maaltijd?.items.indices.contains(plek) == true ? (stroom.maaltijd?.items[plek]["name"].tekst ?? "") : "" }, set: { stroom.zetNaam(plek, $0) }))
-                    .autocorrectionDisabled().chatVeld().accessibilityLabel("Naam")
+                    .autocorrectionDisabled().chatVeld().accessibilityLabel(t("Naam"))
                 LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], alignment: .leading, spacing: 10) {
                     ForEach(ChatVoedingStroom.waarden, id: \.self) { veld in
                         VStack(alignment: .leading, spacing: 6) {
-                            Text(ChatVoedingStroom.labels[veld] ?? veld).font(.tekst(13)).foregroundStyle(Kleur.dim)
-                            ChatGetalVeld(waarde: item[veld].getal ?? 0, minimum: 0, label: "\(ChatVoedingStroom.labels[veld] ?? veld) \(naam)") { stroom.zet(plek, veld, $0) }
+                            Text(VoedingNakijkRegels.label(veld)).font(.tekst(13)).foregroundStyle(Kleur.dim)
+                            ChatGetalVeld(waarde: item[veld].getal ?? 0, minimum: 0, label: "\(VoedingNakijkRegels.label(veld)) \(naam)") { stroom.zet(plek, veld, $0) }
                         }
                     }
                 }

@@ -1,6 +1,9 @@
 // Based on v1 consent.html + Code.gs handleConsentSubmission; see account-consent-source.md.
 export const CONSENT_VERSION='2026-09-09-v2-draft';
 export const SOURCE_VERSION='2026-06-10-draft';
+// Deze twee teksten veranderen enkel op het woord van Max: het is wat klanten goedkeuren. Een versie in gewone woorden
+// (nr. 22 van de werklijst) ligt klaar in de geschiedenis van dit bestand. Elke registratie bewaart in scope_text de tekst
+// die er op dat moment stond.
 export const CONSENT_SCOPES=[
  {key:'consent_1',title:'Gegevens voor je coaching',text:'Mijn coach mag mijn voedings-, trainings-, gewichts-, slaap- en welzijnsgegevens, waaronder gezondheidsgegevens, gebruiken voor mijn coaching. Hieronder valt computerondersteuning met AI voor samenvattingen en aandachtspunten. Mijn coach bepaalt de opvolging.'},
  {key:'consent_2_export',title:'Gegevens voor systeemverbetering',text:'MDK Coaching BV mag een gepseudonimiseerde kopie van mijn logs gebruiken voor verbetering van het coachingsysteem en algemene statistieken. Deze kopie bevat geen naam, e-mailadres, telefoonnummer, foto’s of vrije tekst. Alleen mijn coach kan de code aan mij koppelen. Deze keuze staat los van mijn coaching.'},
@@ -8,7 +11,7 @@ export const CONSENT_SCOPES=[
 export function consentState(rows){
  return Object.fromEntries(CONSENT_SCOPES.map(({key})=>{
   const at=rows.findIndex(row=>['ja','nee'].includes(row.data?.[key]));
-  if(at<0)return [key,{value:null,label:'Nog geen keuze geregistreerd',row:null}];
+  if(at<0)return [key,{value:null,label:'Je koos nog niet',row:null}];
   const row=rows[at],value=row.data[key];
   const withdrawn=value==='nee'&&(row.data?.withdrawn_scopes?.includes(key)||rows.slice(at+1).some(old=>old.data?.[key]==='ja'));
   return [key,{value,label:value==='ja'?'Toegestaan':withdrawn?'Ingetrokken':'Niet toegestaan',row}];

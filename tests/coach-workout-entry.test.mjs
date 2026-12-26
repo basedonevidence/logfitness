@@ -49,9 +49,9 @@ test('onbruikbare invoer wordt geweigerd met een leesbare melding',()=>{
  assert.throws(()=>validateWorkoutEntry({...ok,lines:[{exercise_name:'',sets:'3',reps:'8',kg:'60'}]}),/oefening nodig/);
  assert.throws(()=>validateWorkoutEntry({...ok,lines:[{exercise_name:'Squat',sets:'0',reps:'8',kg:'60'}]}),/tussen 1 en 20/);
  assert.throws(()=>validateWorkoutEntry({...ok,lines:[{exercise_name:'Squat',sets:'2,5',reps:'8',kg:'60'}]}),/tussen 1 en 20/);
- assert.throws(()=>validateWorkoutEntry({...ok,lines:[{exercise_name:'Squat',sets:'3',reps:'0',kg:'60'}]}),/Squat: Herhalingen/);
- assert.throws(()=>validateWorkoutEntry({...ok,lines:[{exercise_name:'Squat',sets:'3',reps:'8',kg:''}]}),/Squat: Gewicht/);
- assert.throws(()=>validateWorkoutEntry({...ok,lines:[{exercise_name:'Squat',sets:'3',reps:'8',kg:'60',rpe:'11'}]}),/Squat: RPE/);
+ assert.throws(()=>validateWorkoutEntry({...ok,lines:[{exercise_name:'Squat',sets:'3',reps:'0',kg:'60'}]}),/Squat: Typ de herhalingen als een heel getal/);
+ assert.throws(()=>validateWorkoutEntry({...ok,lines:[{exercise_name:'Squat',sets:'3',reps:'8',kg:''}]}),/Squat: Typ het gewicht in kg/);
+ assert.throws(()=>validateWorkoutEntry({...ok,lines:[{exercise_name:'Squat',sets:'3',reps:'8',kg:'60',rpe:'11'}]}),/Squat: Typ hoe zwaar het was, van 1 tot 10/);
 });
 
 test('de rij heeft exact de vorm die de klant-app zelf ook schrijft',()=>{
@@ -115,11 +115,11 @@ test('een per set ingevulde oefening bewaart elke set apart',()=>{
  // Een fout wijst de set aan waar ze staat.
  assert.throws(()=>validateWorkoutEntry({date:'2026-09-12',today:'2026-09-12',lines:[
   {exercise_name:'Squat',sets:'2',perSet:true,setRows:[{reps:'8',kg:'60'},{reps:'x',kg:'60'}]},
- ]}),/Squat, set 2: Herhalingen/);
+ ]}),/Squat, set 2: Typ de herhalingen als een heel getal/);
  // De melding noemt het setnummer uit het formulier, ook als eerdere sets leeg bleven.
  assert.throws(()=>validateWorkoutEntry({date:'2026-09-12',today:'2026-09-12',lines:[
   {exercise_name:'Squat',sets:'3',perSet:true,setRows:[{reps:'',kg:'',rpe:''},{reps:'',kg:'',rpe:'8'},{reps:'8',kg:'60'}]},
- ]}),/Squat, set 2: Herhalingen/);
+ ]}),/Squat, set 2: Typ de herhalingen als een heel getal/);
  // Een uitgevouwen oefening waar niets staat telt als leeg.
  assert.equal(lineIsEmpty({exercise_name:'Squat',sets:'3',perSet:true,setRows:[{reps:'',kg:'',rpe:''}]}),true);
  assert.equal(lineIsEmpty({exercise_name:'Squat',sets:'3',perSet:true,setRows:[{reps:'8',kg:'',rpe:''}]}),false);
@@ -227,8 +227,8 @@ test('de historiek van een regel: elke sessie met die oefening, de nieuwste eers
 
 test('het logpaneel heeft per oefening het agenda-icoon van de klant-app',()=>{
  const coach=readFileSync(new URL('../assets/features/coach/client.js',import.meta.url),'utf8'),klant=readFileSync(new URL('../assets/features/client/pagina-workout.js',import.meta.url),'utf8');
- // Dezelfde tekening als de historiek-knop op de workoutpagina van de klant.
- const tekening=/<rect x="3" y="5" width="18" height="16" rx="2"[^>]*>(?:<\/rect>)?<path d="M3 10h18M8 3v4M16 3v4"/;
+ // Dezelfde tekening als de historiek-knop op de trainingspagina van de klant (daar met wat rondere hoeken).
+ const tekening=/<rect x="3" y="5" width="18" height="16" rx="[23]"[^>]*>(?:<\/rect>)?<path d="M3 10h18M8 3v4M16 3v4"/;
  assert.match(coach,tekening);assert.match(klant,tekening);
  assert.match(coach,/data-history-line="\$\{index\}" aria-label="Historiek van deze oefening" title="Historiek"/);
  assert.match(coach,/const sessies=historyForLine\(state\.data\.workouts\|\|\[\],line\),record=heaviestSet\(sessies\);/);

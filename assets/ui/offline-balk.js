@@ -5,8 +5,15 @@
 import {t,locale} from './taal.js';
 export const wanneerTekst=(op,taalcode=locale())=>new Date(op).toLocaleString(taalcode,{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit',timeZone:'Europe/Brussels'});
 export const kopieTekst=op=>t('Geen verbinding. Je ziet de stand van {wanneer}.',{wanneer:wanneerTekst(op)});
-export function startOfflineBalk({venster=window,doc=document}={}){
- let balk=null;
+const NAKOMER_MS=8000;
+export function startOfflineBalk({venster=window,doc=document,nu=()=>Date.now()}={}){
+ let balk=null,terugOp=-Infinity;
+ const ververs=()=>{
+  balk.textContent='';
+  const knop=doc.createElement('button');knop.type='button';knop.className='offline-balk-knop';knop.textContent=t('Je hebt weer verbinding. Tik om te verversen.');
+  knop.addEventListener('click',()=>venster.location.reload());
+  balk.append(knop);
+ };
  const toon=op=>{
   if(!Number.isFinite(op))return;
   if(!balk){
@@ -14,16 +21,12 @@ export function startOfflineBalk({venster=window,doc=document}={}){
    const anker=doc.querySelector('.mdk-brandbar');
    if(anker)anker.after(balk);else doc.body.prepend(balk);
   }
-  balk.textContent=kopieTekst(op);
+  // Een aanvraag van vlak voor de verbinding terugkwam, kan nu pas op de kopie uitkomen: de knop blijft dan staan.
+  if(nu()-terugOp<NAKOMER_MS)ververs();else balk.textContent=kopieTekst(op);
  };
  venster.addEventListener('mdk-kopie',gebeurtenis=>toon(gebeurtenis.detail?.op));
- venster.addEventListener('online',()=>{
-  if(!balk)return;
-  balk.textContent='';
-  const knop=doc.createElement('button');knop.type='button';knop.className='offline-balk-knop';knop.textContent=t('Je hebt weer verbinding. Tik om te verversen.');
-  knop.addEventListener('click',()=>venster.location.reload());
-  balk.append(knop);
- });
+ venster.addEventListener('online',()=>{terugOp=nu();if(balk)ververs();});
+ venster.addEventListener('offline',()=>{terugOp=-Infinity;});
  // Een pagina kan haar gegevens al gelezen hebben voor de schil klaar is.
  if(Number.isFinite(venster.__mdkKopieOp))toon(venster.__mdkKopieOp);
 }

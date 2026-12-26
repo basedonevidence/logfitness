@@ -3,7 +3,7 @@
 // dan staat er geen logo. De gegevens komen uit deelkaart-model.js.
 // Taalkeuze (fase 2, 18/11/2026): de vaste tekst op de kaart volgt de taal van de klant; het merk blijft wat het is.
 import {t,meervoud} from '../../ui/taal.js';
-import {setsGetal} from './spieren-model.js';
+import {setsTekst} from './spieren-model.js';
 export const FORMAAT=Object.freeze({breedte:1080,hoogte:1350});
 export const KLEUR=Object.freeze({achtergrond:'#0f0f0f',vlak:'#181818',lijn:'#2b2b2b',tekst:'#f4f4f4',dim:'#a3a3a3',accent:'#f9d441',spier:'#343434',omtrek:'#1e1e1e'});
 const RAND=84,GROOT="'Bebas Neue',Impact,sans-serif",GEWOON="'Hanken Grotesk',system-ui,sans-serif";
@@ -41,7 +41,7 @@ function kop(ctx,gegevens,logo){
 }
 function voet(ctx){
  ctx.fillStyle=KLEUR.lijn;ctx.fillRect(RAND,FORMAAT.hoogte-128,FORMAAT.breedte-2*RAND,2);
- ctx.font=`400 28px ${GEWOON}`;ctx.fillStyle=KLEUR.dim;ctx.textAlign='left';ctx.fillText(t('Kleine stappen. Blijvend resultaat.'),RAND,FORMAAT.hoogte-70);
+ ctx.font=`400 32px ${GEWOON}`;ctx.fillStyle=KLEUR.dim;ctx.textAlign='left';ctx.fillText(t('Kleine stappen. Blijvend resultaat.'),RAND,FORMAAT.hoogte-70);
 }
 function rijen(ctx,lijst,y,{stap=92,kopje=null}={}){
  const breed=FORMAAT.breedte-2*RAND;
@@ -61,7 +61,7 @@ function tekenMaand(ctx,g){
  g.cijfers.forEach(([waarde,label],i)=>{
   const x=RAND+i*kolom;
   passend(ctx,waarde,kolom-24,150,GROOT);ctx.fillStyle=KLEUR.accent;ctx.textAlign='left';ctx.fillText(waarde,x,690);
-  ctx.font=`400 30px ${GEWOON}`;ctx.fillStyle=KLEUR.dim;ctx.fillText(label,x,740);
+  ctx.font=`400 34px ${GEWOON}`;ctx.fillStyle=KLEUR.dim;ctx.fillText(label,x,742);
  });
  ctx.fillStyle=KLEUR.lijn;ctx.fillRect(RAND,800,FORMAAT.breedte-2*RAND,2);
  rijen(ctx,g.top.map(o=>({naam:o.naam,rechts:`${o.sets} ${o.sets===1?'set':'sets'}`})),880,{kopje:t('Meest getraind'),stap:84});
@@ -74,12 +74,15 @@ function tekenMaand(ctx,g){
  }
 }
 function tekenRecords(ctx,g){
- // Vier records passen met een kleinere stap; bij minder krijgt elk record meer ruimte.
- let y=585;const stap=g.records.length>=4?158:190;
+ // Bij vier records is elk cijfer iets kleiner: zo hoort het duidelijk bij de naam erboven en plakt het niet aan de volgende.
+ // Bij minder krijgt elk record meer ruimte.
+ const vol=g.records.length>=4,stap=vol?166:190,maat=vol?82:96;
+ let y=vol?572:585;
  for(const r of g.records){
   passend(ctx,r.naam,FORMAAT.breedte-2*RAND,44,GEWOON,{gewicht:600,minimum:0.6});ctx.fillStyle=KLEUR.tekst;ctx.textAlign='left';ctx.fillText(r.naam,RAND,y);
-  passend(ctx,r.waarde,FORMAAT.breedte-2*RAND-330,96,GROOT);ctx.fillStyle=KLEUR.accent;ctx.fillText(r.waarde,RAND,y+96);
-  ctx.font=`400 28px ${GEWOON}`;ctx.fillStyle=KLEUR.dim;ctx.textAlign='right';ctx.fillText(`${r.label} · ${r.datum}`,FORMAAT.breedte-RAND,y+90);
+  passend(ctx,r.waarde,FORMAAT.breedte-2*RAND-330,maat,GROOT);ctx.fillStyle=KLEUR.accent;ctx.fillText(r.waarde,RAND,y+maat);
+  // Rechts wat voor record het is en wanneer, iets boven de voet van het cijfer.
+  ctx.font=`400 28px ${GEWOON}`;ctx.fillStyle=KLEUR.dim;ctx.textAlign='right';ctx.fillText(`${r.label}, ${r.datum}`,FORMAAT.breedte-RAND,y+maat-6);
   y+=stap;
  }
 }
@@ -97,7 +100,7 @@ export function tekenLichaam(ctx,kant,niveaus,{x,y,breedte,hoogte}){
 function tekenSpieren(ctx,g,kaart){
  const vak={y:520,breedte:(FORMAAT.breedte-2*RAND-40)/2,hoogte:470};
  if(kaart){tekenLichaam(ctx,kaart.kanten.voor,g.niveaus,{...vak,x:RAND});tekenLichaam(ctx,kaart.kanten.achter,g.niveaus,{...vak,x:RAND+vak.breedte+40});}
- rijen(ctx,g.top.slice(0,3).map(s=>({naam:s.naam,rechts:`${setsGetal(s.sets)} sets`})),1056,{stap:62});
+ rijen(ctx,g.top.slice(0,3).map(s=>({naam:s.naam,rechts:setsTekst(s.sets)})),1056,{stap:62});
 }
 
 // Tekent de kaart. kaart = de lichaamstekening (alleen nodig voor de spierenkaart).

@@ -170,10 +170,10 @@ test('bekijkFoto leest alleen een afgewerkt antwoord in de afgesproken vorm; de 
  const chat=lees('assets/features/client/vraag.js');
  assert.match(chat,/fotoKan=beschikbaar&&status\.foto===true;/);
  assert.match(chat,/let klein=await verkleinFoto\(bestand,\{langsteZijde:FOTO_GRENZEN\.langsteZijde\}\);/);
- assert.match(chat,/fotoBlad=createPhotoFlow\(\{session:sessieNu,trigger:knop,onSaved:voedingGelogd\}\);/);
+ assert.match(chat,/fotoBlad=createPhotoFlow\(\{session:sessieNu,trigger:knop,onSaved:bewaard=>voedingGelogd\(bewaard,fotoKaart\),onFout:toonFout\}\);/);
  assert.match(chat,/kiezer\.type='file';kiezer\.accept='image\/\*';/);assert.doesNotMatch(chat,/kiezer\.capture|setAttribute\('capture'/,'de klant kiest zelf tussen camera en bibliotheek');
  const blad=lees('assets/features/client/photo-flow.js');
- assert.match(blad,/input\.onchange=\(\)=>kies\(input\.files\[0\]\);/);assert.match(blad,/if\(state\.attached\)await onSaved\(state\.payload\);/);assert.match(blad,/verwerkBestand:kies,hervat:/);
+ assert.match(blad,/input\.onchange=\(\)=>kies\(input\.files\[0\]\);/);assert.match(blad,/if\(state\.attached\)await onSaved\(state\.payload\);/);assert.match(blad,/verwerkBestand:kies,bezig:\(\)=>busy,hervat:/);
 });
 
 test('de werkwijze voor Haiku (2/12/2026): altijd een oefening met naam, een kcal-schatting bij eten, een marge bij een lichaam en niets herkenbaars',()=>{

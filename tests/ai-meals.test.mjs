@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {ALLE_AI_JA} from './toestemming-hulp.mjs';
-import {normalizeMeal,encodeMeal,decodeMeal,mealTotals,portionTotals} from '../assets/services/meal-model.js';
+import {normalizeMeal,encodeMeal,decodeMeal,mealTotals} from '../assets/services/meal-model.js';
 import {validateMealResult,validateProgramResult,programSchema,programInstructions,kompasProgramInstructions} from '../lib/server/ai-model.mjs';
 import {createAiHandler} from '../lib/server/ai-handler.mjs';
 import {Readable} from 'node:stream';
@@ -60,26 +60,6 @@ test('AI repeats use durable cached result, limits stop provider and clients can
  const limited=harness({receipt:{state:'limited'}});assert.equal((await limited.send(base)).status,429);assert.equal(limited.calls,0);
  const h=harness();assert.equal((await h.send({request_id:requestId,client_id:owner,prompt:'full body programma'},'program')).status,403);assert.equal(h.calls,0);
  const failed=harness({providerStatus:500});assert.equal((await failed.send(base)).status,503);assert.equal(failed.updated[0].status,'failed');
-});
-
-test('portion totals follow the slider and stay honest about empty fields',()=>{
- const meal={name:'Rijst met kip',items:[{name:'Rijst'},{name:'Kip'}]};
- const velden=new Map([
-  ['item-0-kcal','195'],['item-0-eiwit','4'],['item-0-kh','42'],['item-0-vet','1'],
-  ['item-1-kcal','190'],['item-1-eiwit','36'],['item-1-kh','0'],['item-1-vet','4'],
- ]);
- assert.deepEqual(portionTotals(meal,velden,1),{kcal:385,eiwit:40,kh:42,vet:5});
- // Een halve portie halveert alles, en rondt op een decimaal af.
- assert.deepEqual(portionTotals(meal,velden,0.5),{kcal:193,eiwit:20,kh:21,vet:2.5});
- // Twee porties verdubbelen.
- assert.deepEqual(portionTotals(meal,velden,2),{kcal:770,eiwit:80,kh:84,vet:10});
- // Een onbruikbaar aantal porties geeft niets terug in plaats van NaN.
- for(const porties of [0,-1,NaN,null,undefined,'veel'])assert.equal(portionTotals(meal,velden,Number(porties)),null,String(porties));
- // Een leeg of onleesbaar veld telt als 0 en zet de som niet op NaN.
- const gaten=new Map([['item-0-kcal',''],['item-0-eiwit','4'],['item-1-kcal','abc'],['item-1-eiwit','36']]);
- assert.deepEqual(portionTotals(meal,gaten,1),{kcal:0,eiwit:40,kh:0,vet:0});
- // Een maaltijd zonder ingrediënten geeft nullen, geen fout.
- assert.deepEqual(portionTotals({items:[]},velden,1),{kcal:0,eiwit:0,kh:0,vet:0});
 });
 
 test('de kilo\'s uit een geplakt schema komen door de hele keten heen tot in het concept',async()=>{

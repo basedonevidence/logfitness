@@ -52,6 +52,9 @@ final class Sessie: ObservableObject {
         do {
             _ = try await auth("otp", body: ["email": adres, "create_user": false])
         } catch let fout as AppFout {
+            // Eén code per minuut per adres: de vorige is dan net verstuurd. Dat antwoord komt enkel voor een adres dat
+            // bekend is, dus het scherm gaat door naar de code, zonder melding, zoals bij elk ander adres.
+            if fout.code == CodeOnderweg.code { return }
             if fout.status == 429 { throw AppFout("Te veel pogingen. Wacht even en probeer opnieuw.") }
             if let status = fout.status, status >= 500 { throw AppFout("De mailservice kan je code nu niet versturen. Probeer later opnieuw.") }
             if fout.status == nil { throw fout }
@@ -116,6 +119,8 @@ final class Sessie: ObservableObject {
             opslag.removeObject(forKey: sleutel)
         }
         if let userId { Wachtrij.wis(voor: userId) }
+        // De taal staat bij het account; wie zich hierna aanmeldt, begint in het Nederlands.
+        Taal.nu.wis()
         // De koppeling met Apple Health laat deze gebruiker los; zijn keuze blijft bewaard voor een volgende keer.
         GezondheidKoppeling.gedeeld.stop()
         URLCache.shared.removeAllCachedResponses()
@@ -226,7 +231,9 @@ final class Sessie: ObservableObject {
         do { (data, antwoord) = try await URLSession.shared.data(for: vraag) }
         catch { throw AppFout("Geen verbinding. Kijk je internet na en probeer opnieuw.") }
         let status = (antwoord as? HTTPURLResponse)?.statusCode ?? 0
-        guard (200..<300).contains(status) else { throw AppFout("Aanmelden is mislukt. Probeer opnieuw.", status: status) }
+        guard (200..<300).contains(status) else {
+            throw AppFout("Aanmelden is mislukt. Probeer opnieuw.", status: status, code: CodeOnderweg.klopt(data) ? CodeOnderweg.code : nil)
+        }
         return data
     }
 
@@ -234,6 +241,19 @@ final class Sessie: ObservableObject {
         let adres = invoer.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         guard adres.count <= 254, adres.range(of: #"^[^@\s]+@[^@\s]+\.[^@\s]+$"#, options: .regularExpression) != nil else { throw AppFout("Vul een geldig e-mailadres in.") }
         return adres
+    }
+}
+
+/// Het antwoord van de aanmeldserver als er voor dit adres net een code vertrok ("... after 43 seconds"): dezelfde regel
+/// als `onderweg` in assets/services/auth-core.js. Een algemene limiet ("te veel pogingen") hoort er niet bij.
+private enum CodeOnderweg {
+    static let code = "CODE_ONDERWEG"
+    static func klopt(_ data: Data) -> Bool {
+        guard let fout = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return false }
+        // Naargelang de versie van de aanmeldserver heten de velden anders.
+        let soort = fout["error_code"] as? String ?? fout["code"] as? String
+        let uitleg = fout["msg"] as? String ?? fout["message"] as? String ?? ""
+        return soort == "over_email_send_rate_limit" && uitleg.range(of: #"after \d+ seconds?"#, options: [.regularExpression, .caseInsensitive]) != nil
     }
 }
 

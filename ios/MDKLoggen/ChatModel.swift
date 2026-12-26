@@ -1,9 +1,10 @@
 // Jouw MDK'tje: het gesprek en zijn regels, zoals de web-app (assets/features/client/vraag.js, vraag-model.js,
 // mdktje-voorstel.js, mdktje-actie.js, mdktje-foto.js en assets/services/vraag.js).
 //   - De server stelt het antwoord op; de app stuurt alleen het gesprek mee (hoogstens twaalf berichten).
-//   - De klant zet het MDK'tje zelf aan (uitdrukkelijke toestemming), met dezelfde tekst als in de web-app.
-//   - Elke keer dat het scherm opent begint een nieuw gesprek; elk gesprek met een vraag wordt bij de klant bewaard
-//     (tabel mdktje_gesprekken) en staat onder Gesprekken.
+//   - De klant zet het MDK'tje zelf aan (uitdrukkelijke toestemming): een vraag in gewone taal in de chat, en wat als
+//     bewijs bewaard wordt is de volledige tekst van de schakelaar op Meer. Een foto heeft haar eigen toestemming.
+//   - Elke keer dat het scherm opent begint een nieuw gesprek, met één bericht van het MDK'tje (ChatOpening.swift);
+//     elk gesprek met een vraag wordt bij de klant bewaard (tabel mdktje_gesprekken) en staat onder Gesprekken.
 //   - Een voorstel (voedingsdoelen of een eigen Kompas-schema) wijzigt pas iets als de klant op Toepassen tikt, en dan
 //     langs dezelfde weg als wanneer hij het zelf aanpast.
 import SwiftUI
@@ -52,12 +53,12 @@ struct ChatBijlage { let beeld: UIImage; let dataUrl: String }
 enum ChatRegels {
     static let vraagTekens = 1200, antwoordTekens = 6000, berichten = 12
     static let fotoTekst = "Foto", fotoMaxTekens = 1_400_000
-    static let ingekort = "(Het antwoord is ingekort. Vraag gerust verder.)"
-    static let maaltijd = ["ontbijt": "Ontbijt", "lunch": "Lunch", "diner": "Diner", "snack": "Snacks"]
+    static var ingekort: String { t("(Het antwoord is ingekort. Vraag gerust verder.)") }
+    static var maaltijd: [String: String] { ["ontbijt": t("Ontbijt"), "lunch": t("Lunch"), "diner": t("Diner"), "snack": t("Snacks")] }
     static let maaltijden = ["ontbijt", "lunch", "diner", "snack"]
     /// De vaste zinnen bij een actie (ACTIE_ZIN in mdktje-actie.js).
-    static let zinTraining = "Kies je workout. Ik loop de oefeningen met je door."
-    static let zinVoedingLeeg = "Beschrijf wat je at of dronk. Ik zet de porties voor je klaar."
+    static var zinTraining: String { t("Kies je training. Ik loop de oefeningen met je door.") }
+    static var zinVoedingLeeg: String { t("Beschrijf wat je at of dronk. Ik zet de porties voor je klaar.") }
 
     static func schoon(_ tekst: String) -> String {
         var uit = tekst.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "\n")
@@ -66,16 +67,17 @@ enum ChatRegels {
         return uit.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
+    /// Het oude welkom, één keer per klant: enkel nog als de server geen opening geeft.
     static func welkom(_ voornaam: String, voorstellen: Bool) -> String {
         let naam = String(schoon(voornaam).split(whereSeparator: { $0.isWhitespace }).first.map(String.init)?.prefix(40) ?? "")
-        let begin = naam.isEmpty ? "Hey, ik ben jouw MDK’tje. Stel me je vraag over voeding of training." : "Hey \(naam), ik ben jouw MDK’tje. Stel me je vraag over voeding of training."
-        return voorstellen ? "\(begin) Wil je je doelen of je schema aanpassen? Dan doe ik een voorstel en beslis jij." : begin
+        let begin = naam.isEmpty ? t("Hey, ik ben jouw MDK’tje. Stel me je vraag over voeding of training.") : t("Hey {naam}, ik ben jouw MDK’tje. Stel me je vraag over voeding of training.", ["naam": naam])
+        return voorstellen ? "\(begin) \(t("Wil je je doelen of je schema aanpassen? Dan doe ik een voorstel en beslis jij."))" : begin
     }
 
     static func restTekst(_ rest: Int?) -> String {
         guard let rest, rest <= 5 else { return "" }
-        if rest <= 0 { return "Je vragen van vandaag zijn op. Morgen kan je weer verder." }
-        return rest == 1 ? "Nog 1 vraag vandaag." : "Nog \(rest) vragen vandaag."
+        if rest <= 0 { return t("Je vragen van vandaag zijn op. Morgen kan je weer verder.") }
+        return meervoud(rest, "Nog {n} vraag vandaag.", "Nog {n} vragen vandaag.")
     }
 
     static func titel(_ lijst: [ChatBericht]) -> String {
@@ -84,16 +86,18 @@ enum ChatRegels {
         return regel.count > 60 ? String(regel.prefix(59)).trimmingCharacters(in: .whitespaces) + "…" : regel
     }
 
-    /// "vandaag 14:05", "gisteren" of "12 nov", in de tijd van België.
+    /// "Vandaag 14:05", "Gisteren" of "12 november", in de tijd van België.
     static func gesprekDatum(_ iso: String) -> String {
         let lezer = ISO8601DateFormatter(); lezer.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
         let kaal = ISO8601DateFormatter()
         guard let datum = lezer.date(from: iso) ?? kaal.date(from: iso) else { return "" }
-        let f = DateFormatter(); f.locale = Opmaak.locale; f.timeZone = TimeZone(identifier: "Europe/Brussels")
-        if Opmaak.iso(datum) == Opmaak.iso(Date()) { f.dateFormat = "HH:mm"; return "vandaag \(f.string(from: datum))" }
-        if Opmaak.iso(datum) == Opmaak.iso(Date().addingTimeInterval(-86_400)) { return "gisteren" }
-        f.dateFormat = "d MMM"
-        return f.string(from: datum).replacingOccurrences(of: ".", with: "")
+        let dag = Opmaak.iso(datum)
+        if dag == Opmaak.iso(Date()) {
+            let f = DateFormatter(); f.locale = Opmaak.locale; f.timeZone = TimeZone(identifier: "Europe/Brussels"); f.dateFormat = "HH:mm"
+            return t("Vandaag {uur}", ["uur": f.string(from: datum)])
+        }
+        let tekst = Opmaak.datumInZin(dag)
+        return tekst.prefix(1).uppercased() + tekst.dropFirst()
     }
 
     // MARK: wat naar de assistent gaat
@@ -217,14 +221,15 @@ enum ChatRegels {
         for veld in doelVelden {
             let n = voorstel["waarden"].heeft(veld.sleutel) ? voorstel["waarden"][veld.sleutel].getal : nu[veld.sleutel]
             if let n, !n.isFinite || n < 0 || n > veld.max || (veld.heel && n != n.rounded()) {
-                throw AppFout("\(veld.label): kies een getal tussen 0 en \(Int(veld.max))\(veld.heel ? " zonder decimalen" : "").")
+                let waarden = ["veld": t(veld.label), "max": Opmaak.getal(veld.max, decimalen: 0)]
+                throw AppFout(veld.heel ? t("{veld}: kies een geheel getal van 0 tot {max}.", waarden) : t("{veld}: kies een getal van 0 tot {max}.", waarden))
             }
             let waarde: JSON = n.map { .getal(($0 * 10).rounded() / 10) } ?? .null
             data[veld.sleutel] = waarde
             if let oud = veld.oud, data.heeft(oud) { data[oud] = waarde }
             if n != nil { iets = true }
         }
-        if !iets { throw AppFout("Vul minstens één voedingsdoel in.") }
+        if !iets { throw AppFout(t("Vul minstens één voedingsdoel in.")) }
         return data
     }
 
@@ -265,10 +270,25 @@ final class ChatModel: ObservableObject {
     private(set) var gebaarStand: MDKtjeStand = .groet
     /// Voeding klaargezet in een antwoord: het scherm opent meteen het blad met de porties.
     @Published var vraagVoeding: ChatActieSleutel?
-    private(set) var gesprekId: String?
+    /// Het gesprek dat openstaat, met zijn id zodra het bewaard is. Elk gesprek heeft zijn eigen plek: wie een nieuw gesprek
+    /// begint terwijl het vorige nog bewaard wordt, houdt ze allebei.
+    private final class BewaarPlek { var id: String?; init(_ id: String? = nil) { self.id = id } }
+    private var bewaarPlek = BewaarPlek()
+    var gesprekId: String? { bewaarPlek.id }
+    /// Het bericht waarmee het MDK'tje dit gesprek begon; het gaat één keer mee, met de eerste vraag.
+    private(set) var opening: String?
+    /// De dag waarop die zin geschreven is: morgen klopt ze niet meer.
+    private var openingDag: String?
+    /// Mag de AI foto's bekijken? Nil = niet kunnen lezen: dan beslist de server.
+    private(set) var fotoMag: Bool?
+    /// De klant wil voor het eerst een foto meesturen: het kader met de vraag staat open.
+    @Published var fotoVraag = false
     private var keten: Task<Void, Never>?
 
-    static let toestemmingTekst = "MDK’tje (ook voor mijn coach) en AI-advies gebruiken mijn logboek (Anthropic, VS)"
+    /// De vragen om toestemming, in gewone taal (nr. 13). Wat bewaard wordt als bewijs is de volledige uitleg achter
+    /// "Lees meer" en de tekst van de schakelaar (MeerToestemming.swift); de versie van de toestemming is niet gewijzigd.
+    static var toestemmingVraag: String { t("Mag ik je logboek lezen? Dan denk ik mee over je training en je eten. Je logboek gaat daarvoor naar Anthropic, in de VS. Je kan dit altijd weer uitzetten bij Meer.") }
+    static var fotoToestemmingVraag: String { t("Mag ik je foto’s bekijken? Je foto’s en schermafbeeldingen gaan daarvoor naar Anthropic, in de VS. Je kan dit altijd weer uitzetten bij Meer.") }
     var gevraagd: Bool { berichten.contains { $0.rol == "user" } }
 
     /// Het figuurtje in de kop speelt één keer een gebaar (antwoord, voorstel, storing, toegepast).
@@ -277,15 +297,31 @@ final class ChatModel: ObservableObject {
     func start(_ sessie: Sessie) async {
         struct Status: Decodable { let beschikbaar: Bool; let toestemming: Bool?; let voorstellen: Bool?; let rest: Int?; let foto: Bool? }
         do {
+            // Alles tegelijk, zodat het bericht van het MDK'tje er meteen staat.
+            async let zinnen = ChatOpening.haal(sessie)
+            async let keuzes = try? Toestemming.lees(sessie)
+            async let lijst: Void = laadGesprekken(sessie)
             let s: Status = try await API(sessie: sessie).get("vraag/status")
             rest = s.rest; beschikbaar = s.beschikbaar; magVoorstel = s.voorstellen == true; fotoKan = s.beschikbaar && s.foto == true
-            await laadGesprekken(sessie)
+            fotoMag = await keuzes.map { Toestemming.aiStand($0)["ai_maaltijd"] ?? false }
+            await lijst
+            let openingen = await zinnen
             if s.beschikbaar, s.toestemming == false { stand = .toestemming; return }
             stand = .klaar
-            if !s.beschikbaar { fout = "Jouw MDK’tje staat nog niet aan. Stel je vraag voorlopig aan je coach."; return }
-            await begroet(sessie)
+            if !s.beschikbaar { fout = t("Jouw MDK’tje staat nog niet aan. Stel je vraag voorlopig aan je coach."); return }
+            await begin(openingen, sessie)
         } catch let f as AppFout where f.status == 401 { return }
         catch { stand = .fout(error.localizedDescription) }
+    }
+
+    /// Een leeg gesprek begint met één bericht van het MDK'tje. Gaf de server er geen, dan zoals voorheen.
+    private func begin(_ openingen: [ChatOpening], _ sessie: Sessie) async {
+        guard berichten.isEmpty, let wie = sessie.tokens?.userId else { return }
+        guard let zin = ChatOpening.kies(openingen, getoond: ChatOpening.getoond(wie)) else { await begroet(sessie); return }
+        berichten.append(ChatBericht(rol: "assistant", tekst: zin.tekst))
+        opening = zin.tekst; openingDag = Opmaak.iso(Date())
+        ChatOpening.onthoud(zin.soort, voor: wie)
+        UserDefaults.standard.set(true, forKey: "mdk2-mdktje-welkom-" + wie)
     }
 
     /// De eerste keer dat een klant de chat opent, begint het MDK'tje zelf: het denkt kort na en stuurt een welkom met de
@@ -306,17 +342,27 @@ final class ChatModel: ObservableObject {
 
     /// De klant zet het MDK'tje aan. De keuze wordt vastgelegd als een nieuwe regel, zoals de web-app doet.
     func zetAan(_ sessie: Sessie) async {
-        guard let wie = sessie.tokens?.userId else { return }
+        guard !bezig else { return }
         bezig = true; fout = nil
         defer { bezig = false }
-        let keuze: JSON = ["type": "ai-toestemming", "ai_vraag": "ja", "versie": "2026-11-26-anthropic", "ronde": 2, "bron": "ios-app", "standaard": "uit",
-                           "client_event_id": .tekst(UUID().uuidString.lowercased()), "context": "MDK Loggen · iPhone-app", "scope_text": ["ai_vraag": .tekst(Self.toestemmingTekst)]]
         do {
-            _ = try await Rest(sessie: sessie).voegToe("consents", ["user_id": .tekst(wie), "data": keuze])
+            _ = try await Toestemming.bewaar(Toestemming.aiKeuze("ai_vraag", aan: true, vensterTekst: Toestemming.volledig), sessie)
             bezig = false
             stand = .laden
             await start(sessie)
         } catch { fout = error.localizedDescription }
+    }
+
+    /// De klant laat de AI zijn foto's bekijken. Geeft terug of de keuze bewaard is.
+    func zetFotoAan(_ sessie: Sessie) async -> Bool {
+        guard !bezig else { return false }
+        bezig = true; fout = nil
+        defer { bezig = false }
+        do {
+            _ = try await Toestemming.bewaar(Toestemming.aiKeuze("ai_maaltijd", aan: true, vensterTekst: Toestemming.volledig), sessie)
+            fotoMag = true; fotoVraag = false
+            return true
+        } catch { fout = error.localizedDescription; return false }
     }
 
     /// Stuurt de vraag. Geeft terug of ze verstuurd is; zo niet, dan blijft ze in het invoerveld staan.
@@ -326,8 +372,10 @@ final class ChatModel: ObservableObject {
         var tekst = ChatRegels.schoon(vraag)
         // Met een foto erbij hoeft er geen vraag te staan: dan is de foto de vraag.
         if tekst.isEmpty, foto != nil { tekst = ChatRegels.fotoTekst }
-        guard !tekst.isEmpty else { fout = "Typ eerst je vraag."; return false }
-        guard tekst.count <= ChatRegels.vraagTekens else { fout = "Je vraag is te lang. Hou het onder \(ChatRegels.vraagTekens) tekens."; return false }
+        guard !tekst.isEmpty else { fout = t("Typ eerst je vraag."); return false }
+        guard tekst.count <= ChatRegels.vraagTekens else { fout = t("Je vraag is te lang. Hou ze onder {n} tekens.", ["n": Opmaak.getal(Double(ChatRegels.vraagTekens), decimalen: 0)]); return false }
+        // Het bericht van het MDK'tje gaat enkel met de eerste vraag mee, zodat een antwoord als "ja" begrepen wordt.
+        let begin = gevraagd ? nil : opening
         var mijn = ChatBericht(rol: "user", tekst: tekst)
         if let foto { mijn.foto = .bool(true); mijn.beeld = foto.beeld; bijlage = nil }
         berichten.append(mijn)
@@ -335,6 +383,7 @@ final class ChatModel: ObservableObject {
         struct Antwoord: Decodable { let antwoord: String; let afgekapt: Bool?; let voorstellen: [JSON]?; let acties: [JSON]?; let foto: JSON?; let rest: Int? }
         var body: JSON = ["messages": .lijst(ChatRegels.knip(berichten))]
         if let foto { body["foto"] = .tekst(foto.dataUrl) }
+        if let begin { body["opening"] = .tekst(String(begin.prefix(ChatOpening.maxTekens))) }
         do {
             let uit: Antwoord = try await API(sessie: sessie).post("vraag/chat", body, wacht: foto == nil ? 40 : 58)
             if let over = uit.rest { rest = over }
@@ -358,19 +407,36 @@ final class ChatModel: ObservableObject {
         } catch {
             // Niets kwijt: de vraag gaat terug in het invoerveld en de foto staat weer klaar.
             berichten.removeAll { $0.id == mijn.id }; bijlage = foto
-            fout = error.localizedDescription
+            // De server houdt een foto tegen zonder toestemming: dan komt de vraag, geen foutmelding.
+            if let f = error as? AppFout, f.status == 403, f.code == "VRAAG_FOTO_UIT" { fotoMag = false; fotoVraag = true }
+            else { fout = error.localizedDescription }
             bezig = false; speel(.storing)
             return false
         }
     }
 
-    func nieuw() { berichten = []; gesprekId = nil; fout = nil; kaartFout = [:] }
+    /// Een nieuw gesprek begint weer met een bericht van het MDK'tje, met de stand van nu.
+    func nieuw(_ sessie: Sessie) {
+        berichten = []; bewaarPlek = BewaarPlek(); opening = nil; fout = nil; kaartFout = [:]
+        Task {
+            let zinnen = await ChatOpening.haal(sessie)
+            // Intussen al iets gevraagd of een ander gesprek geopend: dan komt er niets meer bij.
+            guard berichten.isEmpty, gesprekId == nil else { return }
+            await begin(zinnen, sessie)
+        }
+    }
+
+    /// Komt de app na een nacht weer in beeld en staat er enkel nog de zin van gisteren, dan begint het gesprek opnieuw.
+    func verversOpening(_ sessie: Sessie) {
+        guard stand == .klaar, !bezig, opening != nil, berichten.count == 1, !gevraagd, openingDag != Opmaak.iso(Date()) else { return }
+        nieuw(sessie)
+    }
 
     // MARK: foto
 
     func kiesFoto(_ data: Data?) {
         guard !bezig else { return }
-        guard let data, let beeld = UIImage(data: data) else { fout = "Deze foto kan niet gelezen worden. Kies een andere foto."; return }
+        guard let data, let beeld = UIImage(data: data) else { fout = t("Deze foto kan niet gelezen worden. Kies een andere foto."); return }
         kiesBeeld(beeld)
     }
 
@@ -381,7 +447,7 @@ final class ChatModel: ObservableObject {
         var url = ChatRegels.dataUrl(beeld, zijde: 1600, kwaliteit: 0.8)
         // Blijft de foto te groot voor één verzoek, dan nog een maat kleiner.
         if let u = url, u.count > ChatRegels.fotoMaxTekens { url = ChatRegels.dataUrl(beeld, zijde: 1000, kwaliteit: 0.7) }
-        guard let url, url.count <= ChatRegels.fotoMaxTekens else { fout = "Deze foto is te groot. Kies een andere foto."; return }
+        guard let url, url.count <= ChatRegels.fotoMaxTekens else { fout = t("Deze foto is te groot. Kies een andere foto."); return }
         bijlage = ChatBijlage(beeld: beeld, dataUrl: url)
     }
 
@@ -397,26 +463,31 @@ final class ChatModel: ObservableObject {
     /// Het gesprek bewaren na de vorige opdracht: de opdrachten lopen na elkaar, zodat er nooit twee keer een nieuw
     /// gesprek in de databank komt.
     func bewaarNa(_ sessie: Sessie) {
-        let vorige = keten
+        let titel = ChatRegels.titel(berichten)
+        guard gevraagd, !titel.isEmpty else { return }
+        let rij: JSON = ["titel": .tekst(titel), "berichten": .lijst(berichten.suffix(40).map(\.json))]
+        let dit = bewaarPlek, vorige = keten
         keten = Task { [weak self] in
             await vorige?.value
-            await self?.bewaar(sessie)
+            await self?.bewaar(rij, titel, bij: dit, sessie)
         }
     }
 
     /// Het gesprek bij de klant bewaren. Lukt dat niet, dan gaat het gesprek gewoon door.
-    func bewaar(_ sessie: Sessie) async {
-        guard gesprekken != nil, gevraagd else { return }
-        let titel = ChatRegels.titel(berichten)
-        guard !titel.isEmpty else { return }
-        let rij: JSON = ["titel": .tekst(titel), "berichten": .lijst(berichten.suffix(40).map(\.json))]
+    private func bewaar(_ rij: JSON, _ titel: String, bij dit: BewaarPlek, _ sessie: Sessie) async {
+        // Lukte de lijst bij het openen niet, dan nu nog eens: anders ging dit gesprek nergens heen.
+        if gesprekken == nil { await laadGesprekken(sessie) }
+        guard gesprekken != nil else { return }
         let rest = Rest(sessie: sessie)
-        var id = gesprekId
-        // Bestaat het gesprek niet meer (op een ander toestel verwijderd), dan komt het er als nieuw gesprek bij.
-        if let bestaand = id, ((try? await rest.pasAan("mdktje_gesprekken", ["id": "eq.\(bestaand)"], rij)) ?? []).isEmpty { id = nil }
-        if id == nil { id = (try? await rest.voegToe("mdktje_gesprekken", rij))?["id"].tekst }
+        var id = dit.id
+        do {
+            // Bestaat het gesprek niet meer (op een ander toestel verwijderd), dan komt het er als nieuw gesprek bij. Lukt
+            // het bewaren niet, dan blijft het hetzelfde gesprek en gaat alles mee bij de volgende keer.
+            if let bestaand = id, try await rest.pasAan("mdktje_gesprekken", ["id": "eq.\(bestaand)"], rij).isEmpty { id = nil }
+            if id == nil { id = try await rest.voegToe("mdktje_gesprekken", rij)["id"].tekst }
+        } catch { return }
         guard let id else { return }
-        gesprekId = id
+        dit.id = id
         let nu = ISO8601DateFormatter().string(from: Date())
         gesprekken = [ChatGesprek(id: id, titel: titel, gewijzigd: nu)] + (gesprekken ?? []).filter { $0.id != id }
     }
@@ -426,24 +497,24 @@ final class ChatModel: ObservableObject {
         do {
             let rij = try await Rest(sessie: sessie).lees("mdktje_gesprekken", ["select": "id,titel,berichten,updated_at", "id": "eq.\(id)", "limit": "1"]).first
             let inhoud = Array((rij?["berichten"].lijst ?? []).compactMap { ChatBericht($0) }.suffix(40))
-            if inhoud.isEmpty { gesprekken?.removeAll { $0.id == id }; fout = "Dit gesprek bestaat niet meer."; return }
-            berichten = inhoud; gesprekId = id; fout = nil; kaartFout = [:]; paneelOpen = false
-        } catch { fout = "Dit gesprek laadt niet. Probeer het zo opnieuw." }
+            if inhoud.isEmpty { gesprekken?.removeAll { $0.id == id }; fout = t("Dit gesprek bestaat niet meer."); return }
+            berichten = inhoud; bewaarPlek = BewaarPlek(id); opening = nil; fout = nil; kaartFout = [:]; paneelOpen = false
+        } catch { fout = t("Dit gesprek laadt niet. Probeer het zo opnieuw.") }
     }
 
     func verwijder(_ id: String, _ sessie: Sessie) async {
         do {
             try await wis(id, sessie)
             gesprekken?.removeAll { $0.id == id }
-            if id == gesprekId { nieuw() }
+            if id == gesprekId { nieuw(sessie) }
             fout = nil
-        } catch { fout = "Je gesprekken laden niet. Probeer het zo opnieuw." }
+        } catch { fout = t("Verwijderen is niet gelukt. Probeer het zo opnieuw.") }
     }
 
     /// Een rij verwijderen kan `Rest` nog niet; daarom staat het verzoek hier.
     private func wis(_ id: String, _ sessie: Sessie) async throws {
         let config = try await RuntimeConfig.haal()
-        guard var delen = URLComponents(string: config.supabaseUrl + "/rest/v1/mdktje_gesprekken") else { throw AppFout("De app kan de server niet bereiken. Probeer opnieuw.") }
+        guard var delen = URLComponents(string: config.supabaseUrl + "/rest/v1/mdktje_gesprekken") else { throw AppFout(t("De app kan de server niet bereiken. Probeer opnieuw.")) }
         delen.queryItems = [URLQueryItem(name: "id", value: "eq.\(id)")]
         var verzoek = URLRequest(url: delen.url!)
         verzoek.httpMethod = "DELETE"
@@ -451,7 +522,7 @@ final class ChatModel: ObservableObject {
         verzoek.setValue(config.supabasePublishableKey, forHTTPHeaderField: "apikey")
         verzoek.setValue("Bearer \(try await sessie.geldigToken())", forHTTPHeaderField: "Authorization")
         let (_, antwoord) = try await URLSession.shared.data(for: verzoek)
-        guard (200...299).contains((antwoord as? HTTPURLResponse)?.statusCode ?? 0) else { throw AppFout("Verwijderen is mislukt. Probeer opnieuw.") }
+        guard (200...299).contains((antwoord as? HTTPURLResponse)?.statusCode ?? 0) else { throw AppFout(t("Verwijderen is niet gelukt. Probeer het zo opnieuw.")) }
     }
 
     // MARK: voorstellen en acties
@@ -494,7 +565,7 @@ final class ChatModel: ObservableObject {
             if uitkomst == "toegepast" { speel(.toegepast) }
             bewaarNa(sessie)
         } catch {
-            kaartFout[sleutel] = (error as? AppFout).map { $0.status == nil ? $0.tekst : "Toepassen is niet gelukt. Probeer opnieuw." } ?? "Toepassen is niet gelukt. Probeer opnieuw."
+            kaartFout[sleutel] = (error as? AppFout).flatMap { $0.status == nil ? $0.tekst : nil } ?? t("Toepassen is niet gelukt. Probeer opnieuw.")
         }
     }
 
@@ -545,7 +616,7 @@ final class ChatModel: ObservableObject {
     func snelStart(training: Bool, _ sessie: Sessie) -> ChatActieSleutel? {
         guard !bezig else { return nil }
         let actie: JSON = training ? ["soort": "training", "stand": "kies"] : ["soort": "voeding", "tekst": "", "stand": "open"]
-        berichten.append(ChatBericht(rol: "user", tekst: training ? "Ik ga nu trainen" : "Ik wil eten loggen"))
+        berichten.append(ChatBericht(rol: "user", tekst: training ? t("Ik ga nu trainen") : t("Ik wil eten loggen")))
         var antwoord = ChatBericht(rol: "assistant", tekst: training ? ChatRegels.zinTraining : ChatRegels.zinVoedingLeeg)
         antwoord.acties = [actie]
         berichten.append(antwoord)

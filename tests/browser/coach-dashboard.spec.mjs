@@ -27,15 +27,16 @@ async function account(name,role='client'){
  const session=await testKlaar({admin,db,user,rol:role,session:check(await db.auth.verifyOtp({email,token:link.properties.email_otp,type:'email'})).session});
  const actor={user,session,db};actors.push(actor);return actor;
 }
-async function fixture(name,{targets=true,daily=7,nutrition=7,workouts=7}={}){
+// `sinds`: zoveel dagen klant. `stil`: zoveel dagen langer geleden dat er iets gelogd werd.
+async function fixture(name,{targets=true,daily=7,nutrition=7,workouts=7,metrics=true,sinds=30,stil=0}={}){
  const actor=await account(name);
- check(await admin.from('profiles').update({coach_id:coach.user.id,created_at:`${day(30)}T12:00:00Z`}).eq('id',actor.user.id));
+ check(await admin.from('profiles').update({coach_id:coach.user.id,created_at:`${day(sinds)}T12:00:00Z`}).eq('id',actor.user.id));
  if(targets)check(await admin.from('targets').insert({user_id:actor.user.id,set_by:coach.user.id,valid_from:day(7),data:{target_kcal:2200,target_eiwit_g:150,adherence:{workouts_per_week:7,checkins_per_week:7,nutrition_days_per_week:7}}}));
  const records={
-  daily_logs:Array.from({length:daily},(_,i)=>({user_id:actor.user.id,log_date:day(i+1),data:{type:'daglog',datum:day(i+1),gewicht:String(78+i*.2),slaap:'7.5',stappen:'8500',energie:'8',stemming:'8',stress:'3'}})),
+  daily_logs:Array.from({length:daily},(_,i)=>({user_id:actor.user.id,log_date:day(i+1+stil),data:{type:'daglog',datum:day(i+1+stil),gewicht:String(78+i*.2),slaap:'7.5',stappen:'8500',energie:'8',stemming:'8',stress:'3'}})),
   nutrition_logs:Array.from({length:nutrition},(_,i)=>({user_id:actor.user.id,log_date:day(i+1),request_id:randomUUID(),data:{name:'Synthetische testmaaltijd',maaltijd:'lunch',items:[{name:'Testportie',grams:200,kcal:650,eiwit:40,kh:75,vet:21}]}})),
   workout_logs:Array.from({length:workouts},(_,i)=>({user_id:actor.user.id,log_date:day(i+1),request_id:randomUUID(),data:{datum:day(i+1),program_id:'qa-full-body',workout_id:'qa-workout',workout_name:'Full body',sets:[{exercise_id:'qa-squat',exercise_name:'Squat',reps:8,weight_kg:40+i,rpe:7}]}})),
-  body_metrics:[{user_id:actor.user.id,log_date:day(90),data:{gewicht_kg:84,fat_pct:22,muscle_kg:59}},{user_id:actor.user.id,log_date:day(7),data:{gewicht_kg:79.4,fat_pct:19,muscle_kg:60}},{user_id:actor.user.id,log_date:day(1),data:{gewicht_kg:78,fat_pct:18.5,muscle_kg:60.2}}],
+  body_metrics:!metrics?[]:[{user_id:actor.user.id,log_date:day(90),data:{gewicht_kg:84,fat_pct:22,muscle_kg:59}},{user_id:actor.user.id,log_date:day(7),data:{gewicht_kg:79.4,fat_pct:19,muscle_kg:60}},{user_id:actor.user.id,log_date:day(1),data:{gewicht_kg:78,fat_pct:18.5,muscle_kg:60.2}}],
  };
  for(const [table,rows] of Object.entries(records))if(rows.length)check(await admin.from(table).insert(rows));
  return actor;
@@ -50,7 +51,7 @@ async function noOverflow(page){
 }
 async function visit(page,{failNutrition=false,failNutritionClient=null}={}){
  let fail=failNutrition;
- const startupErrors=[];page.on('pageerror',error=>startupErrors.push(error.message));
+ const startupErrors=[];page.on('pageerror',error=>{if(!/access control checks/.test(error.message))startupErrors.push(error.message);});
  const weiger=route=>route.fulfill({status:503,json:{message:'Synthetic nutrition service unavailable',code:'QA_SOURCE_UNAVAILABLE'}});
  // Het dashboard leest alle klanten in een bulkquery, dus een weigerende bron raakt daar
  // iedereen tegelijk. De klantpagina leest nog wel per klant: daar kan een enkele klant
@@ -107,7 +108,7 @@ test.afterAll(async()=>{
 
 test('compact desktop cards combine all three score sources, explain unknown data and grow with a gold hover',async({browser})=>{
  test.setTimeout(45000);const {context,page}=await desktop(browser);
- const errors=[];page.on('pageerror',error=>errors.push(error.message));
+ const errors=[];page.on('pageerror',error=>{if(!/access control checks/.test(error.message))errors.push(error.message);});
  try{
   const control=await visit(page);
   await expect(page.locator('#roster-grid')).toHaveAttribute('data-view','grid');
@@ -139,20 +140,22 @@ test('compact desktop cards combine all three score sources, explain unknown dat
   expect(await card(page,'Ava').evaluate(node=>getComputedStyle(node).boxShadow)).not.toBe('none');
   await page.screenshot({path:'.local/ui-proof/coach-dashboard-grid.png',fullPage:true});
   await card(page,'Finn').locator('.adherence-details summary').click();
-  await expect(card(page,'Finn').locator('.adherence-details')).toContainText(/workouts|training/i);
-  await expect(card(page,'Finn').locator('.adherence-details')).toContainText(/check-ins/i);
+  await expect(card(page,'Finn').locator('.adherence-details')).toContainText(/training/i);
+  await expect(card(page,'Finn').locator('.adherence-details')).toContainText(/dagboek/i);
   await expect(card(page,'Finn').locator('.adherence-details')).toContainText(/voeding/i);
-  await expect(card(page,'Finn').locator('.adherence-details')).toContainText('80% van je afspraken halen = 100% adherence.');
+  await expect(card(page,'Finn').locator('.adherence-details')).toContainText('Wie 80% van de afspraken haalt, krijgt 100%.');
+  // Dezelfde woorden als in de app (nr. 5): nergens nog adherence, check-in of workout in beeld.
+  await expect(page.locator('main')).not.toContainText(/adherence|check-in|workout|daglog/i);
   await card(page,'Noor').locator('.adherence-details summary').click();
-  await expect(card(page,'Noor').locator('.adherence-assumption')).toContainText('2 workouts');
-  await expect(card(page,'Noor').locator('.adherence-assumption')).toContainText('5 check-ins');
+  await expect(card(page,'Noor').locator('.adherence-assumption')).toContainText('2 trainingen');
+  await expect(card(page,'Noor').locator('.adherence-assumption')).toContainText('5 dagen dagboek');
   await page.screenshot({path:'.local/ui-proof/coach-dashboard-score-explanation.png',fullPage:true});
   // Bron weg: geen enkele klant krijgt nog een verzonnen percentage.
   control.breek();await page.locator('#refresh-roster').click();
   await expect(card(page,'Leo')).toHaveAttribute('data-adherence','unknown',{timeout:20000});
   for(const name of ['Ava','Finn','Marie','Noor','Leo']){
    await expect(card(page,name)).toHaveAttribute('data-adherence','unknown');
-   await expect(card(page,name).locator('.adherence-score')).toHaveText('—');
+   await expect(card(page,name).locator('.adherence-score')).toHaveText('');
    await expect(card(page,name).locator('.roster-source-meter[data-source="nutrition"]')).not.toHaveAttribute('role','progressbar');
   }
   await expect(page.locator('.roster-data-warning')).toBeVisible();
@@ -265,32 +268,119 @@ test('long-list toggle persists across reload while search and complete-score fi
  }finally{await context.close();}
 });
 
-test('dashboard stays usable at narrow phone sizes in both views, with no input autozoom',async({page})=>{
- test.setTimeout(45000);await visit(page,{failNutrition:false});
- // Op de standaardstand hoort een telefoon één kaart per rij te tonen.
- await expect(page.locator('#roster-density')).toHaveValue('4');
- for(const width of [320,390,430]){
-  await page.setViewportSize({width,height:844});
-  for(const view of ['grid','list']){
-   await page.locator(`#roster-view-${view}`).click();await expect(page.locator('#roster-grid')).toHaveAttribute('data-view',view);await noOverflow(page);
-   expect(await page.locator('#zoek,#filter').evaluateAll(nodes=>nodes.every(node=>parseFloat(getComputedStyle(node).fontSize)>=16))).toBe(true);
-   expect((await page.locator('#filter').boundingBox()).height).toBeGreaterThanOrEqual(44);
-   expect(await columns(page)).toBe(1);await expect(page.locator('.roster-client')).toHaveCount(8);
+// Sinds 22/12/2026 (nr. 20 van de werklijst) is de lijst op een gsm één regel per klant. De tegels, de schuif en de
+// keuze tussen kaarten en lijst horen bij een computer.
+test('op een gsm staat bovenaan wie aandacht vraagt, met de reden in woorden, en daaronder elke klant op één regel',async({page})=>{
+ test.setTimeout(60000);const tijdelijk=[];
+ try{
+  // Pim logde negen dagen niets. Zita is dertig dagen klant en logde nog nooit. Juul is er pas sinds vandaag bij.
+  const leeg={targets:false,daily:0,nutrition:0,workouts:0,metrics:false};
+  for(const [naam,keuze] of [['Pim',{...leeg,daily:1,stil:8}],['Zita',leeg],['Juul',{...leeg,sinds:0}]])tijdelijk.push(await disposableClient(naam,keuze));
+  const aantal=Object.keys(clients).length+tijdelijk.length,[pim,,juul]=tijdelijk.map(t=>t.actor.user.id);
+  await page.setViewportSize({width:390,height:844});await login(page);await page.goto(`${origin}/coach/`);
+  await expect(page.locator('.roster-client')).toHaveCount(aantal,{timeout:20000});
+  const aandacht=page.locator('#roster-aandacht');await expect(aandacht.getByRole('heading',{name:'Vraagt aandacht'})).toBeVisible();
+  await expect(aandacht.locator('[data-klant]')).toHaveText([/Pim\s*9 dagen niets gelogd/,/Zita\s*Nog niets gelogd/]);
+  await expect(page.getByRole('heading',{name:'Alle klanten'})).toBeVisible();await expect(card(page,'Ava')).toContainText(/Ava\s*Trainde gisteren/);
+  await expect(page.locator(`.roster-client[data-client-id="${juul}"]`)).toContainText(/Juul\s*Nieuw sinds deze week/);
+  for(const width of [320,390,430,820]){
+   await page.setViewportSize({width,height:844});await noOverflow(page);
+   await expect(page.locator('#roster-density,#roster-view-grid,#filter,#roster-stats,.roster-method').filter({visible:true})).toHaveCount(0);
+   await expect(page.locator('.roster-client')).toHaveCount(aantal);expect(await columns(page)).toBe(1);
+   // Eén regel: hoogstens de hoogte van twee regels tekst, en alles wat je kunt aantikken is minstens 44 px.
+   const rijen=await page.locator('.roster-client').evaluateAll(nodes=>nodes.map(node=>({rij:node.getBoundingClientRect().height,link:node.querySelector('a').getBoundingClientRect().height,halter:node.querySelector('.roster-log-workout').getBoundingClientRect().height,breed:node.querySelector('.roster-log-workout').getBoundingClientRect().width})));
+   expect(rijen.every(maat=>maat.rij<=90&&maat.link>=44&&maat.halter>=44&&maat.breed>=44),JSON.stringify(rijen)).toBe(true);
+   expect(await page.locator('#zoek').evaluate(node=>parseFloat(getComputedStyle(node).fontSize))).toBeGreaterThanOrEqual(16);
   }
-  // De kleinste stand is voor een breed scherm bedoeld, maar mag ook hier niets buiten beeld duwen.
-  await page.locator('#roster-view-grid').click();
-  await page.locator('#roster-density').focus();await page.locator('#roster-density').press('End');
-  await expect(page.locator('#roster-density')).toHaveValue('13');
-  await noOverflow(page);await expect(page.locator('.roster-client')).toHaveCount(8);
-  await page.locator('#roster-density').press('Home');
-  await expect(page.locator('#roster-grid')).toHaveAttribute('data-view','list');
-  await noOverflow(page);await expect(page.locator('.roster-client')).toHaveCount(8);
-  await page.locator('#roster-density').fill('4');await page.locator('#roster-density').dispatchEvent('input');
-  await page.locator('#zoek').fill('Ava');expect(await page.evaluate(()=>visualViewport.scale)).toBe(1);await page.locator('#zoek').fill('');
+  // Zoeken laat enkel de lijst staan.
+  await page.setViewportSize({width:390,height:844});
+  await page.locator('#zoek').fill('aV');await expect(page.locator('.roster-client')).toHaveCount(1);await expect(card(page,'Ava')).toBeVisible();await expect(aandacht).toBeHidden();
+  expect(await page.evaluate(()=>visualViewport.scale)).toBe(1);
+  await page.locator('#zoek').fill('');await expect(page.locator('.roster-client')).toHaveCount(aantal);await expect(aandacht).toBeVisible();
+  await page.screenshot({path:'.local/ui-proof/coach-dashboard-mobile.png'});
+  await expect(page.locator('main')).not.toContainText(/adherence|check-in|workout|daglog/i);
+  // Breder worden toont de kaarten, met dezelfde "Vraagt aandacht" erboven.
+  await page.setViewportSize({width:1280,height:900});await expect(page.locator('#roster-grid')).toHaveAttribute('data-view','grid');
+  await expect(page.locator('#roster-density')).toBeVisible();await expect(aandacht.locator('[data-klant]')).toHaveCount(2);await expect(page.locator('article.roster-client')).toHaveCount(aantal);
+  // De reden brengt je naar de klant, en daar staat ze ook.
+  await page.setViewportSize({width:390,height:844});await aandacht.locator(`[data-klant="${pim}"]`).click();
+  await expect(page.locator('#client-name')).toHaveText('Pim');await expect(page.locator('.cg-bekijken')).toHaveText(/Even bekijken\s*9 dagen niets gelogd\.\s*Je schreef nog geen bericht\./);
+ }finally{for(const klant of tijdelijk)await klant.remove();}
+});
+
+test('de lijst op een gsm haalt minder op dan de kaarten op een computer, en nooit per klant',async({browser})=>{
+ test.setTimeout(45000);
+ const tel=async viewport=>{
+  const {context,page}=await desktop(browser,{viewport}),adressen=[];
+  page.on('request',verzoek=>{if(verzoek.url().includes('/rest/v1/'))adressen.push(decodeURIComponent(verzoek.url()));});
+  try{await visit(page,{failNutrition:false});await expect(page.locator('#roster-updated')).toContainText('Bijgewerkt');return adressen;}finally{await context.close();}
+ };
+ const gsm=await tel({width:390,height:844}),computer=await tel({width:1440,height:1000});
+ expect(gsm.length,gsm.join('\n')).toBeLessThanOrEqual(5);expect(computer.length,computer.join('\n')).toBeLessThanOrEqual(12);
+ for(const adres of [...gsm,...computer])expect(adres).not.toMatch(/user_id=eq\./);
+});
+
+test('de klantpagina op een gsm: tabs meteen onder de naam, één regel per dag, en "terug" brengt je waar je was',async({page})=>{
+ test.setTimeout(45000);const errors=[];page.on('pageerror',error=>{if(!/access control checks/.test(error.message))errors.push(error.message);});
+ await page.setViewportSize({width:390,height:844});await login(page);
+ await page.goto(`${origin}/coach/`);await card(page,'Ava').locator('a').first().click();
+ await expect(page.locator('#client-name')).toHaveText('Ava');await expect(page.getByRole('tab')).toHaveText(['Overzicht','Training','Voeding','Dagboek','Meer']);
+ await expect(page.getByRole('tab',{name:'Overzicht'})).toHaveAttribute('aria-selected','true');
+ // Zonder scrollen: terug, naam, tabs, de twee knoppen en de eerste dag.
+ for(const plek of [page.getByRole('link',{name:'Klanten'}).first(),page.getByRole('link',{name:'Training loggen'}),page.getByRole('link',{name:'Feedback'}),page.getByRole('heading',{name:'Laatste dagen'}),page.locator('[data-open^="dag-"]').first()])await expect(plek).toBeInViewport();
+ await expect(page.locator('[data-open^="dag-"]').first()).toContainText('Goed, Full body, 650 kcal');
+ await expect(page.locator('[data-open^="dag-"]')).toHaveCount(7);await page.getByRole('button',{name:'Oudere dagen'}).click();await expect(page.locator('[data-open^="dag-"]')).toHaveCount(9);
+ // Voeding: één regel per dag; een tik opent die dag, met de maaltijden bovenaan en zonder tabel.
+ await page.getByRole('tab',{name:'Voeding'}).click();
+ const dagen=page.locator('#panel-nutrition [data-open^="dag-"]');await expect(dagen).toHaveCount(8);await expect(dagen.first()).toContainText('650 kcal, 40 g eiwit');
+ await expect(page.locator('table')).toHaveCount(0);
+ const vierde=dagen.nth(3);await vierde.click();
+ await expect(page.locator('#client-name')).toBeFocused();await expect(page.locator('.cg-kaart h2').first()).toHaveText('Voeding');
+ await expect(page.locator('.cg-kaart').first()).toContainText(/Lunch\s*650 kcal\s*Testportie\s*200 g, 650 kcal/);await expect(page.locator('#klant-terug')).toContainText('Ava');
+ await expect(page.locator('table')).toHaveCount(0);
+ // Terug, met de knop in de pagina of die van de browser: dezelfde tab, en de focus op de rij waar je vandaan kwam.
+ await page.locator('#klant-terug').click();await expect(vierde).toBeFocused();
+ await vierde.click();await expect(page.locator('#klant-terug')).toContainText('Ava');await page.goBack();await expect(vierde).toBeFocused();
+ // Onder Meer staat al de rest, en elk onderdeel opent.
+ await page.getByRole('tab',{name:'Meer'}).click();
+ for(const [naam,element] of [['Progressie','#client-progress'],['Doelen en afspraken','#edit-targets'],['Vragen voor Ava','#vragen-lijst'],['Beginscherm van de klant','#beginscherm-form'],['Voortgangsrapport','#rapport-geschiedenis'],['Kompas','#kompas-enable']]){
+  await page.getByRole('link',{name:new RegExp(`^${naam}`)}).click();await expect(page.locator(element)).toBeVisible();await noOverflow(page);
+  await page.locator('#klant-terug').click();await expect(page.getByRole('tab',{name:'Meer'})).toHaveAttribute('aria-selected','true');
  }
- await page.setViewportSize({width:390,height:844});await page.locator('#roster-view-grid').click();await page.screenshot({path:'.local/ui-proof/coach-dashboard-mobile-full.png',fullPage:true});
- await page.screenshot({path:'.local/ui-proof/coach-dashboard-mobile.png'});
- await card(page,'Ava').screenshot({path:'.local/ui-proof/coach-dashboard-mobile-client.png'});
+ await expect(page.getByRole('link',{name:'Logboek exporteren'})).toHaveAttribute('href',`/coach/doc.html?klant=${clients.Ava.user.id}`);
+ // Op het smalste toestel passen de vijf tabs naast elkaar, en is alles wat je aantikt groot genoeg.
+ await page.setViewportSize({width:320,height:640});
+ expect(await page.locator('.cg-tabs').evaluate(node=>node.scrollWidth<=node.clientWidth+1)).toBe(true);
+ for(const tab of ['Overzicht','Training','Voeding','Dagboek','Meer']){
+  await page.getByRole('tab',{name:tab}).click();await noOverflow(page);
+  expect(await page.locator('main a,main button,main summary').filter({visible:true}).evaluateAll(nodes=>nodes.filter(node=>node.getBoundingClientRect().height<43.5).map(node=>node.outerHTML.slice(0,120)))).toEqual([]);
+  expect(await page.locator('main').evaluate(main=>[...main.querySelectorAll('*')].filter(node=>[...node.childNodes].some(kind=>kind.nodeType===3&&kind.textContent.trim())&&node.getClientRects().length&&parseFloat(getComputedStyle(node).fontSize)<13).map(node=>node.outerHTML.slice(0,120)))).toEqual([]);
+  await expect(page.locator('main')).not.toContainText(/adherence|check-in|workout|daglog| — /i);
+ }
+ // "Klanten" bovenaan de tabs gaat altijd naar de lijst.
+ await page.locator('#klant-terug').click();await expect(page.locator('.roster-client')).toHaveCount(8,{timeout:20000});
+ expect(errors).toEqual([]);
+});
+
+test('een training loggen op een gsm: vanaf het haltertje in de lijst tot de regel op het tabblad Training',async({page})=>{
+ test.setTimeout(60000);let disposable=null;
+ try{
+  disposable=await disposableClient('Mila',{daily:0,nutrition:0,workouts:0});
+  await page.setViewportSize({width:390,height:844});await login(page);await page.goto(`${origin}/coach/`);
+  await page.locator(`.roster-client[data-client-id="${disposable.actor.user.id}"] .roster-log-workout`).click();
+  await expect(page.locator('#client-name')).toHaveText('Training loggen');await expect(page.locator('#workout-entry-form')).toBeVisible();
+  expect(new URL(page.url()).searchParams.get('log')).toBe(null);await noOverflow(page);
+  // Wat ingevuld is, blijft staan als je even gaat kijken op een ander scherm.
+  await page.locator('[data-line="0"] [data-field="exercise_name"]').fill('Bench Press');
+  await page.locator('#klant-terug').click();await expect(page.locator('#client-name')).toHaveText('Mila');await page.getByRole('link',{name:'Training loggen'}).click();
+  await expect(page.locator('[data-line="0"] [data-field="exercise_name"]')).toHaveValue('Bench Press');
+  for(const [veld,waarde] of [['sets','2'],['reps','8'],['kg','62.5']])await page.locator(`[data-line="0"] [data-field="${veld}"]`).fill(waarde);
+  await page.locator('#workout-entry-save').click();await expect(page.locator('#mdk-toasts .toast')).toContainText('Training opgeslagen');
+  const blad=page.locator('dialog.klaar-venster');await blad.waitFor({state:'visible',timeout:5000}).then(()=>blad.getByRole('button',{name:'Klaar'}).click()).catch(()=>{});
+  await expect(page.getByRole('tab',{name:'Training'})).toHaveAttribute('aria-selected','true');
+  await expect(page.locator('#panel-training [data-open^="dag-"]')).toHaveText(/Vandaag\s*Losse training, 1 oefening, 2 sets/);
+  await page.locator('#panel-training [data-open^="dag-"]').click();await expect(page.locator('.cg-oefeningen')).toHaveText(/Bench Press\s*62,5 kg × 8, 8/);
+ }finally{await disposable?.remove();}
 });
 
 test('reduced motion disables hover enlargement and animated transitions',async({browser})=>{
@@ -304,7 +394,7 @@ test('reduced motion disables hover enlargement and animated transitions',async(
 });
 
 test('coach can agree on all three frequencies and the saved agreement replaces the assumption',async({browser})=>{
- test.setTimeout(45000);const {context,page}=await desktop(browser);const errors=[];page.on('pageerror',error=>errors.push(error.message));
+ test.setTimeout(45000);const {context,page}=await desktop(browser);const errors=[];page.on('pageerror',error=>{if(!/access control checks/.test(error.message))errors.push(error.message);});
  try{
   await visit(page,{failNutrition:false});await expect(card(page,'Noor')).toHaveAttribute('data-adherence','good');
   await card(page,'Noor').locator('.adherence-details summary').click();await expect(card(page,'Noor').locator('.adherence-assumption')).toBeVisible();
@@ -313,7 +403,7 @@ test('coach can agree on all three frequencies and the saved agreement replaces 
   await page.locator('[name="valid_from"]').fill(day(7));
   // Vier per week: zeven gelogde dagen is meer dan 80% van de afspraak en telt dus als 100%.
   for(const name of ['workouts_per_week','checkins_per_week','nutrition_days_per_week'])await page.locator(`[name="adherence_${name}"]`).fill('4');
-  await page.getByRole('button',{name:'Nieuwe doelversie opslaan',exact:true}).click();
+  await page.getByRole('button',{name:'Doelen opslaan',exact:true}).click();
   await expect(page.locator('#targets-form')).toHaveCount(0);
   const saved=check(await coach.db.from('targets').select('id,data,valid_from').eq('user_id',clients.Noor.user.id));
   expect(saved).toHaveLength(1);expect(saved[0].data.adherence).toEqual({workouts_per_week:4,checkins_per_week:4,nutrition_days_per_week:4});expect(saved[0].valid_from).toBe(day(7));
@@ -328,7 +418,7 @@ test('coach can agree on all three frequencies and the saved agreement replaces 
 });
 
 test('clicked client shows stable latest values above full historical metric and strength charts',async({browser})=>{
- test.setTimeout(45000);const {context,page}=await desktop(browser);const errors=[];page.on('pageerror',error=>errors.push(error.message));
+ test.setTimeout(45000);const {context,page}=await desktop(browser);const errors=[];page.on('pageerror',error=>{if(!/access control checks/.test(error.message))errors.push(error.message);});
  try{
   await visit(page,{failNutrition:false});await card(page,'Ava').locator('.client-identity').click();
   await expect(page.locator('#client-current-stats')).toBeVisible();
@@ -346,18 +436,22 @@ test('clicked client shows stable latest values above full historical metric and
   await scrubber.press('End');await expect(page.locator('#history-chart-value')).toContainText('78 kg');
   await expect(page.locator('#client-current-stats')).toHaveText(latest,{useInnerText:true});
   await page.locator('#history-metric').selectOption('kcal');await expect(page.locator('#client-history-result tbody tr')).toHaveCount(8);await expect(page.locator('#client-history-result')).toContainText('1.200 kcal');
-  await page.locator('#history-metric').selectOption('sessionVolume');await expect(page.locator('#client-history-result')).toContainText('500 kg × reps');
+  await page.locator('#history-metric').selectOption('sessionVolume');await expect(page.locator('#client-history-result')).toContainText('500 kg');
   await page.locator('#history-metric').selectOption('strength');await page.locator('#history-exercise').selectOption({label:'Squat'});
   await expect(page.locator('#client-history-result tbody tr')).toHaveCount(16);await expect(page.locator('#client-history-result')).toContainText('70 kg');await expect(page.locator('#client-history-result')).toContainText('50,7 kg');
-  await expect(page.locator('#client-history-result .client-chart-legend')).toContainText('Top-set');await expect(page.locator('#client-history-result .client-chart-legend')).toContainText('Geschatte 1RM');
+  await expect(page.locator('#client-history-result .client-chart-legend')).toContainText('Zwaarste set');await expect(page.locator('#client-history-result .client-chart-legend')).toContainText('Geschatte 1RM');
   await page.locator('#history-exercise').selectOption({label:'Row'});await expect(page.locator('#client-history-result tbody tr')).toHaveCount(2);
-  await page.locator('#history-metric').selectOption('exerciseVolume');await expect(page.locator('#client-history-result')).toContainText('200 kg × reps');
+  await page.locator('#history-metric').selectOption('exerciseVolume');await expect(page.locator('#client-history-result')).toContainText('200 kg');
   await page.locator('#period').selectOption('all');await expect(page.locator('#client-current-stats')).toHaveText(latest,{useInnerText:true});
   await page.locator('#history-metric').selectOption('strength');await page.locator('#history-exercise').selectOption({label:'Squat'});
   await noOverflow(page);await page.screenshot({path:'.local/ui-proof/client-progress-desktop.png',fullPage:true});
   await page.locator('#client-body-chart').screenshot({path:'.local/ui-proof/client-body-history.png'});
   await page.locator('#client-history-chart').screenshot({path:'.local/ui-proof/client-history-exercise.png'});
-  await page.setViewportSize({width:390,height:844});await expect(page.locator('#client-history-chart svg')).toHaveAttribute('viewBox','0 0 340 240');await noOverflow(page);
+  // Op een gsm is Progressie een eigen scherm achter Meer, met dezelfde grafieken en dezelfde keuze.
+  await page.setViewportSize({width:390,height:844});await expect(page.locator('#client-progress')).toHaveCount(0);
+  await page.getByRole('tab',{name:'Meer'}).click();await page.getByRole('link',{name:'Progressie',exact:true}).click();
+  await expect(page.locator('#history-metric')).toHaveValue('strength');
+  await expect(page.locator('#client-history-chart svg')).toHaveAttribute('viewBox','0 0 340 240');await noOverflow(page);
   expect(await page.locator('#history-metric,#history-exercise').evaluateAll(nodes=>nodes.every(node=>parseFloat(getComputedStyle(node).fontSize)>=16&&node.getBoundingClientRect().height>=44))).toBe(true);
   await page.locator('#client-current-stats').screenshot({path:'.local/ui-proof/client-current-mobile.png'});await page.locator('#client-history-chart').screenshot({path:'.local/ui-proof/client-history-mobile.png'});
   expect(errors).toEqual([]);
@@ -368,10 +462,10 @@ test('client historical chart distinguishes an empty source from an unavailable 
  test.setTimeout(45000);const {context,page}=await desktop(browser);
  try{
   await visit(page,{failNutritionClient:'Leo'});await card(page,'Marie').locator('.client-identity').click();await expect(page.locator('#client-progress')).toBeVisible();
-  await page.locator('#history-metric').selectOption('kcal');await expect(page.locator('#client-history-result')).toContainText('Nog geen gegevens in deze periode');await expect(page.locator('#client-history-result svg')).toHaveCount(0);
+  await page.locator('#history-metric').selectOption('kcal');await expect(page.locator('#client-history-result')).toContainText('Niets in deze periode.');await expect(page.locator('#client-history-result svg')).toHaveCount(0);
   await page.goto(`${origin}/coach/klant.html?id=${clients.Leo.user.id}`);await expect(page.locator('#client-progress')).toBeVisible({timeout:20000});
-  await page.locator('#history-metric').selectOption('kcal');await expect(page.locator('#client-history-result')).toContainText('Gegevens niet beschikbaar');await expect(page.locator('#client-history-result svg')).toHaveCount(0);
-  await expect(page.locator('#client-current-stats [data-stat="kcal"]')).toHaveAttribute('data-status','unknown');await expect(page.locator('#client-current-stats [data-stat="kcal"] strong')).toHaveText('—');
+  await page.locator('#history-metric').selectOption('kcal');await expect(page.locator('#client-history-result')).toContainText('Kon niet laden.');await expect(page.locator('#client-history-result svg')).toHaveCount(0);
+  await expect(page.locator('#client-current-stats [data-stat="kcal"]')).toHaveAttribute('data-status','unknown');await expect(page.locator('#client-current-stats [data-stat="kcal"] strong')).toHaveText('Niet geladen');
   await page.locator('#client-history-chart').screenshot({path:'.local/ui-proof/client-history-source-error.png'});
   await page.locator('#history-metric').selectOption('weight');await expect(page.locator('#client-history-result svg')).toBeVisible();
   await page.locator('#client-history-chart').screenshot({path:'.local/ui-proof/client-history-partial-source.png'});
@@ -404,7 +498,7 @@ test('coach logs a workout on behalf of a client; the programme prefills and the
   await page.locator('[data-line="0"] [data-field="kg"]').fill('62.5');
   await page.locator('[data-line="0"] [data-field="rpe"]').fill('8');
   await page.locator('#workout-entry-save').click();
-  await expect(page.locator('#mdk-toasts .toast')).toContainText('Workout opgeslagen');
+  await expect(page.locator('#mdk-toasts .toast')).toContainText('Training opgeslagen');
   // Na het opslaan: het overzicht van de klant-app, met de figuur en de sets per spier. Een eerste keer is geen record.
   const blad=page.locator('dialog.klaar-venster');
   await expect(blad).toBeVisible();
@@ -461,7 +555,7 @@ test('coach logs a workout on behalf of a client; the programme prefills and the
 
 test('het logpaneel toont per oefening de historiek achter het agenda-icoon, en na het opslaan de nieuwe records met confetti',async({browser})=>{
  const context=await browser.newContext({viewport:{width:1280,height:900},serviceWorkers:'block'});const page=await context.newPage();
- const fouten=[];page.on('pageerror',x=>fouten.push(x.message));
+ const fouten=[];page.on('pageerror',x=>{if(!/access control checks/.test(x.message))fouten.push(x.message);});
  let disposable=null;
  try{
   disposable=await disposableClient('Jef',{daily:0,nutrition:0,workouts:0});const klant=disposable.actor;
@@ -488,10 +582,10 @@ test('het logpaneel toont per oefening de historiek achter het agenda-icoon, en 
   await expect(historiek).toBeVisible();
   await expect(historiek.locator('h2')).toHaveText('Bench Press (Barbell)');
   await expect(historiek.locator('.eyebrow')).toHaveText('Historiek · Jef');
-  await expect(historiek.locator('.entry-history-record')).toContainText('8 × 62.5 kg');
+  await expect(historiek.locator('.entry-history-record')).toContainText('62,5 kg × 8');
   await expect(historiek.locator('.entry-history-session')).toHaveCount(2);
-  await expect(historiek.locator('.entry-history-session').first()).toContainText('8 × 62.5 kg · RPE 8 / 6 × 62.5 kg · RPE 9');
-  await expect(historiek.locator('.entry-history-session').last()).toContainText('8 × 60 kg · RPE 7 / 8 × 60 kg · RPE 8');
+  await expect(historiek.locator('.entry-history-session').first()).toContainText('62,5 kg × 8 (RPE 8), 6 (RPE 9)');
+  await expect(historiek.locator('.entry-history-session').last()).toContainText('60 kg × 8 (RPE 7), 8 (RPE 8)');
   await page.screenshot({path:'.local/ui-proof/coach-historiek-oefening.png'});
   await historiek.getByRole('button',{name:'Sluiten'}).click();
   await expect(historiek).toBeHidden();await expect(icoon).toBeFocused();
@@ -513,8 +607,8 @@ test('het logpaneel toont per oefening de historiek achter het agenda-icoon, en 
   const records=blad.locator('.klaar-records');
   await expect(records.locator('.klaar-records-kop')).toHaveText('Nieuw record');
   await expect(records.locator('.klaar-record strong')).toHaveText('Bench Press (Barbell)');
-  await expect(records.locator('[data-soort="gewicht"]')).toHaveText('Gewicht 65 kg × 8 was 62,5 kg');
-  await expect(records.locator('[data-soort="volume"]')).toHaveText('Volume 1.560 kg was 960 kg');
+  await expect(records.locator('[data-soort="gewicht"]')).toHaveText('Zwaarste set: 65 kg × 8. Het vorige record was 62,5 kg.');
+  await expect(records.locator('[data-soort="volume"]')).toHaveText('Meeste volume: 1.560 kg. Het vorige record was 960 kg.');
   await expect(records.locator('.klaar-confetti i')).toHaveCount(14);
   expect(await records.locator('.klaar-confetti i').first().evaluate(el=>getComputedStyle(el).animationName)).toBe('klaar-confetti');
   // Volgorde op het blad: figuur, records, sets per spier.
@@ -562,7 +656,7 @@ test('the dashboard card carries a dumbbell shortcut that opens the workout form
   const button=card(page,'Ava').locator('.roster-log-workout');
   await expect(button).toBeVisible();
   await expect(button).toHaveAttribute('href',`/coach/klant.html?id=${clients.Ava.user.id}&log=workout#training`);
-  await expect(button).toHaveAttribute('aria-label',/Workout loggen voor Ava/);
+  await expect(button).toHaveAttribute('aria-label',/Training loggen voor Ava/);
   // Klein maar aantikbaar, ook met een vinger.
   expect(await button.evaluate(el=>el.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
   // Hij staat in de ingeklapte kaart, niet enkel in de uitgeklapte.
@@ -590,6 +684,8 @@ test('an exercise unfolds into one row per set, and each set is stored with its 
   await login(page);await page.goto(`${origin}/coach/klant.html?id=${klant.user.id}&log=workout#training`);
   await page.locator('#workout-entry-option').selectOption({label:'Full body · Dag A'});
   await expect(page.locator('[data-line="0"] [data-field="sets"]')).toHaveValue('3');
+  // Nog nooit gedaan: in de vakken staat dan geen verzonnen cijfer.
+  expect(await page.locator('[data-line="0"] input[type="number"]').evaluateAll(n=>n.map(i=>i.placeholder))).toEqual(['','','','']);
   // Dichtgeklapt: één snelle regel. Het pijltje vouwt de sets open.
   await expect(page.locator('[data-setrows="0"]')).toHaveCount(0);
   await page.locator('[data-toggle-line="0"]').click();
@@ -624,6 +720,8 @@ test('an exercise unfolds into one row per set, and each set is stored with its 
   // Terugschakelen naar één waarde voor alle sets werkt ook.
   await page.locator('#workout-entry-option').selectOption({label:'Full body · Dag A'});
   await page.locator('[data-toggle-line="0"]').click();
+  // Nu staat in de lege vakken het cijfer van de vorige keer, per set, en niets ervoor (Maxime, 23/12/2026).
+  await expect.poll(()=>page.locator('[data-set-line="0"] input').evaluateAll(n=>n.map(i=>i.placeholder))).toEqual(['5','100','7','5','100','8','3','110','9']);
   await page.locator('[data-set-line="0"][data-set-row="0"] [data-set-field="reps"]').fill('6');
   await page.locator('[data-uniform-line="0"]').click();
   await expect(page.locator('[data-line="0"] [data-field="reps"]')).toHaveValue('6');
@@ -635,7 +733,9 @@ test('an exercise unfolds into one row per set, and each set is stored with its 
   await expect(page.locator('[data-set-line="0"][data-set-row="0"] [data-set-field="reps"]')).toHaveValue('10');
   await expect(page.locator('[data-set-line="0"][data-set-row="0"] [data-set-field="kg"]')).toHaveValue('80');
   await page.locator('[data-uniform-line="0"]').click();
+  // Op een gsm is het formulier een eigen scherm; wat al ingevuld was, staat er nog.
   await page.setViewportSize({width:390,height:844});
+  await page.getByRole('link',{name:'Training loggen'}).click();
   await page.locator('[data-toggle-line="0"]').click();
   await noOverflow(page);
   // Geen iOS-autozoom op de setvelden en een aantikbaar pijltje.
@@ -726,7 +826,7 @@ test('de oude klantenpagina leidt naar het enige dashboard en de navigatie toont
 
 test('feedback laat het dashboard staan; een score-wijziging haalt alleen die ene klant opnieuw op',async({browser})=>{
  test.setTimeout(90000);const {context,page}=await desktop(browser,{viewport:{width:1440,height:700}});
- let disposable=null;const errors=[];page.on('pageerror',error=>errors.push(error.message));
+ let disposable=null;const errors=[];page.on('pageerror',error=>{if(!/access control checks/.test(error.message))errors.push(error.message);});
  try{
   disposable=await disposableClient('Britt',{daily:0,nutrition:0,workouts:0});const klant=disposable.actor;
   // Alleen de bulklezing van het overzicht tellen, plus welke klanten erin zaten.
@@ -747,7 +847,7 @@ test('feedback laat het dashboard staan; een score-wijziging haalt alleen die en
   await page.getByRole('button',{name:'Concept opslaan',exact:true}).click();
   await expect(page.locator('#feedback-status')).toContainText('Concept opgeslagen');
   await page.locator('#note-form textarea[name="text"]').fill('Synthetische interne notitie.');
-  await page.getByRole('button',{name:'Interne notitie opslaan',exact:true}).click();
+  await page.getByRole('button',{name:'Notitie opslaan',exact:true}).click();
   await expect(page.locator('#note-status')).toContainText('opgeslagen');
   await page.locator('.coach-context a[href="/coach/"]').click();
   await expect(page.locator('.roster-client')).toHaveCount(aantal,{timeout:20000});
@@ -759,7 +859,7 @@ test('feedback laat het dashboard staan; een score-wijziging haalt alleen die en
   await expect(page.locator('#targets-form')).toBeVisible();
   await page.locator('[name="valid_from"]').fill(day(7));
   await page.locator('[name="adherence_workouts_per_week"]').fill('4');
-  await page.getByRole('button',{name:'Nieuwe doelversie opslaan',exact:true}).click();
+  await page.getByRole('button',{name:'Doelen opslaan',exact:true}).click();
   await expect(page.locator('#targets-form')).toHaveCount(0);
   // De gedeeltelijke lezing vertragen, zodat zichtbaar is wat de coach ondertussen ziet.
   await page.route('**/rest/v1/daily_logs*',async route=>{

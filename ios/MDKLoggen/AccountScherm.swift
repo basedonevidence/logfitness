@@ -1,13 +1,13 @@
-// Account en gegevens, zoals app/account.html: de twee toestemmingen, de geschiedenis van alle keuzes, het
-// privacybeleid, je gegevens downloaden en je account verwijderen. Daaronder het scherm om een wachtwoord te kiezen
-// (in de web-app de stap "wachtwoord kiezen" van het inlogscherm, bereikbaar vanuit Meer).
+// "Account en gegevens" (nr. 22), in dezelfde volgorde als op web: eerst wat je hier komt doen (wachtwoord, downloaden,
+// verwijderen), dan waarvoor je gegevens dienen, en je eerdere keuzes achter een tik. Daaronder het scherm om een
+// wachtwoord te kiezen. De tekst van een toestemming wordt mee bewaard als bewijs van wat de klant las: ze is letterlijk
+// die van de web-app.
 import SwiftUI
 import UIKit
 
 struct AccountScherm: View {
     @EnvironmentObject private var sessie: Sessie
-    @Environment(\.dismiss) private var terug
-    @Environment(\.openURL) private var openURL
+    @EnvironmentObject private var navigatie: Navigatie
 
     @State private var rijen: [JSON] = []
     @State private var geladen = false
@@ -17,6 +17,7 @@ struct AccountScherm: View {
     @State private var wachtOpControle = false
     @State private var bericht: String?
     @State private var berichtFout: String?
+    @State private var keuzesOpen = false
     @State private var toonAantal = 20
 
     @State private var downloaden = false
@@ -30,23 +31,31 @@ struct AccountScherm: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                PaginaKop(titel: "Jouw gegevens.", terug: "Meer")
-                Text(sessie.tokens?.email ?? "").font(.tekst(15)).foregroundStyle(Kleur.dim).lineSpacing(5)
-                    .fixedSize(horizontal: false, vertical: true).padding(.top, 10).padding(.bottom, 22)
+                PaginaKop(titel: t("Account en gegevens"), maat: 46).padding(.bottom, 14)
 
+                MeerKaart {
+                    MeerRij(titel: t("Wachtwoord"), detail: t("Instellen of wijzigen")) { navigatie.open(.wachtwoord) }
+                    MeerRij(titel: t("Mijn gegevens downloaden"), detail: downloaden ? t("Bezig…") : t("Alles wat van jou in de app staat, in één bestand"), actie: download)
+                        .disabled(downloaden)
+                    MeerRij(titel: t("Account verwijderen"), detail: t("Je account en je gegevens in de app"), laatste: true, uitgeklapt: wegStap) {
+                        wegStap.toggle(); wegWoord = ""; gegevensFout = nil; woordFocus = wegStap
+                    }
+                    .disabled(verwijderen)
+                    if wegStap { weg }
+                }
+                if let gegevensFout, !wegStap { MeerFoutVak(tekst: gegevensFout).padding(.top, 12) }
+
+                Text(t("Waarvoor je gegevens dienen")).font(.tekst(20, .bold)).foregroundStyle(Kleur.tekst).fixedSize(horizontal: false, vertical: true)
+                    .accessibilityAddTraits(.isHeader).padding(.top, 30)
+                Text(t("Je kiest voor elk apart, en je kan je keuze altijd veranderen.")).font(.tekst(15)).foregroundStyle(Kleur.dim)
+                    .fixedSize(horizontal: false, vertical: true).padding(.top, 4).padding(.bottom, 14)
                 if let laadFout {
-                    MeerFoutVak(tekst: laadFout)
-                    Button("Opnieuw proberen") { Task { await laad() } }.buttonStyle(MeerStilKnop()).padding(.top, 12)
+                    PaginaFout(tekst: laadFout) { Task { await laad() } }
                 } else if !geladen {
-                    Text("Je instellingen laden…").font(.tekst(15)).foregroundStyle(Kleur.dim)
+                    ProgressView().tint(Kleur.accent).frame(maxWidth: .infinity, minHeight: 80)
                 } else {
                     formulier
-                    geschiedenis
-                    gegevens
-                    Button { terug() } label: {
-                        Text("Terug naar Meer").font(.tekst(15)).underline().foregroundStyle(Kleur.accent).frame(minHeight: 48, alignment: .leading)
-                    }
-                    .buttonStyle(.plain).padding(.top, 8)
+                    if !rijen.isEmpty { geschiedenis }
                 }
             }
             .padding(.horizontal, 20).padding(.top, 8).padding(.bottom, 40)
@@ -61,34 +70,33 @@ struct AccountScherm: View {
 
     private var formulier: some View {
         let stand = Toestemming.stand(rijen)
-        return VStack(alignment: .leading, spacing: 0) {
-            Text("Je kiest afzonderlijk waarvoor je gegevens gebruikt mogen worden. Kies ‘Geen toestemming’ om een eerdere toestemming in te trekken. Je eerdere keuzes blijven in je geschiedenis staan.")
-                .font(.tekst(16)).foregroundStyle(Kleur.dim).lineSpacing(7).fixedSize(horizontal: false, vertical: true)
+        return VStack(alignment: .leading, spacing: 12) {
             ForEach(Toestemming.onderwerpen) { onderwerp in
-                VStack(alignment: .leading, spacing: 10) {
-                    Text(onderwerp.title).font(.tekst(19, .semibold)).foregroundStyle(Kleur.tekst).padding(.top, 22).padding(.bottom, 6)
-                    Text(onderwerp.text).font(.tekst(15)).foregroundStyle(Kleur.tekst).lineSpacing(7).fixedSize(horizontal: false, vertical: true)
-                    Text("Geregistreerd: \(stand[onderwerp.key]?.label ?? "")" + (stand[onderwerp.key]?.rij.map { " · " + Toestemming.stempel($0["created_at"].tekst) } ?? ""))
-                        .font(.tekst(14)).foregroundStyle(Kleur.accent).fixedSize(horizontal: false, vertical: true)
-                    ViewThatFits(in: .horizontal) {
-                        HStack(spacing: 16) { keuze(onderwerp, "ja", "Ik geef toestemming"); keuze(onderwerp, "nee", "Geen toestemming") }
-                        VStack(alignment: .leading, spacing: 0) { keuze(onderwerp, "ja", "Ik geef toestemming"); keuze(onderwerp, "nee", "Geen toestemming") }
-                    }
-                    .padding(.top, 6)
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(t(onderwerp.title)).font(.tekst(18, .semibold)).foregroundStyle(Kleur.tekst).fixedSize(horizontal: false, vertical: true)
+                    Text(t(onderwerp.text)).font(.tekst(15)).foregroundStyle(Color(hex: 0xd6d6d6)).lineSpacing(4).fixedSize(horizontal: false, vertical: true)
+                    Text(nuTekst(stand[onderwerp.key])).font(.tekst(15)).foregroundStyle(Kleur.dim).fixedSize(horizontal: false, vertical: true)
+                    VStack(alignment: .leading, spacing: 0) { keuze(onderwerp, "ja", t("Ik geef toestemming")); keuze(onderwerp, "nee", t("Geen toestemming")) }
                 }
-                .padding(.vertical, 22)
-                .overlay(alignment: .bottom) { Rectangle().fill(Kleur.lijn).frame(height: 1) }
-                .accessibilityElement(children: .contain).accessibilityLabel(onderwerp.title)
+                .padding(16).frame(maxWidth: .infinity, alignment: .leading).kaart()
+                .accessibilityElement(children: .contain).accessibilityLabel(t(onderwerp.title))
             }
-            Button(action: bewaar) { Text(wachtOpControle ? "WACHT OP STATUSCONTROLE" : bewaren ? "KEUZES OPSLAAN…" : "MIJN KEUZES OPSLAAN") }
-                .buttonStyle(HoofdKnop()).disabled(bewaren || wachtOpControle).opacity(bewaren || wachtOpControle ? 0.6 : 1).padding(.top, 22)
+            Button(action: bewaar) { Text(bewaren ? t("Bewaren…") : t("Keuzes bewaren")) }
+                .buttonStyle(HoofdKnop()).disabled(bewaren || wachtOpControle).opacity(bewaren || wachtOpControle ? 0.6 : 1).padding(.top, 4)
             if let berichtFout {
-                MeerFoutVak(tekst: berichtFout).padding(.top, 16)
-                if wachtOpControle { Button("Status opnieuw laden") { Task { await laad() } }.buttonStyle(MeerStilKnop()).padding(.top, 12) }
+                MeerFoutVak(tekst: berichtFout)
+                if wachtOpControle { Button(t("Opnieuw laden")) { Task { await laad() } }.buttonStyle(MeerStilKnop()) }
             } else if let bericht {
-                Text(bericht).font(.tekst(15)).foregroundStyle(Kleur.tekst).padding(.top, 16)
+                Text(bericht).font(.tekst(15)).foregroundStyle(Kleur.tekst)
             }
         }
+    }
+
+    /// "Nu: toegestaan, sinds 11 december".
+    private func nuTekst(_ stand: Toestemming.Stand?) -> String {
+        guard let stand else { return "" }
+        guard let rij = stand.rij else { return stand.label }
+        return t("Nu: {stand}, sinds {datum}", ["stand": stand.label.lowercased(), "datum": Toestemming.dag(rij["created_at"].tekst)])
     }
 
     private func keuze(_ onderwerp: Toestemming.Onderwerp, _ waarde: String, _ tekst: String) -> some View {
@@ -96,13 +104,12 @@ struct AccountScherm: View {
         return Button { keuzes[onderwerp.key] = waarde } label: {
             HStack(spacing: 10) {
                 ZStack {
-                    Circle().fill(Color.white).frame(width: 20, height: 20)
-                    Circle().stroke(gekozen ? Kleur.accent : Color(hex: 0x8a8a8a), lineWidth: gekozen ? 2 : 1).frame(width: 20, height: 20)
-                    if gekozen { Circle().fill(Kleur.accent).frame(width: 11, height: 11) }
+                    Circle().stroke(gekozen ? Kleur.accent : Color(hex: 0x8d8d8d), lineWidth: 2).frame(width: 22, height: 22)
+                    if gekozen { Circle().fill(Kleur.accent).frame(width: 12, height: 12) }
                 }
-                Text(tekst).font(.tekst(15)).foregroundStyle(Kleur.tekst).lineLimit(1).fixedSize()
+                Text(tekst).font(.tekst(16)).foregroundStyle(Kleur.tekst).multilineTextAlignment(.leading)
             }
-            .frame(minHeight: 48).contentShape(Rectangle())
+            .frame(minHeight: 44).contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(tekst).accessibilityAddTraits(gekozen ? .isSelected : [])
@@ -138,72 +145,59 @@ struct AccountScherm: View {
                 let bewaard = try await Toestemming.bewaar(data, sessie)
                 rijen = [bewaard] + rijen
                 vulKeuzes()
-                bericht = "Je keuzes zijn opgeslagen."
+                bericht = t("Je keuzes zijn bewaard.")
             } catch {
                 // Een verloren antwoord is geen bewijs dat het mislukte: eerst de regels opnieuw lezen.
                 do {
                     rijen = try await Toestemming.lees(sessie)
                     if rijen.contains(where: { $0["data"]["client_event_id"].tekst == eventId }) {
                         vulKeuzes()
-                        bericht = "Je keuzes zijn opgeslagen."
+                        bericht = t("Je keuzes zijn bewaard.")
                         return
                     }
                 } catch {
-                    berichtFout = "Opslaan is niet bevestigd en je huidige status kon niet opnieuw worden opgehaald. Controleer je verbinding en herlaad de status voordat je opnieuw opslaat."
+                    berichtFout = t("We weten niet of je keuzes bewaard zijn. Kijk of je verbinding hebt en laad ze opnieuw.")
                     wachtOpControle = true
                     return
                 }
                 keuzes = gekozen
-                berichtFout = "Je wijziging is niet bevestigd: \(error.localizedDescription). Controleer je keuzes en probeer opnieuw."
+                berichtFout = t("Je keuzes zijn niet bewaard. {fout}", ["fout": error.localizedDescription])
             }
         }
     }
 
     // MARK: geschiedenis
 
+    /// Alle keuzes, ook die voor de AI-functies. Achter een tik: je hebt ze zelden nodig.
     private var geschiedenis: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text("Je keuzes door de tijd").font(.tekst(19, .semibold)).foregroundStyle(Kleur.tekst).padding(.bottom, 16)
-            if rijen.isEmpty {
-                VStack(alignment: .leading, spacing: 7) {
-                    Text("Nog geen keuzes geregistreerd.").font(.tekst(16, .semibold)).foregroundStyle(Kleur.tekst)
-                    Text("Je kunt beide onderwerpen hieronder afzonderlijk instellen.").font(.tekst(14)).foregroundStyle(Kleur.dim)
+            AccountUitklap(titel: t("Je eerdere keuzes"), open: $keuzesOpen)
+            if keuzesOpen {
+                ForEach(Array(rijen.prefix(toonAantal).enumerated()), id: \.offset) { _, rij in AccountKeuze(rij: rij) }
+                if toonAantal < rijen.count {
+                    Button(t("Meer tonen")) { toonAantal += 20 }.buttonStyle(MeerStilKnop()).padding(.top, 8)
                 }
-                .padding(.vertical, 28)
-            } else {
-                ForEach(Array(rijen.prefix(toonAantal).enumerated()), id: \.offset) { _, rij in
-                    AccountKeuze(rij: rij)
-                }
-            }
-            if toonAantal < rijen.count {
-                Button("Meer geschiedenis tonen") { toonAantal += 20 }.buttonStyle(MeerStilKnop()).padding(.top, 8)
             }
         }
-        .padding(.top, 36)
+        .padding(.top, 14)
     }
 
-    // MARK: je gegevens
+    // MARK: je account verwijderen
 
-    private var gegevens: some View {
+    /// Klapt open onder de rij. Verwijderen vraagt eerst een woord: dat kan niet per ongeluk.
+    private var weg: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Je gegevens").font(.tekst(19, .semibold)).foregroundStyle(Kleur.tekst).padding(.bottom, 6)
-            Button("Privacybeleid") { openURL(Omgeving.basis.appendingPathComponent("privacy.html")) }.buttonStyle(MeerStilKnop())
-            Button("Mijn gegevens downloaden", action: download).buttonStyle(MeerStilKnop()).disabled(downloaden)
-            Button("Account verwijderen") { wegStap = true; woordFocus = true }.buttonStyle(MeerStilKnop(gevaar: true))
-            if wegStap {
-                Text("Typ VERWIJDER").font(.tekst(14)).foregroundStyle(Kleur.dim).padding(.top, 4)
-                TextField("", text: $wegWoord)
-                    .textInputAutocapitalization(.characters).autocorrectionDisabled().focused($woordFocus)
-                    .font(.tekst(17)).foregroundStyle(Kleur.tekst).tint(Kleur.accent)
-                    .padding(.horizontal, 12).frame(minHeight: 46)
-                    .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(Color.white.opacity(0.2), lineWidth: 1))
-                    .accessibilityLabel("Typ VERWIJDER")
-                Button("Definitief verwijderen", action: verwijder)
-                    .buttonStyle(MeerStilKnop(gevaar: true)).disabled(!woordKlopt || verwijderen)
-            }
+            Text(t("Je account en je gegevens in de app worden gewist. Dat kan je niet terugdraaien."))
+                .font(.tekst(16)).foregroundStyle(Color(hex: 0xd6d6d6)).lineSpacing(3).fixedSize(horizontal: false, vertical: true)
+            Text(t("Typ VERWIJDER")).font(.tekst(15)).foregroundStyle(Kleur.dim).accessibilityHidden(true)
+            TextField("", text: $wegWoord)
+                .textInputAutocapitalization(.characters).autocorrectionDisabled().focused($woordFocus)
+                .modifier(MeerVeld()).accessibilityLabel(t("Typ VERWIJDER"))
+            Button(verwijderen ? t("Bezig…") : t("Definitief verwijderen"), action: verwijder)
+                .buttonStyle(MeerStilKnop(gevaar: true)).disabled(!woordKlopt || verwijderen).padding(.top, 4)
             if let gegevensFout { MeerFoutVak(tekst: gegevensFout) }
         }
-        .padding(.top, 28)
+        .padding(.bottom, 16)
     }
 
     private var woordKlopt: Bool { wegWoord.trimmingCharacters(in: .whitespaces).uppercased() == "VERWIJDER" }
@@ -225,7 +219,7 @@ struct AccountScherm: View {
                 try schrijver.encode(data).write(to: url, options: [.atomic, .completeFileProtection])
                 bestand = AccountBestand(url: url)
             } catch let fout as AppFout { gegevensFout = fout.tekst }
-            catch { gegevensFout = "Dit lukte nu niet. Probeer later opnieuw." }
+            catch { gegevensFout = t("Dit lukte nu niet. Probeer later opnieuw.") }
         }
     }
 
@@ -238,7 +232,7 @@ struct AccountScherm: View {
                 // Het account bestaat niet meer: de sessie op het toestel gaat weg en het inlogscherm komt terug.
                 await sessie.meldAf()
             } catch {
-                gegevensFout = (error as? AppFout)?.tekst ?? "Dit lukte nu niet. Probeer later opnieuw."
+                gegevensFout = (error as? AppFout)?.tekst ?? t("Dit lukte nu niet. Probeer later opnieuw.")
                 verwijderen = false
             }
         }
@@ -250,70 +244,82 @@ enum AccountDienst {
     @MainActor static func roep(_ actie: String, _ body: JSON, _ sessie: Sessie) async throws -> JSON {
         do { return try await API(sessie: sessie).post("account/\(actie)", body, wacht: 30) }
         catch let fout as AppFout {
-            if fout.status == nil { throw AppFout("Dit lukte nu niet. Controleer je verbinding en probeer opnieuw.") }
+            if fout.status == nil { throw AppFout(t("Dit lukte nu niet. Controleer je verbinding en probeer opnieuw.")) }
             // De server geeft zelf een zin mee; zonder zin van de server geldt de algemene.
-            if fout.code == nil, fout.status != 401 { throw AppFout("Dit lukte nu niet. Probeer later opnieuw.", status: fout.status) }
+            if fout.code == nil, fout.status != 401 { throw AppFout(t("Dit lukte nu niet. Probeer later opnieuw."), status: fout.status) }
             throw fout
         }
     }
 }
 
-/// Eén regel uit de geschiedenis: een keuze voor een AI-functie (van Meer) of de twee toestemmingen van deze pagina.
+/// Een regel met een pijltje die iets openklapt.
+private struct AccountUitklap: View {
+    let titel: String
+    @Binding var open: Bool
+    var maat: CGFloat = 17
+    var body: some View {
+        Button { open.toggle() } label: {
+            HStack(spacing: 10) {
+                Text(titel).font(.tekst(maat, .semibold)).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                Image(systemName: "chevron.down").font(.tekst(13, .semibold)).foregroundStyle(Color(hex: 0x8d8d8d)).rotationEffect(.degrees(open ? 180 : 0)).accessibilityHidden(true)
+                Spacer(minLength: 0)
+            }
+            .foregroundStyle(Kleur.tekst).frame(minHeight: 48).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).accessibilityLabel(titel).accessibilityValue(open ? t("Open") : t("Dicht"))
+    }
+}
+
+/// Eén eerdere keuze: voor een AI-functie (een schakelaar, de chat of het venster) of de twee toestemmingen hierboven.
+/// Wat de klant toen las, staat achter een tik, zoals het toen bewaard is.
 private struct AccountKeuze: View {
     let rij: JSON
     @State private var open = false
 
     private var data: JSON { rij["data"] }
+    private var vanAi: Bool { data["type"].tekst == "ai-toestemming" }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(Toestemming.stempel(rij["created_at"].tekst)).font(.tekst(16, .semibold)).foregroundStyle(Kleur.tekst).padding(.bottom, 2)
-            if data["type"].tekst == "ai-toestemming" {
+            Text(Toestemming.stempel(rij["created_at"].tekst)).font(.tekst(16, .semibold)).foregroundStyle(Kleur.tekst)
+            if vanAi {
                 ForEach(Toestemming.aiOnderwerpen.filter { ["ja", "nee"].contains(data[$0.key].tekst ?? "") }) { onderwerp in
-                    regel(data["scope_text"][onderwerp.key].tekst ?? onderwerp.title, data[onderwerp.key].tekst == "ja" ? "Aan" : "Uit")
+                    regel(t(data["scope_text"][onderwerp.key].tekst ?? onderwerp.title), data[onderwerp.key].tekst == "ja" ? t("Aan") : t("Uit"))
                 }
-                versie
             } else {
-                ForEach(Toestemming.onderwerpen) { regel($0.title, keuzeTekst($0.key)) }
-                versie
-                Button { open.toggle() } label: {
-                    HStack(spacing: 8) {
-                        Image(systemName: open ? "chevron.down" : "chevron.right").font(.system(size: 11, weight: .semibold)).accessibilityHidden(true)
-                        Text("Context en geregistreerde tekst").font(.tekst(15))
+                ForEach(Toestemming.onderwerpen) { regel(t($0.title), keuzeTekst($0.key)) }
+            }
+            AccountUitklap(titel: t("Wat je toen las"), open: $open, maat: 15)
+            if open {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text(t(data["context"].tekst ?? "Waar je dit koos, is niet bewaard."))
+                    if vanAi {
+                        if let tekst = data["venster_tekst"].tekst { Text(t(tekst)) }
+                    } else {
+                        ForEach(Toestemming.onderwerpen) { onderwerp in
+                            Text(t(onderwerp.title) + "\n").font(.tekst(15, .semibold)) + Text(t(data["scope_text"][onderwerp.key].tekst ?? "De tekst van toen is niet bewaard."))
+                        }
                     }
-                    .foregroundStyle(Kleur.dim).frame(minHeight: 44, alignment: .leading).contentShape(Rectangle())
+                    Text(t("Versie {versie}", ["versie": data["versie"].tekst ?? t("onbekend")])).foregroundStyle(Kleur.dim)
                 }
-                .buttonStyle(.plain).accessibilityValue(open ? "Open" : "Dicht")
-                if open {
-                    Text(data["context"].tekst ?? "Deze eerdere registratie bevat geen contexttekst.").font(.tekst(15)).foregroundStyle(Kleur.tekst)
-                        .fixedSize(horizontal: false, vertical: true)
-                    ForEach(Toestemming.onderwerpen) { onderwerp in
-                        (Text(onderwerp.title + "\n").font(.tekst(15, .semibold)) + Text(data["scope_text"][onderwerp.key].tekst ?? "De exacte tekst is niet bij deze eerdere registratie opgeslagen.").font(.tekst(15)))
-                            .foregroundStyle(Kleur.tekst).lineSpacing(5).fixedSize(horizontal: false, vertical: true).padding(.top, 4)
-                    }
-                }
+                .font(.tekst(15)).foregroundStyle(Color(hex: 0xd6d6d6)).lineSpacing(4).fixedSize(horizontal: false, vertical: true)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.vertical, 18)
-        .overlay(alignment: .top) { Rectangle().fill(Kleur.lijn).frame(height: 1) }
+        .padding(.vertical, 16)
+        .overlay(alignment: .top) { Rectangle().fill(Kleur.kaartRand).frame(height: 1) }
     }
 
     private func regel(_ titel: String, _ waarde: String) -> some View {
         (Text(titel + ": ").font(.tekst(15)) + Text(waarde).font(.tekst(15, .semibold)))
-            .foregroundStyle(Kleur.tekst).lineSpacing(5).fixedSize(horizontal: false, vertical: true)
-    }
-
-    private var versie: some View {
-        Text("Versie \(data["versie"].tekst ?? "onbekend") · \(data["bron"].tekst ?? "bron niet vastgelegd")")
-            .font(.tekst(13)).foregroundStyle(Kleur.dim).fixedSize(horizontal: false, vertical: true).padding(.top, 2)
+            .foregroundStyle(Kleur.tekst).lineSpacing(3).fixedSize(horizontal: false, vertical: true)
     }
 
     private func keuzeTekst(_ key: String) -> String {
         switch data[key].tekst {
-        case "ja": return "Toegestaan"
-        case "nee": return Toestemming.ingetrokkenIn(rij, key) ? "Ingetrokken" : "Niet toegestaan"
-        default: return "Niet geregistreerd"
+        case "ja": return t("Toegestaan")
+        case "nee": return Toestemming.ingetrokkenIn(rij, key) ? t("Ingetrokken") : t("Niet toegestaan")
+        default: return t("Niet gekozen")
         }
     }
 }
@@ -338,7 +344,6 @@ private struct AccountDeelBlad: UIViewControllerRepresentable {
 
 struct AccountWachtwoordScherm: View {
     @EnvironmentObject private var sessie: Sessie
-    @Environment(\.dismiss) private var terug
 
     private enum Veld { case nieuw, herhaal }
     @State private var nieuw = ""
@@ -351,27 +356,23 @@ struct AccountWachtwoordScherm: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                PaginaKop(titel: "Wachtwoord.", terug: "Meer")
-                Text("Kies een wachtwoord om voortaan ook zonder mailcode in te loggen.")
-                    .font(.tekst(16)).foregroundStyle(Kleur.dim).lineSpacing(6).fixedSize(horizontal: false, vertical: true).padding(.top, 10)
+                PaginaKop(titel: t("Wachtwoord"), terug: t("Account en gegevens"))
+                Text(t("Kies een wachtwoord, dan kan je ook zonder mailcode inloggen."))
+                    .font(.tekst(16)).foregroundStyle(Kleur.dim).lineSpacing(3).fixedSize(horizontal: false, vertical: true).padding(.top, 8)
 
-                label("Nieuw wachtwoord")
+                label(t("Nieuw wachtwoord"))
                 SecureField("", text: $nieuw).textContentType(.newPassword).focused($focus, equals: .nieuw)
                     .submitLabel(.next).onSubmit { focus = .herhaal }
-                    .modifier(MeerVeld()).accessibilityLabel("Nieuw wachtwoord")
-                label("Herhaal je wachtwoord")
+                    .modifier(MeerVeld()).accessibilityLabel(t("Nieuw wachtwoord"))
+                label(t("Herhaal je wachtwoord"))
                 SecureField("", text: $herhaal).textContentType(.newPassword).focused($focus, equals: .herhaal)
                     .submitLabel(.done).onSubmit(bewaar)
-                    .modifier(MeerVeld()).accessibilityLabel("Herhaal je wachtwoord")
+                    .modifier(MeerVeld()).accessibilityLabel(t("Herhaal je wachtwoord"))
 
-                Button(action: bewaar) { Text("WACHTWOORD BEWAREN") }.buttonStyle(HoofdKnop()).disabled(bezig).opacity(bezig ? 0.6 : 1).padding(.top, 22)
-                Button("Terug naar de app") { terug() }.buttonStyle(MeerStilKnop()).padding(.top, 12)
-
-                if let fout {
-                    Text(fout).font(.tekst(15)).foregroundStyle(Kleur.fout).fixedSize(horizontal: false, vertical: true).padding(.top, 18)
-                        .accessibilityLabel("Fout: \(fout)")
-                } else if bewaard {
-                    Text("Je wachtwoord is bewaard.").font(.tekst(15)).foregroundStyle(Kleur.tekst).padding(.top, 18)
+                FoutRegel(tekst: fout).padding(.top, fout == nil ? 0 : 14)
+                Button(bezig ? t("Bezig…") : t("Wachtwoord bewaren"), action: bewaar).buttonStyle(HoofdKnop()).disabled(bezig).opacity(bezig ? 0.6 : 1).padding(.top, 20)
+                if bewaard {
+                    Text(t("Je wachtwoord is bewaard.")).font(.tekst(16)).foregroundStyle(Kleur.tekst).padding(.top, 14)
                 }
             }
             .padding(.horizontal, 20).padding(.top, 8).padding(.bottom, 40)
@@ -381,7 +382,7 @@ struct AccountWachtwoordScherm: View {
     }
 
     private func label(_ tekst: String) -> some View {
-        Text(tekst).font(.tekst(14)).foregroundStyle(Kleur.dim).padding(.top, 18).padding(.bottom, 6)
+        Text(tekst).font(.tekst(15)).foregroundStyle(Kleur.dim).padding(.top, 18).padding(.bottom, 6)
     }
 
     private func bewaar() {

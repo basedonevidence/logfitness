@@ -89,7 +89,7 @@ test('elke klasse die een stand of een overgang uitschrijft, heeft een regel in 
  assert.match(css,/@media \(prefers-reduced-motion:reduce\)\{\.mdktje \*\{animation:none!important\}\.mdktje-z\{opacity:1\}\.mdktje-a-groet-op\{opacity:0\}\}/);
  // Sinds de tegels (18/11/2026) is het aapje het pictogram van zijn tegel: de maat staat bij de tegels in home-tegels.css.
  assert.doesNotMatch(css,/home-card--mdktje/);
- assert.match(readFileSync(new URL('../assets/features/client/home-tegels.css',import.meta.url),'utf8'),/\.home-tegel--mdktje \.mdktje\{--mdktje:clamp\(64px,21vw,104px\)!important\}/);
+ assert.match(readFileSync(new URL('../assets/features/client/home-tegels.css',import.meta.url),'utf8'),/\.home-tegel--mdktje \.mdktje\{--mdktje:clamp\(64px,20vw,104px\)!important\}/);
 });
 
 test('de volgorde: overgang, animatie, overgang terug naar de basis',async()=>{

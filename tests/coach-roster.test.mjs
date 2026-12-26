@@ -3,6 +3,9 @@ import assert from 'node:assert/strict';
 import { rosterWindow, summarizeRosterClient, loadRosterEntry, loadRosterEntries, loadRosterBulk, weeklyDate, ROSTER_ROW_LIMIT } from '../assets/features/coach/roster-summary.js';
 const client={id:'client-a',voornaam:'Alex'},today='2026-09-09';
 const row=(date,data={})=>({log_date:date,data});
+// Alles 14 dagen terug, behalve de trainingen: die lezen sinds 22/12/2026 28 dagen, zodat een oefening van één keer per
+// week ook aan vier trainingen kan komen (reden.js). Metingen, weekreflecties en afspraken hebben geen ondergrens.
+const VANAF={daily_logs:'2026-08-27',nutrition_logs:'2026-08-27',workout_logs:'2026-08-13'};
 test('roster window includes exactly14 calendar days across a month boundary',()=>{
  const window=rosterWindow('2026-03-03');assert.equal(window.from,'2026-02-18');assert.equal(window.days.length,14);assert.equal(window.days.at(-1),'2026-03-03');
  assert.throws(()=>rosterWindow('2026-02-30'),/Ongeldige datum/);
@@ -52,7 +55,7 @@ test('alternate checkin text meals and reported training count once alongside de
 });
 test('loader bounds daily activity queries but loads all weekly, body and effective target history',async()=>{
  const seen=[];const entry=await loadRosterEntry(client,async(name,options)=>{seen.push({name,options});if(name==='body_metrics')throw new Error('Unavailable');return name==='workout_logs'?Array.from({length:501},(_,id)=>({...row(today),id})):[];},today);
- assert.equal(seen.length,6);for(const {name,options}of seen){assert.equal(options.from,['targets','weekly_summaries','body_metrics'].includes(name)?undefined:'2026-08-27');assert.equal(options.to,today);assert.equal(options.limit,undefined);assert.equal(options.userId,client.id);}
+ assert.equal(seen.length,6);for(const {name,options}of seen){assert.equal(options.from,VANAF[name]);assert.equal(options.to,today);assert.equal(options.limit,undefined);assert.equal(options.userId,client.id);}
  assert.equal(entry.latest,today);assert.equal(entry.summary.workouts.count,501);assert.deepEqual(entry.truncated,[]);assert.equal(entry.summary.metrics.error,'Unavailable');
 });
 test('an earlier weekly key with a later in-window end is fetched and counted',async()=>{
@@ -96,7 +99,7 @@ test('de bulklader doet zes queries voor alle klanten samen, met dezelfde datumg
  assert.equal(gezien.length,6);
  for(const {name,options} of gezien){
   assert.deepEqual(options.userIds,['client-a','client-b']);
-  assert.equal(options.from,['targets','weekly_summaries','body_metrics'].includes(name)?undefined:'2026-08-27');
+  assert.equal(options.from,VANAF[name]);
   assert.equal(options.to,today);
   assert.equal(options.userId,undefined);
  }

@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Gemaakt door android/scripts/mdktje.mjs uit assets/ui/mdktje.js (stand record-dans). Niet met de hand aanpassen. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="70dp" android:height="70dp" android:viewportWidth="70" android:viewportHeight="70">
+  <group android:translateX="3" android:translateY="3">
+    <path android:pathData="M21.3 45L21.5 47.7L21.7 50.1L21.8 52.3L21.9 54.3L22 56.1L22 57.9L22.3 60L23.5 61.6L25.4 62.5L27.5 62.2L29.1 61L30 59.1L30.5 57.3L31 55.3L31.5 53.1L32 50.7L32.4 48L32.8 45Z" android:fillColor="#F9D441" />
+    <path android:pathData="M33.3 45L33.6 48L34 50.7L34.5 53.1L35 55.3L35.5 57.3L36 59.1L36.9 61L38.5 62.2L40.6 62.5L42.5 61.6L43.7 60L44 57.9L44 56.1L44.1 54.3L44.2 52.3L44.3 50.1L44.5 47.7L44.8 45Z" android:fillColor="#F9D441" />
+    <path android:pathData="M33 5.5C42.5 5.5 48 12 48.5 21C48.8 27.5 53.5 32 53.5 40.5C53.5 49.5 45.5 54.5 33 54.5C20.5 54.5 12.5 49.5 12.5 40.5C12.5 32 17.2 27.5 17.5 21C18 12 23.5 5.5 33 5.5Z" android:fillColor="#F9D441" />
+    <path android:pathData="M26.2 22.2Q28.8 17.2 31.4 22.2" android:strokeColor="#0F0F0F" android:strokeWidth="2.3" android:strokeLineCap="round" android:strokeLineJoin="round" />
+    <path android:pathData="M34.6 22.2Q37.2 17.2 39.8 22.2" android:strokeColor="#0F0F0F" android:strokeWidth="2.3" android:strokeLineCap="round" android:strokeLineJoin="round" />
+    <group android:translateX="22" android:translateY="36.5">
+    <path android:pathData="M-2.4 -6.9L-4 -5.9L-5.4 -5.3L-6.6 -5L-7.6 -4.8L-8.4 -4.7L-9.2 -4.7L-9.8 -4.9L-10.5 -5.3L-11.3 -5.9L-12 -6.8L-12.6 -8.1L-13.2 -9.7L-13.6 -11.6L-13.9 -13.8L-13.9 -16.3L-13.8 -19L-14 -20.7L-15 -22L-16.5 -22.7L-18.2 -22.5L-19.5 -21.5L-20.2 -20L-20.8 -16.9L-21.2 -14L-21.3 -11.1L-21.2 -8.4L-20.9 -5.9L-20.3 -3.4L-19.4 -1L-18.1 1.2L-16.4 3.1L-14.3 4.8L-12 6.1L-9.4 7L-6.6 7.4L-3.7 7.6L-0.8 7.3L2.4 6.9Z" android:fillColor="#F9D441" />
+    </group>
+    <group android:translateX="44" android:translateY="36.5">
+    <path android:pathData="M-2.4 6.9L0.8 7.3L3.7 7.6L6.6 7.4L9.4 7L12 6.1L14.3 4.8L16.4 3.1L18.1 1.2L19.4 -1L20.3 -3.4L20.9 -5.9L21.2 -8.4L21.3 -11.1L21.2 -14L20.8 -16.9L20.2 -20L19.5 -21.5L18.2 -22.5L16.5 -22.7L15 -22L14 -20.7L13.8 -19L13.9 -16.3L13.9 -13.8L13.6 -11.6L13.2 -9.7L12.6 -8.1L12 -6.8L11.3 -5.9L10.5 -5.3L9.8 -4.9L9.2 -4.7L8.4 -4.7L7.6 -4.8L6.6 -5L5.4 -5.3L4 -5.9L2.4 -6.9Z" android:fillColor="#F9D441" />
+    </group>
+    <group android:translateX="5" android:translateY="5">
+    <path android:pathData="M0 -4.2L1.1 -1.1L4.2 0L1.1 1.1L0 4.2L-1.1 1.1L-4.2 0L-1.1 -1.1Z" android:fillColor="#FFF1A6" />
+    </group>
+    <group android:translateX="61" android:translateY="1" android:scaleX="0.8" android:scaleY="0.8">
+    <path android:pathData="M0 -4.2L1.1 -1.1L4.2 0L1.1 1.1L0 4.2L-1.1 1.1L-4.2 0L-1.1 -1.1Z" android:fillColor="#FFF1A6" />
+    </group>
+    <group android:translateX="60" android:translateY="27" android:scaleX="0.7" android:scaleY="0.7">
+    <path android:pathData="M0 -4.2L1.1 -1.1L4.2 0L1.1 1.1L0 4.2L-1.1 1.1L-4.2 0L-1.1 -1.1Z" android:fillColor="#FFF1A6" />
+    </group>
+    <group android:translateX="3" android:translateY="29" android:scaleX="0.6" android:scaleY="0.6">
+    <path android:pathData="M0 -4.2L1.1 -1.1L4.2 0L1.1 1.1L0 4.2L-1.1 1.1L-4.2 0L-1.1 -1.1Z" android:fillColor="#FFF1A6" />
+    </group>
+  </group>
+</vector>

@@ -21,48 +21,23 @@ private struct FotoPagina: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                PaginaKop(titel: "Je maaltijd in beeld.", terug: "Voeding")
-                Text("Neem een foto of kies er een uit je bibliotheek, en controleer je porties.")
-                    .font(.tekst(16)).foregroundStyle(Kleur.dim).lineSpacing(8).fixedSize(horizontal: false, vertical: true)
-                    .padding(.top, 12).padding(.bottom, 26)
+                PaginaKop(titel: t("Je maaltijd in beeld."), terug: t("Voeding"))
+                Text(t("Neem een foto of kies er een uit je bibliotheek, en controleer je porties."))
+                    .font(.tekst(16)).foregroundStyle(Kleur.dim).lineSpacing(6).fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, 12).padding(.bottom, 22)
 
                 if let kapot = model.kapot {
-                    Button { model.wisKapot() } label: {
-                        Text(kapot).font(.tekst(14)).underline().foregroundStyle(Kleur.accent).multilineTextAlignment(.leading)
-                            .frame(minHeight: 44, alignment: .leading)
-                    }
-                    .buttonStyle(.plain).padding(.bottom, 8)
+                    Button(kapot) { model.wisKapot() }.buttonStyle(VoedingLinkKnop(kleur: Kleur.accent, midden: false)).padding(.bottom, 8)
                 }
                 if model.concept.wacht, !model.bladOpen, !model.bezig {
-                    Text("Je foto staat klaar. Tik op Foto (1) om verder te werken.")
-                        .font(.tekst(13)).foregroundStyle(Kleur.accent).multilineTextAlignment(.center)
-                        .padding(.vertical, 8).padding(.horizontal, 12).frame(maxWidth: .infinity)
-                        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(Kleur.accent.opacity(0.33), lineWidth: 1))
-                        .padding(.bottom, 8)
+                    VoedingStil(tekst: t("Je foto staat klaar. Tik op Foto (1) om verder te werken.")).padding(.bottom, 12)
                 }
-                Button { if model.tik() { kiezen = true } } label: {
-                    if model.concept.wacht {
-                        HStack(spacing: 10) {
-                            Text("FOTO")
-                            Text("1").font(.tekst(12, .bold)).foregroundStyle(Color(hex: 0x0f0f0f)).frame(minWidth: 22, minHeight: 22)
-                                .background(Color(hex: 0x0f0f0f, alpha: 0.18)).clipShape(Capsule()).accessibilityHidden(true)
-                        }
-                    } else { Text("FOTO TOEVOEGEN") }
-                }
-                .buttonStyle(HoofdKnop()).disabled(model.kapot != nil)
-                .accessibilityLabel(model.concept.wacht ? "Foto (1), onafgewerkte foto" : "Foto toevoegen")
+                Button(model.concept.wacht ? t("Foto (1)") : t("Foto toevoegen")) { if model.tik() { kiezen = true } }
+                    .buttonStyle(HoofdKnop()).disabled(model.kapot != nil)
+                    .accessibilityLabel(model.concept.wacht ? t("Foto (1), onafgewerkte foto") : t("Foto toevoegen"))
 
-                Text("Een verse foto of een schermafbeelding uit je bibliotheek. De app herkent hem; jij bevestigt de porties.")
-                    .font(.tekst(14)).foregroundStyle(Kleur.dim).lineSpacing(6).fixedSize(horizontal: false, vertical: true).padding(.top, 16)
-
-                Button { naarVoeding() } label: {
-                    HStack(spacing: 6) {
-                        Image(systemName: "arrow.left").font(.system(size: 13)).accessibilityHidden(true)
-                        Text("Naar je voeding").underline()
-                    }
-                    .font(.tekst(15)).foregroundStyle(Kleur.accent).frame(minHeight: 44, alignment: .leading).contentShape(Rectangle())
-                }
-                .buttonStyle(.plain).padding(.top, 18)
+                VoedingStil(tekst: t("Een verse foto of een schermafbeelding uit je bibliotheek. De app herkent wat erop staat; jij bevestigt de porties.")).padding(.top, 16)
+                Button(t("Naar je voeding")) { naarVoeding() }.buttonStyle(VoedingLinkKnop(kleur: Kleur.accent, midden: false)).padding(.top, 14)
             }
             .padding(.horizontal, 20).padding(.top, 8).padding(.bottom, 40)
         }
@@ -88,49 +63,37 @@ struct FotoBlad: View {
     @State private var kiezen = false
 
     var body: some View {
-        ScrollView {
+        VoedingVenster(titel: model.vraagAi ? t("Je maaltijdfoto") : model.titel, onder: model.vraagAi ? nil : model.onderTitel, sluit: { model.vraagAi ? model.nietNu() : (model.bladOpen = false) }) {
             VStack(alignment: .leading, spacing: 0) {
-                HStack(alignment: .top) {
-                    VStack(alignment: .leading, spacing: 12) {
-                        Eyebrow(tekst: model.eyebrow)
-                        Text(model.titel).font(.kop(38)).foregroundStyle(Kleur.tekst).fixedSize(horizontal: false, vertical: true)
-                            .accessibilityAddTraits(.isHeader)
-                    }
-                    Spacer(minLength: 8)
-                    Button { model.bladOpen = false } label: {
-                        Image(systemName: "xmark").font(.system(size: 18, weight: .regular)).foregroundStyle(Kleur.dim).frame(width: 44, height: 44)
-                    }
-                    .buttonStyle(.plain).accessibilityLabel("Sluiten")
-                }
-                .padding(.bottom, 18)
-
                 if let beeld = model.voorbeeld {
                     Image(uiImage: beeld).resizable().scaledToFit().frame(maxWidth: .infinity).frame(height: 200)
-                        .background(Color(hex: 0x1a1a1a)).clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-                        .padding(.bottom, 18).accessibilityLabel("Je maaltijdfoto")
+                        .background(Color(hex: 0x111111)).clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        .padding(.bottom, 16).accessibilityLabel(t("Je maaltijdfoto"))
                 }
-                fotoActies
-                if let fout = model.fout {
-                    MeerFoutVak(tekst: fout).padding(.bottom, 16)
-                } else if model.bezig {
-                    HStack(spacing: 10) {
-                        ProgressView().tint(Kleur.accent)
-                        Text(model.bezigTekst).font(.tekst(15)).foregroundStyle(Kleur.dim)
+                if model.vraagAi {
+                    VoedingToestemming(soort: .foto, ja: { Task { await model.aiAan() } }, nee: { model.nietNu() })
+                } else {
+                    fotoActies
+                    if let fout = model.fout { VoedingMeldingRegel(tekst: fout).padding(.bottom, 16) }
+                    else if model.bezig {
+                        HStack(spacing: 10) {
+                            ProgressView().tint(Kleur.accent)
+                            Text(model.bezigTekst).font(.tekst(16)).foregroundStyle(Kleur.dim)
+                        }
+                        .padding(.vertical, 10).accessibilityElement(children: .combine)
                     }
-                    .padding(.bottom, 16)
-                }
-                if model.nakijken { lijst }
-                if !model.bezig, !model.nakijken {
-                    Button("OPNIEUW PROBEREN") { Task { await model.opnieuw() } }.buttonStyle(HoofdKnop())
+                    if model.nakijken { lijst }
+                    if !model.bezig, !model.nakijken {
+                        Button(t("Opnieuw proberen")) { Task { await model.opnieuw() } }.buttonStyle(HoofdKnop())
+                    }
                 }
             }
-            .padding(.horizontal, 20).padding(.top, 26).padding(.bottom, 30)
+            .padding(.top, 14)
         }
-        .scrollDismissesKeyboard(.interactively)
-        .background(Color(hex: 0x111111).ignoresSafeArea())
+        .environmentObject(model.sessie)
         .presentationDetents([.large]).presentationDragIndicator(.visible)
-        .presentationCornerRadius(24)
-        .preferredColorScheme(.dark)
+        .presentationBackground(VoedingKleur.blad).presentationCornerRadius(22)
+        .interactiveDismissDisabled(model.vraagAi)
         .modifier(FotoKiezer(open: $kiezen, model: model))
     }
 
@@ -139,172 +102,100 @@ struct FotoBlad: View {
         if model.magFotoActies {
             if model.bevestigVerwijderen {
                 VStack(alignment: .leading, spacing: 12) {
-                    (Text("Foto verwijderen? ").font(.tekst(14, .semibold)).foregroundColor(Color(hex: 0xffb8ad))
-                     + Text(model.concept.items != nil ? "Alleen deze foto en de herkende porties gaan weg. Er is nog geen maaltijd opgeslagen." : "Alleen deze foto gaan weg. Er is nog geen maaltijd opgeslagen."))
-                        .font(.tekst(14)).foregroundStyle(Kleur.tekst).lineSpacing(5).fixedSize(horizontal: false, vertical: true)
-                    HStack(spacing: 8) {
-                        Button("JA, FOTO VERWIJDEREN") { Task { await model.gooiWeg() } }.buttonStyle(HoofdKnop())
-                        Button("BEHOUDEN") { model.bevestigVerwijderen = false }.buttonStyle(MeerStilKnop())
-                    }
+                    Text(model.concept.items != nil
+                         ? t("Foto verwijderen? Alleen deze foto en de herkende porties gaan weg. Er is nog geen maaltijd opgeslagen.")
+                         : t("Foto verwijderen? Alleen deze foto gaat weg. Er is nog geen maaltijd opgeslagen."))
+                        .font(.tekst(16)).foregroundStyle(Kleur.tekst).lineSpacing(4).fixedSize(horizontal: false, vertical: true)
+                    Button(t("Ja, foto verwijderen")) { Task { await model.gooiWeg() } }.buttonStyle(VoedingStilKnop())
+                    Button(t("Behouden")) { model.bevestigVerwijderen = false }.buttonStyle(VoedingLinkKnop())
                 }
-                .padding(14)
-                .background(Color(hex: 0x2a1817)).clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(Color(hex: 0x6b3f3c), lineWidth: 1))
-                .padding(.bottom, 18)
+                .padding(.bottom, 14)
             } else {
-                HStack(spacing: 8) {
-                    Button { kiezen = true } label: {
-                        Label(model.heeftFoto ? "Andere foto kiezen" : "Foto kiezen", systemImage: "camera")
-                    }
-                    .buttonStyle(FotoActieKnop())
-                    if model.heeftFoto {
-                        Button { model.fout = nil; model.bevestigVerwijderen = true } label: { Label("Foto verwijderen", systemImage: "trash") }
-                            .buttonStyle(FotoActieKnop(gevaar: true))
-                    }
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 10) { andereFoto.fixedSize(horizontal: true, vertical: false).frame(maxWidth: .infinity); weg.fixedSize(horizontal: true, vertical: false).frame(maxWidth: .infinity) }
+                    VStack(spacing: 10) { andereFoto; weg }
                 }
-                .padding(.bottom, 16)
+                .buttonStyle(VoedingRandKnop()).padding(.bottom, 16)
             }
         }
     }
 
+    private var andereFoto: some View { Button(model.heeftFoto ? t("Andere foto kiezen") : t("Foto kiezen")) { kiezen = true } }
+    @ViewBuilder private var weg: some View {
+        if model.heeftFoto { Button(t("Foto verwijderen")) { model.fout = nil; model.bevestigVerwijderen = true } }
+    }
+
     private var lijst: some View {
         VStack(alignment: .leading, spacing: 12) {
-            ForEach(model.concept.items ?? []) { item in
-                FotoIngredient(item: item, model: model)
+            ForEach(model.concept.items ?? []) { item in FotoIngredient(item: item, model: model) }
+            VoedingStil(tekst: t("Geschatte waarden. Controleer de porties."))
+            VoedingLabel(tekst: t("Maaltijd")).padding(.top, 4)
+            VoedingPillen(maaltijd: Binding(get: { Maaltijd(rawValue: model.concept.maaltijd) ?? .nu }, set: { model.kiesMaaltijd($0.rawValue) }))
+            Toggle(isOn: Binding(get: { model.concept.remember }, set: { model.zetOnthoud($0) })) {
+                Text(t("Bewaar in Mijn maaltijden")).font(.tekst(16)).foregroundStyle(Kleur.tekst)
             }
-            Text("Geschatte waarden. Controleer de porties.").font(.tekst(14)).foregroundStyle(Kleur.dim).padding(.top, 4)
-
-            Text("Maaltijd").font(.tekst(14)).foregroundStyle(Kleur.dim).padding(.top, 6)
-            HStack(spacing: 8) {
-                ForEach(FotoModel.maaltijden, id: \.sleutel) { maaltijd in
-                    let gekozen = model.concept.maaltijd == maaltijd.sleutel
-                    Button { model.kiesMaaltijd(maaltijd.sleutel) } label: {
-                        Text(maaltijd.naam).font(.tekst(14, .medium)).lineLimit(1).minimumScaleFactor(0.8)
-                            .foregroundStyle(gekozen ? Kleur.accent : Kleur.tekst)
-                            .frame(maxWidth: .infinity, minHeight: 46)
-                            .background(gekozen ? Kleur.accent.opacity(0.12) : Color(hex: 0x171717))
-                            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(gekozen ? Kleur.accent : Kleur.lijn, lineWidth: 1))
-                    }
-                    .buttonStyle(.plain).accessibilityAddTraits(gekozen ? .isSelected : [])
-                }
-            }
-
-            Button { model.zetOnthoud(!model.concept.remember) } label: {
-                HStack(spacing: 10) {
-                    Image(systemName: model.concept.remember ? "checkmark.square.fill" : "square").font(.system(size: 20))
-                        .foregroundStyle(model.concept.remember ? Kleur.accent : Kleur.dim).accessibilityHidden(true)
-                    Text("Bewaar in Mijn maaltijden").font(.tekst(15)).foregroundStyle(Kleur.dim)
-                }
-                .frame(minHeight: 44, alignment: .leading).contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Bewaar in Mijn maaltijden").accessibilityValue(model.concept.remember ? "Aan" : "Uit").accessibilityAddTraits(.isToggle)
-
-            Button { Task { await model.bewaar() } } label: {
-                Text("TOEVOEGEN AAN DAG  \(Int((model.totaal["kcal"] ?? 0).rounded())) KCAL")
-            }
-            .buttonStyle(HoofdKnop()).padding(.top, 4)
+            .tint(Kleur.accent).frame(minHeight: 44)
+            Button(t("Toevoegen aan dag")) { Task { await model.bewaar() } }.buttonStyle(HoofdKnop()).padding(.top, 4)
+            VoedingStil(tekst: t("Samen {kcal} kcal", ["kcal": VoedingTekst.heel(model.totaal["kcal"] ?? 0)])).multilineTextAlignment(.center).frame(maxWidth: .infinity)
         }
     }
 }
 
 /// Eén herkend ingrediënt: naam, kcal, macro's, de portie (schuif en gram) en de voedingswaarden om te verbeteren.
 private struct FotoIngredient: View {
+    @Environment(\.dynamicTypeSize) private var letters
     let item: FotoItem
     @ObservedObject var model: FotoModel
     @State private var open = false
     @State private var naam = ""
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .firstTextBaseline, spacing: 10) {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text(item.name).font(.tekst(16, .semibold)).foregroundStyle(Kleur.tekst).fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                Text("\(Int(item.kcal.rounded())) kcal").font(.tekst(15, .medium)).foregroundStyle(Kleur.accent).lineLimit(1).fixedSize()
+                Text(VoedingTekst.kcal(item.kcal)).font(.tekst(15, .semibold)).foregroundStyle(Kleur.accent).lineLimit(1).fixedSize()
                 Button { model.verwijder(item.id) } label: {
-                    Image(systemName: "xmark").font(.system(size: 14)).foregroundStyle(Kleur.dim).frame(width: 44, height: 44)
+                    Image(systemName: "xmark").font(.system(size: 14, weight: .medium)).foregroundStyle(Kleur.dim).frame(width: 44, height: 44).contentShape(Rectangle())
                 }
-                .buttonStyle(.plain).accessibilityLabel("Verwijder \(item.name)")
+                .buttonStyle(.plain).accessibilityLabel(t("Verwijder {naam}", ["naam": item.name]))
             }
-            Text(item.macroRegel).font(.tekst(14)).foregroundStyle(Kleur.dim)
+            VoedingStil(tekst: item.macroRegel)
             HStack(spacing: 10) {
-                Slider(value: Binding(get: { min(item.grams, bovengrens) }, set: { model.zet(item.id, "grams", max(1, $0.rounded())) }), in: 1...bovengrens)
-                    .tint(Kleur.accent).accessibilityLabel("Portie \(item.name)").accessibilityValue("\(FotoGetal.toon(item.grams)) gram")
-                FotoGetalVeld(waarde: item.grams, minimum: 1, label: "Gram \(item.name)") { model.zet(item.id, "grams", $0) }.frame(width: 84)
-                Text("g").font(.tekst(15)).foregroundStyle(Kleur.dim)
+                Slider(value: Binding(get: { min(item.grams, bovengrens) }, set: { model.zet(item.id, "grams", max(1, $0.rounded())) }), in: 1...bovengrens).tint(Kleur.accent).frame(minHeight: 44)
+                    .accessibilityLabel(t("Portie {naam}", ["naam": item.name])).accessibilityValue(VoedingMaten.gramTekst(item.grams))
+                VoedingGetalVeld(waarde: item.grams, label: t("Gram {naam}", ["naam": item.name]), breedte: 84) { if let n = $0, n >= 1, n <= 50_000, n != item.grams { model.zet(item.id, "grams", n) } }
+                Text("g").font(.tekst(15)).foregroundStyle(Kleur.dim).accessibilityHidden(true)
             }
-            Button { open.toggle() } label: {
-                HStack(spacing: 8) {
-                    Image(systemName: open ? "chevron.down" : "chevron.right").font(.system(size: 11, weight: .semibold)).accessibilityHidden(true)
-                    Text("Voedingswaarden aanpassen").font(.tekst(14))
-                }
-                .foregroundStyle(Kleur.dim).frame(minHeight: 44, alignment: .leading).contentShape(Rectangle())
-            }
-            .buttonStyle(.plain).accessibilityValue(open ? "Open" : "Dicht")
-            if open {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("Naam").font(.tekst(13)).foregroundStyle(Kleur.dim)
+            DisclosureGroup(isExpanded: $open) {
+                VStack(alignment: .leading, spacing: 8) {
+                    VoedingLabel(tekst: t("Naam"))
                     TextField("", text: $naam).autocorrectionDisabled()
                         .onChange(of: naam) { _, nieuw in
                             let kort = String(nieuw.prefix(200))
                             if kort != nieuw { naam = kort } else if kort != item.name { model.zetNaam(item.id, kort) }
                         }
-                        .modifier(MeerVeld()).accessibilityLabel("Naam")
-                }
-                LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], alignment: .leading, spacing: 10) {
-                    ForEach(FotoItem.velden, id: \.self) { veld in
-                        VStack(alignment: .leading, spacing: 6) {
-                            Text(FotoItem.labels[veld] ?? veld).font(.tekst(13)).foregroundStyle(Kleur.dim)
-                            FotoGetalVeld(waarde: item.waarde(veld), minimum: 0, label: FotoItem.labels[veld] ?? veld) { model.zet(item.id, veld, $0) }
+                        .voedingVeld().accessibilityLabel(t("Naam"))
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: letters.isAccessibilitySize ? 1 : 2), alignment: .leading, spacing: 8) {
+                        ForEach(FotoItem.velden, id: \.self) { veld in
+                            VStack(alignment: .leading, spacing: 4) {
+                                VoedingLabel(tekst: VoedingNakijkRegels.label(veld))
+                                VoedingGetalVeld(waarde: item.waarde(veld), label: "\(VoedingNakijkRegels.label(veld)), \(item.name)") { if let n = $0, n >= 0, n <= 50_000, n != item.waarde(veld) { model.zet(item.id, veld, n) } }
+                            }
                         }
                     }
                 }
-            }
+                .padding(.top, 8)
+            } label: { Text(t("Voedingswaarden aanpassen")).font(.tekst(15)).foregroundStyle(Kleur.tekst).frame(minHeight: 44, alignment: .leading) }
+            .tint(Kleur.accent)
         }
-        .padding(14)
-        .background(Color(hex: 0x171717)).clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(Kleur.lijn, lineWidth: 1))
+        .padding(.leading, 14).padding(.trailing, 10).padding(.vertical, 8)
+        .background(Color(hex: 0x111111)).clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(Color(hex: 0x333333), lineWidth: 1))
         .onAppear { naam = item.name }
     }
 
     private var bovengrens: Double { max(1000, item.grams.rounded(.up)) }
-}
-
-/// Een getalveld dat tijdens het typen niet onder de vingers verandert: de lijst krijgt elke geldige waarde, het
-/// veld zelf toont pas de berekende waarde wanneer de klant het verlaat.
-private struct FotoGetalVeld: View {
-    let waarde: Double
-    let minimum: Double
-    let label: String
-    let zet: (Double) -> Void
-    @State private var tekst = ""
-    @FocusState private var actief: Bool
-
-    var body: some View {
-        TextField("", text: $tekst).keyboardType(.decimalPad).focused($actief)
-            .onAppear { tekst = FotoGetal.toon(waarde).replacingOccurrences(of: ".", with: ",") }
-            .onChange(of: waarde) { _, nieuw in if !actief { tekst = FotoGetal.toon(nieuw).replacingOccurrences(of: ".", with: ",") } }
-            .onChange(of: actief) { _, nu in if !nu { tekst = FotoGetal.toon(waarde).replacingOccurrences(of: ".", with: ",") } }
-            .onChange(of: tekst) { _, nieuw in
-                guard actief, let getal = Getal.lees(nieuw), getal >= minimum, getal <= 50000, getal != waarde else { return }
-                zet(getal)
-            }
-            .modifier(MeerVeld()).accessibilityLabel(label)
-    }
-}
-
-private struct FotoActieKnop: ButtonStyle {
-    var gevaar = false
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.tekst(14)).lineLimit(1).minimumScaleFactor(0.8)
-            .foregroundStyle(gevaar ? Color(hex: 0xffb8ad) : Kleur.tekst)
-            .padding(.horizontal, 10).frame(maxWidth: .infinity, minHeight: 46)
-            .background(gevaar ? Color(hex: 0x2a1817, alpha: 0.5) : Color(hex: 0x171717))
-            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(gevaar ? Color(hex: 0x6b3f3c) : (configuration.isPressed ? Kleur.accent : Kleur.lijn), lineWidth: 1))
-    }
 }
 
 // MARK: - Een foto kiezen
@@ -329,10 +220,10 @@ struct FotoKiezer: ViewModifier {
                 // Zonder camera is er niets te kiezen: de bibliotheek opent meteen.
                 if !Self.cameraKan { open = false; bibliotheek = true }
             }
-            .confirmationDialog("Foto toevoegen", isPresented: Binding(get: { open && Self.cameraKan }, set: { if !$0 { open = false } }), titleVisibility: .hidden) {
-                Button("Foto nemen") { camera = true }
-                Button("Kies uit je bibliotheek") { bibliotheek = true }
-                Button("Annuleren", role: .cancel) {}
+            .confirmationDialog(t("Foto toevoegen"), isPresented: Binding(get: { open && Self.cameraKan }, set: { if !$0 { open = false } }), titleVisibility: .hidden) {
+                Button(t("Foto nemen")) { camera = true }
+                Button(t("Kies uit je bibliotheek")) { bibliotheek = true }
+                Button(t("Annuleren"), role: .cancel) {}
             }
             .photosPicker(isPresented: $bibliotheek, selection: $keuze, matching: .images, preferredItemEncoding: .compatible)
             .onChange(of: keuze) { _, item in

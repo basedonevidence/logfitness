@@ -16,7 +16,9 @@ export const questionStatus=()=>roep('/api/v2/vraag/status');
 // De taal van de app gaat alleen bij Engels mee: de server legt het model dan Engels op als de taal van de vraag
 // zelf niet duidelijk is (lib/server/vraag-taal.mjs). Bij Nederlands is het verzoek byte voor byte wat het was.
 // Met een foto erbij (mdktje-foto.js) duurt het langer: de foto wordt eerst bekeken.
-export const askQuestion=(messages,{foto=null}={})=>roep('/api/v2/vraag/chat',{body:{messages,...(taal()==='en'?{taal:'en'}:{}),...(foto?{foto}:{})},wachttijd:foto?55000:35000});
+// `opening` is de zin waarmee het MDK’tje vandaag begon (getOpeningen in index.js), bij de eerste vraag van een gesprek:
+// zo begrijpt het een antwoord als "ja". Mag het logboek niet mee, dan laat de server ze weg.
+export const askQuestion=(messages,{foto=null,opening=null}={})=>roep('/api/v2/vraag/chat',{body:{messages,...(taal()==='en'?{taal:'en'}:{}),...(foto?{foto}:{}),...(opening?{opening}:{})},wachttijd:foto?55000:35000});
 
 // De bewaarde gesprekken met het MDK’tje (tabel mdktje_gesprekken, sinds 17/11/2026). Alleen de klant zelf leest en
 // schrijft ze; de coach ziet ze niet. De databank houdt per klant de 50 recentste van de voorbije 90 dagen.

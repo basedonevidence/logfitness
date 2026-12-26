@@ -1,8 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync,existsSync,readdirSync} from 'node:fs';
-import {klantPaginas,actieveTab,zetSchil,kopBlok,balkBlok,menuBlok,VOORAF,LETTERTYPES,ZONDER_SCHIL,APP_KOP,appKopBlok,appKopPaginas,zetAppKop,VROEG_SCRIPT,INVOER_SCRIPT,vasteImports,scriptsVan,voorafVan} from '../scripts/sync-klant-schil.mjs';
+import {klantPaginas,actieveTab,zetSchil,kopBlok,balkBlok,menuBlok,VOORAF,LETTERTYPES,ZONDER_SCHIL,APP_KOP,appKopBlok,appKopPaginas,zetAppKop,VROEG_SCRIPT,INVOER_SCRIPT,vasteImports,scriptsVan,voorafVan,LETTER_PAGINAS,letterBlok,zetLetters} from '../scripts/sync-klant-schil.mjs';
 import {brandbarHtml,navigatieHtml} from '../assets/ui/shell.js';
+import {MENU_ICONEN,HOME_ICONEN} from '../assets/ui/iconen.js';
+import {letterFactor,letterScript,GEWONE_LETTER,GROOTSTE_FACTOR} from '../assets/ui/letters.js';
 import {isUnchangingAsset,canCacheRequest} from '../assets/ui/pwa-policy.js';
 
 const lees=pad=>readFileSync(new URL(`../${pad}`,import.meta.url),'utf8');
@@ -34,8 +36,8 @@ test('elke klantpagina draagt balk en menu al in de HTML, gelijk aan wat de schi
 });
 
 test('Meer is de vijfde tab: de pagina zelf en wat erachter ligt, lichten Meer op (keuze van Maxime, 13/11/2026)',()=>{
- for(const naam of ['meer.html','account.html','metingen.html','feedback.html'])assert.equal(actieveTab(pagina(naam)),'meer',naam);
- for(const [naam,tab] of [['index.html','vandaag'],['daglog.html','vandaag'],['programma.html','training'],['workout.html','training'],['voeding.html','voeding'],['progressie.html','progressie'],['vraag.html','vandaag']])assert.equal(actieveTab(pagina(naam)),tab,naam);
+ for(const naam of ['meer.html','account.html','feedback.html'])assert.equal(actieveTab(pagina(naam)),'meer',naam);
+ for(const [naam,tab] of [['index.html','vandaag'],['daglog.html','vandaag'],['programma.html','training'],['workout.html','training'],['voeding.html','voeding'],['progressie.html','progressie'],['metingen.html','progressie'],['vraag.html','vandaag']])assert.equal(actieveTab(pagina(naam)),tab,naam);
  // Het menu staat in elke klantpagina met vijf tabs, in dezelfde volgorde.
  for(const naam of klantPaginas())assert.deepEqual([...pagina(naam).match(/<nav class="mdk-navigation"[^>]*>.*?<\/nav>/s)[0].matchAll(/<a href="([^"]+)"/g)].map(m=>m[1]),['/app/','/app/programma.html','/app/voeding.html','/app/progressie.html','/app/meer.html'],naam);
  // De coach-kant houdt haar eigen menu.
@@ -51,9 +53,61 @@ test('de schil neemt een vaste balk en een vast menu over en bouwt ze alleen als
  // Zelfde tekst als vroeger, voor klant en coach.
  assert.equal(brandbarHtml(false),'<a class="skip-link" href="#main-content">Naar inhoud</a><span class="brandbar-kant"></span><a class="mdk-wordmark" aria-label="MDK vandaag" href="/app/"><img src="/assets/icons/logo-mdk.png" alt="" width="167" height="120" class="mdk-logo"><span>PERSONAL COACHING</span></a><span class="brandbar-kant brandbar-kant--rechts"><span class="workspace-label">Jouw traject</span><span id="mdk-environment"></span></span>');
  assert.match(brandbarHtml(true),/aria-label="MDK coach" href="\/coach\/".*Coach workspace/);
- assert.equal(navigatieHtml(false,'voeding').match(/<a /g).length,5);assert.match(navigatieHtml(false,'meer'),/<a href="\/app\/meer\.html" aria-current="page"><span class="nav-icon" aria-hidden="true">⋯<\/span><span>Meer<\/span><\/a>$/);assert.match(navigatieHtml(false,'voeding'),/<a href="\/app\/voeding\.html" aria-current="page">/);
+ assert.equal(navigatieHtml(false,'voeding').match(/<a /g).length,5);assert.ok(navigatieHtml(false,'meer').endsWith(`<a href="/app/meer.html" aria-current="page"><span class="nav-icon" aria-hidden="true">${MENU_ICONEN.meer}</span><span>Meer</span></a>`));assert.match(navigatieHtml(false,'voeding'),/<a href="\/app\/voeding\.html" aria-current="page">/);
  assert.equal(navigatieHtml(true,'klanten').match(/<a /g).length,5);
  assert.doesNotMatch(navigatieHtml(false,'vandaag'),/vraag/);
+});
+
+// 22/12/2026 (nr. 5): het menu droeg losse tekens (◉ ↗ ◔ ▥ ⋯), de tegels lijntekeningen. Nu dragen ze dezelfde.
+test('het menu onderaan draagt de lijntekeningen van de tegels, en elke tab van klant, coach en beheer heeft er een',()=>{
+ assert.equal(MENU_ICONEN.training,HOME_ICONEN.workouts,'Training: dezelfde halter als de tegel');
+ assert.equal(MENU_ICONEN.voeding,HOME_ICONEN.voeding,'Voeding: dezelfde appel als de tegel');
+ for(const [soort,aantal] of [[false,5],[true,5],['beheer',3]]){
+  const html=navigatieHtml(soort,'klanten'),tekeningen=[...html.matchAll(/<span class="nav-icon" aria-hidden="true">(.*?)<\/span><span>/g)].map(m=>m[1]);
+  assert.equal(tekeningen.length,aantal);assert.equal(new Set(tekeningen).size,aantal,'elke tab zijn eigen tekening');
+  for(const tekening of tekeningen){assert.match(tekening,/^<svg [^>]*aria-hidden="true">.+<\/svg>$/);assert.ok(Object.values(MENU_ICONEN).includes(tekening));}
+  assert.doesNotMatch(html,/[◉↗◔▥⋯⚙↩]|undefined/);
+ }
+ // De kleur komt van de tab zelf (geel als hij actief is) en nooit uit de tekening.
+ assert.doesNotMatch(Object.values(MENU_ICONEN).join(''),/fill=|stroke="|#[0-9a-f]{3,6}/i);
+ const css=lees('assets/stijl.css');
+ assert.match(css,/\}\.nav-icon svg\{[^}]*fill:none;stroke:currentColor;stroke-width:1\.9;/);
+});
+
+// 22/12/2026 (nr. 11): "← Portal" is weg, een terugknop is minstens 44 px hoog, inzoomen mag en de letters volgen de telefoon.
+test('geen enkele klantpagina heeft nog "← Portal" bovenaan, en een terugknop is minstens 44 px hoog',()=>{
+ for(const naam of klantPaginas())assert.doesNotMatch(pagina(naam),/Portal/,naam);
+ const css=lees('assets/stijl.css');
+ assert.match(css,/\.mdk-shell--client \.terug,\.mdk-shell--client \.mdk-main \.kicker>a:only-child\{display:inline-flex;align-items:center;gap:9px;min-height:44px;/);
+});
+test('de letters volgen de instelling van de telefoon: nooit kleiner dan de gewone maat, hoogstens een derde groter',()=>{
+ assert.equal(GEWONE_LETTER,17);assert.equal(GROOTSTE_FACTOR,1.3);
+ // De standen van een iPhone, van de kleinste tot de grootste, en wat er bij een onleesbare maat gebeurt.
+ assert.deepEqual([14,15,16,17,19,21,23,28,53].map(px=>letterFactor(px)),[1,1,1,1,1.12,1.24,1.3,1.3,1.3]);
+ assert.deepEqual([NaN,undefined,0,-3].map(px=>letterFactor(px)),[1,1,1,1]);
+ // Het stukje in de kop: gemeten met de letter van Apple, gezet voor de pagina getekend wordt, en opnieuw bij terugkeer.
+ const draai=(px,{kent=true}={})=>{
+  const stijl=new Map(),gehoord={};let gemaakt=0;
+  const h={style:{setProperty:(k,v)=>stijl.set(k,v),removeProperty:k=>stijl.delete(k)},appendChild:()=>{gemaakt++;},removeChild:()=>{gemaakt--;}};
+  const wereld={maat:px};
+  const document={documentElement:h,visibilityState:'visible',createElement:()=>({style:{}}),addEventListener:(naam,fn)=>{gehoord[naam]=fn;}};
+  const CSS={supports:(a,b)=>kent&&a==='font'&&b==='-apple-system-body'};
+  new Function('document','window','CSS','getComputedStyle','addEventListener',letterScript())(document,{CSS},CSS,()=>({fontSize:`${wereld.maat}px`}),(naam,fn)=>{gehoord[naam]=fn;});
+  assert.equal(gemaakt,0,'het meetvakje is weer weg');
+  return {stijl,gehoord,wereld};
+ };
+ assert.equal(draai(17).stijl.size,0,'gewone stand: niets gezet');
+ assert.equal(draai(21).stijl.get('-webkit-text-size-adjust'),'124%');
+ assert.equal(draai(53).stijl.get('-webkit-text-size-adjust'),'130%');
+ assert.equal(draai(21,{kent:false}).stijl.size,0,'een andere browser: niets gezet');
+ const terug=draai(23);terug.wereld.maat=17;terug.gehoord.visibilitychange();
+ assert.equal(terug.stijl.size,0,'de klant zette zijn letters weer gewoon');
+ terug.wereld.maat=19;terug.gehoord.pageshow();assert.equal(terug.stijl.get('-webkit-text-size-adjust'),'112%');
+ // In de kop van elke klantpagina en van het inlogscherm; opnieuw draaien verandert niets.
+ for(const naam of klantPaginas())assert.ok(pagina(naam).includes(`<script>${letterScript()}</script>`),naam);
+ assert.deepEqual(LETTER_PAGINAS,['login.html']);
+ const login=pagina('login.html');assert.ok(login.includes(letterBlok()));assert.equal(zetLetters(login),login);
+ assert.throws(()=>zetLetters('<head></head>'),/ontbreekt/);
 });
 
 test('de kop: lettertypes en gedeelde scripts vooraf, en de overgang alleen zonder verzoek om minder beweging',()=>{
@@ -156,7 +210,8 @@ test('sneller laden: de kop haalt de configuratie vroeg op, opent de verbinding 
   // De gedeelde scripts eerst, daarna de eigen scripts van de pagina; niets dubbel, alles bestaat, alles van de app zelf.
   assert.deepEqual(lijst.slice(0,VOORAF.length),VOORAF,naam);
   assert.equal(new Set(lijst).size,lijst.length,naam);
-  assert.ok(lijst.length>VOORAF.length+5,`${naam}: slechts ${lijst.length} scripts`);
+  // De korte pagina Weekreflectie heeft enkel de schil en de taal nodig (22/12/2026).
+  assert.ok(lijst.length>VOORAF.length+(naam==='weeklog.html'?0:5),`${naam}: slechts ${lijst.length} scripts`);
   for(const pad of lijst){assert.match(pad,/^\/assets\/[^?]+\.m?js(\?[^"]*)?$/,`${naam}: ${pad}`);assert.ok(existsSync(new URL(`..${pad.split('?')[0]}`,import.meta.url)),`${naam}: ${pad} bestaat niet`);}
   // Wat alleen op vraag geladen wordt, staat er niet bij: de woordenboeken (alleen bij Engels) en de taalknop.
   assert.equal(lijst.some(pad=>pad.startsWith('/assets/i18n/')),false,`${naam}: een woordenboek wordt alleen bij Engels opgehaald`);

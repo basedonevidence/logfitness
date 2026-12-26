@@ -1,0 +1,169 @@
+/* Het Dagboek als één kaart, de bladen erbij en de pagina Meting (22/12/2026, nummers 15 en 21). Alles begint met dk-,
+   zodat het niets raakt van de gedeelde stijl. Geel = "dit telt" en de ene hoofdknop. Geen letter onder 13 px, elk
+   tikvlak minstens 44 px. De gedeelde stijl geeft elke knop min-height:44px met een zwaardere selector: wie hier hoger
+   moet zijn, staat daarom met zijn klasse twee keer in de selector. */
+.mdk-main.dk{padding-top:18px}
+.mdk-main.dk h1{margin:0;line-height:1}
+/* Onderaan net plaats genoeg voor het menu (70 px): de kaart past dan op één scherm van 390 bij 844, zonder schuiven. */
+@media(max-width:600px){.mdk-main.dk{padding-bottom:calc(86px + env(safe-area-inset-bottom))}.mdk-main.dk h1{font-size:52px}}
+
+.dk-zin{margin:14px 0 20px;font-size:17px;line-height:1.5;color:#ececec}
+
+/* De dag: de datum (tik = een andere dag kiezen) en de weg naar eerdere dagen. */
+.dk-dag{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;margin:-7px 0 -6px;font-size:16px}
+.dk-datum{position:relative;display:inline-flex;align-items:center;gap:8px;min-height:44px;min-width:0;color:#b0b0b0}
+.dk-datum::after{content:'';flex:none;width:7px;height:7px;margin-top:-4px;border:solid #8d8d8d;border-width:0 1.6px 1.6px 0;transform:rotate(45deg)}
+.dk-datum input[type=date]{position:absolute;inset:0;width:100%;height:100%;min-height:0;margin:0;padding:0;border:0;opacity:0;cursor:pointer}
+.dk-datum:focus-within{outline:2px solid var(--accent);outline-offset:2px;border-radius:8px}
+.dk-eerder{display:inline-flex;align-items:center;min-height:44px;flex:none;color:#ececec;font-weight:600;text-decoration:none}
+.dk-eerder::after,.dk-pijl::after{content:'›';font-weight:400}
+.dk-eerder::after{margin-left:6px}
+
+/* De laatste zeven dagen: vol = ingevuld, gele rand = vandaag, witte ring = de dag die je bekijkt. */
+.dk-week{display:flex;justify-content:space-between;margin:14px 0}
+.dk-week button{flex:1 1 0;min-width:0;max-width:44px;padding:0;border:0;background:none;color:#b0b0b0;font:inherit;font-size:13px;line-height:1.3;text-align:center;cursor:pointer}
+.dk-week i{display:flex;align-items:center;justify-content:center;width:38px;height:38px;margin:4px auto 0;border:1.5px solid #3a3a3a;border-radius:50%;font-style:normal;font-size:15px;color:#ececec;transition:background-color .2s ease,border-color .2s ease,color .2s ease}
+.dk-week .is-vol i{background:var(--accent);border-color:var(--accent);color:#141414;font-weight:650}
+.dk-week .is-nu i{border-color:var(--accent)}
+.dk-week .is-kies:not(.is-nu) i{box-shadow:0 0 0 3px #0f0f0f,0 0 0 5px #ececec}
+.dk-week button:focus-visible{outline:0}
+.dk-week button:focus-visible i{outline:2px solid var(--accent);outline-offset:3px}
+
+.dk-kaart{background:#181818;border:1px solid #2e2e2e;border-radius:16px;padding:12px 16px 14px}
+.dk-kaart+.dk-kaart{margin-top:9px}
+.dk-kaart h2{font-family:var(--font-body);font-size:20px;font-weight:650;line-height:1.3;letter-spacing:0;color:#fff;text-transform:none}
+
+/* Hoe voel je je: vijf standen, groot genoeg om te tikken. Enkel de gekozen stand beweegt. */
+.dk-standen{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;margin-top:12px}
+.dk-standen button{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:6px;height:92px;min-width:0;padding:0 0 9px;border:1px solid #303030;border-radius:14px;background:#1f1f1f;color:#d8d8d8;font:inherit;font-size:13px;line-height:1.2;white-space:nowrap;cursor:pointer;transition:opacity .2s ease,border-color .2s ease,background-color .2s ease}
+.dk-standen button[aria-pressed=true]{padding-bottom:8px;border:2px solid var(--accent);background:#f9d4411c;color:#fff;font-weight:650}
+.dk-standen.is-gekozen button[aria-pressed=false]{opacity:.45}
+.dk-standen button[aria-pressed=false] .mdktje *{animation:none!important}
+.dk-stand{display:flex;align-items:center;gap:10px;min-height:24px;margin-top:12px;font-size:16px;line-height:1.35;color:#ececec}
+.dk-stand svg{flex:none;width:22px;height:22px;fill:none;stroke:var(--accent);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.dk-stand.is-stil{color:#b0b0b0}
+.dk-stand.is-fout{color:var(--error)}
+
+/* De rijen: het woord links, het antwoord rechts. */
+.dk-kaart.dk-rijen{padding:1px 16px}
+.dk-rij.dk-rij{min-height:50px}
+.dk-rij{display:flex;align-items:center;gap:12px;width:100%;padding:4px 0;border:0;border-bottom:1px solid #2a2a2a;border-radius:0;background:none;color:inherit;font:inherit;text-align:left;text-decoration:none;cursor:pointer}
+.dk-rij:last-child{border-bottom:0}
+.dk-rij-naam{flex:1 1 auto;min-width:0}
+.dk-rij-naam b{display:block;font-size:16px;font-weight:400;line-height:1.35;color:#ececec}
+.dk-rij-naam small{display:block;font-size:14px;line-height:1.35;color:#b0b0b0}
+.dk-rij-naam small.is-eigen{display:-webkit-box;overflow:hidden;-webkit-line-clamp:1;-webkit-box-orient:vertical;word-break:break-word}
+.dk-rij-waarde{flex:0 1 auto;max-width:62%;font-size:17px;font-weight:600;line-height:1.3;text-align:right;text-wrap:balance;color:#fff}
+.dk-rij-waarde.is-leeg{color:var(--accent);white-space:nowrap}
+.dk-pijl{flex:none;color:#8d8d8d;font-size:20px;line-height:1}
+
+.dk-voet{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:5px}
+.dk-link{display:inline-flex;align-items:center;min-height:44px;padding:0;border:0;background:none;color:var(--accent);font:inherit;font-size:16px;font-weight:600;text-align:left;text-decoration:none;cursor:pointer}
+.dk-knop{display:flex;align-items:center;justify-content:center;width:100%;padding:0 18px;border:0;border-radius:14px;background:var(--accent);color:#131313;font:inherit;font-size:18px;font-weight:700;line-height:1.2;text-align:center;text-decoration:none;cursor:pointer}
+.dk-knop.dk-knop{min-height:56px}
+.dk-knop:disabled{opacity:.6;cursor:default}
+.dk-knop.dk-knop--half{width:auto;min-width:124px;min-height:44px;font-size:16px}
+.dk-knop--stil{background:transparent;border:1px solid #4a4a4a;color:#ececec;font-weight:600}
+.dk :is(.dk-knop,.dk-link,.dk-rij,.dk-eerder,.terug):focus-visible,.dk-blad :is(button,a):focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* Een melding boven de kaart: laden mislukt, of iets van vroeger dat nog niet verstuurd was. */
+.dk-melding{margin:0 0 12px;padding:14px 16px;border:1px solid #3a3a3a;border-radius:16px;background:#181818;font-size:16px;line-height:1.45}
+.dk-melding .dk-knoppen{display:flex;gap:8px;margin-top:12px}
+.dk-melding .dk-knoppen>.dk-knop{flex:1 1 0;min-height:46px;font-size:16px}
+
+/* Het advies voor een Kompas-lid: één rij onder de kaart; het antwoord klapt eronder open. */
+.dk-advies{margin-top:12px}
+.dk-advies .kompas-section-answer{padding:2px 0 14px;font-size:16px;line-height:1.5;color:#ececec}
+.dk-advies .kompas-section-answer>*+*{margin-top:10px}
+.dk-advies h3{font-family:var(--font-body);font-size:16px;font-weight:650;line-height:1.35;letter-spacing:0;text-transform:none;color:#fff}
+.dk-advies ul{margin:6px 0 0;padding-left:20px}
+.dk-advies li+li{margin-top:6px}
+.dk-advies .dk-pijl{transition:transform .2s ease}
+.dk-advies .dk-pijl.is-open{transform:rotate(90deg)}
+.dk-advies-fout{color:var(--error)}
+/* De vraag om AI aan te zetten (kompas-ai-aan.js), met letters die je zonder inzoomen leest. */
+.dk-advies .kompas-ai-aan{display:flex;flex-direction:column;align-items:flex-start;gap:10px;padding:6px 0 2px}
+.dk-advies .kompas-ai-aan>*{margin:0}
+.dk-advies .kompas-ai-scope{font-weight:600}
+.dk-advies .kompas-ai-tekst{font-size:14px;line-height:1.5;color:#b0b0b0}
+.dk-advies .kompas-ai-aan .knop{min-height:48px}
+.dk-advies .kompas-ai-fout{font-size:15px;color:var(--error)}
+
+/* --- een blad van onderaan -------------------------------------------------------------------------------------- */
+dialog.dk-blad{position:fixed;inset:auto 0 0 0;width:100%;max-width:560px;max-height:92vh;max-height:92dvh;margin:0 auto;padding:12px 18px calc(22px + env(safe-area-inset-bottom));overflow-y:auto;overscroll-behavior:contain;border:0;border-top:1px solid #333;border-radius:22px 22px 0 0;background:#171717;color:#ececec;font-size:16px;line-height:1.45}
+dialog.dk-blad::backdrop{background:#000a}
+.dk-blad::before{content:'';display:block;width:40px;height:4px;margin:0 auto 14px;border-radius:3px;background:#555}
+.dk-blad h2{font-family:'Bebas Neue','Arial Narrow',sans-serif;font-size:42px;font-weight:400;line-height:1;letter-spacing:.01em;text-transform:uppercase;margin:0 0 14px;color:#ddd;background:linear-gradient(180deg,#fff 10%,#b4b4b4 85%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+.dk-blad h3{font-family:var(--font-body);font-size:16px;font-weight:650;line-height:1.3;letter-spacing:0;text-transform:none;color:#ececec;margin:16px 0 8px}
+.dk-blad .dk-uitleg{font-size:16px;color:#b0b0b0;margin:-4px 0 12px}
+.dk-blad-voet{position:sticky;bottom:calc(-22px - env(safe-area-inset-bottom));margin:12px -18px calc(-22px - env(safe-area-inset-bottom));padding:14px 18px calc(22px + env(safe-area-inset-bottom));background:linear-gradient(180deg,#17171700,#171717 14px)}
+.dk-blad-stand{min-height:24px;margin:10px 0 0;font-size:16px;line-height:1.4;color:#b0b0b0}
+.dk-blad-stand:empty{display:none}
+.dk-blad-stand.is-fout{color:var(--error)}
+.dk-blad h2:focus{outline:0}
+@media(min-width:640px){dialog.dk-blad{inset:0;margin:auto;height:fit-content;border:1px solid #333;border-radius:22px;padding-bottom:22px}.dk-blad::before{display:none}.dk-blad{padding-top:22px}}
+
+.dk-chips{display:flex;flex-wrap:wrap;gap:8px}
+.dk-chips.dk-chips button{min-height:46px}
+.dk-chips button{padding:0 16px;border:1px solid #3a3a3a;border-radius:23px;background:#1f1f1f;color:#ececec;font:inherit;font-size:16px;font-weight:600;cursor:pointer}
+.dk-chips button[aria-pressed=true]{border-color:var(--accent);color:var(--accent)}
+
+/* Eén groot vak voor een getal, met de eenheid ernaast; twee naast elkaar voor uren en minuten. */
+.dk-vakken{display:flex;gap:8px}
+.dk-vak{margin:0;flex:1 1 0;min-width:0;display:flex;align-items:center;justify-content:center;gap:8px;height:74px;padding:0 14px;border:1px solid #555;border-radius:16px;background:#242424;color:#b0b0b0;font-size:22px;cursor:text}
+.dk-vak:focus-within{border-color:var(--accent)}
+.dk-vak.is-fout{border-color:var(--error)}
+/* De gedeelde stijl zet elk invoerveld op 16 px met een zware selector; het grote cijfer moet daar boven. */
+.dk-vak.dk-vak input[type][inputmode]{flex:0 1 auto;width:5.2ch;min-width:0;height:100%;min-height:0;padding:0;border:0;border-radius:0;background:none;color:#fff;font:inherit;font-size:30px!important;font-weight:700;text-align:right;outline:0}
+.dk-vak.dk-vak input[inputmode]::placeholder{color:#8a8a8a;font-weight:400;font-size:20px;opacity:1}
+.dk-bij{margin-top:8px;font-size:14px;line-height:1.45;color:#b0b0b0}
+.dk-bij a{color:var(--accent);font-weight:600;text-decoration:none}
+a.dk-bijlink{display:flex;align-items:center;min-height:48px;margin-top:6px;font-size:16px;line-height:1.35;color:#ececec;text-decoration:underline;text-decoration-color:#6a6a6a;text-underline-offset:4px}
+.dk-tekst{display:block;width:100%;min-height:52px;padding:12px 14px;border:1px solid #454545;border-radius:14px;background:#242424;color:#fff;font:inherit;font-size:16px;line-height:1.45}
+textarea.dk-tekst{min-height:132px;resize:vertical}
+.dk-blad .dk-tekst:focus{outline:0;border-color:var(--accent)}
+.dk-tekst::placeholder{color:#8a8a8a;opacity:1}
+.dk-schaal{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.dk-schaal button{height:54px;padding:0;border:1px solid #3a3a3a;border-radius:14px;background:#1f1f1f;color:#ececec;font:inherit;font-size:18px;font-weight:600;cursor:pointer}
+.dk-schaal button[aria-pressed=true],.dk-keuzes button[aria-pressed=true]{border:2px solid var(--accent);background:#f9d4411c;color:#fff}
+.dk-schaal-uitleg{display:flex;justify-content:space-between;gap:12px;margin-top:8px;font-size:14px;color:#b0b0b0}
+.dk-keuzes{display:grid;gap:8px}
+.dk-keuzes.dk-keuzes button{min-height:52px}
+.dk-keuzes button{display:flex;align-items:center;width:100%;padding:8px 16px;border:1px solid #3a3a3a;border-radius:14px;background:#1f1f1f;color:#ececec;font:inherit;font-size:16px;font-weight:600;line-height:1.35;text-align:left;cursor:pointer}
+.dk-deel+.dk-deel{margin-top:20px}
+.dk-deel>h3:first-child{margin-top:0}
+
+@media(max-width:350px){
+ .dk-kaart{padding-left:10px;padding-right:10px}.dk-kaart.dk-rijen{padding-left:12px;padding-right:12px}
+ /* "Gaat wel" en "Uitgeput" vragen het meeste plaats: ze krijgen iets meer dan de andere drie. */
+ .dk-standen{gap:2px;margin-left:-6px;margin-right:-6px;grid-template-columns:1.1fr 1fr 1.13fr 1fr 1fr}.dk-standen button{letter-spacing:-.2px}
+ /* De weekdag staat ook boven de bolletjes; hier is er enkel plaats voor de datum. */
+ .dk-weekdag{display:none}
+ .dk-week i{width:36px;height:36px}
+ .dk-blad h2{font-size:36px}
+}
+
+/* --- de pagina Meting (app/metingen.html) ------------------------------------------------------------------------ */
+.dk-kaart.dk-meting{padding-top:16px}
+.dk-meting h2{font-size:17px}
+.dk-meting .dk-vak{margin-top:12px}
+.dk-meting .dk-knop{margin-top:14px}
+.dk-meting .dk-stand:empty{display:none}
+.dk-kaart+.dk-eerder{margin-top:6px}
+/* Een blad met een knop die bewaart, heeft ook een weg terug zonder te bewaren. */
+.dk-sluit{float:right;display:flex;align-items:center;justify-content:center;width:44px;height:44px;margin:-8px -10px 0 8px;padding:0;border:0;border-radius:50%;background:none;color:#b0b0b0;font:inherit;font-size:28px;line-height:1;cursor:pointer}
+/* "Sluiten" van een blad dat vanzelf bewaart: enkel in beeld als het toetsenbord erop staat. */
+.dk-sluiten{position:absolute;z-index:1;top:14px;right:14px;min-width:44px;min-height:44px;padding:0 14px;border:1px solid #454545;border-radius:12px;background:#242424;color:#fff;font:inherit;font-size:16px;cursor:pointer}
+.dk-sluiten:not(:focus-visible){clip-path:inset(50%)}
+/* De velden van de weegschaal: de naam links, een klein vak rechts. */
+.dk-veld{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;min-height:60px;padding:6px 0;border-bottom:1px solid #2a2a2a}
+.dk-veld:last-child{border-bottom:0}
+.dk-veld-naam{flex:1 1 0;min-width:0;margin:0;font-size:16px;line-height:1.35;color:#ececec;cursor:pointer}
+.dk-veld-naam b{display:block;font-weight:400}
+.dk-veld-naam small{display:block;font-size:14px;color:#b0b0b0}
+.dk-veld>.dk-blad-stand{flex:1 1 100%;margin:2px 0 6px}
+.dk-vak.dk-vak--klein{flex:0 0 136px;justify-content:flex-end;gap:6px;height:48px;padding:0 12px;border-color:#454545;border-radius:12px;font-size:15px}
+.dk-vak.dk-vak--klein:focus-within{border-color:var(--accent)}
+.dk-vak.dk-vak--klein.is-fout{border-color:var(--error)}
+.dk-vak.dk-vak--klein input[type][inputmode]{flex:1 1 auto;width:auto!important;font-size:18px!important}
+.dk-vak.dk-vak--klein input[inputmode]::placeholder{font-size:16px}

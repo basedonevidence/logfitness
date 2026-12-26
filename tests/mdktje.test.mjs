@@ -139,7 +139,7 @@ test('geen voorstel voor een schema van de coach, een onbekende naam of een aanp
  const w=[{oefening:'Bench Press (Barbell)',sets:4}];
  assert.match(fout({schema:'Push Pull Legs',workout:'Push',wijzigingen:w}),/komt van je coach\. Een aanpassing daaraan bespreek je met Max\./);
  assert.match(fout({schema:'Full Body',workout:'A',wijzigingen:w}),/vind ik niet bij je actieve schema’s/);
- assert.match(fout({schema:'Upper Lower',workout:'Upper C',wijzigingen:w}),/workout vind ik niet/);
+ assert.match(fout({schema:'Upper Lower',workout:'Upper C',wijzigingen:w}),/training vind ik niet/);
  assert.match(fout({schema:'Upper Lower',workout:'Upper A',wijzigingen:[{oefening:'Deadlift',sets:4}]}),/"Deadlift" staat niet in Upper A/);
  assert.match(fout({schema:'Upper Lower',workout:'Upper A',wijzigingen:[{oefening:'Bench Press (Barbell)',sets:3}]}),/verandert niets aan je schema/);
  assert.match(fout({schema:'Upper Lower',workout:'Upper A',wijzigingen:[{oefening:'Bench Press (Barbell)',sets:25}]}),/Sets: kies een geheel getal van 1 tot 10/);

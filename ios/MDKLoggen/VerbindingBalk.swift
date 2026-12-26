@@ -54,7 +54,7 @@ struct VerbindingBalk: View {
                     .accessibilityAddTraits(.updatesFrequently)
             } else if wacht.terug {
                 Button { wacht.ververs() } label: {
-                    Text("Je hebt weer verbinding. Tik om te verversen.").underline().modifier(BalkVorm())
+                    Text(t("Je hebt weer verbinding. Tik om te verversen.")).underline().modifier(BalkVorm())
                 }
                 .buttonStyle(.plain)
             }
@@ -64,18 +64,18 @@ struct VerbindingBalk: View {
     }
 
     private var tekst: String {
-        guard let standVan else { return "Geen verbinding." }
+        guard let standVan else { return t("Geen verbinding.") }
         let f = DateFormatter()
         f.locale = Opmaak.locale
         f.timeZone = TimeZone(identifier: "Europe/Brussels")
         f.dateFormat = "d MMMM 'om' HH:mm"
-        return "Geen verbinding. Je ziet de stand van \(f.string(from: standVan))."
+        return t("Geen verbinding. Je ziet de stand van {wanneer}.", ["wanneer": f.string(from: standVan)])
     }
 
     private struct BalkVorm: ViewModifier {
         func body(content: Content) -> some View {
             content
-                .font(.tekst(13)).lineSpacing(3).foregroundStyle(Color(hex: 0xecdca6))
+                .font(.tekst(15)).lineSpacing(3).foregroundStyle(Color(hex: 0xecdca6))
                 .multilineTextAlignment(.leading)
                 .frame(maxWidth: .infinity, minHeight: 24, alignment: .leading)
                 .padding(.vertical, 10).padding(.horizontal, 20)
@@ -101,17 +101,17 @@ struct VerbindingScherm: View {
                 VStack(alignment: .leading, spacing: 0) {
                     Image("Logo").resizable().scaledToFit().frame(width: 88, height: 88).padding(.bottom, 38)
                         .accessibilityLabel("MDK Personal Coaching")
-                    Text("EVEN GEEN VERBINDING").font(.tekst(10, .semibold)).tracking(1.7).foregroundStyle(geel)
-                    Text("Je coaching staat klaar zodra je weer online bent.")
+                    Text(t("Even geen verbinding").uppercased()).font(.tekst(13, .semibold)).tracking(1.7).foregroundStyle(geel)
+                    Text(t("Je coaching staat klaar zodra je weer online bent."))
                         .font(.tekst(28, .bold)).tracking(-1).foregroundStyle(Color(hex: 0xf3f4ed))
                         .fixedSize(horizontal: false, vertical: true).padding(.top, 18).padding(.bottom, 26)
-                    alinea("Deze pagina toont geen persoonlijke gegevens. Maak verbinding met internet om je registraties, schema en feedback te openen.", 15)
-                    alinea("Heb je op dit toestel een lokaal concept bewaard? Open na het verbinden dezelfde registratie om verder te gaan.", 15).padding(.top, 14)
+                    alinea(t("Deze pagina toont geen persoonlijke gegevens. Maak verbinding met internet om je registraties, schema en feedback te openen."), 15)
+                    alinea(t("Heb je op dit toestel een lokaal concept bewaard? Open na het verbinden dezelfde registratie om verder te gaan."), 15).padding(.top, 14)
                     Rectangle().fill(Color(hex: 0x303430)).frame(height: 1).padding(.top, 24)
-                    alinea("Offline zijn niet alle functies beschikbaar. Deze pagina verstuurt niets en kan niet controleren welke concepten op je toestel staan.", 13).padding(.top, 20)
+                    alinea(t("Offline zijn niet alle functies beschikbaar. Deze pagina verstuurt niets en kan niet controleren welke concepten op je toestel staan."), 13).padding(.top, 20)
                     Button(action: opnieuw) {
                         HStack(spacing: 28) {
-                            Text("Opnieuw naar Vandaag").font(.tekst(16, .bold))
+                            Text(t("Opnieuw naar Vandaag")).font(.tekst(16, .bold))
                             Image(systemName: "arrow.up.right").font(.system(size: 14, weight: .bold)).accessibilityHidden(true)
                         }
                         .foregroundStyle(Color(hex: 0x101112))
@@ -119,7 +119,7 @@ struct VerbindingScherm: View {
                         .background(geel).clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                     }
                     .buttonStyle(.plain).padding(.top, 28)
-                    alinea("Gebruik voor je concepten hetzelfde toestel en account.", 11).padding(.top, 20)
+                    alinea(t("Gebruik voor je concepten hetzelfde toestel en account."), 13).padding(.top, 20)
                 }
                 .frame(maxWidth: 560, alignment: .leading)
                 .padding(.horizontal, 24).padding(.vertical, 32)

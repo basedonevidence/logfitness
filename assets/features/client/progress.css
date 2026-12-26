@@ -1,140 +1,329 @@
-/* Progressie: records, oefeningen met hun verloop, en het venster per oefening. Alleen voor deze pagina. */
-.oefening-rij{appearance:none;width:100%;border:0;border-bottom:1px solid var(--line);background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;min-height:44px;-webkit-tap-highlight-color:transparent}
-.oefening-rij .row-title,.oefening-rij .row-detail{display:block}
-.oefening-rij:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;border-radius:8px}
-.status-pill--sterker{color:#b5daba;border-color:#426e47}
-.status-pill--plateau{color:#f3d98b;border-color:#7d6a2c}
-.status-pill--terugval{color:#f0a9a0;border-color:#7d3a33}
-.status-pill--record{color:var(--accent);border-color:var(--accent)}
-.oefeningen-meer{margin-top:16px}
+/* Progressie (22/12/2026, werklijst nrs. 11, 16 en 26): het hoofdscherm met de zin over jou en vier kaarten, en de
+   detailpagina's erachter. Alleen voor progressie.html.
+   Letters staan in rem en nooit onder .8125rem (13 px), ook niet bij een grafiek; hoogtes zijn minimumhoogtes, zodat
+   alles meegroeit als de klant zijn letters groter zet. Eén kleur telt: geel is de lijn, de laatste staaf en de
+   hoofdknop; gedempt geel is wat voorbij is; roze (dezelfde kleur als de ring bij Voeding) is boven je doel. */
+.prog-main{--vak:#181818;--rand:#2e2e2e;--zacht:#b0b0b0;--voorbij:#85753a}
+/* Ook met grote letters breekt een woord niet middenin, tenzij het alleen op een regel nog te lang is. */
+.mdk-main.prog-main{padding-top:14px;padding-bottom:calc(84px + env(safe-area-inset-bottom));overflow-wrap:break-word}
 
-.progress-dialog{margin:auto auto 0;width:min(100%,540px);max-height:90dvh;overflow:auto;border:1px solid var(--line);border-radius:24px 24px 0 0;padding:32px 24px calc(24px + env(safe-area-inset-bottom));color:var(--text);background:var(--card)}
-.progress-dialog::backdrop{background:#000a;backdrop-filter:blur(7px)}
-.progress-dialog:before{content:'';display:block;width:38px;height:4px;background:#555;border-radius:10px;margin:-7px auto 20px}
-.progress-dialog h2{font-family:var(--font-editorial);font-size:30px;line-height:1.05;margin-right:44px}
-.dialog-sluit{position:absolute;top:18px;right:14px;width:44px;height:44px;border:0;background:none;color:var(--text-dim);font-size:28px;line-height:1;cursor:pointer}
-.verloop-regel{display:flex;align-items:center;gap:10px;margin-top:14px;font-size:14px;color:var(--text-dim)}
-.verloop-grafiek{margin:20px 0 0}
-.verloop-grafiek svg{display:block;width:100%;height:96px}
-.verloop-staaf{fill:var(--line)}
-.verloop-staaf--laatste{fill:var(--accent)}
-.verloop-grafiek figcaption{display:flex;justify-content:space-between;margin-top:6px;font-size:11px;color:var(--text-dim)}
-.record-tabel{width:100%;margin-top:22px;border-collapse:collapse;font-size:14px}
-.record-tabel th,.record-tabel td{padding:11px 0;border-bottom:1px solid var(--line);text-align:left;vertical-align:top;font-weight:400}
-.record-tabel thead th{font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--text-dim);padding-top:0}
-.record-tabel tbody th{color:var(--text-dim);padding-right:10px}
-.record-tabel td{width:31%}
-.record-tabel strong{display:block;font-weight:600}
-.record-tabel small{display:block;margin-top:3px;font-size:11px;color:var(--text-dim)}
+/* ---- de kop: terug, titel, delen ---- */
+.mdk-main>.prog-kop{margin-bottom:0}
+.prog-titel{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.mdk-shell--client .prog-main .prog-kop h1{min-width:0;margin:4px 0 6px;font-size:min(3.25rem,20vw);line-height:1.02;overflow-wrap:break-word;outline:none}
+.mdk-shell--client .prog-main .prog-kop h1.prog-lang{font-size:min(2.5rem,16vw)}
+/* Een deel zet zijn titel zelf: tot dan blijft de kop leeg in plaats van even "Progressie" te tonen. */
+.prog-kop:where([data-deel] *){visibility:hidden}
+.mdk-shell--client .prog-kop .terug{padding-right:16px;margin-bottom:-4px}
+.prog-main #content>.error-state:first-child{margin:8px 0 12px}
+.prog-deel{flex:none;display:grid;place-items:center;width:44px;height:44px;margin-right:-8px;border:0;border-radius:50%;background:none;color:var(--zacht);cursor:pointer}
+.prog-deel svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.prog-main :is(a,button):focus-visible,.progress-dialog :is(a,button):focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 
-/* Spierkaart: de keuzes van periode en lichaam. De figuur zelf staat in spierkaart.css, dat ook de workoutpagina
-   laadt (het blad na een afgeronde workout). */
-.keuzes{display:flex;gap:8px}
-.keuzes--midden{justify-content:center;margin:10px 0 6px}
-.keuze{appearance:none;min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:30px;background:transparent;color:var(--text-dim);font:inherit;font-size:13px;cursor:pointer;-webkit-tap-highlight-color:transparent}
-.keuze.actief{border-color:var(--accent);color:var(--accent)}
-.keuze:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.record-tabel--smal td{width:34%;text-align:right}
+/* ---- het hoofdscherm ---- */
+.prog-coach,.prog-kaart,.prog-vak,.prog-tegel,.prog-nieuw{border:1px solid var(--rand);border-radius:16px;background:var(--vak)}
+.prog-pijl{flex:none;margin-left:8px;font-size:1.25rem;line-height:1;color:#8d8d8d}
+.prog-coach{display:flex;align-items:center;margin-top:8px;padding:11px 16px;color:inherit;text-decoration:none}
+.prog-coach-tekst{flex:1;min-width:0}
+.prog-coach-kop{display:block;font-size:.875rem;line-height:1.4;color:var(--zacht)}
+.prog-coach-regel{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:1rem;line-height:1.4;overflow-wrap:anywhere}
+.prog-zin{margin:14px 2px 4px;font-size:1.3125rem;line-height:1.35;font-weight:600;text-wrap:pretty}
+.prog-kaarten{display:grid;gap:8px;margin-top:8px}
+.prog-kaart{display:flex;align-items:center;min-height:5.75rem;padding:8px 14px 8px 16px;color:inherit;text-decoration:none}
+.prog-kaart-tekst{flex:1;min-width:0}
+.prog-kaart-naam{display:block;font-size:.875rem;line-height:1.3;color:var(--zacht)}
+.prog-kaart strong{display:block;font-size:1.4375rem;font-weight:700;line-height:1.25;letter-spacing:-.01em}
+.prog-kaart-zin{display:block;font-size:.84375rem;line-height:1.35;color:var(--zacht);text-wrap:balance}
+.prog-mini{flex:none;width:104px;height:46px;margin-left:8px}
+.mini-lijn{fill:none;stroke:var(--accent);stroke-width:2.6;stroke-linejoin:round;stroke-linecap:round}
+.mini-punt{fill:var(--accent)}
+.mini-doel{fill:none;stroke:#8a8a8a;stroke-width:1.4;stroke-dasharray:4 4}
+.mini-doel--staaf{stroke:#b5b5b5}
+.mini-staaf{fill:var(--voorbij)}
+.mini-staaf--nu{fill:var(--accent)}
+.prog-klein{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 20px;margin-top:4px}
+.prog-klein-rij{display:inline-flex;align-items:center;min-height:44px;padding:0 2px;border:0;background:none;font:inherit;font-size:.9375rem;color:#cfcfcf;text-decoration:none;cursor:pointer}
+.prog-klein-rij .prog-pijl{margin-left:6px}
 
-/* Deelkaarten: de afbeelding in het venster, met de knoppen om te delen of te bewaren. */
-.keuzes--ruim{flex-wrap:wrap;margin-top:4px}
-.deelkaart{display:block;width:100%;height:auto;margin-top:16px;border:1px solid var(--line);border-radius:14px;background:#0f0f0f}
-.deel-knoppen{display:grid;gap:10px;margin-top:16px}
+/* Onder de kaarten: de lijn van begin tot nu, de spieren en de deelkaarten. */
+.prog-onder{margin-top:4px}
+.prog-deelkaarten{display:flex;align-items:flex-start;gap:10px;margin-top:12px}
+.prog-deelkaart{flex:1 1 0;min-width:0;max-width:140px;padding:0;border:0;background:none;font:inherit;font-size:min(.875rem,20px);font-weight:600;line-height:1.3;color:#cfcfcf;text-align:center;cursor:pointer}
+.prog-deelkaart canvas{display:block;width:100%;height:auto;margin-bottom:8px;border:1px solid #3a3a3a;border-radius:10px;background:#0f0f0f}
 
-/* Opbouw van 24/11/2026: eerst de cijfers en de twee verlopen (gewicht, trainingen per week), dan het detail.
-   Lange lijsten tonen hun eerste rijen; de rest komt achter een knop. */
-.progress-kop{margin:24px 0 0}
-.progress-kop+.progress-summary{margin-top:10px}
-.lijst-meer{margin-top:16px}
-.training-sets{font-size:12px;white-space:nowrap}
+/* Een nieuwe klant: één kaart die zegt wat er komt. */
+.prog-nieuw{margin-top:18px;padding:26px 22px 18px;text-align:center}
+.prog-nieuw h2{margin:14px 0 8px;font-size:1.4375rem;line-height:1.25;font-weight:700;letter-spacing:0;text-wrap:balance}
+.prog-nieuw p{margin-bottom:20px;font-size:1rem;line-height:1.45;color:var(--zacht)}
+.prog-nieuw .knop,.prog-leeg .knop,.prog-knop{display:flex;align-items:center;justify-content:center;width:100%;min-height:56px;text-align:center;text-decoration:none}
+.prog-nieuw .prog-link{margin-top:6px}
 
-/* Gewicht: het laatste gewicht met het verschil, de lijn, en eronder vetpercentage en spiermassa. */
-.gewicht-kop{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px}
-.gewicht-nu strong{display:block;font-size:34px;line-height:1.1;letter-spacing:-.04em}
-.gewicht-nu small{font-size:15px;font-weight:500;letter-spacing:0;color:var(--text-dim)}
-.gewicht-nu span{display:block;margin-top:4px;font-size:13px;color:var(--text-dim)}
-.gewicht-grafiek{margin:20px 0 0}
-.gewicht-vlak{position:relative;height:150px;margin:0 7px}
-.gewicht-vlak svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
-.gewicht-lijn{fill:none;stroke:var(--accent);stroke-width:2;vector-effect:non-scaling-stroke;stroke-linejoin:round;stroke-linecap:round}
-.gewicht-veld{fill:var(--accent);opacity:.07}
-.gewicht-punt{position:absolute;width:5px;height:5px;margin:-2.5px 0 0 -2.5px;border-radius:50%;background:var(--accent);opacity:.6}
-.gewicht-punt--laatste{width:11px;height:11px;margin:-5.5px 0 0 -5.5px;opacity:1;box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 20%,transparent)}
-.gewicht-as{position:absolute;left:-7px;right:-7px;border-top:1px dashed var(--line);pointer-events:none}
-.gewicht-as b{position:absolute;left:0;bottom:4px;font-size:10px;font-weight:500;color:var(--text-dim)}
-.gewicht-as--onder b{bottom:auto;top:4px}
-.gewicht-grafiek figcaption,.week-grafiek figcaption{display:flex;justify-content:space-between;gap:8px;margin-top:8px;font-size:11px;color:var(--text-dim)}
-.samenstelling{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin-top:18px;padding:16px 0;border-block:1px solid var(--line)}
-.samenstelling strong{display:block;font-size:22px;letter-spacing:-.03em}
-.samenstelling small{font-size:12px;font-weight:500;letter-spacing:0;color:var(--text-dim)}
-.samenstelling span,.samenstelling em{display:block;font-size:12px;font-style:normal;color:var(--text-dim)}
-.samenstelling em{margin-top:2px}
+/* ---- bouwstenen van de detailpagina's ---- */
+.prog-groot{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 10px;margin-top:6px}
+.prog-groot strong{font-size:2rem;line-height:1.2;font-weight:700;letter-spacing:-.02em}
+.prog-groot span{font-size:1rem;color:var(--zacht)}
+.prog-keuzes{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.prog-keuzes--midden{justify-content:center}
+.prog-keuze{min-height:44px;padding:0 clamp(11px,4vw - 1px,15px);border:1px solid #3a3a3a;border-radius:22px;background:none;font:inherit;font-size:.9375rem;font-weight:600;color:#cfcfcf;cursor:pointer}
+.prog-keuze[aria-pressed="true"]{border-color:var(--accent);color:var(--accent)}
+/* Vier keuzes (Gewicht) staan op een gewone telefoon naast elkaar, zoals in de iPhone-app. */
+.prog-keuze:first-child:nth-last-child(4),.prog-keuze:first-child:nth-last-child(4)~.prog-keuze{padding:0 clamp(9px,2.8vw,15px)}
+.prog-vak{margin-top:14px;padding:0 16px}
+.prog-vak--klein{margin-top:4px}
+.prog-vak--klein :is(.prog-rij-tekst b,.prog-rij-rechts){font-weight:400}
+.prog-vak--klein .prog-rij-rechts{font-size:.875rem;color:var(--zacht)}
+.prog-rij{display:flex;align-items:center;width:100%;min-height:56px;padding:8px 0;border:0;border-bottom:1px solid #2a2a2a;background:none;font:inherit;text-align:left;color:inherit;text-decoration:none;cursor:pointer}
+.prog-rij:last-child{border-bottom:0}
+.prog-rij-tekst{flex:1;min-width:0;overflow-wrap:break-word}
+.prog-rij-tekst b{display:block;font-size:1rem;line-height:1.35;font-weight:600}
+.prog-rij-tekst>span{display:block;font-size:.875rem;line-height:1.4;color:var(--zacht)}
+.prog-rij-tekst>.prog-record-zin{font-size:.9375rem;color:var(--text);text-wrap:balance}
+.prog-rij-rechts{flex:none;max-width:45%;margin-left:10px;font-size:.9375rem;font-weight:600;text-align:right;color:#cfcfcf}
+.prog-rij-rechts--vooruit{color:var(--accent)}
+.prog-kopje{margin:22px 2px 0;font-size:1rem;line-height:1.35;font-weight:600;letter-spacing:0}
+.prog-kopje+.prog-vak{margin-top:8px}
+.prog-link{display:inline-flex;align-items:center;min-height:44px;padding:0;border:0;background:none;font:inherit;font-size:1rem;font-weight:600;color:var(--accent);text-decoration:none;cursor:pointer}
+.prog-link--stil{color:#cfcfcf;font-weight:500}
+.prog-link--breed{margin:4px 2px 0}
+.prog-knop{margin-top:14px}
+.prog-voet{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 20px;margin:4px 2px 0}
+.prog-uitleg{margin-top:8px;font-size:.875rem;line-height:1.45;color:var(--zacht)}
+.prog-uitleg--boven{margin-top:6px;font-size:1rem;text-wrap:balance}
+.prog-uitleg--kop{margin:2px 2px 0;text-wrap:balance}
+.prog-stil{margin-top:16px;font-size:1rem;line-height:1.45;color:var(--zacht)}
+.prog-leeg{margin-top:18px}
+.prog-leeg p{margin-bottom:16px;font-size:1.125rem;line-height:1.45}
+/* Een woord of een getal breekt nooit: past een tegel met grote letters niet meer naast de andere, dan komt ze eronder. */
+.prog-tegels{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.prog-tegels:empty{display:none}
+.prog-tegel{flex:1 1 8.5rem;padding:12px 14px;overflow-wrap:break-word}
+.prog-tegel span{display:block;font-size:.875rem;line-height:1.4;color:var(--zacht)}
+.prog-tegel strong{display:block;font-size:1.3125rem;line-height:1.3;font-weight:700;white-space:nowrap}
+/* De tegels van Voeding kiezen welke stof de grafiek toont. De calorieën staan over de volle breedte, de macro's per twee. */
+.prog-tegel--stof{display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;font:inherit;color:inherit;text-align:left;cursor:pointer}
+.prog-tegel--stof[data-stof="kcal"]{flex-basis:100%}
+.prog-tegel--stof .prog-tegel-naam{display:flex;align-items:center;gap:7px;white-space:nowrap}
+.prog-tegel-naam::before{content:"";flex:none;width:9px;height:9px;border-radius:50%;background:var(--kleur)}
+.prog-tegel--stof[aria-pressed="true"]{border-color:var(--kleur);box-shadow:inset 0 0 0 .5px var(--kleur)}
+.prog-tegel--stof[aria-pressed="true"] .prog-tegel-naam{color:var(--text)}
+.prog-feiten{margin-top:18px}
+.prog-feiten div{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:0 14px;min-height:48px;padding:8px 2px;border-bottom:1px solid #2a2a2a}
+.prog-feiten dt{font-size:.9375rem;color:var(--zacht)}
+.prog-feiten dd{margin-left:auto;font-size:1rem;font-weight:600;text-align:right;white-space:nowrap}
 
-/* Trainingen per week: één staaf per week, de lopende week in de accentkleur. */
-.week-grafiek{margin:4px 0 6px}
-.week-titel{margin-bottom:10px;font-size:12px;color:var(--text-dim)}
-.week-staven{display:flex;align-items:flex-end;gap:6px;height:118px}
-.week{flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:5px}
-.week b{font-size:12px;font-weight:600;line-height:16px;color:var(--text-dim)}
-.week i{display:block;width:100%;max-width:36px;min-height:3px;border-radius:5px 5px 2px 2px;background:#4a4d47}
-.week--nu b{color:var(--accent)}
-.week--nu i{background:var(--accent)}
-/* Het totale volume van de laatste 30 dagen (24/11/2026), onder de weekstaven. */
-.volume-regel{margin:10px 0 4px;font-size:13px;color:var(--text-dim)}
-.volume-regel strong{color:var(--text);font-variant-numeric:tabular-nums}
+/* ---- grafieken ----
+   Elke grafiek is één tikvlak (.prog-plaat): de tekening, met erboven plaats voor het vakje (--hoofd) zodat er niets
+   verspringt als het verschijnt. Dezelfde maten als in de iPhone-app (ProgressieGrafiek.swift). */
+.prog-grafiek{--kleur:var(--accent);--gedempt:var(--voorbij,#85753a);--hoofd:min(2.125rem,60px);--ring:#151515;margin:6px 0 0}
+.prog-grafiek--staven{margin-top:2px}
+.prog-grafiek figcaption{display:flex;justify-content:space-between;gap:12px;margin-top:8px;font-size:.8125rem;line-height:1.4;color:var(--zacht)}
+.prog-grafiek figcaption span:last-child{text-align:right}
+.prog-plaat{position:relative;padding-top:var(--hoofd);cursor:pointer;touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+.prog-stap{position:absolute;inset:0;border-radius:8px;pointer-events:none;outline:none}
+.prog-stap:focus-visible:not(.is-geklikt){outline:2px solid var(--accent);outline-offset:4px}
+.prog-vlak{position:relative;isolation:isolate;height:174px;margin:0 8px 0 5px}
+.prog-vlak svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.prog-vlak path,.prog-toppen path{fill:none;vector-effect:non-scaling-stroke;stroke-linecap:round;stroke-linejoin:round}
+.prog-lijn{stroke:var(--accent);stroke-width:3.2}
+.prog-wegingen{stroke:#6b6b6b;stroke-width:6}
+.prog-vlak .prog-stippel{stroke:#9a9a9a;stroke-width:1.5;stroke-dasharray:5 6;stroke-linecap:butt}
+.prog-eind{position:absolute;width:13px;height:13px;margin:-6.5px 0 0 -6.5px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 2px var(--ring)}
+.prog-doeltekst{position:absolute;right:0;padding:0 0 3px 8px;font-size:.8125rem;line-height:1.3;color:#c2c2c2;transform:translateY(-100%)}
+.prog-doeltekst--onder{padding:4px 0 0 8px;transform:none}
+/* Loopt de lijn op een smal scherm achter het getal door, dan blijft het getal leesbaar. */
+.prog-waarde{position:absolute;font-size:.875rem;line-height:1.2;font-weight:600;white-space:nowrap;text-shadow:0 0 3px var(--ring),0 0 3px var(--ring),0 0 3px var(--ring)}
+.prog-waarde--links{transform:translate(0,calc(-100% - 10px))}
+.prog-waarde--rechts{transform:translate(-100%,calc(-100% - 10px))}
+.prog-waarde--links.prog-waarde--onder{transform:translate(0,10px)}
+.prog-waarde--rechts.prog-waarde--onder{transform:translate(-100%,10px)}
+/* Staven. Elke staaf heeft een gedempte en een volle kleur; de volle is voor de gekozen staaf, en zonder keuze voor de laatste. */
+.prog-staven{--boven:0px;position:relative;display:flex;align-items:flex-end;gap:2px;height:138px}
+.prog-staven--tekst{--boven:min(1.375rem,44px)}
+.prog-staaf{--dof:var(--gedempt);--vol:var(--kleur);position:relative;display:flex;flex:1 1 0;align-items:flex-end;justify-content:center;min-width:0;height:100%}
+.prog-staaf--over{--dof:color-mix(in srgb,var(--error) 62%,#1c1213);--vol:var(--error)}
+.prog-staaf--leeg{--dof:#333;--vol:#333}
+.prog-staaf--leeg.is-gekozen{--vol:#6b6b6b}
+.prog-staaf i{position:relative;display:block;width:76%;max-width:34px;height:calc((100% - var(--boven))*var(--deel));min-height:3px;border-radius:4px 4px 1px 1px;background:var(--dof)}
+.prog-staaf b{position:absolute;left:50%;bottom:calc(100% + 3px);font-size:.8125rem;line-height:1.2;font-weight:600;font-style:normal;color:var(--zacht);white-space:nowrap;transform:translateX(-50%)}
+.prog-grafiek:not([data-keuze]) .prog-staaf--nu i,.prog-staaf.is-gekozen i{background:var(--vol)}
+.prog-grafiek:not([data-keuze]) .prog-staaf--nu b,.prog-staaf.is-gekozen b{color:var(--text)}
+.prog-staaf.is-gekozen::before{content:"";position:absolute;inset:calc(4px - var(--hoofd)) 0 0;border-radius:5px;background:#ffffff12}
+.prog-staaflijn{position:absolute;left:0;right:0;bottom:calc((100% - var(--boven))*var(--deel));height:0;border-top:1.5px dashed #b5b5b5;pointer-events:none}
+.prog-staaflijn--onderhoud{border-top:2px dotted #8a8a8a}
+/* De lijn over de toppen. Een kolom is (breedte + 2) / aantal breed; met een pixel extra aan beide kanten vallen de middens juist. */
+.prog-toppen{position:absolute;inset:0 -1px}
+.prog-toppen svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.prog-toppen path{stroke:#f4f4f4;stroke-width:2;stroke-dasharray:3 6}
+.prog-top{position:absolute;width:6px;height:6px;border-radius:50%;background:#f4f4f4;box-shadow:0 0 0 2px var(--ring);transform:translate(-50%,-50%)}
+.prog-top.is-gekozen{width:10px;height:10px}
+.prog-onderhoud{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:.875rem;line-height:1.4;color:var(--zacht)}
+.prog-onderhoud::before{content:"";flex:none;width:16px;border-top:2px dotted #8a8a8a}
+/* Lijnen over lange tijd: elk getal van de schaal staat met zijn midden op zijn hulplijn. */
+.prog-lijnen{--hoog:190px;display:flex;gap:8px;font-size:.8125rem;color:#8d8d8d}
+.prog-eenheid{position:absolute;left:0;top:0;line-height:1.4}
+.prog-grafiek[data-keuze] .prog-eenheid{visibility:hidden}
+.prog-schaal{display:grid;flex:none;grid-template-rows:var(--hoog);text-align:right}
+.prog-schaal span{position:relative;grid-area:1/1;height:0;line-height:0;white-space:nowrap}
+.prog-lijnen .prog-vlak{flex:1;min-width:0;height:var(--hoog);margin:0 6px 0 0}
+.prog-hulp{position:absolute;left:0;right:-6px;height:1px;margin-top:-.5px;background:#2a2a2a}
+.prog-reeks{stroke:var(--kleur);stroke-width:2.4}
+.prog-lijnen--een .prog-reeks{stroke-width:3}
+.prog-punt{position:absolute;top:var(--y);width:8px;height:8px;border-radius:50%;background:var(--kleur);box-shadow:0 0 0 2px var(--ring);transform:translate(-50%,-50%)}
+.prog-lijnen--een .prog-punt{width:11px;height:11px}
+.prog-reeks.is-licht{stroke-width:3.4}
+.prog-lijnen .is-dof{opacity:.2}
+/* Wat de klant koos: een streep en een punt bij een lijn, en het vakje. Dat blijft altijd binnen de grafiek (--x is de plaats
+   van de keuze, --w de breedte van het vakje zelf). */
+.prog-gekozen{--w:0px;position:absolute;inset:0;pointer-events:none}
+.prog-wijzer{position:absolute;z-index:-1;top:-6px;bottom:0;left:var(--x);width:1px;margin-left:-.5px;background:#6f6f6f}
+.prog-lijnen .prog-wijzer{top:0}
+.prog-punt.prog-punt--gekozen{left:var(--x);width:10px;height:10px}
+.prog-grafiek--lijn .prog-punt--gekozen{width:11px;height:11px}
+.prog-wolk,.prog-kaartje{position:absolute;width:max-content;max-width:100%;background:#2c2c2c;color:#cfcfcf;font-size:min(.8125rem,18px);line-height:1.2}
+.prog-wolk{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 8px;top:calc(-1*var(--hoofd));left:clamp(0px,var(--x) - var(--w)/2,max(0px,100% - var(--w)));padding:5px 10px;border-radius:9px}
+.prog-wolk b{font-size:min(.9375rem,21px);font-weight:700;color:var(--text)}
+.prog-kaartje{display:grid;gap:4px;white-space:nowrap;top:0;left:clamp(0px,var(--x) + 14px,max(0px,100% - var(--w)));padding:9px 12px;border:1px solid #3a3a3a;border-radius:11px}
+.prog-kaartje--links{left:clamp(0px,var(--x) - var(--w) - 14px,max(0px,100% - var(--w)))}
+.prog-kaartje-rij{display:flex;align-items:center;gap:7px}
+.prog-kaartje-rij i{flex:none;width:8px;height:8px;border-radius:50%;background:var(--kleur)}
+.prog-kaartje-rij b{margin-left:auto;padding-left:10px;font-size:min(.875rem,19px);font-weight:700;color:var(--text)}
+@media(prefers-reduced-motion:no-preference){
+ .prog-staaf i{transition:background-color .15s ease}
+ .prog-reeks,.prog-lijnen .prog-punt{transition:opacity .22s ease,stroke-width .22s ease}
+ .prog-wolk,.prog-kaartje{animation:prog-op .15s ease-out}
+}
+@keyframes prog-op{from{opacity:0}}
 
-/* Doelen en doellijnen (11/12/2026, vraag van Maxime). Elk soort doel en elke reeks heeft een eigen kleur; dezelfde
-   kleuren staan op de kaart van het beginscherm (home-tegels.css). Een doel is altijd een stippellijn. */
-.mdk-shell--client{--doel-gewicht:#f9d441;--doel-vet:#ff9f6b;--doel-spier:#5fd4c0;--doel-oefening:#b79cff;--doel-workouts:#6fb3ff;--doel-stappen:#8fe08a;--doel-voeding:#ff8fb1;--doel-onderhoud:#c9c9c9}
-.doelen-knop{background:none;border:0;padding:0;min-height:44px;font:inherit;cursor:pointer}
-.doelen-lijst{display:grid;gap:10px}
-.doel-rij{padding:12px 14px;border:1px solid var(--line);border-left:3px solid var(--kleur,var(--accent));border-radius:10px;background:var(--card)}
-.doel-rij--gewicht{--kleur:var(--doel-gewicht)}.doel-rij--vet{--kleur:var(--doel-vet)}.doel-rij--spier{--kleur:var(--doel-spier)}.doel-rij--oefening{--kleur:var(--doel-oefening)}.doel-rij--workouts{--kleur:var(--doel-workouts)}.doel-rij--stappen{--kleur:var(--doel-stappen)}
-.doel-hoofd{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
-.doel-hoofd strong{font-size:14px;font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.doel-wanneer{flex:none;font-size:11px;color:var(--text-dim)}
-.doel-cijfers{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-top:4px}
-.doel-cijfers b{font-size:26px;font-weight:700;letter-spacing:-.03em;line-height:1.15;color:var(--kleur,var(--accent));font-variant-numeric:tabular-nums}
-.doel-cijfers span{font-size:13px;color:var(--text-dim);white-space:nowrap}
-.doel-balk{height:6px;margin-top:8px;border-radius:3px;background:#2c2e2b;overflow:hidden}
-.doel-balk i{display:block;height:100%;border-radius:3px;background:var(--kleur,var(--accent))}
-.doel-rest{margin-top:6px;font-size:12px;color:var(--text-dim)}
-.doelen-noot{margin-top:10px;font-size:12px}
+/* ---- tabellen ---- */
+/* Een tabel blijft in beeld: op een smal scherm groeien haar letters mee tot waar alle kolommen nog passen. */
+.prog-tabel{width:100%;margin-top:12px;border-collapse:collapse;font-size:min(1rem,6vw)}
+.prog-tabel :is(th,td){padding:12px 8px 12px 0;border-bottom:1px solid #2a2a2a;text-align:right;vertical-align:top;font-weight:400;font-variant-numeric:tabular-nums;overflow-wrap:break-word}
+.prog-tabel :is(th,td):first-child{text-align:left}
+.prog-tabel :is(th,td):last-child{padding-right:0}
+.prog-tabel thead :is(th,td){padding-top:4px;padding-bottom:8px;font-size:min(.875rem,5.25vw);color:var(--zacht)}
+.prog-tabel tbody tr:last-child :is(th,td){border-bottom:0}
+.prog-tabel strong{display:block;font-weight:600;text-wrap:balance}
+.prog-tabel small{display:block;margin-top:2px;font-size:min(.8125rem,5vw);color:var(--zacht)}
+.prog-tabel--beste tbody th{color:var(--zacht)}
+.prog-tabel--beste thead td{width:38%}
+.prog-geen{color:var(--zacht)}
+.prog-vak--oefening{padding:14px 16px 6px}
+.prog-vak--oefening h2{font-size:1.0625rem;line-height:1.35;font-weight:600;letter-spacing:0}
+.prog-vak--oefening>p{margin-top:2px;font-size:.875rem;line-height:1.45;color:var(--zacht)}
+.prog-vak--oefening>.prog-notitie{margin:6px 0 10px;font-size:.9375rem;color:var(--text);overflow-wrap:anywhere;white-space:pre-line}
+.prog-tabel--sets{margin-top:4px}
+.prog-tabel--sets thead th{vertical-align:bottom}
+.prog-tabel--sets thead th:first-child{width:14%}
+.prog-tabel--sets thead th:nth-child(2){width:34%}
+.prog-tabel--sets thead th:nth-child(3):not(:last-child){width:24%}
+.prog-tabel--sets :is(th,td){padding-top:9px;padding-bottom:9px}
+
+/* ---- spieren: de figuur zelf staat in spierkaart.css ---- */
+.prog-figuur{padding-top:6px}
+.prog-main .spier-rij{gap:0;min-height:48px;padding:6px 0}
+.prog-main .spier-balk{flex:0 0 84px;margin-left:10px;background:#2a2a2a}
+.prog-main .spier-sets{flex:none;min-width:4.5rem;font-size:.9375rem;color:var(--zacht)}
+
+/* ---- doelen ---- */
+.prog-vak--doelen{padding:2px 16px}
+.doel-rij{padding:14px 0;border-bottom:1px solid #2a2a2a}
+.doel-rij:last-child{border-bottom:0}
+.doel-hoofd{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:0 12px}
+.doel-cijfers{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 10px}
+.doel-hoofd strong{min-width:0;font-size:1rem;font-weight:600;overflow-wrap:break-word}
+.doel-wanneer{font-size:.875rem;color:var(--zacht)}
+.doel-cijfers b{font-size:1.4375rem;font-weight:700;line-height:1.35}
+.doel-cijfers span{font-size:.9375rem;line-height:1.4;color:var(--zacht)}
+.doel-balk{height:6px;margin:6px 0 2px;border-radius:3px;background:#333;overflow:hidden}
+.doel-balk i{display:block;height:100%;border-radius:3px;background:var(--accent)}
 .doelen-form{display:grid;gap:12px;margin-top:6px}
-.doelen-form label{display:grid;gap:5px;font-size:13px;color:var(--text-dim)}
-.doelen-form input{width:100%;min-height:46px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--input-bg);color:var(--text);font:inherit;font-size:16px}
-.doelen-form .knop{min-height:48px}
-.doelen-status{min-height:18px;font-size:13px;color:var(--text-dim)}
+.doelen-form label{display:grid;gap:5px;margin:0;font-size:.9375rem;color:var(--text-dim)}
+.doelen-form input{width:100%;min-height:48px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--input-bg);color:var(--text);font:inherit;font-size:1rem}
+.doelen-form .knop{min-height:52px}
+.doelen-status{min-height:1.4em;font-size:.9375rem;color:var(--text-dim)}
 .doelen-status[data-error="true"]{color:var(--error)}
-/* Het doelgewicht in de gewichtsgrafiek: een witte stippellijn naast de gele lijn van het gewicht zelf. */
-.gewicht-as.gewicht-doel{border-top:1.5px dashed var(--text);opacity:.85}
-.gewicht-as.gewicht-doel b{left:auto;right:0;color:var(--text);font-weight:600}
-/* Staven met een lijn erdoor: de afspraak bij de trainingen, het doel en het onderhoud bij de voeding. */
-.week-staven,.voeding-staven{position:relative}
-.staaf-lijn{position:absolute;left:0;right:0;height:0;border-top:1.5px dashed var(--text);pointer-events:none}
-.staaf-lijn b{position:absolute;right:0;bottom:3px;padding:0 3px;font-size:10px;font-weight:600;color:var(--text);background:var(--bg)}
-.staaf-lijn--doel{border-color:var(--accent)}
-.staaf-lijn--onderhoud{border-color:var(--doel-onderhoud);border-top-style:dotted;border-top-width:2px}
-.week-grafiek--aantal .week i{background:color-mix(in srgb,var(--doel-workouts) 45%,#2c2e2b)}
-.week-grafiek--aantal .week--nu b{color:var(--doel-workouts)}.week-grafiek--aantal .week--nu i{background:var(--doel-workouts)}
-.week-grafiek--aantal .staaf-lijn--doel{border-color:var(--text)}
-.week-grafiek .week-titel{display:flex;justify-content:space-between;align-items:center;gap:10px}
-.week-afspraak{display:flex;align-items:center;gap:6px;color:var(--text)}
-.week-afspraak::before{content:"";width:14px;border-top:1.5px dashed var(--text)}
-.week-grafiek--volume{margin-top:18px}
-.week-grafiek--volume .week b{font-size:10.5px}
-.week-grafiek--volume .week i{background:color-mix(in srgb,var(--doel-oefening) 45%,#2c2e2b)}
-.week-grafiek--volume .week--nu b{color:var(--doel-oefening)}.week-grafiek--volume .week--nu i{background:var(--doel-oefening)}
-.voeding-grafiek{margin:12px 0 0}
-.voeding-grafiek figcaption{display:flex;justify-content:space-between;gap:8px;margin-top:8px;font-size:11px;color:var(--text-dim)}
-.voeding-staven{display:flex;align-items:flex-end;gap:3px;height:150px}
-.voeding-staven .dag{flex:1;height:100%;display:flex;align-items:flex-end}
-.voeding-staven .dag i{display:block;width:100%;border-radius:3px 3px 1px 1px;background:color-mix(in srgb,var(--doel-voeding) 55%,#2c2e2b)}
-.voeding-staven .dag--nu i{background:var(--doel-voeding)}
-.voeding-staven .dag--leeg i{min-height:2px;background:#2c2e2b}
-.grafiek-legende{display:flex;flex-wrap:wrap;gap:6px 14px;margin:12px 0 0;padding:0;list-style:none;font-size:12px;color:var(--text-dim)}
-.grafiek-legende li{display:flex;align-items:center;gap:6px}
-.grafiek-legende li::before{content:"";flex:none;width:14px;height:0;border-top:2px dashed var(--kleur)}
-.legende--voeding{--kleur:var(--doel-voeding)}.legende--voeding::before{height:8px!important;border:0!important;border-radius:2px;background:var(--doel-voeding)}
-.legende--doel{--kleur:var(--accent)}.legende--onderhoud{--kleur:var(--doel-onderhoud)}.legende--onderhoud::before{border-top-style:dotted!important}
 
+/* ---- het venster: een oefening, een spier, de doelen, delen ---- */
+.progress-dialog{--zacht:#b0b0b0;--accentlijn:var(--accent);margin:auto auto 0;width:min(100%,540px);max-height:90dvh;overflow:auto;outline:none;border:1px solid var(--line);border-radius:24px 24px 0 0;padding:20px 20px calc(24px + env(safe-area-inset-bottom));color:var(--text);background:var(--card)}
+.progress-dialog::backdrop{background:#000a;backdrop-filter:blur(7px)}
+.progress-dialog::before{content:'';display:block;width:38px;height:4px;margin:-9px auto 12px;border-radius:10px;background:#555}
+.progress-dialog h2{margin-right:44px;outline:none;font-family:var(--font-editorial);font-size:2.125rem;font-weight:400;line-height:1.06;letter-spacing:.01em;text-transform:uppercase;overflow-wrap:break-word}
+.progress-dialog>.knop{display:flex;align-items:center;justify-content:center;min-height:52px;margin-top:16px;text-align:center;text-decoration:none}
+.dialog-sluit{position:absolute;top:23px;right:10px;width:44px;height:44px;border:0;background:none;color:var(--text-dim);font-size:1.75rem;line-height:1;cursor:pointer}
+.dialog-sluit:disabled{opacity:.4;cursor:default}
+.prog-verloop{display:flex;flex-wrap:wrap;gap:0 10px;margin-top:12px;font-size:1rem;line-height:1.5}
+.prog-verloop b{font-weight:600}
+.prog-verloop--sterker b{color:var(--accent)}
+.prog-verloop span{color:var(--zacht)}
+/* Op een lager scherm wordt de kaart kleiner, zodat de knoppen eronder in beeld blijven. */
+.deelkaart{display:block;width:min(100%,max(200px,(90dvh - 260px - env(safe-area-inset-bottom))*.8));height:auto;margin:14px auto 0;border:1px solid #2a2a2a;border-radius:14px;background:#0f0f0f}
+.deel-knoppen{display:flex;justify-content:center;gap:16px;margin-top:18px}
+.deel-knop{display:grid;justify-items:center;gap:7px;min-width:92px;padding:0;border:0;background:none;font:inherit;font-size:.875rem;line-height:1.3;color:#cfcfcf;cursor:pointer}
+.deel-knop:disabled{opacity:.6;cursor:default}
+.deel-rond{display:grid;place-items:center;width:60px;height:60px;border:1px solid #3a3a3a;border-radius:50%;background:#262626;color:var(--text)}
+.deel-rond svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.deel-knop.is-bewaard .deel-rond{color:var(--accent)}
+.deel-fout{margin-top:12px;font-size:.9375rem;line-height:1.45;text-align:center;color:var(--error)}
+.deel-fout:empty{display:none}
+
+/* Een smal scherm (320 px): de kleine grafiek en de balk van een spier maken plaats voor de tekst. */
+@media(max-width:359px){.prog-mini{width:76px;height:34px}.prog-kaart{padding-right:10px}.prog-main .spier-balk{flex-basis:56px}}
+/* Grote letters: wat anders naast een naam staat, komt eronder. */
+.prog-figuur{container:figuur/inline-size}
+.prog-vak{container:vak/inline-size}
+@container figuur (max-width:17em){
+ .prog-main .spier-rij{flex-direction:column;align-items:stretch;gap:6px;padding:14px 0}
+ .prog-main .spier-rij .prog-rij-tekst{flex:none}
+ .prog-main .spier-sets{text-align:left}
+ .prog-main .spier-balk{order:1;flex:none;height:6px;margin-left:0}
+}
+@container vak (max-width:11em){
+ .prog-rij:has(.prog-rij-rechts){flex-wrap:wrap}
+ .prog-rij:has(.prog-rij-rechts) .prog-rij-tekst{flex-basis:calc(100% - 2.5rem)}
+ .prog-rij-rechts{order:1;flex:1 1 100%;max-width:none;margin-left:0;text-align:left}
+}
+
+/* ---- de datablokken van een Kompas-lid (data-panel.js), in dezelfde stijl als de rest van de pagina ---- */
+.prog-paneel{margin-top:32px}
+.prog-paneel .mdk-dp-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 14px}
+.prog-paneel .mdk-dp-title{font-size:1.1875rem;line-height:1.3;font-weight:600;letter-spacing:0}
+.prog-paneel .mdk-dp-actions{display:flex;flex-wrap:wrap;gap:8px}
+.prog-paneel .mdk-dp-btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:6px 15px;border:1px solid #3a3a3a;border-radius:22px;background:none;font:inherit;font-size:.9375rem;font-weight:600;color:var(--accent);text-align:center;text-decoration:none;cursor:pointer}
+.prog-paneel .mdk-dp-btn:disabled{opacity:.6;cursor:default}
+.prog-paneel .mdk-dp-regel{display:inline-flex;align-items:center;min-height:44px;margin:2px 2px 0;font-size:1rem;font-weight:600;color:var(--accent);text-decoration:none}
+.prog-paneel .mdk-dp-block{margin-top:26px}
+.prog-paneel .mdk-dp-kop{margin:18px 2px 0;font-size:1rem;line-height:1.35;font-weight:600;letter-spacing:0}
+.prog-paneel .mdk-dp-block>.mdk-dp-kop{margin-top:0}
+.prog-paneel .mdk-dp-card>.mdk-dp-kop{margin:0}
+.prog-paneel :is(.mdk-dp-card,.mdk-dp-card.mdk-dp-block){margin-top:10px;padding:12px 16px 14px;border:1px solid var(--rand);border-radius:16px;background:var(--vak)}
+.prog-paneel .mdk-dp-dag{display:flex;align-items:center;gap:12px;margin-top:14px;font-size:1rem;color:var(--zacht)}
+.prog-paneel .mdk-dp-select{display:block;width:100%;min-width:0;min-height:48px;margin-top:10px;padding:8px 12px;border:1px solid var(--line);border-radius:12px;appearance:none;-webkit-appearance:none;background:var(--input-bg) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='9' fill='none' stroke='%23b0b0b0' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1.5 1.5 7 7l5.5-5.5'/%3E%3C/svg%3E") no-repeat right 14px center;padding-right:38px;color:var(--text);font:inherit;font-size:1rem}
+.prog-paneel .mdk-dp-dag .mdk-dp-select{flex:1;margin-top:0}
+.prog-paneel .mdk-dp-row{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 14px;padding:9px 0;border-bottom:1px solid #2a2a2a;font-size:.9375rem;line-height:1.4}
+.prog-paneel .mdk-dp-row:last-child{border-bottom:0}
+.prog-paneel .mdk-dp-row .lbl{flex:1 1 6.5em;min-width:0;color:var(--zacht);word-break:normal}
+.prog-paneel .mdk-dp-row .val{min-width:0;margin-left:auto;font-weight:600;text-align:right;overflow-wrap:break-word}
+.prog-paneel .mdk-dp-row small{display:block;font-size:.8125rem;font-weight:400;color:var(--zacht)}
+.prog-paneel .mdk-dp-row small.is-boven{color:var(--error)}
+.prog-paneel :is(.mdk-dp-sub,.mdk-dp-note,.mdk-dp-empty){font-size:.875rem;line-height:1.45;color:var(--zacht)}
+.prog-paneel .mdk-dp-empty{padding:6px 0}
+.prog-paneel .mdk-dp-note{margin:8px 2px 0}
+.prog-paneel .mdk-dp-group{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-top:14px;font-size:1rem;font-weight:600}
+.prog-paneel .mdk-dp-group-tot{font-size:.9375rem;white-space:nowrap}
+.prog-paneel .mdk-dp-toggle{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.prog-paneel .mdk-dp-toggle button{flex:none;min-height:44px;padding:6px 15px;border:1px solid #3a3a3a;border-radius:22px;background:none;font:inherit;font-size:.9375rem;font-weight:600;color:#cfcfcf;cursor:pointer}
+.prog-paneel .mdk-dp-toggle button[aria-pressed=true]{border-color:var(--accent);color:var(--accent)}
+.prog-paneel .mdk-dp-advies{position:relative;padding-right:48px}
+.prog-paneel .mdk-dp-advies-x{position:absolute;top:2px;right:2px;width:44px;height:44px;border:0;background:none;font-size:1.5rem;line-height:1;color:var(--zacht);cursor:pointer}
+.prog-paneel .mdk-dp-advies h4{margin:14px 0 4px;font-size:1rem;font-weight:600;letter-spacing:0}
+.prog-paneel .mdk-dp-advies ul{margin:0;padding-left:20px}
+.prog-paneel :is(.mdk-dp-advies li,.mdk-dp-advies .aanm,.kompas-ai-tekst){font-size:.9375rem;line-height:1.5}
+.prog-paneel .mdk-dp-advies .aanm{margin-top:12px}
+.prog-paneel .kompas-ai-aan{display:grid;gap:10px}
+.prog-paneel .kompas-ai-scope{font-weight:600}
+.prog-paneel .kompas-ai-tekst{color:var(--zacht)}
+.prog-paneel .kompas-ai-aan .knop{min-height:52px}
+.prog-paneel .kompas-ai-fout{color:var(--error)}
+.prog-paneel .mdk-dp-spin{display:inline-block;width:14px;height:14px;margin-right:8px;border:2px solid #555;border-top-color:var(--accent);border-radius:50%;animation:prog-draai .8s linear infinite}
+@keyframes prog-draai{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.prog-paneel .mdk-dp-spin{animation-duration:3s}}

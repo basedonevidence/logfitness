@@ -14,11 +14,11 @@ enum GezondheidSoort: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var label: String {
         switch self {
-        case .stappen: return "Stappen"
-        case .slaap: return "Slaap"
-        case .gewicht: return "Gewicht"
-        case .rhr: return "Rusthartslag"
-        case .hrv: return "HRV"
+        case .stappen: return t("Stappen")
+        case .slaap: return t("Slaap")
+        case .gewicht: return t("Gewicht")
+        case .rhr: return t("Rusthartslag")
+        case .hrv: return t("Hartslagvariatie")
         }
     }
 }
@@ -51,7 +51,7 @@ struct GezondheidDag {
         case .stappen: return stappen.map { Opmaak.getal(Double($0), decimalen: 0) }
         case .slaap: return slaapMin.map { "\($0 / 60)u" + String(format: "%02d", $0 % 60) }
         case .gewicht: return gewicht.map { Opmaak.getal($0) + " kg" }
-        case .rhr: return rhr.map { Opmaak.getal($0, decimalen: 0) + " bpm" }
+        case .rhr: return rhr.map { t("{n} per minuut", ["n": Opmaak.getal($0, decimalen: 0)]) }
         case .hrv: return hrv.map { Opmaak.getal($0, decimalen: 0) + " ms" }
         }
     }
@@ -152,7 +152,7 @@ final class GezondheidKoppeling: ObservableObject {
     func zet(aan nieuw: Bool, _ sessie: Sessie) async {
         neem(sessie)
         fout = nil
-        guard let gebruiker else { fout = "Log opnieuw in."; return }
+        guard let gebruiker else { fout = t("Log opnieuw in."); return }
         if !nieuw {
             aan = false
             UserDefaults.standard.set(false, forKey: Self.sleutel("aan", gebruiker))
@@ -160,9 +160,9 @@ final class GezondheidKoppeling: ObservableObject {
             try? await lezer.stopAchtergrond()
             return
         }
-        guard beschikbaar else { fout = "Apple Health is op dit toestel niet beschikbaar."; return }
+        guard beschikbaar else { fout = t("Apple Gezondheid is op dit toestel niet beschikbaar."); return }
         do { try await lezer.vraagToestemming() }
-        catch { fout = "De toestemming voor Apple Health kon niet gevraagd worden. Probeer opnieuw."; return }
+        catch { fout = t("De vraag om toestemming ging niet open. Probeer opnieuw."); return }
         guard gebruiker == self.gebruiker else { return }
         aan = true
         UserDefaults.standard.set(true, forKey: Self.sleutel("aan", gebruiker))
@@ -214,9 +214,9 @@ final class GezondheidKoppeling: ObservableObject {
             d.set(nu, forKey: Self.sleutel("laatst", wie))
             d.set([telling.bewaard, telling.overgeslagen, telling.ongewijzigd], forKey: Self.sleutel("uitkomst", wie))
         } catch let appFout as AppFout {
-            if wie == gebruiker { fout = appFout.tekst }
+            if wie == gebruiker { fout = appFout.localizedDescription }
         } catch {
-            if wie == gebruiker { fout = "De gegevens uit Apple Health konden niet gelezen worden. Ontgrendel je iPhone en probeer opnieuw." }
+            if wie == gebruiker { fout = t("De app kon Apple Gezondheid niet lezen. Ontgrendel je iPhone en probeer opnieuw.") }
         }
     }
 

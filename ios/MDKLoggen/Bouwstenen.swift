@@ -5,9 +5,9 @@ import SwiftUI
 extension View {
     /// Een invoerveld: donker vlak, minstens 16 punten groot (kleiner laat iOS inzoomen), 44 punten hoog.
     func invoer() -> some View {
-        self.font(.system(size: 17)).foregroundStyle(Kleur.tekst).tint(Kleur.accent)
-            .padding(.horizontal, 12).frame(minHeight: 46)
-            .background(Kleur.veld).clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+        self.font(.tekst(17)).foregroundStyle(Kleur.tekst).tint(Kleur.accent)
+            .padding(.horizontal, 14).frame(minHeight: 48)
+            .background(Kleur.veld).clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
     }
 
     /// De vaste achtergrond en titelbalk van een scherm.
@@ -21,8 +21,8 @@ extension View {
 extension View {
     /// Een pagina in de schil: de merkbalk en het menu staan er al, de titelbalk van iOS blijft weg.
     /// Zet bovenaan de inhoud een `PaginaKop`. Voor een blad (sheet) met een eigen titelbalk: gebruik `scherm`.
-    func pagina() -> some View {
-        self.background(Achtergrond().ignoresSafeArea()).toolbar(.hidden, for: .navigationBar)
+    func pagina(eerst: (() -> Bool)? = nil) -> some View {
+        self.background(Achtergrond().ignoresSafeArea()).terugVegen(eerst: eerst).toolbar(.hidden, for: .navigationBar)
     }
 }
 
@@ -36,43 +36,44 @@ struct Achtergrond: View {
     }
 }
 
-/// De kop van een pagina zoals in de web-app: klein de weg terug, groot de titel in het smalle lettertype.
-/// Zonder `terug` kiest de kop zelf: op een pagina die bovenop een tabblad geopend is, de naam van dat tabblad
-/// (Vandaag heet "Portal", zoals in de web-app); op de eerste pagina van een tabblad "Portal", en dan gaat de link
-/// naar Vandaag. `terug: nil` toont geen link; een eigen tekst blijft zoals ze is.
+/// De weg terug, bovenaan een pagina: "‹ Progressie". 44 hoog en 16 punten, zodat je ze makkelijk raakt (nr. 11).
+struct PaginaTerugKnop: View {
+    let naar: String
+    let actie: () -> Void
+    var body: some View {
+        Button(action: actie) {
+            HStack(spacing: 8) {
+                Image(systemName: "chevron.left").font(.tekst(14, .semibold)).accessibilityHidden(true)
+                Text(naar).font(.tekst(16)).lineLimit(2).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+            }
+            .foregroundStyle(Color(hex: 0xcfcfcf)).frame(minWidth: 44, minHeight: 44, alignment: .leading).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).accessibilityLabel(t("Terug naar {naar}", ["naar": naar]))
+    }
+}
+
+/// De kop van een pagina: de weg terug en daaronder groot de titel in het smalle lettertype.
+/// Zonder `terug` staat er de naam van het tabblad waar de pagina bovenop ligt ("‹ Meer"). De eerste pagina van een
+/// tabblad geeft `terug: nil`: daar staat geen link, want het menu onderaan brengt je overal. Een eigen tekst blijft zoals
+/// ze is. (Niet laten afhangen van `isPresented`: die waarde klopt niet meer na een veeg die terugveert.)
 struct PaginaKop<Rechts: View>: View {
     @Environment(\.dismiss) private var terugActie
-    @Environment(\.isPresented) private var getoond
     @Environment(\.paginaTab) private var tab
-    @Environment(\.naarVandaag) private var naarVandaag
     let titel: String
     var terug: String? = PaginaTerug.vanzelf
-    var maat: CGFloat = 54
+    var maat: CGFloat = 52
     @ViewBuilder var rechts: () -> Rechts
 
-    private var vanzelf: Bool { terug == PaginaTerug.vanzelf }
-    private var tekst: String? {
-        guard vanzelf else { return terug }
-        if getoond, let tab { return tab == .vandaag ? "Portal" : tab.label }
-        return "Portal"
-    }
-    private func ga() {
-        if vanzelf && !getoond, let naarVandaag { naarVandaag() } else { terugActie() }
-    }
+    private var tekst: String? { terug == PaginaTerug.vanzelf ? tab?.label ?? t("Terug") : terug }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            if let terug = tekst {
-                Button { ga() } label: {
-                    HStack(spacing: 8) { Image(systemName: "arrow.left").font(.system(size: 11, weight: .semibold)); Text(terug.uppercased()).font(.tekst(11, .medium)).tracking(2.6) }
-                        .foregroundStyle(Kleur.dim).frame(minHeight: 44, alignment: .leading).contentShape(Rectangle())
-                }
-                .buttonStyle(.plain).accessibilityLabel("Terug naar \(terug)")
-            }
+        VStack(alignment: .leading, spacing: 2) {
+            if let terug = tekst { PaginaTerugKnop(naar: terug) { terugActie() } }
             HStack(alignment: .center, spacing: 10) {
                 Text(titel.uppercased()).font(.kop(maat)).lineLimit(2).minimumScaleFactor(0.5)
-                    .foregroundStyle(LinearGradient(colors: [.white, Color(hex: 0xaaaaaa), Color(hex: 0x777777)], startPoint: .top, endPoint: .bottom))
+                    .foregroundStyle(LinearGradient.titel)
                     .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityLabel(titel).accessibilityAddTraits(.isHeader)
                 rechts()
             }
         }
@@ -80,7 +81,7 @@ struct PaginaKop<Rechts: View>: View {
     }
 }
 extension PaginaKop where Rechts == EmptyView {
-    init(titel: String, terug: String? = PaginaTerug.vanzelf, maat: CGFloat = 54) { self.init(titel: titel, terug: terug, maat: maat, rechts: { EmptyView() }) }
+    init(titel: String, terug: String? = PaginaTerug.vanzelf, maat: CGFloat = 52) { self.init(titel: titel, terug: terug, maat: maat, rechts: { EmptyView() }) }
 }
 
 /// De standaardwaarde van `PaginaKop(terug:)`: de kop kiest zelf de tekst. Geen tekst die een klant ooit ziet.
@@ -98,18 +99,33 @@ extension EnvironmentValues {
     /// Of het tabblad van deze pagina nu in beeld is en de app actief. De vijf tabbladen blijven leven als ze niet
     /// in beeld zijn: stop animaties en timers als dit false is (`.onChange(of: inBeeld)`, of `if inBeeld { ... }`).
     var inBeeld: Bool { get { self[InBeeldSleutel.self] } set { self[InBeeldSleutel.self] = newValue } }
-    /// Naar de eerste pagina van Vandaag (de "Portal" van de web-app).
+    /// Naar de eerste pagina van Vandaag.
     var naarVandaag: (() -> Void)? { get { self[NaarVandaagSleutel.self] } set { self[NaarVandaagSleutel.self] = newValue } }
 }
 
+/// De stille knop naast of onder de hoofdknop: doorzichtig met een dunne rand (schetsen van 22/12/2026).
 struct TweedeKnop: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.system(size: 16, weight: .semibold)).foregroundStyle(Kleur.accent)
-            .frame(maxWidth: .infinity, minHeight: 46)
-            .background(Kleur.accent.opacity(configuration.isPressed ? 0.2 : 0.1))
-            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).stroke(Kleur.accent.opacity(0.5), lineWidth: 1))
+            .font(.tekst(18, .semibold)).multilineTextAlignment(.center).foregroundStyle(Color(hex: 0xececec))
+            .padding(.horizontal, 14).padding(.vertical, 8)
+            .frame(maxWidth: .infinity, minHeight: 56)
+            .background(Color.white.opacity(configuration.isPressed ? 0.07 : 0))
+            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(Color(hex: 0x4a4a4a), lineWidth: 1))
+            .contentShape(Rectangle())
+    }
+}
+
+/// Een gele tekstlink onder een blok, 44 hoog.
+struct PaginaLink: View {
+    let tekst: String
+    let actie: () -> Void
+    var body: some View {
+        Button(action: actie) {
+            Text(tekst).font(.tekst(16, .semibold)).foregroundStyle(Kleur.accent).multilineTextAlignment(.leading)
+                .frame(minHeight: 44, alignment: .leading).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 }
 
@@ -117,16 +133,35 @@ struct FoutRegel: View {
     let tekst: String?
     var body: some View {
         if let tekst, !tekst.isEmpty {
-            Text(tekst).font(.system(size: 15)).foregroundStyle(Kleur.fout).frame(maxWidth: .infinity, alignment: .leading)
-                .accessibilityLabel("Fout: \(tekst)")
+            Text(tekst).font(.tekst(15)).foregroundStyle(Kleur.fout).fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityLabel(t("Fout: {tekst}", ["tekst": tekst]))
         }
+    }
+}
+
+/// Iets laden is mislukt: wat er scheelt, en meteen een knop om het opnieuw te proberen (nr. 5).
+struct PaginaFout: View {
+    let tekst: String
+    var bezig = false
+    let opnieuw: () -> Void
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text(tekst).font(.tekst(16)).foregroundStyle(Kleur.tekst).fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Button(bezig ? t("Bezig…") : t("Opnieuw proberen"), action: opnieuw).buttonStyle(TweedeKnop()).disabled(bezig)
+        }
+        .padding(16).kaart()
     }
 }
 
 struct Kop: View {
     let tekst: String
     var maat: CGFloat = 26
-    var body: some View { Text(tekst.uppercased()).font(.kop(maat)).foregroundStyle(Kleur.tekst).frame(maxWidth: .infinity, alignment: .leading) }
+    var body: some View {
+        Text(tekst.uppercased()).font(.kop(maat)).foregroundStyle(Kleur.tekst).frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityLabel(tekst).accessibilityAddTraits(.isHeader)
+    }
 }
 
 /// Een balk die toont hoe ver iets staat tegenover een doel.
@@ -149,25 +184,25 @@ struct DagKiezer: View {
     let datum: Date
     let stap: (Int) -> Void
 
-    private var tekst: String {
-        let iso = Opmaak.iso(datum)
-        if iso == Opmaak.iso(Date()) { return "Vandaag" }
-        if iso == Opmaak.iso(Date().addingTimeInterval(-86_400)) { return "Gisteren" }
-        let f = DateFormatter(); f.locale = Opmaak.locale; f.timeZone = TimeZone(identifier: "Europe/Brussels"); f.dateFormat = "EEEE d MMMM"
-        return f.string(from: datum).capitalized(with: Opmaak.locale)
-    }
-
     var body: some View {
         HStack {
-            Button { stap(-1) } label: { Image(systemName: "chevron.left").frame(width: 44, height: 44) }.accessibilityLabel("Vorige dag")
+            Button { stap(-1) } label: { Image(systemName: "chevron.left").frame(width: 44, height: 44) }.accessibilityLabel(t("Vorige dag"))
             Spacer()
-            Text(tekst).font(.system(size: 17, weight: .semibold)).foregroundStyle(Kleur.tekst)
+            Text(Opmaak.dagNaam(Opmaak.iso(datum))).font(.tekst(17, .semibold)).foregroundStyle(Kleur.tekst)
             Spacer()
             Button { stap(1) } label: { Image(systemName: "chevron.right").frame(width: 44, height: 44) }
-                .disabled(Opmaak.iso(datum) >= Opmaak.iso(Date())).accessibilityLabel("Volgende dag")
+                .disabled(Opmaak.iso(datum) >= Opmaak.iso(Date())).accessibilityLabel(t("Volgende dag"))
         }
         .foregroundStyle(Kleur.accent)
     }
+}
+
+extension String {
+    /// Bij grote letters past een lang woord niet altijd op één regel. Met een onzichtbaar afbreekteken breekt het tussen
+    /// twee delen, met een streepje, en niet midden in een lettergreep. Enkel om te tonen, nooit om te bewaren.
+    var afbreekbaar: String { Self.langeWoorden.reduce(self) { $0.replacingOccurrences(of: $1.joined(), with: $1.joined(separator: "\u{AD}")) } }
+    private static let langeWoorden = [["ezondheids", "gegevens"], ["cherm", "af", "beel", "ding"], ["eerstands", "banden"], ["ichaams", "gewicht"],
+                                       ["elzijns", "gegevens"], ["omputer", "onder", "steuning"], ["andachts", "punten"], ["epseudo", "nimiseerde"], ["ysteem", "verbetering"]]
 }
 
 enum Getal {

@@ -1,6 +1,5 @@
 // Voeding: de dag zoals de server ze uitrekent, de lijst met voedingsmiddelen en de regels voor een portie.
-// De rekenregels voor een portie zijn dezelfde als in de web-app (assets/services/voeding-rekenen.js):
-// kcal zonder decimalen, grammen op één decimaal, een portie van 1 tot 2000 gram.
+// De rekenregels voor een portie staan in VoedingHoeveelheid.swift.
 // Zoeken volgt assets/features/client/food-search.js: dezelfde score en dezelfde volgorde.
 import Foundation
 
@@ -14,24 +13,20 @@ struct Macro: Equatable {
         kcal = json["kcal"].getal ?? 0; eiwit = json["eiwit"].getal ?? 0; vet = json["vet"].getal ?? 0
         kh = json["kh"].getal ?? 0; vezels = json["vezels"].getal ?? 0
     }
-    func maal(_ f: Double) -> Macro { Macro(kcal: kcal * f, eiwit: eiwit * f, vet: vet * f, kh: kh * f, vezels: vezels * f) }
+    /// Deze waarden horen bij zoveel gram: hoeveel is dat per 100 gram?
+    func per100(van gram: Double) -> Macro { Macro(kcal: kcal / gram * 100, eiwit: eiwit / gram * 100, vet: vet / gram * 100, kh: kh / gram * 100, vezels: vezels / gram * 100) }
 }
 
 enum Portie {
-    static let minimum = 1, maximum = 2000
-    static func gram(_ g: Double?) -> Int { max(minimum, min(maximum, Int(((g ?? 1).isFinite ? (g ?? 1) : 1).rounded()))) }
     static func rond1(_ x: Double) -> Double { (x * 10).rounded() / 10 }
-    /// Wat een portie van zoveel gram bevat.
-    static func van(_ per100: Macro, gram g: Int) -> Macro {
-        let f = Double(g) / 100
-        return Macro(kcal: (per100.kcal * f).rounded(), eiwit: rond1(per100.eiwit * f), vet: rond1(per100.vet * f), kh: rond1(per100.kh * f), vezels: rond1(per100.vezels * f))
-    }
 }
 
 enum Maaltijd: String, CaseIterable, Identifiable {
     case ontbijt, lunch, diner, snack
     var id: String { rawValue }
-    var label: String { self == .snack ? "Snacks" : rawValue.capitalized }
+    var label: String {
+        switch self { case .ontbijt: return t("Ontbijt"); case .lunch: return t("Lunch"); case .diner: return t("Diner"); case .snack: return t("Snacks") }
+    }
     /// Het moment dat de web-app voorstelt op dit uur van de dag.
     static var nu: Maaltijd {
         var k = Calendar(identifier: .gregorian); k.timeZone = TimeZone(identifier: "Europe/Brussels")!
@@ -68,7 +63,7 @@ struct VoedingRecept: Equatable {
 
     /// Het item zoals het in nutrition_logs komt. Geen gram: de dag toont dan "1 portie".
     func item(_ portie: String) throws -> JSON {
-        guard let p = porties[portie] else { throw AppFout("Deze portie bestaat niet voor dit recept.") }
+        guard let p = porties[portie] else { throw AppFout(t("Deze portie bestaat niet voor dit recept.")) }
         return ["name": .tekst("\(titel) (\(Self.label(portie)))"), "kcal": .getal(p.kcal), "eiwit": .getal(p.eiwit), "vet": .getal(p.vet), "kh": .getal(p.kh), "vezels": 0,
                 "source": "kookboek", "confidence": "high", "edited": false, "sourceId": .tekst("\(id):\(portie)")]
     }
@@ -83,11 +78,10 @@ struct Voedingsmiddel: Identifiable {
     let id: String
     let naam: String
     let zoek: String
-    let portieGram: Int
+    /// De gewone portie. Niet altijd een heel getal: een koekje van 12,5 g.
+    let portieGram: Double
     let eenheid: String
-    let portieTekst: String
     let per100: Macro
-    let portie: Macro
     let bron: String
     let bronId: String?
     /// De naam en de andere benamingen zoals de zoekfunctie ze vergelijkt (kleine letters, zonder accenten).
@@ -100,12 +94,10 @@ struct Voedingsmiddel: Identifiable {
     init?(_ json: JSON, bron: String, volgnummer: Int) {
         guard let naam = json["name"].tekst, !naam.isEmpty else { return nil }
         self.naam = naam
-        let gram = Portie.gram(json["portie"]["grams"].getal ?? 100)
+        let gram = json["portie"]["grams"].getal.flatMap { $0.isFinite && $0 > 0 ? $0 : nil } ?? 100
         portieGram = gram
         eenheid = json["portie"]["unit"].tekst == "ml" ? "ml" : "g"
-        portieTekst = json["portie"]["display"].tekst ?? "\(gram)\(json["portie"]["unit"].tekst ?? "g")"
-        portie = Macro(json["macros"])
-        per100 = json["per100"].isNull ? portie.maal(100 / Double(gram)) : Macro(json["per100"])
+        per100 = json["per100"].isNull ? Macro(json["macros"]).per100(van: gram) : Macro(json["per100"])
         self.bron = json["source"].tekst ?? bron
         bronId = json["code"].tekst
         id = json["id"].tekst ?? "\(bron)-\(volgnummer)"
@@ -118,20 +110,12 @@ struct Voedingsmiddel: Identifiable {
     init(recept: VoedingRecept) {
         let p = recept.porties[recept.standaard] ?? Macro()
         id = "kookboek-\(recept.id)"; naam = recept.titel; zoek = Zoeken.vlak(recept.titel)
-        portieGram = 100; eenheid = "g"; portieTekst = VoedingRecept.label(recept.standaard)
-        per100 = p; portie = p; bron = "kookboek"; bronId = nil
+        portieGram = 100; eenheid = "g"; per100 = p; bron = "kookboek"; bronId = nil
         naamVlak = Zoeken.norm(recept.titel)
         self.recept = recept
     }
 
     var isMerk: Bool { bron == "off" }
-
-    /// Het item zoals het bewaard wordt. Wie de standaardportie laat staan, krijgt de waarden van de lijst zelf.
-    func item(gram: Int) -> JSON {
-        let m = gram == portieGram ? portie : Portie.van(per100, gram: gram)
-        return ["name": .tekst(naam), "grams": .getal(Double(gram)), "kcal": .getal(m.kcal), "eiwit": .getal(m.eiwit), "vet": .getal(m.vet), "kh": .getal(m.kh), "vezels": .getal(m.vezels),
-                "source": .tekst(isMerk ? "off" : "mdk"), "confidence": .tekst(isMerk ? "medium" : "high"), "edited": .bool(gram != portieGram), "sourceId": isMerk ? JSON.van(bronId) : JSON.null]
-    }
 }
 
 enum Zoeken {
@@ -187,6 +171,19 @@ enum Zoeken {
         return beste
     }
 
+    /// Engels: hetzelfde woord telt met zijn beste score uit de twee talen, zodat "chicken breast" en "kipfilet" allebei
+    /// werken. Het Engelse meervoud is een eigen laatste redmiddel: "tomatoes" vindt "tomato", "berries" vindt "berry".
+    private static func woordScore(_ item: Voedingsmiddel, _ en: VoedingTaal.Woorden, _ w: String) -> Double {
+        let s = max(woordScore(item, w), score(en.vlak, en.alias, w))
+        if s > 0 || w.count < 4 { return s }
+        var beste = 0.0
+        for (uitgang, vervanging, minstens) in [("'s", "", 3), ("ies", "y", 4), ("es", "", 4), ("s", "", 3), ("y", "", 4)] where w.hasSuffix(uitgang) {
+            let stam = w.dropLast(uitgang.count) + vervanging
+            if stam.count >= minstens { beste = max(beste, score(en.vlak, en.alias, String(stam)) * 0.7) }
+        }
+        return beste
+    }
+
     /// Elk woord moet ergens passen. Wie exact een naam of zoekterm typt, krijgt dat item bovenaan.
     static func zoek(_ lijst: [Voedingsmiddel], _ vraag: String, hoogstens: Int = 30) -> [Voedingsmiddel] {
         let volledig = norm(vraag)
@@ -195,14 +192,16 @@ enum Zoeken {
         var treffers: [(Double, Int, Int)] = []
         for (plek, item) in lijst.enumerated() {
             var totaal = 0.0, alles = true
+            let en = VoedingTaal.woorden(item.naam)
             for w in woorden {
-                let s = woordScore(item, w)
+                let s = en.map { woordScore(item, $0, w) } ?? woordScore(item, w)
                 if s == 0 { alles = false; break }
                 totaal += s
             }
             guard alles else { continue }
-            if item.naamVlak == volledig || item.aliasVlak.contains(volledig) { totaal += 2 }
-            treffers.append((totaal, item.naam.count, plek))
+            if item.naamVlak == volledig || item.aliasVlak.contains(volledig) || en?.vlak == volledig || en?.alias.contains(volledig) == true { totaal += 2 }
+            // Bij gelijke score eerst de kortste naam: de naam die de klant ziet.
+            treffers.append((totaal, (en?.naam ?? item.naam).count, plek))
         }
         treffers.sort { $0.0 != $1.0 ? $0.0 > $1.0 : $0.1 != $1.1 ? $0.1 < $1.1 : $0.2 < $1.2 }
         return treffers.prefix(hoogstens).map { lijst[$0.2] }
@@ -220,7 +219,7 @@ enum Voedingslijst {
         if let bewaard { return bewaard }
         // Van de server, of van de kopie op het toestel als er geen verbinding is (Statisch.swift).
         guard let data = await Statisch.haal("data/voedingsmiddelen.json"), let json = try? JSONDecoder().decode(JSON.self, from: data) else {
-            throw AppFout("voedingsdatabase niet bereikbaar")
+            throw AppFout(t("Kijk je verbinding na en probeer opnieuw."))
         }
         let lijst = json["items"].lijst.enumerated().compactMap { Voedingsmiddel($0.element, bron: "mdk", volgnummer: $0.offset) }
         bewaard = lijst
@@ -242,7 +241,9 @@ enum Voedingslijst {
 
     /// De eigen items van de coach en de recepten ophalen, met een kopie op het toestel voor wie geen verbinding heeft.
     /// Mag altijd opgeroepen worden (bij het openen van de app en bij het zoekblad); loopt nooit dubbel.
+    /// Neemt ook de maten ("1 stuk") en de keuze "Liever in gram" van de klant mee.
     static func laadExtra(_ sessie: Sessie) {
+        Task { @MainActor in await VoedingMaten.gedeeld.laad(); await VoedingMaten.gedeeld.laadKeuze(sessie) }
         guard !extraBezig, eigen == nil || recepten == nil else { return }
         extraBezig = true
         Task { @MainActor in
@@ -268,6 +269,13 @@ enum Voedingslijst {
 
     /// Na afmelden: de eigen items horen bij de coach van deze klant.
     static func vergeetEigen() { eigen = nil }
+
+    /// "ml" voor een drank uit de lijst, anders "g". Een gelogd item bewaart alleen het gewicht.
+    static func eenheid(_ naam: String) -> String {
+        if eenheden.isEmpty, let bewaard { eenheden = Set(bewaard.filter { $0.eenheid == "ml" }.map(\.naam)) }
+        return eenheden.contains(naam) ? "ml" : "g"
+    }
+    private static var eenheden: Set<String> = []
 }
 
 struct VoedingDagVol: Codable {
@@ -392,10 +400,12 @@ final class VoedingModel: ObservableObject {
     @Published var versie = 0
     /// Zonder verbinding: van wanneer de dag op het scherm is (de kopie op het toestel). Nil = vers van de server.
     @Published var standVan: Date?
+    /// Bewaren mislukte met een foutmelding: dezelfde inhoud opnieuw proberen gebruikt hetzelfde aanvraag-id, zodat ze
+    /// nooit twee keer in de dag staat. Per reeks: "Zelfde als gisteren" bewaart er soms meer dan een.
+    var mislukt: [String: [String]] = [:]
+    /// "Zelfde als gisteren" en "Vaak bij je lunch" (VoedingVaak.swift).
+    let vaakBron = VoedingVaakBron()
     private var meldBeurt = 0
-    /// Tot wanneer een melding "opgeslagen" de wachtmelding moet worden: een blad zegt na het bewaren zelf
-    /// "Opgeslagen.", maar stond de registratie in de wachtrij, dan geldt de melding van de web-app.
-    private var wachtMeldenTot: Date?
 
     var iso: String { Opmaak.iso(datum) }
     var isVandaag: Bool { iso == Opmaak.iso(Date()) }
@@ -407,9 +417,10 @@ final class VoedingModel: ObservableObject {
 
     /// Wat nog op verbinding wacht voor de gekozen dag, als rijen zoals de dag ze kent (voeding-offline-model.js):
     /// oudste eerst, en weg zodra de server een rij met hetzelfde aanvraag-id heeft.
-    var wachtRijen: [JSON] {
-        let bekend = Set((dag?.datum == iso ? dag?.rijen ?? [] : []).compactMap { $0["request_id"].tekst })
-        return Wachtrij.gedeeld.wachtend("nutrition_logs", dag: iso).filter { !bekend.contains($0.requestId ?? "") }.map { item in
+    var wachtRijen: [JSON] { wachtRijen(iso, bekend: dag?.datum == iso ? dag?.rijen ?? [] : []) }
+    func wachtRijen(_ dag: String, bekend: [JSON]) -> [JSON] {
+        let bekend = Set(bekend.compactMap { $0["request_id"].tekst })
+        return Wachtrij.gedeeld.wachtend("nutrition_logs", dag: dag).filter { !bekend.contains($0.requestId ?? "") }.map { item in
             var rij: JSON = ["id": .tekst(Self.wachtVoorvoegsel + item.id), "log_date": .tekst(item.dag), "data": item.rij["data"], "wacht": true]
             rij["request_id"] = item.rij["request_id"]
             return rij
@@ -417,20 +428,19 @@ final class VoedingModel: ObservableObject {
     }
     static let wachtVoorvoegsel = "wacht:"
     /// Een bewaarde registratie wijzigen of verwijderen gaat niet zonder verbinding (pagina-voeding.js).
-    static let geenVerbindingVerwijderen = "Geen verbinding. Verwijderen kan zodra je weer verbinding hebt."
+    static var geenVerbindingVerwijderen: String { t("Geen verbinding. Verwijderen kan zodra je weer verbinding hebt.") }
 
     /// De dag zoals het scherm ze toont: de dag van de server (of de kopie) met wat nog wacht erbij, meegeteld.
     var weergave: VoedingDagVol? { dag.map { dagKlopt ? $0.met(wachtRijen) : $0 } }
 
     func regels(_ maaltijd: Maaltijd) -> [VoedingRegel] {
-        (weergave?.rijen ?? []).flatMap { rij in rij["data"]["items"].lijst.indices.map { VoedingRegel(rij: rij, index: $0) } }.filter { $0.maaltijd == maaltijd }
+        // Laadde de dag niet, dan enkel wat op dit toestel op verbinding wacht: niets van de dag die er net nog stond.
+        let rijen = fout != nil && !dagKlopt ? wachtRijen : weergave?.rijen ?? []
+        return rijen.flatMap { rij in rij["data"]["items"].lijst.indices.map { VoedingRegel(rij: rij, index: $0) } }.filter { $0.maaltijd == maaltijd }
     }
 
     func meld(_ tekst: String?, _ soort: VoedingMelding.Soort = .info) {
         meldBeurt += 1
-        var tekst = tekst, soort = soort
-        if soort == .ok, tekst != nil, let tot = wachtMeldenTot, tot > Date() { tekst = Wachtrij.wachtTekst("nutrition_logs"); soort = .info }
-        wachtMeldenTot = nil
         guard let tekst, !tekst.isEmpty else { melding = nil; return }
         melding = VoedingMelding(tekst: tekst, soort: soort)
         guard soort == .ok else { return }
@@ -451,22 +461,17 @@ final class VoedingModel: ObservableObject {
                 try await API(sessie: sessie).get("log/voeding-dag", ["datum": gevraagd])
             }
             if gevraagd == iso { dag = nieuw; standVan = stand; fout = nil; versie += 1 }
-            // De doelen van de laatst geladen dag blijven op het toestel, voor een dag die zonder verbinding opent.
-            if stand == nil { WachtrijKopie.bewaar(nieuw, sleutel: "voeding-laatste", voor: sessie.tokens?.userId) }
+            vergeetVaak(naDag: gevraagd)
+            if stand == nil { vaakAlvast(sessie) }
         } catch let f as AppFout where f.status == 401 { return }
         catch {
-            // Geen verbinding en deze dag is nooit geladen: een lege dag met de laatst bekende doelen, zodat loggen
-            // kan. Wat wacht op verbinding komt er zoals altijd bovenop; de balk zegt van wanneer de stand is.
-            if gevraagd == iso, Wachtrij.isGeenVerbinding(error), let laatste = WachtrijKopie.lees(VoedingDagVol.self, sleutel: "voeding-laatste", voor: sessie.tokens?.userId) {
-                let doel = VoedingReken.doelen(laatste.waarde.doelen, laatste.waarde.stand)
-                dag = VoedingDagVol(datum: gevraagd, stand: VoedingReken.stand(VoedingReken.som([]), doel), maaltijden: VoedingReken.perMaaltijd([]),
-                                    rijen: [], totaal: VoedingReken.afgerond(VoedingReken.som([])), doelen: laatste.waarde.doelen)
-                standVan = laatste.op; fout = nil; versie += 1
-                return
-            }
-            if gevraagd == iso {
-                fout = dagKlopt ? "Kon de dag niet verversen — je ziet de laatst bekende gegevens." : "Dag laden mislukt. Controleer je verbinding en probeer opnieuw."
-            }
+            guard gevraagd == iso else { return }
+            // Nooit een lege dag met 0 kcal, alsof de klant niets at. De maaltijden met hun plus blijven wel staan: ook
+            // zonder verbinding kan hij toevoegen, en wat al wacht staat er meteen bij (VoedingScherm).
+            if dagKlopt { fout = t("Verversen lukt niet. Je ziet de laatst bekende gegevens."); return }
+            standVan = nil
+            fout = Wachtrij.isGeenVerbinding(error) ? t("Geen verbinding, en deze dag staat nog niet op dit toestel. Toevoegen kan wel: het wordt verstuurd zodra je weer verbinding hebt.")
+                : t("Dag laden mislukt. Controleer je verbinding en probeer opnieuw.")
         }
     }
 
@@ -503,72 +508,78 @@ final class VoedingModel: ObservableObject {
         if let stand = try? await rest.roep("kompas_access_state", ["p_user_id": .tekst(wie)]) { kompas = stand["enabled"].bool == true }
     }
 
-    /// Een rij bewaren met haar eigen inhoud (maaltijd in opbouw, tekst, foto). Het aanvraag-id zorgt dat
-    /// opnieuw proberen geen dubbele rij maakt. Geeft de bewaarde rij terug.
-    @discardableResult
-    func voegRijToe(_ data: JSON, datum: String? = nil, aanvraag: String, _ sessie: Sessie) async throws -> JSON {
-        guard sessie.tokens?.userId != nil else { throw AppFout("Log opnieuw in.", status: 401) }
-        let dagIso = datum ?? data["datum"].tekst ?? iso
-        let (rij, wacht) = try await bewaarNieuw(data, dag: dagIso, aanvraag: aanvraag, sessie)
-        if let m = Maaltijd(rawValue: data["maaltijd"].tekst ?? ""), dagIso == iso { netToegevoegd = m }
-        // Geen verbinding: geen fout. De registratie staat in de wachtrij en al in de dag (gedempt, meegeteld).
-        if wacht { meld(Wachtrij.wachtTekst("nutrition_logs"), .info); wachtMeldenTot = Date().addingTimeInterval(3) }
-        await laad(sessie)
-        return rij
-    }
-
     /// Een nieuwe rij bewaren; zonder verbinding komt ze in de wachtrij. Geeft de rij en of ze wacht.
-    private func bewaarNieuw(_ data: JSON, dag: String, aanvraag: String, _ sessie: Sessie) async throws -> (JSON, Bool) {
-        guard let wie = sessie.tokens?.userId else { throw AppFout("Log opnieuw in.", status: 401) }
+    func bewaarNieuw(_ data: JSON, dag: String, aanvraag: String, _ sessie: Sessie) async throws -> (rij: JSON, wacht: Bool) {
+        guard let wie = sessie.tokens?.userId else { throw AppFout(t("Log opnieuw in."), status: 401) }
         switch try await API(sessie: sessie).bewaarOfWacht(tabel: "nutrition_logs", rij: ["user_id": .tekst(wie), "log_date": .tekst(dag), "request_id": .tekst(aanvraag), "data": data]) {
         case .bewaard(let rij): return (rij, false)
         case .wacht(let item): return (item.rij, true)
         }
     }
 
-    /// Nieuwe items bewaren als één rij. Het aanvraag-id zorgt dat opnieuw proberen geen dubbele rij maakt.
-    func voegToe(_ items: [JSON], maaltijd: Maaltijd, naam: String? = nil, bewaarOok: Bool = false, aanvraag: String, _ sessie: Sessie) async throws {
-        var data: JSON = ["datum": .tekst(iso), "maaltijd": .tekst(maaltijd.rawValue), "items": .lijst(items), "photoUrl": nil, "remember": .bool(bewaarOok)]
-        if let naam, !naam.isEmpty { data["name"] = .tekst(naam) }
-        try await voegRijToe(data, datum: iso, aanvraag: aanvraag, sessie)
+    /// Een andere versie van een registratie die nog op verbinding wacht, onder hetzelfde aanvraag-id: kwam de vorige toch aan,
+    /// dan wordt die rij bijgewerkt en staat de maaltijd er geen twee keer. Weigert de server de nieuwe versie, dan blijft de
+    /// oude wachten.
+    func vervangWachtend(_ item: WachtrijItem, data: JSON, _ sessie: Sessie) async throws -> (rij: JSON, wacht: Bool) {
+        try await bewaarNieuw(data, dag: item.dag, aanvraag: item.requestId ?? UUID().uuidString.lowercased(), sessie)
     }
 
     /// Eén item aanpassen (andere portie) of weghalen (`nieuw` leeg). De rest van de rij blijft zoals ze was.
-    func wijzig(_ regel: VoedingRegel, nieuw: JSON?, _ sessie: Sessie) async throws {
-        guard let wie = sessie.tokens?.userId, !regel.rij["id"].isNull else { throw AppFout("Log opnieuw in.", status: 401) }
-        var items = regel.rij["data"]["items"].lijst
-        guard items.indices.contains(regel.index) else { return }
-        if let nieuw { items[regel.index] = nieuw } else { items.remove(at: regel.index) }
-        // Een registratie die nog wacht, staat alleen op dit toestel: ze gaat uit de wachtrij. Blijft er iets over,
-        // dan gaat dat opnieuw in de wachtrij (of meteen naar de server) als een nieuwe registratie (pagina-voeding.js).
-        if regel.wacht {
-            let plaats = String((regel.rij["id"].tekst ?? "").dropFirst(Self.wachtVoorvoegsel.count))
-            guard let item = Wachtrij.gedeeld.items.first(where: { $0.id == plaats }) else { await laad(sessie); return }
-            Wachtrij.gedeeld.gooiWeg(item)
-            if !items.isEmpty {
-                var data = item.rij["data"]
-                data["items"] = .lijst(items)
-                _ = try await bewaarNieuw(data, dag: item.dag, aanvraag: UUID().uuidString.lowercased(), sessie)
+    /// Geeft terug waar de rij daarna staat.
+    @discardableResult
+    func wijzig(_ regel: VoedingRegel, nieuw: JSON?, _ sessie: Sessie) async throws -> VoedingPlek {
+        guard let wie = sessie.tokens?.userId, !regel.rij["id"].isNull else { throw AppFout(t("Log opnieuw in."), status: 401) }
+        func aangepast(_ data: JSON) async throws -> JSON {
+            var uit = data, items = data["items"].lijst
+            // Staat er op die plaats intussen iets anders, dan wordt er niets overschreven.
+            guard items.indices.contains(regel.index), items[regel.index] == regel.item else {
+                await laad(sessie)
+                throw AppFout(t("Deze maaltijd is intussen gewijzigd. Probeer het opnieuw."), status: 409)
             }
-            await laad(sessie)
-            return
+            if let nieuw { items[regel.index] = nieuw } else { items.remove(at: regel.index) }
+            uit["items"] = .lijst(items)
+            return uit
         }
-        let api = API(sessie: sessie)
-        if items.isEmpty {
-            let _: JSON = try await api.post("log/delete", ["table": "nutrition_logs", "id": regel.rij["id"], "user_id": .tekst(wie)])
+        if regel.wacht {
+            let wachtrij = Wachtrij.gedeeld, plaats = String((regel.rij["id"].tekst ?? "").dropFirst(Self.wachtVoorvoegsel.count))
+            // Net onderweg? Dan eerst het antwoord afwachten: anders staat ze straks twee keer in de dag.
+            if wachtrij.bezig { await wachtrij.verstuurEnWacht() }
+            if let item = wachtrij.items.first(where: { $0.id == plaats }) {
+                let data = try await aangepast(item.rij["data"])
+                var plek = VoedingPlek.weg
+                if data["items"].lijst.isEmpty { wachtrij.gooiWeg(item) }
+                else {
+                    let (rest, wacht) = try await vervangWachtend(item, data: data, sessie)
+                    plek = wacht ? .toestel(item.requestId ?? "") : .server(rest["id"])
+                }
+                await laad(sessie)
+                return plek
+            }
+            // Intussen verstuurd: het is een gewone rij van de dag geworden.
+            await laad(sessie)
+        }
+        // De dag kan intussen ververst zijn: vertrek van de rij zoals ze nu is.
+        let zelfde: (JSON) -> Bool = { regel.wacht ? $0["request_id"].tekst != nil && $0["request_id"] == regel.rij["request_id"] : $0["id"] == regel.rij["id"] }
+        let vers: JSON? = dag?.rijen.first(where: zelfde)
+        if vers == nil, regel.wacht { throw AppFout(t("Deze maaltijd is intussen gewijzigd. Probeer het opnieuw."), status: 409) }
+        let rij = vers ?? regel.rij
+        let data = try await aangepast(rij["data"]), api = API(sessie: sessie), leeg = data["items"].lijst.isEmpty
+        if leeg {
+            let _: JSON = try await api.post("log/delete", ["table": "nutrition_logs", "id": rij["id"], "user_id": .tekst(wie)])
+            Wachtrij.gedeeld.verwijderd(tabel: "nutrition_logs", rij: rij)
         } else {
-            var data = regel.rij["data"]
-            data["items"] = .lijst(items)
-            _ = try await api.bewaar(tabel: "nutrition_logs", rij: ["id": regel.rij["id"], "user_id": .tekst(wie), "log_date": regel.rij["log_date"], "data": data])
+            _ = try await api.bewaar(tabel: "nutrition_logs", rij: ["id": rij["id"], "user_id": .tekst(wie), "log_date": rij["log_date"], "data": data])
         }
         await laad(sessie)
+        return leeg ? .weg : .server(rij["id"])
     }
 
     /// Een maaltijd met foto verwijderen: de registratie en de foto gaan samen weg (serverroute media/delete-meal).
     func verwijderMetFoto(_ regel: VoedingRegel, _ sessie: Sessie) async throws {
         guard let foto = regel.fotoId else { return }
         let uit: JSON = try await API(sessie: sessie).post("media/delete-meal", ["asset_id": .tekst(foto), "nutrition_log_id": regel.rij["id"]], wacht: 45)
-        guard uit["state"].tekst == "deleted" else { throw AppFout("Verwijderen van deze maaltijd en foto is nog niet bevestigd. Probeer dezelfde verwijdering opnieuw.") }
+        guard uit["state"].tekst == "deleted" else { throw AppFout(t("Verwijderen van deze maaltijd en foto is nog niet bevestigd. Probeer dezelfde verwijdering opnieuw.")) }
+        Wachtrij.gedeeld.verwijderd(tabel: "nutrition_logs", rij: regel.rij)
         await laad(sessie)
     }
 }

@@ -63,7 +63,7 @@ test.afterAll(async()=>{
 
 const opServer=async(actor,dag)=>check(await admin.from('nutrition_logs').select('id,data').eq('user_id',actor.user.id).eq('log_date',dag));
 async function logRijst(page){
- await page.locator('.maaltijd-plus').first().click();await page.locator('#knop-zoek').click();
+ await page.locator('.maaltijd-plus').first().click();
  const zoek=page.getByLabel('Voedingsmiddel of recept zoeken');
  await zoek.fill('rijst');await expect(page.locator('#zoek-resultaten .zoek-naam').first()).toHaveText('Witte rijst, gekookt');
  await page.locator('#zoek-resultaten .zoek-rij').first().click();
@@ -104,7 +104,7 @@ test('zonder verbinding loggen: de maaltijd staat in de dag, telt mee, en gaat Ã
  // De zoeklijst Ã©Ã©n keer openen met verbinding is niet nodig: ze komt van de testserver. Verbinding weg.
  await verbindingWeg(page);
  await logRijst(page);
- await expect(page.locator('#melding')).toHaveText('Geen verbinding. Dit staat op dit toestel en wordt verstuurd zodra je weer verbinding hebt.',{timeout:20000});
+ await expect(page.locator('#terugzet-pagina')).toContainText('Toegevoegd, wacht op verbinding',{timeout:20000});
  await expect(page.locator('#wachtrij')).toContainText('1 registratie wacht op verbinding.');
  const metRijst=await page.locator('#kcal-gegeten').innerText();
  expect(Number(metRijst.replace(/\D/g,''))).toBeGreaterThan(600);
@@ -131,28 +131,29 @@ test('zonder verbinding loggen: de maaltijd staat in de dag, telt mee, en gaat Ã
 
 test('zonder verbinding verwijderen: een wachtende maaltijd gaat weg, een bewaarde blijft staan met uitleg',async({page})=>{
  test.setTimeout(90000);
+ // Deze klant heeft nog geen doel: wat hij at, staat dan in het midden van de ring.
  await login(page,nieuw);
  await page.goto(`${origin}/app/voeding.html`);
- await expect(page.locator('#kcal-gegeten')).toHaveText('0');
+ await expect(page.locator('#kcal-groot')).toHaveText('0');
  await logRijst(page);
- await expect(page.locator('#melding')).toContainText('Opgeslagen.');
+ await expect(page.locator('#terugzet-pagina')).toContainText('Toegevoegd');
  await expect.poll(async()=>(await opServer(nieuw,today())).length).toBe(1);
- const eenKeer=await page.locator('#kcal-gegeten').innerText();
+ const eenKeer=await page.locator('#kcal-groot').innerText();
  await verbindingWeg(page);
  await logRijst(page);
  await expect(page.locator('#wachtrij')).toContainText('1 registratie wacht op verbinding.',{timeout:20000});
  await page.locator('.maaltijd-kaart details summary').first().click().catch(()=>{});
  // De bewaarde maaltijd verwijderen lukt niet zonder verbinding: ze blijft staan, met uitleg.
  await page.locator('.item-rij:not(.item-rij--wacht) [data-del]').first().click();
- await expect(page.locator('#melding')).toHaveText('Geen verbinding. Verwijderen kan zodra je weer verbinding hebt.',{timeout:20000});
+ await expect(page.locator('#terugzet-pagina')).toContainText('Geen verbinding. Verwijderen kan zodra je weer verbinding hebt.',{timeout:20000});
  await expect(page.locator('.item-rij')).toHaveCount(2);
  // De wachtende maaltijd verwijderen: ze gaat uit de wachtrij en uit de dag.
  await page.locator('.item-rij--wacht [data-del]').click();
  await expect(page.locator('.item-rij--wacht')).toHaveCount(0);
  await expect(page.locator('#wachtrij')).toBeHidden();
- await expect(page.locator('#kcal-gegeten')).toHaveText(eenKeer);
+ await expect(page.locator('#kcal-groot')).toHaveText(eenKeer);
  await verbindingTerug(page);
  await page.goto(`${origin}/app/voeding.html`);
- await expect(page.locator('#kcal-gegeten')).toHaveText(eenKeer);
+ await expect(page.locator('#kcal-groot')).toHaveText(eenKeer);
  expect(await opServer(nieuw,today())).toHaveLength(1);
 });

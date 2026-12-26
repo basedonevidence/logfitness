@@ -13,6 +13,6 @@ await build({entryPoints:['node_modules/pdfjs-dist/build/pdf.worker.mjs'],bundle
 await build({stdin:{contents:"export { readBarcodes, prepareZXingModule } from 'zxing-wasm/reader';",resolveDir:process.cwd()},bundle:true,format:'esm',platform:'browser',target:['es2022'],outfile:'assets/vendor/zxing-reader.mjs',minify:true});
 await cp('node_modules/zxing-wasm/dist/reader/zxing_reader.wasm','assets/vendor/zxing_reader.wasm');
 await rm('dist',{recursive:true,force:true});await mkdir('dist');
-for(const name of ['app','coach','beheer','assets','data','index.html','privacy.html','manifest.json','sw.js']) await cp(name,`dist/${name}`,{recursive:true});
+for(const name of ['app','coach','beheer','assets','data','index.html','privacy.html','privacy-en.html','manifest.json','sw.js']) await cp(name,`dist/${name}`,{recursive:true});
 await writeFile('dist/runtime-config.json',JSON.stringify(config));
 console.log('Statische build gereed in dist/. Alleen publieke runtimeconfig inbegrepen.');

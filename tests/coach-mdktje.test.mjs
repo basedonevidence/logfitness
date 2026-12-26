@@ -23,15 +23,15 @@ const FEITEN={vandaag:'2026-11-25',klanttype:'klant in begeleiding bij een MDK-c
 test('het overzicht bij het openen: korte regels uit wat de klant logde, zonder de AI-dienst',()=>{
  assert.deepEqual(coachOverzicht(FEITEN),[
   {titel:'Voeding, 7 dagen',tekst:'2 van 7 dagen gelogd, gemiddeld 2.100 kcal en 130 g eiwit op die dagen. Doel: 2.100 kcal en 150 g eiwit.'},
-  {titel:'Check-ins, 14 dagen',tekst:'3 check-ins, de laatste op 24/11. Gewicht 68,4 kg op 24/11 (69,2 kg op 13/11).'},
+  {titel:'Dagboek, 14 dagen',tekst:'3 dagen ingevuld, de laatste op 24/11. Gewicht 68,4 kg op 24/11 (69,2 kg op 13/11).'},
   {titel:'Trainingen, 28 dagen',tekst:'2 trainingen, de laatste op 23/11: Full Body A.'},
   {titel:'Schema',tekst:'Programma 1'},
  ]);
- const leeg=[{titel:'Voeding, 7 dagen',tekst:'Niets gelogd.'},{titel:'Check-ins, 14 dagen',tekst:'Niets gelogd.'},{titel:'Trainingen, 28 dagen',tekst:'Niets gelogd.'},{titel:'Schema',tekst:'Geen actief schema.'}];
+ const leeg=[{titel:'Voeding, 7 dagen',tekst:'Niets gelogd.'},{titel:'Dagboek, 14 dagen',tekst:'Niets ingevuld.'},{titel:'Trainingen, 28 dagen',tekst:'Niets gelogd.'},{titel:'Schema',tekst:'Geen actief schema.'}];
  for(const niets of [{},null,undefined,'x',{voeding_laatste_7_dagen:'x',checkins_laatste_14_dagen:null}])assert.deepEqual(coachOverzicht(niets),leeg);
  // Enkelvoud, geen doel, geen gewicht.
  const een=coachOverzicht({voeding_laatste_7_dagen:[{datum:'2026-11-24',kcal:1800,eiwit_g:100,items:3}],checkins_laatste_14_dagen:[{datum:'2026-11-24',slaap:'7'}],trainingen_laatste_28_dagen:[{datum:'2026-11-24'}],actieve_schemas:[]});
- assert.deepEqual(een.map(r=>r.tekst),['1 van 7 dagen gelogd, gemiddeld 1.800 kcal en 100 g eiwit op die dagen.','1 check-in, de laatste op 24/11. Geen gewicht gelogd.','1 training, de laatste op 24/11.','Geen actief schema.']);
+ assert.deepEqual(een.map(r=>r.tekst),['1 van 7 dagen gelogd, gemiddeld 1.800 kcal en 100 g eiwit op die dagen.','1 dag ingevuld, de laatste op 24/11. Geen gewicht gelogd.','1 training, de laatste op 24/11.','Geen actief schema.']);
  for(const regel of coachOverzicht(FEITEN))assert.doesNotMatch(regel.tekst,/[\u{1F300}-\u{1FAFF}]|—/u);
 });
 

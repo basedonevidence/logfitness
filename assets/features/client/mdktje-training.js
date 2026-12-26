@@ -1,19 +1,23 @@
 // Jouw MDK’tje: een training volgen in de chat (24/11/2026, wens van Maxime: "ik ga nu trainen, wat moet ik doen
 // -> oefening 1 etc en dan bij afsluit dezelfde workout pop up met hun lichaam, hun spieren en de records").
-// De kaart staat in een antwoord van het MDK’tje. Eerst kiest de klant zijn workout, daarna komt er één oefening per
-// keer met de sets. Wat hij invult, staat in dezelfde opslag als de workoutpagina (mdktje-actie.js): hij kan op elk
+// De kaart staat in een antwoord van het MDK’tje. Eerst kiest de klant zijn training, daarna komt er één oefening per
+// keer met de sets. Wat hij invult, staat in dezelfde opslag als de trainingspagina (training-staat.js): hij kan op elk
 // moment naar die pagina en terug. Afronden gaat langs dezelfde weg naar het logboek en toont hetzelfde blad.
-// Het rekenwerk staat in mdktje-actie.js; hier staat alleen het scherm.
+// Het rekenwerk staat in mdktje-actie.js en set-regels.js; hier staat alleen het scherm.
 import {outbox,saveRecord,listPrograms,listAllRecords,listCustomExercises,today} from '../../services/index.js';
 import {voegCatalogusSamen} from '../catalog-items.js';
-import {previousPerformance,cardioTekst,cardioDoel} from './training-helpers.js';
+import {previousPerformance,cardioTekst} from './training-helpers.js';
 import {validateWorkoutSet,validateCardioSet} from './workout-validation.js';
 import {spierenVanWorkout,klaarHtml,recordsVanWorkout,oefeningenVanWorkout} from './workout-klaar.js';
 import {geldigeKaart} from './spieren-model.js';
 import {lokaalLichaam,leesLichaam,bewaarLichaam} from './lichaam.js';
 import {nl,setTekst} from './records-model.js';
 import {t,meervoud} from '../../ui/taal.js';
-import {beschikbareWorkouts,sorteerOpNaam,trainingSleutel,leesTrainingStaat,slotOefening,setSleutel,setIngevuld,setsVoor,trainingRij,volumeTotNu,volumeVan} from './mdktje-actie.js';
+import {beschikbareWorkouts,sorteerOpNaam,trainingSleutel,leesTrainingStaat,slotOefening,slotVoor,setIngevuld,setsVoor,oefeningenInTraining,trainingRij,volumeTotNu,volumeVan} from './mdktje-actie.js';
+import {raakAan,ontbreekt} from './training-staat.js';
+import {maakOefenzoeker,laadOefeningExtra,vorigeVan,metBekendeIds} from './oefening-op-naam.js';
+import {onvolledigeSets,zelfdeInvullen,voorbeeldVoor,doelZin,naarVak,uitVak} from './set-regels.js';
+import {vraagOntbrekend} from './set-vraag.js';
 
 const opslag=()=>{try{return window.localStorage;}catch{return null;}};
 function el(tag,klasse,tekst){const n=document.createElement(tag);if(klasse)n.className=klasse;if(tekst!==undefined)n.textContent=tekst;return n;}
@@ -27,14 +31,15 @@ function knop(klasse,tekst){const b=el('button',klasse,tekst);b.type='button';b.
 const bronnen=new Map();
 function laadBron(gebruiker){
  if(!bronnen.has(gebruiker))bronnen.set(gebruiker,(async()=>{
-  const [programmas,historie,lijst,eigen]=await Promise.all([
+  const [programmas,historie,lijst,eigen,extra]=await Promise.all([
    listPrograms(gebruiker),
    listAllRecords('workout_logs',{userId:gebruiker,to:today()}).catch(()=>[]),
    fetch('/data/exercises.json').then(r=>r.ok?r.json():{exercises:[]}).catch(()=>({exercises:[]})),
    listCustomExercises().catch(()=>[]),
+   laadOefeningExtra(),
   ]);
-  const perId=new Map(voegCatalogusSamen(lijst.exercises||[],eigen).map(o=>[o.id,o]));
-  return {programmas,historie,perId};
+  const alle=voegCatalogusSamen(lijst.exercises||[],eigen);
+  return {programmas,historie,perId:new Map(alle.map(o=>[o.id,o])),zoeker:maakOefenzoeker(alle,extra)};
  })().catch(error=>{bronnen.delete(gebruiker);throw error;}));
  return bronnen.get(gebruiker);
 }
@@ -47,18 +52,18 @@ function laadSpierkaart(model){
  return kaarten.get(model);
 }
 
-// Het blad na de training: hetzelfde als op de workoutpagina (klaarHtml), in een venster boven de chat.
+// Het blad na de training: hetzelfde als op de trainingspagina (klaarHtml), in een venster boven de chat.
 let venster=null;
-async function toonKlaar(rij,{historie,perId,coach=null}){
+async function toonKlaar(rij,{historie,perId,zoeker,coach=null}){
  let lichaam=lokaalLichaam();
  // De coach logt voor een klant: zijn eigen profiel zegt niets over het lichaam van die klant en wordt niet gewijzigd.
  if(!coach)try{lichaam=await Promise.race([leesLichaam(),new Promise(klaar=>setTimeout(()=>klaar(lichaam),1200))]);}catch{/* dan wat dit toestel weet */}
  const kaart=await Promise.race([laadSpierkaart(lichaam),new Promise(klaar=>setTimeout(()=>klaar(null),2500))]);
  const stand=spierenVanWorkout(rij,[...perId.values()]);
  if(!kaart||!stand.getraind.length)return false;
- let records=[];try{records=recordsVanWorkout(historie,rij);}catch{records=[];}
+ let records=[];try{records=recordsVanWorkout(metBekendeIds(historie,zoeker),rij);}catch{records=[];}
  venster??=(()=>{const d=document.createElement('dialog');d.id='mdktje-klaar';d.className='klaar-venster klaar-blad';d.setAttribute('aria-labelledby','klaar-titel');document.body.append(d);return d;})();
- const teken=(figuur,stil=false)=>{venster.classList.toggle('klaar-venster--stil',stil);venster.innerHTML=klaarHtml({naam:coach?`${rij.data?.workout_name||'Workout'} · ${coach.naam}`:rij.data?.workout_name,kaart:figuur,...stand,records,oefeningen:oefeningenVanWorkout(rij),lichaam,volume:volumeVan(rij.data?.sets)});};
+ const teken=(figuur,stil=false)=>{venster.classList.toggle('klaar-venster--stil',stil);venster.innerHTML=klaarHtml({naam:coach?`${rij.data?.workout_name||'Training'} · ${coach.naam}`:rij.data?.workout_name,kaart:figuur,...stand,records,oefeningen:oefeningenVanWorkout(rij),lichaam,volume:volumeVan(rij.data?.sets)});};
  teken(kaart);
  venster.onclick=async event=>{
   if(event.target===venster||event.target.closest('[data-sluit]')){venster.close();return;}
@@ -71,7 +76,7 @@ async function toonKlaar(rij,{historie,perId,coach=null}){
  return true;
 }
 
-// De kaart. `actie` is het stukje van het bericht dat bewaard wordt (stand, gekozen workout, plaats, resultaat);
+// De kaart. `actie` is het stukje van het bericht dat bewaard wordt (stand, gekozen training, plaats, resultaat);
 // `bewaar` schrijft het gesprek weg, `gebaar` laat het botje in de kop iets doen.
 // `coach` ({naam}) zet de kaart in de stand van het coachdashboard: `gebruiker` is dan de klant, de teksten spreken
 // over de klant, en afronden bewaart de training in zijn logboek met de vermelding dat de coach ze invoerde.
@@ -95,7 +100,7 @@ export function trainingKaart(actie,{gebruiker,bewaar=()=>{},gebaar=()=>{},coach
   kaart.replaceChildren(fout(coach?`De schema’s van ${coach.naam} laden niet. Controleer je verbinding.`:t('Je schema’s laden niet. Controleer je verbinding.')),opnieuw);
  });
 
- // Stap 1: welke workout?
+ // Stap 1: welke training?
  function tekenKeuze(gegevens){
   const workouts=sorteerOpNaam(beschikbareWorkouts(gegevens.programmas),actie.workout);
   if(!workouts.length&&coach){
@@ -115,52 +120,56 @@ export function trainingKaart(actie,{gebruiker,bewaar=()=>{},gebaar=()=>{},coach
    lijst.append(keuze);
   }
   const nee=knop('vraag-actie-nee',t('Niet nu'));nee.onclick=()=>{actie.stand='gesloten';bewaar();kaart.replaceWith(trainingKaart(actie,opties));};
-  kaart.replaceChildren(kop(coach?`Welke workout doet ${coach.naam}?`:t('Welke workout doe je?')),lijst,nee);
+  kaart.replaceChildren(kop(coach?`Welke training doet ${coach.naam}?`:t('Welke training doe je?')),lijst,nee);
  }
 
  // Stap 2: één oefening per keer.
  function tekenOefening(gegevens){
   const gekozen=beschikbareWorkouts(gegevens.programmas).find(w=>w.programId===actie.programId&&w.workoutId===actie.workoutId);
-  if(!gekozen){kaart.replaceChildren(kop(t('Training')),el('p','vraag-actie-regel',coach?`Deze workout staat niet meer in het schema van ${coach.naam}.`:t('Deze workout staat niet meer in je schema.')));return;}
+  if(!gekozen){kaart.replaceChildren(kop(t('Training')),el('p','vraag-actie-regel',coach?`Deze training staat niet meer in het schema van ${coach.naam}.`:t('Deze training staat niet meer in je schema.')));return;}
   // De coach houdt zijn invoer apart van wat de klant zelf op dit toestel zou invullen.
   const workout=gekozen.workout,sleutel=trainingSleutel(coach?`coach-${gebruiker}`:gebruiker,actie.programId,actie.workoutId,actie.datum);
   const staat=leesTrainingStaat(opslag()?.getItem(sleutel));staat.sessionId||=crypto.randomUUID();
   const schrijf=()=>{try{opslag()?.setItem(sleutel,JSON.stringify(staat));}catch{/* opslag vol: de sets blijven dan alleen in beeld */}};
-  const opzoek=id=>gegevens.perId.get(id)||null;
+  const zoeker=gegevens.zoeker,opzoek=(id,slot)=>zoeker.vind(slot);
   const pagina=`/app/workout.html?program=${encodeURIComponent(actie.programId)}&workout=${encodeURIComponent(actie.workoutId)}`;
-  // Op de workoutpagina al afgerond: dan is er hier niets meer te doen.
+  // Op de trainingspagina al afgerond: dan is er hier niets meer te doen.
   if(staat.completedId){
-   if(coach){const sluit=knop('vraag-actie-nee','Sluiten');sluit.onclick=()=>{actie.stand='gesloten';bewaar();};kaart.replaceChildren(kop(gekozen.naam),el('p','vraag-actie-regel',`Je rondde deze workout vandaag al af voor ${coach.naam}.`),sluit);return;}
-   const link=el('a','vraag-actie-link',t('Open de workout'));link.href=pagina;
-   kaart.replaceChildren(kop(gekozen.naam),el('p','vraag-actie-regel',t('Deze workout is vandaag al afgerond.')),link);return;
+   if(coach){const sluit=knop('vraag-actie-nee','Sluiten');sluit.onclick=()=>{actie.stand='gesloten';bewaar();};kaart.replaceChildren(kop(gekozen.naam),el('p','vraag-actie-regel',`Je rondde deze training vandaag al af voor ${coach.naam}.`),sluit);return;}
+   const link=el('a','vraag-actie-link',t('Open de training'));link.href=pagina;
+   kaart.replaceChildren(kop(gekozen.naam),el('p','vraag-actie-regel',t('Deze training is vandaag al afgerond.')),link);return;
   }
   const aantal=workout.exercises.length,idx=Math.min(Math.max(0,Number(actie.idx)||0),aantal-1);actie.idx=idx;
-  const slot=workout.exercises[idx],oefening=slotOefening(workout,staat,idx,opzoek),cardio=Boolean(oefening.cardio),sets=setsVoor(workout,staat,idx,oefening);
-  const vorige=previousPerformance(gegevens.historie,oefening.id),laatste=idx===aantal-1;
-  const kg=Number(slot.weight_target_kg);
-  const doel=cardio?cardioDoel(slot.sets,slot.reps_target):`${slot.sets} × ${String(slot.reps_target??'?')}${Number.isFinite(kg)&&kg>0?` · ${nl(kg)} kg`:''}`;
+  const slot=slotVoor(workout,staat,idx),oefening=slotOefening(workout,staat,idx,opzoek),cardio=Boolean(oefening.cardio),sets=setsVoor(workout,staat,idx,oefening);
+  const vorige=previousPerformance(gegevens.historie,vorigeVan(oefening)),laatste=idx===aantal-1;
+  const doel=doelZin(slot,{cardio});
   const volume=el('p','vraag-actie-volume');volume.setAttribute('role','status');
   const tekenVolume=()=>{const v=volumeTotNu(workout,staat,opzoek);volume.textContent=v>0?t('Volume tot nu: {volume}',{volume:volumeTekst(v)}):'';};
   const rijen=el('div','vraag-sets');
-  const veld=(set,naam,label,voorbeeld,decimaal=true)=>{
-   const i=el('input','vraag-set-veld');i.type='text';i.inputMode=decimaal?'decimal':'numeric';i.autocomplete='off';i.value=set[naam]??'';i.placeholder=voorbeeld===null||voorbeeld===undefined?'':String(voorbeeld);i.setAttribute('aria-label',label);i.dataset.veld=naam;
-   i.oninput=()=>{set[naam]=i.value.trim().replace(',','.');set.done=setIngevuld(set,cardio);schrijf();tekenVolume();};
-   return i;
+  const veld=(set,naam,label,decimaal=true)=>{
+   const vak=el('input','vraag-set-veld');vak.type='text';vak.inputMode=decimaal?'decimal':'numeric';vak.autocomplete='off';vak.value=naarVak(set[naam]);vak.setAttribute('aria-label',label);vak.dataset.veld=naam;
+   return vak;
   };
-  const tekenRijen=()=>{
-   rijen.replaceChildren(...sets.map((set,i)=>{
-    const rij=el('div','vraag-set'),vorig=vorige?.sets?.[i]??vorige?.sets?.at(-1);
-    rij.append(el('span','vraag-set-nr',cardio?t('Reeks {n}',{n:i+1}):t('Set {n}',{n:i+1})));
-    if(cardio)rij.append(veld(set,'min',t('Minuten'),vorig?.duration_min??null),el('span','vraag-set-eenheid','min'),veld(set,'km',t('Kilometers'),vorig?.distance_km??null),el('span','vraag-set-eenheid','km'));
-    else rij.append(veld(set,'kg',t('Gewicht'),vorig?.weight_kg??(Number.isFinite(kg)&&kg>0?kg:null)),el('span','vraag-set-eenheid','kg'),el('span','vraag-set-maal','×'),veld(set,'reps',t('Herhalingen'),vorig?.reps??null,false));
-    return rij;
-   }));
+  // Een leeg vak toont in het grijs het cijfer van vorige keer, anders dat van het schema (Max, 23/12/2026: zonder "bv."
+  // ervoor). Staat het ene getal er en het andere niet, dan krijgt dat vak een gele rand zodra de klant uit die set is, zoals
+  // op de trainingspagina, met "vul in" als er geen cijfer is. De app vult zelf nooit iets in.
+  const tekenRij=(set,i)=>{
+   const rij=el('div','vraag-set'),voorbeeld=voorbeeldVoor(i,{slot,vorige:vorige?.sets,cardio});
+   rij.append(el('span','vraag-set-nr',cardio?t('Reeks {n}',{n:i+1}):t('Set {n}',{n:i+1})));
+   if(cardio)rij.append(veld(set,'min',t('Minuten')),el('span','vraag-set-eenheid','min'),veld(set,'km',t('Kilometers')),el('span','vraag-set-eenheid','km'));
+   else rij.append(veld(set,'kg',t('Gewicht')),el('span','vraag-set-eenheid','kg'),el('span','vraag-set-maal','×'),veld(set,'reps',t('Herhalingen'),false));
+   const vakken=[...rij.querySelectorAll('input')];
+   const toon=()=>{const mist=ontbreekt(set,cardio);for(const vak of vakken){const naam=vak.dataset.veld;vak.classList.toggle('ontbreekt',naam===mist);vak.classList.toggle('vul-in',naam===mist&&!voorbeeld[naam]);vak.placeholder=naarVak(voorbeeld[naam])||(naam===mist?t('vul in'):'');}};
+   for(const vak of vakken)vak.oninput=()=>{set[vak.dataset.veld]=uitVak(vak.value);set.done=setIngevuld(set,cardio);raakAan(staat);schrijf();toon();tekenVolume();};
+   toon();
+   return rij;
   };
+  const tekenRijen=()=>rijen.replaceChildren(...sets.map(tekenRij));
   tekenRijen();tekenVolume();
   const hulp=el('div','vraag-actie-hulp');
   if(vorige&&!cardio){
    const neem=knop('vraag-actie-stil',t('Zelfde als vorige keer'));
-   neem.onclick=()=>{sets.forEach((set,i)=>{const v=vorige.sets[i]??vorige.sets.at(-1);if(!v||setIngevuld(set))return;if((set.kg??'')==='')set.kg=String(v.weight_kg??'');if((set.reps??'')==='')set.reps=String(v.reps??'');set.done=setIngevuld(set);});schrijf();tekenRijen();tekenVolume();};
+   neem.onclick=()=>{if(!zelfdeInvullen(sets,vorige.sets))return;for(const set of sets)set.done=setIngevuld(set);raakAan(staat);schrijf();tekenRijen();tekenVolume();};
    hulp.append(neem);
   }
   const extra=knop('vraag-actie-stil',cardio?t('Reeks erbij'):t('Set erbij'));
@@ -170,7 +179,7 @@ export function trainingKaart(actie,{gebruiker,bewaar=()=>{},gebaar=()=>{},coach
   const knoppen=el('div','vraag-voorstel-knoppen');
   const naar=nieuw=>{actie.idx=nieuw;bewaar();tekenOefening(gegevens);};
   if(idx>0){const terug=knop('vraag-voorstel-nee',t('Vorige'));terug.onclick=()=>naar(idx-1);knoppen.append(terug);}
-  const verder=knop('vraag-voorstel-ja',laatste?t('Workout afronden'):t('Volgende oefening'));verder.dataset.verder=laatste?'afronden':'volgende';
+  const verder=knop('vraag-voorstel-ja',laatste?t('Training afronden'):t('Volgende oefening'));verder.dataset.verder=laatste?'afronden':'volgende';
   verder.onclick=laatste?()=>rondAf():()=>naar(idx+1);
   knoppen.append(verder);
   const onder=el('div','vraag-actie-onder');
@@ -180,13 +189,21 @@ export function trainingKaart(actie,{gebruiker,bewaar=()=>{},gebaar=()=>{},coach
   kaart.replaceChildren(
    kop(t('{workout} · oefening {n} van {totaal}',{workout:gekozen.naam,n:idx+1,totaal:aantal})),
    el('strong','vraag-oefening-naam',oefening.name_nl||slot.exercise_name||''),
-   el('p','vraag-actie-regel',t('Doel: {doel}',{doel})),
+   ...(doel?[el('p','vraag-actie-regel',t('Doel: {doel}',{doel}))]:[]),
    ...(slot.notes?[el('p','vraag-actie-notitie',String(slot.notes))]:[]),
    el('p','vraag-actie-regel vraag-actie-vorige',vorige?t('Vorige keer: {sets}',{sets:vorige.sets.map(s=>cardio?cardioTekst(s):setTekst({kg:Number(s.weight_kg)||0,reps:Number(s.reps)||0})).join(' / ')}):t('Nog geen registratie')),
    rijen,hulp,volume,melding,knoppen,onder);
 
   async function rondAf(){
    if(verder.disabled)return;
+   // Een begonnen set waar het gewicht of de herhalingen nog ontbreken, gaat pas mee als de klant ze invult of weglaat.
+   const open=onvolledigeSets(oefeningenInTraining(workout,staat,opzoek));
+   if(open.length){
+    melding.textContent='';
+    const beantwoord=await vraagOntbrekend(open,{bewaar:()=>{raakAan(staat);schrijf();},isLichaamsgewicht:id=>zoeker.isLichaamsgewicht(id)});
+    tekenRijen();tekenVolume();
+    if(!beantwoord||!kaart.isConnected)return;
+   }
    let rij;
    try{rij=trainingRij({gebruiker,datum:actie.datum,programId:actie.programId,workout,staat,opzoek,valideer:validateWorkoutSet,valideerCardio:validateCardioSet});}
    catch(error){melding.textContent=error.message;return;}
@@ -195,13 +212,13 @@ export function trainingKaart(actie,{gebruiker,bewaar=()=>{},gebaar=()=>{},coach
    try{
     const code=`workout-${actie.datum}-${actie.programId}-${actie.workoutId}-${staat.sessionId}`;
     let bewaard;
-    // De coach bewaart rechtstreeks, zoals het formulier Workout invoeren: dezelfde aanvraagcode bij een herhaalde
+    // De coach bewaart rechtstreeks, zoals zijn eigen invulformulier: dezelfde aanvraagcode bij een herhaalde
     // poging geeft geen tweede training.
     if(coach)bewaard=await saveRecord('workout_logs',{...rij,request_id:staat.sessionId,data:{...rij.data,logged_by:'coach'}});
     else try{bewaard=await outbox.submit('workout_logs',rij,code);}
     catch(error){
      if(error?.code!=='PENDING_WRITE')throw error;
-     // Een eerdere poging van deze training wacht nog: eerst die afleveren, dan bijwerken (zoals de workoutpagina).
+     // Een eerdere poging van deze training wacht nog: eerst die afleveren, dan bijwerken (zoals de trainingspagina).
      const eerste=await outbox.retry(gebruiker,outbox.key(gebruiker,code));
      bewaard=await saveRecord('workout_logs',{...rij,id:eerste.id});
     }
@@ -212,7 +229,7 @@ export function trainingKaart(actie,{gebruiker,bewaar=()=>{},gebaar=()=>{},coach
     const eerder=gegevens.historie.filter(r=>String(r.id)!==String(bewaard.id));
     // De volgende kaart in dit bezoek kent deze training als "vorige keer".
     gegevens.historie=[...eerder,bewaard];
-    await toonKlaar(bewaard,{historie:eerder,perId:gegevens.perId,coach}).catch(()=>false);
+    await toonKlaar(bewaard,{historie:eerder,perId:gegevens.perId,zoeker,coach}).catch(()=>false);
    }catch(error){
     verder.disabled=false;verder.textContent=tekst;melding.textContent=t('Opslaan mislukt: {fout}',{fout:error.message});
    }
