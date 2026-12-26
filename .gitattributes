@@ -1,1 +1,4 @@
+# Ook op Windows gewone regeleinden: anders falen er testen die broncode lezen.
+* text=auto eol=lf
+*.bat -text
 assets/vendor/* -whitespace
