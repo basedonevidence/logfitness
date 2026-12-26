@@ -17,7 +17,10 @@ struct API {
     }
 
     func post<T: Decodable>(_ pad: String, _ body: JSON, wacht: TimeInterval = 25) async throws -> T {
-        try await metToken { try await stuur(pad, vraag: [:], body: body, wacht: wacht, token: $0) }
+        var inhoud = body
+        // Wie Engels koos, krijgt ook van de AI Engels: het verzoek zegt het erbij, zoals `aiVerzoek` op web.
+        if Taal.nu.engels, pad.hasPrefix("ai/") || pad == "vraag/chat", inhoud["taal"].isNull { inhoud["taal"] = "en" }
+        return try await metToken { try await stuur(pad, vraag: [:], body: inhoud, wacht: wacht, token: $0) }
     }
 
     /// Een log bewaren (daglog, voeding, workout, meting). Geeft de bewaarde rij terug.
@@ -38,8 +41,9 @@ struct API {
         wachtrij.koppel(sessie)
         let klaar = wachtrij.bereid(tabel: tabel, rij: rij)
         do {
-            let bewaard: JSON = try await post("log/save", ["table": .tekst(tabel), "row": klaar])
-            wachtrij.bevestigd(tabel: tabel, rij: klaar)
+            var bewaard: JSON = try await post("log/save", ["table": .tekst(tabel), "row": klaar])
+            if let nieuwer = wachtrij.nieuwer(tabel: tabel, rij: klaar, bewaard: bewaard) { bewaard = try await post("log/save", ["table": .tekst(tabel), "row": nieuwer]) }
+            wachtrij.bevestigd(tabel: tabel, rij: klaar, bewaard: bewaard)
             return .bewaard(bewaard)
         } catch {
             if let item = wachtrij.neemOp(tabel: tabel, rij: klaar, fout: error) { return .wacht(item) }
@@ -113,8 +117,11 @@ struct Rest {
         catch let fout as AppFout where fout.status == 401 { return try await werk(sessie.vernieuw().access) }
     }
 
+    /// Eerst het antwoord, dan pas lezen: met één `try?` om de hele regel werd een mislukt verzoek een lege lijst. Dan
+    /// stond er "nog niets" waar er niets geladen was, en kwam de kopie op het toestel leeg te staan.
     private func stuur(_ tabel: String, vraag: [String: String], methode: String, body: JSON?, token: String) async throws -> [JSON] {
-        (try? JSONDecoder().decode([JSON].self, from: try await ruw(tabel, vraag: vraag, methode: methode, body: body, token: token))) ?? []
+        let data = try await ruw(tabel, vraag: vraag, methode: methode, body: body, token: token)
+        return (try? JSONDecoder().decode([JSON].self, from: data)) ?? []
     }
 
     private func ruw(_ tabel: String, vraag: [String: String], methode: String, body: JSON?, token: String) async throws -> Data {

@@ -12,8 +12,12 @@ export function fingerprint(value) {
 // Save the request identity before sending; keep a receipt until the UI acknowledges it.
 // Wat in de wachtrij mag. Voeding en trainingen zijn losse registraties met een eigen aanvraagnummer; een meting
 // (sinds 10/12/2026) is één rij per dag, die bij het bewaren de rij van die dag overschrijft.
-const TABELLEN = Object.freeze(['nutrition_logs', 'workout_logs', 'body_metrics']);
-export function createOutbox({ storage, saveRecord, randomUUID = () => crypto.randomUUID() }) {
+const HELE_RIJEN = Object.freeze(['nutrition_logs', 'workout_logs', 'body_metrics']);
+// Het Dagboek (22/12/2026) bewaart per tik. Per dag is er één plaats, met alleen de velden die nog weg moeten: een
+// dag zonder verbinding blijft zo één verzoek, en de server laat de rest van die dag staan (POST dagboek).
+const DAGBOEK = 'daily_logs';
+const TABELLEN = Object.freeze([...HELE_RIJEN, DAGBOEK]);
+export function createOutbox({ storage, saveRecord, saveDagboek = null, randomUUID = () => crypto.randomUUID() }) {
   const prefix = userId => `mdk2-pending-${userId}-`;
   const validKey = value => typeof value === 'string' && value.length > 0;
   const inFlight = new Map();
@@ -40,7 +44,7 @@ export function createOutbox({ storage, saveRecord, randomUUID = () => crypto.ra
     if (inFlight.has(key)) return inFlight.get(key);
     const entry = read(key); validateEntry(entry, userId);
     if (entry.saved) return entry.saved;
-    const request = (async () => {
+    const request = entry.table === DAGBOEK ? verstuurDagboek(key, entry.row) : (async () => {
       const saved = await saveRecord(entry.table, entry.row);
       if (!saved?.id) throw new AppError('Opslaan werd niet bevestigd. Probeer opnieuw.', 'WRITE_UNCONFIRMED');
       try { storage.setItem(key, JSON.stringify({ ...entry, saved })); } catch { /* The original entry keeps its same request_id for retry. */ }
@@ -49,8 +53,39 @@ export function createOutbox({ storage, saveRecord, randomUUID = () => crypto.ra
     inFlight.set(key, request);
     try { return await request; } finally { inFlight.delete(key); }
   }
+  // Verstuurt de wachtende velden van één dag. Wat ondertussen nog veranderde, blijft wachten; is alles weg, dan is
+  // ook de plaats van die dag weg. Er blijft geen bewijs staan: opnieuw versturen van een veld geeft hetzelfde.
+  async function verstuurDagboek(key, row) {
+    if (!saveDagboek) throw new AppError('Opslaan werd niet bevestigd. Probeer opnieuw.', 'WRITE_UNCONFIRMED');
+    const saved = await saveDagboek(row.log_date, row.data);
+    if (!saved) throw new AppError('Opslaan werd niet bevestigd. Probeer opnieuw.', 'WRITE_UNCONFIRMED');
+    laatVallen(row.user_id, key, row.data);
+    return saved;
+  }
+  // Haalt velden uit de plaats van een dag, maar enkel als ze nog dezelfde waarde hebben: na het versturen, of als de
+  // server een antwoord weigert.
+  function laatVallen(userId, key, velden) {
+    belongs(userId, key);
+    const nu = read(key);
+    if (!nu) return;
+    validateEntry(nu, userId);
+    const data = Object.fromEntries(Object.entries(nu.row.data || {}).filter(([veld, waarde]) => !(veld in velden && velden[veld] === waarde)));
+    try { if (Object.keys(data).length) storage.setItem(key, JSON.stringify({ ...nu, row: { ...nu.row, data } })); else storage.removeItem(key); }
+    catch { /* dan gaan dezelfde velden een volgende keer nog eens mee: dat verandert niets */ }
+  }
+  // Legt velden van één dag klaar, bij wat er van die dag al wacht. Geeft de sleutel terug; retry verstuurt.
+  function voegSamen(row, operationKey) {
+    if (!validKey(row?.user_id) || !validKey(row.log_date) || !validKey(operationKey) || !row.data || typeof row.data !== 'object' || Array.isArray(row.data)) throw new AppError('Ongeldige registratie.', 'VALIDATION');
+    const key = prefix(row.user_id) + operationKey;
+    let eerder = null;
+    // Een onleesbare plaats is niet meer te redden: ze maakt ruimte voor wat er nu getikt wordt.
+    try { eerder = read(key); if (eerder) validateEntry(eerder, row.user_id); } catch { eerder = null; }
+    try { storage.setItem(key, JSON.stringify({ table: DAGBOEK, row: { user_id: row.user_id, log_date: row.log_date, data: { ...eerder?.row.data, ...row.data }, request_id: eerder?.row.request_id || randomUUID() }, createdAt: eerder?.createdAt || new Date().toISOString() })); }
+    catch { throw new AppError('Je browser kan de registratie niet veilig bewaren. Maak browseropslag vrij en probeer opnieuw.', 'STORAGE_ERROR'); }
+    return key;
+  }
   async function submit(table, row, operationKey) {
-    if (!TABELLEN.includes(table) || !validKey(row?.user_id) || !validKey(operationKey)) throw new AppError('Ongeldige registratie.', 'VALIDATION');
+    if (!HELE_RIJEN.includes(table) || !validKey(row?.user_id) || !validKey(operationKey)) throw new AppError('Ongeldige registratie.', 'VALIDATION');
     const key = prefix(row.user_id) + operationKey;
     const existing = read(key);
     if (existing) {
@@ -67,5 +102,5 @@ export function createOutbox({ storage, saveRecord, randomUUID = () => crypto.ra
     if (inFlight.has(key)) throw new AppError('Wacht tot het opslaan klaar is.', 'PENDING_WRITE');
     try { storage.removeItem(key); } catch { throw new AppError('De bewaarde registratie kon niet worden opgeruimd.', 'STORAGE_ERROR'); }
   }
-  return { pending, retry, submit, acknowledge, fingerprint, key: (userId, operationKey) => prefix(userId) + operationKey };
+  return { pending, retry, submit, acknowledge, voegSamen, laatVallen, fingerprint, key: (userId, operationKey) => prefix(userId) + operationKey };
 }

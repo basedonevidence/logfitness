@@ -92,7 +92,7 @@ test('fouten: elk bestand van de datalaag is ingedeeld, en elke deur naar de kla
  // Deur: de klant-app roept deze bestanden op; wat ze uitvoeren gaat door metVertaling of metVertalingAlle.
  const DEUR=['index.js','ai.js','media.js','meals.js','food.js','kookboek.js','kenmerken.js','voorkeuren.js','account.js'];
  // Achter een deur (pure logica die index.js of media.js omhult), het inlogscherm (vertaalt zelf, fase 1) en de brug zelf.
- const ACHTER_EEN_DEUR=['core.js','session-core.js','media-core.js','outbox.js','meal-model.js','auth-core.js','login-state.js','taal-brug.js','tweede-factor-core.js','opslag-wissen.js','kopie.js','log-api.js','log-regels.js','gezondheid-regels.js','voeding-rekenen.js','training-rekenen.js','doelen-rekenen.js','beginscherm-doelen.js'];
+ const ACHTER_EEN_DEUR=['core.js','session-core.js','media-core.js','outbox.js','meal-model.js','auth-core.js','login-state.js','taal-brug.js','tweede-factor-core.js','opslag-wissen.js','kopie.js','log-api.js','log-regels.js','gezondheid-regels.js','voeding-rekenen.js','training-rekenen.js','doelen-rekenen.js','beginscherm-doelen.js','dagboek-vragen.js','dagboek-kaart.js','kaart-tekst.js','progressie-kaart.js','mdktje-opening.js','eten-vaak.js','kaarten.js'];
  // Alleen het coachportaal (blijft Nederlands), en de chat (een eigen deel van de taalkeuze).
  const COACH=['admin-core.js','admin.js','beheer.js','coach-client.js','coach-mdktje.js'],CHAT=['vraag.js'];
  const bestanden=readdirSync(new URL('../assets/services/',import.meta.url)).filter(naam=>naam.endsWith('.js')).sort();

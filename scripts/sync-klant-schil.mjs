@@ -7,7 +7,9 @@
 //     overgang tussen twee klantpagina's (alleen als het toestel niet om minder beweging vraagt);
 //   - ook in de kop (13/11): het stijlblad met de vloeiende overgangen (assets/ui/vloei.css), het script dat de
 //     richting van de paginawissel bepaalt voor de pagina getekend wordt (assets/ui/overgang.js), en het script
-//     dat nieuwe inhoud zacht laat verschijnen (assets/ui/vloei.js), voor het script van de pagina zelf.
+//     dat nieuwe inhoud zacht laat verschijnen (assets/ui/vloei.js), voor het script van de pagina zelf;
+//   - ook in de kop (22/12): het stukje dat de letters de instelling van de telefoon laat volgen (assets/ui/letters.js),
+//     ook op het inlogscherm.
 // Na een wijziging aan het menu of de balk in shell.js:  node scripts/sync-klant-schil.mjs
 // tests/klant-schil.test.mjs faalt zolang de pagina's en dit script niet gelijk lopen.
 import {readFileSync,writeFileSync,readdirSync,realpathSync} from 'node:fs';
@@ -15,6 +17,7 @@ import {resolve,dirname,join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {brandbarHtml,navigatieHtml} from '../assets/ui/shell.js';
 import {kopScript} from '../assets/ui/overgang.js';
+import {letterScript} from '../assets/ui/letters.js';
 
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'..');
 export const APP_MAP=join(root,'app');
@@ -56,6 +59,16 @@ export function zetAppKop(html){
  return html.slice(0,i)+appKopBlok()+html.slice(i);
 }
 
+// Het inlogscherm heeft geen schil, maar zijn letters volgen de telefoon ook (assets/ui/letters.js).
+export const LETTER_PAGINAS=['login.html'];
+export const letterBlok=()=>`<!--letters--><script>${letterScript()}</script><!--/letters-->`;
+export function zetLetters(html){
+ const bestaand=/<!--letters-->[\s\S]*?<!--\/letters-->/;
+ if(bestaand.test(html))return html.replace(bestaand,()=>letterBlok());
+ const i=html.indexOf('<!--app-kop-->');if(i<0)throw new Error('de app-kop ontbreekt');
+ return html.slice(0,i)+letterBlok()+html.slice(i);
+}
+
 const blok=(naam,inhoud)=>`<!--klant-schil:${naam}-->${inhoud}<!--/klant-schil:${naam}-->`;
 // Sneller laden (19/11/2026, meting op live: de scripts kwamen in zes tot negen golven binnen, de configuratie werd
 // twee keer na elkaar opgehaald en pas daarna ging het eerste verzoek naar de databank).
@@ -92,7 +105,7 @@ export function scriptsVan(html,{pagina='/app/pagina.html',lees=leesBron}={}){
 }
 // De scripts voor de kop van een pagina: eerst de gedeelde (VOORAF), dan wat de pagina zelf nog laadt.
 export const voorafVan=html=>[...new Set([...VOORAF,...scriptsVan(html)])];
-export const kopBlok=(scripts=VOORAF)=>blok('kop',`${APP_KOP}<script>${VROEG_SCRIPT}${INVOER_SCRIPT}</script>${LETTERTYPES.map(pad=>`<link rel="preload" href="${pad}" as="font" type="font/woff2" crossorigin>`).join('')}${scripts.map(pad=>`<link rel="modulepreload" href="${pad}">`).join('')}<style>@media (prefers-reduced-motion:no-preference){@view-transition{navigation:auto}}</style><link rel="stylesheet" href="${VLOEI_STIJL}"><script>${kopScript()}</script><script type="module" src="${VLOEI_SCRIPT}"></script>`);
+export const kopBlok=(scripts=VOORAF)=>blok('kop',`${APP_KOP}<script>${VROEG_SCRIPT}${INVOER_SCRIPT}</script><script>${letterScript()}</script>${LETTERTYPES.map(pad=>`<link rel="preload" href="${pad}" as="font" type="font/woff2" crossorigin>`).join('')}${scripts.map(pad=>`<link rel="modulepreload" href="${pad}">`).join('')}<style>@media (prefers-reduced-motion:no-preference){@view-transition{navigation:auto}}</style><link rel="stylesheet" href="${VLOEI_STIJL}"><script>${kopScript()}</script><script type="module" src="${VLOEI_SCRIPT}"></script>`);
 export const balkBlok=()=>blok('balk',`<header class="mdk-brandbar" data-statisch>${brandbarHtml(false)}</header>`);
 export const menuBlok=tab=>blok('menu',`<nav class="mdk-navigation" aria-label="Hoofdnavigatie" data-statisch>${navigatieHtml(false,tab)}</nav>`);
 
@@ -130,6 +143,7 @@ if(rechtstreeks){
  let koppen=0;
  for(const pad of appKopPaginas()){const html=readFileSync(pad,'utf8'),nieuw=zetAppKop(html);if(nieuw!==html){writeFileSync(pad,nieuw);koppen++;}}
  console.log(`${appKopPaginas().length} pagina's zonder schil met de app-kop nagelopen, ${koppen} bijgewerkt.`);
+ for(const naam of LETTER_PAGINAS){const pad=join(APP_MAP,naam),html=readFileSync(pad,'utf8'),nieuw=zetLetters(html);if(nieuw!==html){writeFileSync(pad,nieuw);console.log(`${naam}: het stukje voor de letters bijgewerkt.`);}}
  // De vaste scripts in de kop staan met hun vingerafdruk in de beveiligingskop (scripts/sync-csp.mjs).
  const {syncCsp}=await import('./sync-csp.mjs');
  console.log(`Beveiligingskop in vercel.json ${syncCsp()?'bijgewerkt':'liep al gelijk'}.`);

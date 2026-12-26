@@ -5,7 +5,8 @@
 import {saveRecord,listRecords,today} from '../../services/index.js';
 import {t,locale} from '../../ui/taal.js';
 import {MEAL_LABELS,MEAL_TYPES} from './meal-review-model.js';
-import {SCHERM_VELDEN,overnameRijen,overschrijft,kiestMaaltijd,heeftSchatting,aantalRijen,duurTekst,geldigeOvername,staatAl} from './mdktje-scherm.js';
+import {setTekst} from './records-model.js';
+import {SCHERM_VELDEN,overnameRijen,overschrijft,kiestMaaltijd,heeftSchatting,aantalRijen,duurTekst,geldigeOvername,staatAl,setsZonderKg,zetKg} from './mdktje-scherm.js';
 
 function el(tag,klasse,tekst){const n=document.createElement(tag);if(klasse)n.className=klasse;if(tekst!==undefined)n.textContent=tekst;return n;}
 // Een knop in de kaart neemt de focus niet over van het invoerveld van de chat (zoals bij een voorstel).
@@ -28,7 +29,7 @@ const schatRegel=i=>i.geschat?.length?t('Geschat: {lijst}',{lijst:i.geschat.map(
 export function overnameKaart(actie,{gebruiker,bewaar=()=>{},gebaar=()=>{},hertekend=()=>{}}){
  const kaart=el('section','vraag-actie vraag-overname');kaart.dataset.soort='overname';kaart.dataset.deel=actie.deel;kaart.dataset.stand=actie.stand;
  const KOP={voeding:t('Voeding uit je schermafbeelding'),dag:t('Gezondheidsgegevens uit je schermafbeelding'),meting:t('Meting uit je schermafbeelding'),training:t('Training uit je schermafbeelding')};
- const WAAR={voeding:['/app/voeding.html',t('Bekijk je dag')],dag:['/app/daglog.html',t('Bekijk je check-in')],meting:['/app/metingen.html',t('Bekijk je metingen')],training:['/app/progressie.html',t('Bekijk je voortgang')]};
+ const WAAR={voeding:['/app/voeding.html',t('Bekijk je dag')],dag:['/app/daglog.html',t('Bekijk je dagboek')],meting:['/app/metingen.html',t('Bekijk je metingen')],training:['/app/progressie.html',t('Bekijk je voortgang')]};
  kaart.append(el('p','vraag-actie-kop',actie.app?`${KOP[actie.deel]} (${actie.app})`:KOP[actie.deel]));
 
  if(actie.stand==='bewaard'){
@@ -61,7 +62,18 @@ export function overnameKaart(actie,{gebruiker,bewaar=()=>{},gebaar=()=>{},herte
  }else if(actie.deel==='training'){
   const kop=[actie.naam||'',actie.duur!==undefined?t('{n} min',{n:getal(actie.duur)}):'',actie.afstand!==undefined?`${getal(actie.afstand)} km`:''].filter(Boolean).join(' · ');
   if(kop){const li=el('li');li.append(el('span','vraag-voorstel-naam',kop));lijst.append(li);}
-  for(const oefening of actie.oefeningen){const li=el('li');li.append(el('span','vraag-voorstel-naam',oefening.naam),el('span','vraag-voorstel-waarde',oefening.sets.map(s=>`${s.reps} × ${s.kg!==undefined?`${getal(s.kg)} kg`:t('lichaamsgewicht')}`).join(', ')));lijst.append(li);}
+  for(const oefening of actie.oefeningen){
+   const li=el('li'),sets=el('span','vraag-voorstel-waarde'),toonSets=()=>{sets.textContent=oefening.sets.map(s=>Number.isFinite(s.kg)?`${s.reps} × ${getal(s.kg)} kg`:setTekst(s)).join(', ');};
+   toonSets();li.append(el('span','vraag-voorstel-naam',oefening.naam),sets);lijst.append(li);
+   const zonder=open?setsZonderKg(oefening):[];
+   if(!zonder.length)continue;
+   // Er stond geen gewicht op het scherm: de kaart vraagt het, en leeg laten mag.
+   const vraag=el('li'),naam=el('label','vraag-voorstel-naam',t('Hoeveel kg?')),invoer=el('input','vraag-overname-getal'),nu=oefening.sets[zonder[0]].kg;
+   invoer.type='number';invoer.inputMode='decimal';invoer.step='0.01';invoer.min='0';invoer.max='1500';invoer.value=Number.isFinite(nu)?String(nu):'';
+   invoer.id=`overname-kg-${Math.random().toString(36).slice(2,8)}`;naam.htmlFor=invoer.id;invoer.setAttribute('aria-label',t('Kg voor {naam}, leeg laten mag',{naam:oefening.naam}));
+   invoer.oninput=()=>{const kg=invoer.value===''?null:Number(invoer.value);if(invoer.validity.badInput||(kg!==null&&!(kg>=0&&kg<=1500)))return;zetKg(oefening,kg);zeker=false;bewaar();toonSets();};
+   vraag.append(naam,invoer);lijst.append(vraag);
+  }
  }else{
   // Gewicht, stappen en de rest: de klant kan het getal nog aanpassen. De slaapduur staat er zoals op het scherm.
   for(const [sleutel,waarde] of Object.entries(actie.waarden)){

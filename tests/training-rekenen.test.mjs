@@ -39,7 +39,7 @@ test('één training: sets, oefeningen, volume en de records die ze opleverde',(
  const overzicht=trainingOverzicht(historiek[3],historiek);
  assert.deepEqual({...overzicht,records:null},{datum:'2026-12-10',naam:'Onderlichaam',sets:5,oefeningen:3,volume:2460,records:null});
  assert.deepEqual(overzicht.records,[
-  {sleutel:'squat',naam:'Squat',regels:[{soort:'gewicht',waarde:110,kg:110,reps:6,vorige:110},{soort:'volume',waarde:2340,vorige:1600}]},
+  {sleutel:'squat',naam:'Squat',regels:[{soort:'gewicht',waarde:110,kg:110,reps:6,vorige:110,vorige_reps:5},{soort:'volume',waarde:2340,vorige:1600}]},
   {sleutel:'dips',naam:'Dips',regels:[{soort:'reps',waarde:14,vorige:12}]},
  ]);
  // De eerste keer zet de lat: Curl is geen record. Zonder eerdere trainingen is niets een record.
@@ -76,8 +76,8 @@ test('de andere plaatsen in de app geven hetzelfde als de regels',()=>{
  // Het blad na een workout: dezelfde records, met tekst erbij.
  const blad=recordsVanWorkout(historiek,historiek[3]),kaal=recordsVanTraining(historiek,historiek[3]);
  assert.deepEqual(blad.map(o=>[o.sleutel,o.regels.map(r=>r.soort)]),kaal.map(o=>[o.sleutel,o.regels.map(r=>r.soort)]));
- assert.deepEqual(blad[0].regels,[{soort:'gewicht',label:'Gewicht',tekst:'110 kg × 6',was:'110 kg'},{soort:'volume',label:'Volume',tekst:'2.340 kg',was:'1.600 kg'}]);
- assert.deepEqual(blad[1].regels,[{soort:'reps',label:'Herhalingen',tekst:'14 herhalingen',was:'12'}]);
+ assert.deepEqual(blad[0].regels,[{soort:'gewicht',tekst:'Zwaarste set: 110 kg × 6. Je vorige record was 110 kg × 5.'},{soort:'volume',tekst:'Meeste volume: 2.340 kg. Je vorige record was 1.600 kg.'}]);
+ assert.deepEqual(blad[1].regels,[{soort:'reps',tekst:'Meeste herhalingen: 14. Je vorige record was 12.'}]);
  // Het datapaneel en de deelkaart tellen hetzelfde volume.
  for(const rij of historiek){
   const vorm=sessionShape(rij);

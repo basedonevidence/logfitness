@@ -38,11 +38,31 @@ enum OefenVideos {
         return json
     }
 
+    static func verwarm() async { _ = await laad() }
+
+    /// De tekst bij de video's in het Engels. Ontbreekt het bestand of een video, dan blijft de tekst Nederlands.
+    private static var engels: JSON?
+    private static func engelseTekst(_ video: String) async -> JSON? {
+        guard Taal.nu.engels else { return nil }
+        if engels == nil, let data = await Statisch.haal("data/exercise-video/tekst-en.json", wacht: 10) { engels = try? JSONDecoder().decode(JSON.self, from: data) }
+        return engels.map { $0["videos"][video] }.flatMap { $0.object == nil ? nil : $0 }
+    }
+
+    /// Of de klant de oefening kan kiezen: ze heeft een eigen video, of ze komt uit Workout Guide (voorlopig, tot daar
+    /// video's van zijn). Volgens de index die al geladen is (`verwarm`); zonder index is er niets te kiezen.
+    static func teKiezen(_ o: Oefening) -> Bool { index != nil && (naam(o.id) != nil || o.source == "workout-guide") }
+
+    /// De naam van de video van een oefening, volgens de index die al geladen is. Het beeldje draagt dezelfde naam.
+    static func naam(_ oefeningId: String) -> String? {
+        guard let index, let video = index["oefeningen"][oefeningId].tekst,
+              video.range(of: #"^[a-z0-9]+(-[a-z0-9]+)*$"#, options: .regularExpression) != nil, index["videos"][video].object != nil else { return nil }
+        return video
+    }
+
     /// Welke video bij deze oefening hoort, of niets.
     static func voor(_ oefeningId: String) async -> OefenVideo? {
-        guard !oefeningId.isEmpty, let index = await laad(), let video = index["oefeningen"][oefeningId].tekst,
-              video.range(of: #"^[a-z0-9]+(-[a-z0-9]+)*$"#, options: .regularExpression) != nil, index["videos"][video].object != nil else { return nil }
-        let v = index["videos"][video], t = v["tekst"]
+        guard !oefeningId.isEmpty, let index = await laad(), let video = naam(oefeningId) else { return nil }
+        let v = index["videos"][video], t = await engelseTekst(video) ?? v["tekst"]
         func lijst(_ j: JSON) -> [String] { j.lijst.compactMap { $0.tekst?.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty } }
         let tekst = t.object == nil ? nil : OefenVideo.Tekst(
             naam: (t["naam"].tekst ?? "").trimmingCharacters(in: .whitespacesAndNewlines), intro: t["intro"].tekst ?? "",
@@ -117,17 +137,21 @@ struct OefenKorteVideo: View {
 /// De uitlegvideo met de gewone bediening van iOS. Start niet vanzelf en stopt als het blad sluit.
 struct OefenUitlegVideo: View {
     let adres: URL
+    /// De video laadt niet, bijvoorbeeld zonder verbinding: het blad toont dan iets anders.
+    var laadtNiet: () -> Void = {}
     @State private var speler: AVPlayer?
 
     var body: some View {
         Group {
-            if let speler { VideoPlayer(player: speler) } else { Color.white }
+            if let speler, let film = speler.currentItem {
+                VideoPlayer(player: speler).onReceive(film.publisher(for: \.status).receive(on: DispatchQueue.main)) { if $0 == .failed { laadtNiet() } }
+            } else { Color.white }
         }
         .aspectRatio(16.0 / 9.0, contentMode: .fit)
         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         .onAppear { if speler == nil { let nieuw = AVPlayer(url: adres); nieuw.isMuted = true; speler = nieuw } }
         .onDisappear { speler?.pause() }
-        .accessibilityLabel("Uitlegvideo")
+        .accessibilityLabel(t("Uitlegvideo"))
     }
 }
 
@@ -141,37 +165,33 @@ struct OefenUitlegTekst: View {
         tekst.naam.isEmpty || tekst.naam.lowercased() == titel.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() ? nil : tekst.naam
     }
     private var feiten: [(String, String)] {
-        [("Spieren", tekst.spieren.joined(separator: ", ")), ("Helpen mee", tekst.hulpspieren.joined(separator: ", ")), ("Materiaal", tekst.materiaal)].filter { !$0.1.isEmpty }
+        [(t("Spieren"), tekst.spieren.joined(separator: ", ")), (t("Helpen mee"), tekst.hulpspieren.joined(separator: ", ")), (t("Materiaal"), tekst.materiaal)].filter { !$0.1.isEmpty }
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            if let naam { Text(naam).font(.kop(24)).foregroundStyle(Kleur.tekst).accessibilityAddTraits(.isHeader) }
-            if !tekst.intro.isEmpty { Text(tekst.intro).font(.tekst(14.5)).foregroundStyle(Kleur.tekst).lineSpacing(4).fixedSize(horizontal: false, vertical: true) }
-            if !feiten.isEmpty {
-                VStack(alignment: .leading, spacing: 10) {
-                    ForEach(feiten, id: \.0) { feit in
-                        VStack(alignment: .leading, spacing: 3) {
-                            TrainingLabel(tekst: feit.0, maat: 10.5)
-                            Text(feit.1).font(.tekst(14)).foregroundStyle(Kleur.tekst).fixedSize(horizontal: false, vertical: true)
-                        }
-                        .accessibilityElement(children: .combine)
-                    }
+            if let naam { Text(naam).font(.tekst(20, .bold)).foregroundStyle(Kleur.tekst).accessibilityAddTraits(.isHeader) }
+            if !tekst.intro.isEmpty { Text(tekst.intro).font(.tekst(16)).foregroundStyle(Kleur.tekst).lineSpacing(4).fixedSize(horizontal: false, vertical: true) }
+            ForEach(feiten, id: \.0) { feit in
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(feit.0).font(.tekst(15)).foregroundStyle(Kleur.dim)
+                    Text(feit.1).font(.tekst(16)).foregroundStyle(Kleur.tekst).fixedSize(horizontal: false, vertical: true)
                 }
+                .accessibilityElement(children: .combine)
             }
-            if !tekst.cues.isEmpty { lijst("Uitvoering", tekst.cues, genummerd: true) }
-            if !tekst.fouten.isEmpty { lijst("Let op", tekst.fouten, genummerd: false) }
+            if !tekst.cues.isEmpty { lijst(t("Zo doe je het"), tekst.cues, genummerd: true) }
+            if !tekst.fouten.isEmpty { lijst(t("Let op"), tekst.fouten, genummerd: false) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func lijst(_ kop: String, _ regels: [String], genummerd: Bool) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            TrainingLabel(tekst: kop, maat: 10.5)
+            TrainingLabel(tekst: kop).padding(.top, 4)
             ForEach(Array(regels.enumerated()), id: \.offset) { nummer, regel in
                 HStack(alignment: .firstTextBaseline, spacing: 10) {
-                    Text(genummerd ? "\(nummer + 1)" : "•").font(.tekst(14, .medium)).foregroundStyle(Kleur.accent).frame(width: 16, alignment: .leading)
-                    Text(regel).font(.tekst(14)).foregroundStyle(Kleur.tekst).lineSpacing(3).fixedSize(horizontal: false, vertical: true)
+                    Text(genummerd ? "\(nummer + 1)" : "•").font(.tekst(16, .semibold)).foregroundStyle(Kleur.accent).frame(minWidth: 16, alignment: .leading)
+                    Text(regel).font(.tekst(16)).foregroundStyle(Kleur.tekst).lineSpacing(3).fixedSize(horizontal: false, vertical: true)
                 }
                 .accessibilityElement(children: .combine)
             }

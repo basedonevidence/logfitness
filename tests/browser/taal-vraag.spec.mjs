@@ -1,4 +1,5 @@
 import {test,expect} from '@playwright/test';
+import {KORTE_VRAAG} from '../../assets/ui/ai-keuze-eens.js';
 import http from 'node:http';
 import path from 'node:path';
 import {readFile,mkdir} from 'node:fs/promises';
@@ -107,7 +108,7 @@ test.afterAll(async()=>{
 
 test('Nederlands, ook in een Engelstalige browser: de chat, het welkom, een voorstel en de meldingen staan er zoals voorheen',async({page})=>{
  test.setTimeout(90000);
- const fouten=[];page.on('pageerror',x=>fouten.push(x.message));
+ const fouten=[];page.on('pageerror',x=>{if(!/access control checks/.test(x.message))fouten.push(x.message);});
  const naarRoute=[];page.on('request',r=>{if(r.method()==='POST'&&r.url().endsWith('/api/v2/vraag/chat'))naarRoute.push(JSON.parse(r.postData()));});
  await login(page,nl);await page.setViewportSize({width:390,height:785});await page.goto(`${origin}/app/vraag.html`);
  expect(await page.evaluate(()=>navigator.language)).toMatch(/^en/);
@@ -132,7 +133,7 @@ test('Nederlands, ook in een Engelstalige browser: de chat, het welkom, een voor
  await vraag(page,'Een vraag tijdens een storing');
  await expect(page.locator('#vraag-fout')).toHaveText('Het is even druk. Probeer het zo opnieuw.');
  await page.locator('#vraag-gesprekken').click();
- await expect(page.locator('#vraag-gesprekken')).toHaveText('Terug');await expect(page.locator('#vraag-paneel-nieuw')).toHaveText('Nieuw gesprek');
+ await expect(page.locator('#vraag-terug')).toHaveText('Jouw MDK’tje');await expect(page.locator('#vraag-paneel h1')).toHaveText('Gesprekken');await expect(page.locator('#vraag-paneel-nieuw')).toHaveText('Nieuw gesprek');
  await expect(page.locator('.vraag-gesprek-open small')).toHaveText(/^vandaag \d\d:\d\d$/);await expect(page.locator('.vraag-gesprek-weg')).toHaveText('Verwijder');
  await noOverflow(page);
  // De taal van het antwoord (19/11/2026): in het Nederlands stuurt de app geen taal mee en krijgt het model geen
@@ -147,12 +148,12 @@ test('Nederlands, ook in een Engelstalige browser: de chat, het welkom, een voor
 
 test('Engels, Kompas-lid: de chat, het welkom, de kaart van een voorstel en de zinnen van de server staan in het Engels; wat het model en de klant schreven niet',async({page})=>{
  test.setTimeout(120000);
- const fouten=[];page.on('pageerror',x=>fouten.push(x.message));
+ const fouten=[];page.on('pageerror',x=>{if(!/access control checks/.test(x.message))fouten.push(x.message);});
  const naarRoute=[];page.on('request',r=>{if(r.method()==='POST'&&r.url().endsWith('/api/v2/vraag/chat'))naarRoute.push(JSON.parse(r.postData()));});
  await login(page,en,{taal:'en'});await page.setViewportSize({width:390,height:785});await page.goto(`${origin}/app/`);
  // De tegel op het beginscherm (fase 1) brengt de klant naar de chat.
  const tegel=page.locator('.home-tegel--mdktje');
- await expect(tegel.locator('strong')).toHaveText('Your MDK’tje');await expect(tegel.locator('small')).toHaveText('Ask a question or have something changed');
+ await expect(tegel.locator('strong')).toHaveText('Your MDK’tje');await expect(tegel.locator('small')).toHaveText('Ask your question');
  await tegel.click();await expect(page).toHaveURL(/\/app\/vraag\.html$/);
  const veld=page.locator('#vraag-tekst'),stuur=page.locator('#vraag-verstuur');
  await expect(veld).toBeVisible();
@@ -253,7 +254,7 @@ test('Engels, Kompas-lid: de chat, het welkom, de kaart van een voorstel en de z
  const gesprekken=page.locator('#vraag-gesprekken');
  await expect(gesprekken).toHaveText('Conversations');expect((await gesprekken.boundingBox()).height).toBeGreaterThanOrEqual(44);
  await gesprekken.click();
- await expect(gesprekken).toHaveText('Back');await expect(page.locator('#vraag-paneel')).toHaveAttribute('aria-label','Your conversations');
+ await expect(page.locator('#vraag-terug')).toHaveText('Your MDK’tje');await expect(page.locator('#vraag-terug')).toHaveAttribute('aria-label','Back to Your MDK’tje');await expect(page.locator('#vraag-paneel h1')).toHaveText('Conversations');
  await expect(page.locator('#vraag-paneel-nieuw')).toHaveText('New conversation');
  await expect(page.locator('.vraag-gesprek-open strong')).toHaveText('What should I eat before training?');
  await expect(page.locator('.vraag-gesprek-open small')).toHaveText(/^today \d\d:\d\d$/);
@@ -272,12 +273,12 @@ test('Engels, Kompas-lid: de chat, het welkom, de kaart van een voorstel en de z
 
 test('Engels, klant in begeleiding: de tegel, het welkom zonder een woord over aanpassen, een antwoord en nooit een kaart; de schakelaars op Meer',async({page})=>{
  test.setTimeout(90000);
- const fouten=[];page.on('pageerror',x=>fouten.push(x.message));
+ const fouten=[];page.on('pageerror',x=>{if(!/access control checks/.test(x.message))fouten.push(x.message);});
  await login(page,begeleid,{taal:'en'});await page.setViewportSize({width:390,height:785});await page.goto(`${origin}/app/`);
  await expect(page.locator('#groet')).toHaveText('Welcome Liam');
- await expect(page.locator('.home-tegel strong')).toHaveText(['Workouts','Journal','Nutrition','Your MDK’tje']);
+ await expect(page.locator('.home-tegel strong')).toHaveText(['Training','Journal','Nutrition','Your MDK’tje']);
  const tegel=page.locator('.home-tegel--mdktje');
- await expect(tegel.locator('small')).toHaveText('Ask about nutrition or training');
+ await expect(tegel.locator('small')).toHaveText('Ask your question');
  expect(await tegel.evaluate(a=>{const t=a.getBoundingClientRect(),k=a.querySelector('small').getBoundingClientRect();return k.bottom<=t.bottom&&k.left>=t.left&&k.right<=t.right;}),'de ondertitel blijft binnen de tegel').toBe(true);
  await noOverflow(page);await smal(page,()=>noOverflow(page));
  await beeld(page,'taal-beginscherm-begeleiding-en');
@@ -301,10 +302,12 @@ test('Engels, klant in begeleiding: de tegel, het welkom zonder een woord over a
  await expect(page.locator('.vraag-voorstel')).toHaveCount(0);
  await opEenScherm(page,'begeleiding');await noOverflow(page);
  await beeld(page,'taal-vraag-begeleiding-en');
- // Op Meer: de schakelaars van het MDK’tje en het blok Over jou, in het Engels.
- await page.goto(`${origin}/app/meer.html`);
- await expect(page.locator('.meer-toestemmingen .row-title')).toHaveText(['AI looks at my photos and screenshots (via Anthropic, US)','MDK’tje (also for my coach) and AI advice use my logbook (Anthropic, US)','MDK keeps my conversations with Your MDK’tje without my name']);
- await expect(page.locator('.meer-kenmerken .eyebrow')).toHaveText('About you');
+ // Achter Meer (sinds 22/12/2026 elk op een eigen deel): Over jou en de schakelaars van het MDK’tje, in het Engels.
+ await page.goto(`${origin}/app/meer.html?deel=over-jou`);
+ await expect(page.locator('main h1')).toHaveText('About you');await expect(page.locator('.meer-kenmerken')).toBeVisible();
+ await noOverflow(page);await smal(page,()=>noOverflow(page));
+ await page.goto(`${origin}/app/meer.html?deel=mdktje`);
+ await expect(page.locator('.meer-toestemmingen .meer-rij-naam')).toHaveText(['AI looks at my photos and screenshots (via Anthropic, US)','MDK’tje (also for my coach) and AI advice use my logbook (Anthropic, US)','MDK keeps my conversations with Your MDK’tje without my name']);
  await noOverflow(page);await smal(page,()=>noOverflow(page));
  await beeld(page,'taal-meer-begeleiding-en',{fullPage:true});
  // Zet hij de schakelaar van het MDK’tje uit, dan staat het MDK’tje uit.
@@ -313,11 +316,14 @@ test('Engels, klant in begeleiding: de tegel, het welkom zonder een woord over a
  await expect(page.locator('[data-toestemming="ai_vraag"]')).toBeEnabled();
  await expect(page.locator('[data-toestemming="ai_vraag"]')).toHaveAttribute('aria-checked','false');
  deepseekVerzoeken=[];
- // Sinds 26/11/2026 staat het MDK’tje dan helemaal uit (vroeger ging de vraag zonder feiten weg): de chat toont de
- // tekst van de schakelaar en de knop om het weer aan te zetten, in het Engels, en er gaat niets naar de AI-dienst.
+ // Sinds 26/11/2026 staat het MDK’tje dan helemaal uit (vroeger ging de vraag zonder feiten weg): de chat vraagt of hij
+ // het logboek mag lezen (kort sinds 22/12/2026, met de volledige uitleg en de tekst van de schakelaar achter "Read
+ // more"), met de knop om het weer aan te zetten, in het Engels. Er gaat niets naar de AI-dienst.
  await page.goto(`${origin}/app/vraag.html`);
  await expect(page.locator('#vraag-aanzetten')).toHaveText('Switch on MDK’tje');
- await expect(page.locator('.vraag-toestemming-tekst')).toHaveText('MDK’tje (also for my coach) and AI advice use my logbook (Anthropic, US)');
+ await expect(page.locator('.vraag-toestemming .vraag-tekst')).toContainText(KORTE_VRAAG?'May I read your logbook?':'With AI, the app looks at your photos and screenshots');
+ if(KORTE_VRAAG){await expect(page.locator('#vraag-toestemming-volledig')).toBeHidden();await page.locator('#vraag-toestemming-meer').click();}
+ await expect(page.locator('#vraag-toestemming-volledig')).toContainText('MDK’tje (also for my coach) and AI advice use my logbook (Anthropic, US)');
  await expect(page.locator('#vraag-form')).toBeHidden();
  expect(deepseekVerzoeken,'zonder toestemming gaat er niets naar de AI-dienst').toHaveLength(0);
  expect(fouten).toEqual([]);

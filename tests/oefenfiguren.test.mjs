@@ -179,9 +179,9 @@ test('de app toont een eigen figuur zonder de vermelding van Workout Guide',()=>
  const pagina=lees('app/workout.html');
  // Sinds 2/12/2026 toont het grote venster de animatie (eigen werk); de vermelding komt er alleen bij als de
  // tekening van Workout Guide er staat omdat de animatie niet laadde.
- assert.match(pagina,/if \(getoond !== 'tekening' \|\| !groot\.isConnected \|\| !bronvermeldingHtml\(ex\.art\)\) return;/);
- assert.match(pagina,/<p class="oefenbeeld-bron">\$\{bronvermeldingHtml\(ex\.art\)\}<\/p>/);
- // De notitie bij een variant staat klein onder de oefening en in het grote venster, voor elke bron.
+ assert.match(pagina,/else if \(getoond === 'tekening' && bronvermeldingHtml\(ex\.art\)\) plek\.insertAdjacentHTML\('beforeend', `<p class="oefenbeeld-bron">\$\{bronvermeldingHtml\(ex\.art\)\}<\/p>`\);/);
+ // De notitie bij een variant staat in het grote venster, onder het beeld waar ze bij hoort (22/12/2026: niet meer op
+ // het blad van de oefening, dat op één scherm past).
  assert.match(pagina,/\$\{ex\.image_note \? `<p class="oefenbeeld-notitie">\$\{escapeHtml\(ex\.image_note\)\}<\/p>` : ''\}/);
  // De herkomst: ATTRIBUTION.md noemt de eigen figuren apart, en het maakscript zegt dat ze eigen werk zijn.
  assert.match(lees('data/exercise-art/ATTRIBUTION.md'),/## Eigen figuren[\s\S]*mdk-[\s\S]*geen bewerking van een tekening van Workout Guide/);

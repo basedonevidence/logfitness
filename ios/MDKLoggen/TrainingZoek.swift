@@ -78,16 +78,18 @@ enum TrainingZoek {
         let alsEenWoord = !aaneen.isEmpty && (begint(t.naam, aaneen) || begint(t.naamDicht, aaneen))
         var score = 0.0, inNaam = true, heleWoorden = 0.0
         let omringd = " \(t.naam) "
+        func heelWoord(_ k: String) -> Bool { [k, "\(k)s", "\(k)es"].contains { omringd.contains(" \($0) ") } }
         for woord in woorden {
             let enkel = enkelvoud(woord)
             var kandidaten = [woord] + (anders[woord] ?? [])
             if !enkel.isEmpty { kandidaten += [enkel] + (anders[enkel] ?? []) }
             // In de naam telt het woord zoals getypt, of een vertaling die geen spierwoord is (halter → dumbbell).
             let voorNaam = kandidaten.enumerated().filter { $0.offset == 0 || $0.element == enkel || !spierwoord.contains($0.element) }.map(\.element)
-            if voorNaam.contains(where: { begint(t.naam, $0) || begint(t.naamDicht, $0) }) {
+            // Een spierwoord moet er als heel woord staan: "rug" vindt geen "Rugslag".
+            if voorNaam.contains(where: { spierwoord.contains($0) ? heelWoord($0) : begint(t.naam, $0) || begint(t.naamDicht, $0) }) {
                 score += 4
                 // Het hele woord weegt zwaarder dan het begin van een woord: "row" hoort bij "Barbell Row", niet bij "Rowing".
-                if voorNaam.contains(where: { k in [k, "\(k)s", "\(k)es"].contains { omringd.contains(" \($0) ") } }) { heleWoorden += 1 }
+                if voorNaam.contains(where: heelWoord) { heleWoorden += 1 }
             }
             // Een oefening die voor die spier dient, gaat voor een oefening waar ze alleen meehelpt.
             else if kandidaten.contains(where: { begint(t.hoofd, $0) }) { score += 2; inNaam = false }

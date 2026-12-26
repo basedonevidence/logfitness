@@ -15,10 +15,10 @@ struct KompasAiAan: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(Toestemming.aiOnderwerpen.first { $0.key == "ai_vraag" }?.title ?? "").font(.tekst(15)).foregroundStyle(Kleur.tekst)
-            Text(Self.uitleg).font(.tekst(13)).foregroundStyle(Kleur.dim).lineSpacing(3)
-            Button(bezig ? "Bezig…" : "AI aanzetten") { Task { await zetAan() } }.buttonStyle(HoofdKnop()).disabled(bezig)
-            if let fout { Text(fout).font(.tekst(13)).foregroundStyle(Kleur.fout) }
+            Text(t(Toestemming.aiOnderwerpen.first { $0.key == "ai_vraag" }?.title ?? "")).font(.tekst(17, .semibold)).foregroundStyle(Kleur.tekst)
+            Text(t(Self.uitleg)).font(.tekst(15)).foregroundStyle(Kleur.dim)
+            Button(bezig ? t("Bezig…") : t("AI aanzetten")) { Task { await zetAan() } }.buttonStyle(HoofdKnop()).disabled(bezig)
+            FoutRegel(tekst: fout)
         }
         .fixedSize(horizontal: false, vertical: true)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -31,6 +31,6 @@ struct KompasAiAan: View {
         do {
             _ = try await Toestemming.bewaar(Toestemming.aiKeuze("ai_vraag", aan: true, vensterTekst: Self.uitleg), sessie)
             verder()
-        } catch { fout = "Je keuze is niet bewaard. Controleer je verbinding en probeer opnieuw." }
+        } catch { fout = t("Je keuze is niet bewaard. Controleer je verbinding en probeer opnieuw.") }
     }
 }

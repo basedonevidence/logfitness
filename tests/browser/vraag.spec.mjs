@@ -5,6 +5,7 @@ import {readFile,mkdir} from 'node:fs/promises';
 import {randomUUID} from 'node:crypto';
 import {createClient} from '@supabase/supabase-js';
 import {testKlaar} from '../helpers/browser-accounts.mjs';
+import {houTegen,antwoordKwijt} from '../helpers/plus-blad.mjs';
 import {localSettings} from '../../scripts/local-db.mjs';
 import {runtimeConfig} from '../../scripts/runtime.mjs';
 import {createVraagHandler} from '../../lib/server/vraag-handler.mjs';
@@ -12,6 +13,8 @@ import {systeemprompt,GRENZEN_VOORSTEL,GRENZEN_BEGELEIDING,MASTERPROMPT_VERSIE} 
 import {ANONIEM_TABEL} from '../../lib/server/vraag-anoniem.mjs';
 import {GRENZEN_ACTIES} from '../../assets/features/client/mdktje-actie.js';
 import {feestdagOp} from '../../assets/ui/mdktje-feestdagen.js';
+import {aiKeuze,AI_VERSIE} from '../../assets/features/client/consent-model.js';
+import {VENSTER_TEKST,KORTE_VRAAG} from '../../assets/ui/ai-keuze-eens.js';
 // Loggen en trainen via de chat (24/11/2026): elke klant krijgt die regels en de twee hulpmiddelen erbij.
 const metActies=systeem=>`${systeem}\n\n${GRENZEN_ACTIES}`;
 
@@ -41,6 +44,7 @@ async function nepDeepseek(url,opties){
  }
  // Loggen en trainen via de chat (24/11/2026).
  if(vraag.includes('sandwiches'))return hulp('log_voeding',{beschrijving:'2 sandwiches met kipfilet',maaltijd:'lunch'});
+ if(vraag.includes('yoghurt'))return hulp('log_voeding',{beschrijving:'een kom yoghurt',maaltijd:'snack'});
  if(vraag.includes('ga nu trainen'))return hulp('start_training',{});
  if(vraag.includes('traag'))await new Promise(klaar=>setTimeout(klaar,1800));
  return {ok:true,status:200,json:async()=>({choices:[{finish_reason:'stop',message:{role:'assistant',content:`Antwoord op: ${vraag}`}}]})};
@@ -60,8 +64,11 @@ async function login(page,actor,{welkom=false}={}){await page.addInitScript(({ke
 // die tabel staat daar "Nieuw gesprek", zoals vroeger. De tests werken met beide.
 const KOPKNOP='#vraag-gesprekken:visible, #vraag-nieuw:visible';
 async function nieuwGesprek(page){
- if(await page.locator('#vraag-gesprekken').isVisible()){await page.locator('#vraag-gesprekken').click();await page.locator('#vraag-paneel-nieuw').click();}
- else await page.locator('#vraag-nieuw').click();
+ // De lijst komt even na het gesprek binnen: tot dan staat Nieuw gesprek naast de titel, daarna Gesprekken.
+ await expect(async()=>{
+  if(await page.locator('#vraag-gesprekken').isVisible()){await page.locator('#vraag-gesprekken').click({timeout:1000});await page.locator('#vraag-paneel-nieuw').click({timeout:2000});}
+  else await page.locator('#vraag-nieuw').click({timeout:1000});
+ }).toPass({timeout:15000});
 }
 // De klok van de browser op een vast uur, altijd in het verleden: zo blijft de aanmelding geldig. Geeft de datum
 // die de app dan als vandaag ziet (Brussel). De timers lopen gewoon door.
@@ -138,11 +145,11 @@ test('een Kompas-lid vindt Jouw MDK’tje als kaart met het botje op het beginsc
  // Sinds 13/11 heeft het menu vijf tabs (Meer is de vijfde); het MDK’tje is geen tab.
  await expect(tabs).toHaveCount(5);
  await expect(page.locator('.mdk-navigation')).not.toContainText(/Vraag|MDK/);
- // Sinds de tegels (18/11/2026): Skool bovenaan, dan Workouts, Dagboek, Voeding en Jouw MDK’tje op de vierde
+ // Sinds de tegels (18/11/2026): Skool bovenaan, dan Training, Dagboek, Voeding en Jouw MDK’tje op de vierde
  // plaats. Het Kookboek staat niet meer op het beginscherm (home-kookboek.spec bewaakt de opmaak van de tegels).
  const kaarten=page.locator('.home-card');await expect(kaarten).toHaveCount(5);
- await expect(page.locator('.home-tegel strong')).toHaveText(['Workouts','Dagboek','Voeding','Jouw MDK’tje']);
- await expect(page.locator('.home-tegel small')).toHaveText(['Jouw trainingsprogramma’s','Jouw dagelijkse check-in','Jouw voeding, doelen & maaltijden','Stel je vraag of laat iets aanpassen']);
+ await expect(page.locator('.home-tegel strong')).toHaveText(['Training','Dagboek','Voeding','Jouw MDK’tje']);
+ await expect(page.locator('.home-tegel small')).toHaveText(['Jouw programma’s','Hoe voel je je vandaag?','Wat heb je gegeten?','Stel je vraag']);
  await expect(kaarten.first()).toHaveClass(/home-breed--skool/);await expect(kaarten.last()).toHaveClass(/home-tegel--mdktje/);
  await expect(page.locator('.home-tegel--breed')).toHaveCount(0);await expect(page.locator('main a[href="/app/kookboek.html"]')).toHaveCount(0);
  const kaart=page.locator('.home-tegel--mdktje');
@@ -182,11 +189,10 @@ test('een Kompas-lid vindt Jouw MDK’tje als kaart met het botje op het beginsc
  const tweede=page.locator('.kompas-new a.knop--stil');
  await expect(tweede).toHaveText('Jouw MDK’tje');await expect(tweede).toHaveAttribute('href','/app/vraag.html');
  expect((await tweede.boundingBox()).height).toBeGreaterThanOrEqual(44);await noOverflow(page);
- // En naast AI-advies in de kop van het Kompas-datapaneel.
+ // En naast AI-advies onder je training (de cijfers zelf staan sinds 22/12/2026 op Progressie).
  await page.goto(`${origin}/app/programma.html`);
- const paneel=page.locator('[data-panel="training"]');
- await expect(paneel.locator('[data-panel-title]')).toHaveText('Mijn workout-data');
- const link=paneel.locator('.mdk-dp-head .mdk-dp-actions a.mdk-dp-vraag');
+ const paneel=page.locator('.training-kompas');
+ const link=paneel.locator('.mdk-dp-actions a.mdk-dp-vraag');
  await expect(link).toHaveText('Jouw MDK’tje');await expect(link).toHaveAttribute('href','/app/vraag.html');
  await expect(paneel.locator('.mdk-dp-actions [data-advice="training"]')).toBeVisible();
  for(const breedte of [390,320]){
@@ -335,9 +341,9 @@ test('een klant in begeleiding heeft ook een MDK’tje: de tegel, het welkom, ee
   await login(page,zonderKompas,{welkom:true});await klokOp(page,14);await page.setViewportSize({width:390,height:785});await page.goto(`${origin}/app/`);
   // Het beginscherm: Skool en vier tegels, zoals bij een Kompas-lid. De ondertitel belooft niets over aanpassen.
   await expect(page.locator('.home-card')).toHaveCount(5);
-  await expect(page.locator('.home-tegel strong')).toHaveText(['Workouts','Dagboek','Voeding','Jouw MDK’tje']);
+  await expect(page.locator('.home-tegel strong')).toHaveText(['Training','Dagboek','Voeding','Jouw MDK’tje']);
   const kaart=page.locator('.home-tegel--mdktje');
-  await expect(kaart.locator('small')).toHaveText('Stel je vraag over voeding of training');
+  await expect(kaart.locator('small')).toHaveText('Stel je vraag');
   await expect(kaart).toHaveAttribute('href','/app/vraag.html');await expect(kaart.locator('.mdktje')).toBeVisible();
   await expect(page.locator('.home-tegel--breed')).toHaveCount(0);await expect(page.locator('main')).not.toContainText(/Kompas|aanpassen/);
   await page.waitForTimeout(500);
@@ -481,7 +487,7 @@ test('het botje staat naast de titel en bij elk antwoord, denkt na terwijl het a
  // Bij het openen zwaait het; daarna staat het in zijn rust, met beide armen naast zich.
  await expect(kop).toBeVisible();await expect(kop).toHaveAttribute('data-stand','groet');await expect(kop).toHaveAttribute('aria-hidden','true');
  const maat=await kop.boundingBox(),titel=await page.locator('.vraag-kop h1').boundingBox();
- expect(Math.round(maat.width)).toBe(44);expect(maat.x+maat.width,'het botje staat voor de titel').toBeLessThanOrEqual(titel.x);
+ expect(Math.round(maat.width)).toBe(54);expect(maat.x+maat.width,'het botje staat voor de titel').toBeLessThanOrEqual(titel.x);
  await expect(kop).toHaveAttribute('data-fase','stand');
  expect(await kop.locator('.mdktje-oog').first().evaluate(el=>getComputedStyle(el).animationName)).toBe('mdktje-knipper');
  await expect(kop).toHaveAttribute('data-stand','rust',{timeout:10000});await expect(kop).toHaveAttribute('data-fase','stand');
@@ -676,7 +682,9 @@ test('Niet nu, een verouderd voorstel en een voorstel buiten de grenzen wijzigen
 });
 
 // De eerste keer begint het MDK’tje zelf (wens Maxime, 17/11/2026).
-test('de eerste keer stuurt het MDK’tje zelf het eerste bericht met de voornaam, zonder de assistent, en daarna niet opnieuw',async({page})=>{
+// Sinds 22/12/2026 komt het eerste bericht van de server (openingen, hieronder). De server van deze tests heeft dat adres
+// niet: zo ziet de chat eruit zonder verbinding of bij een fout, en dat is precies zoals voordien.
+test('zonder openingen van de server: de eerste keer stuurt het MDK’tje zelf het eerste bericht met de voornaam, en daarna niet opnieuw',async({page})=>{
  test.setTimeout(60000);
  const eerste=await account('Sofie');await maakKompasLid(eerste);
  await login(page,eerste,{welkom:true});await page.setViewportSize({width:390,height:785});await page.goto(`${origin}/app/vraag.html`);
@@ -717,6 +725,68 @@ test('de eerste keer stuurt het MDK’tje zelf het eerste bericht met de voornaa
  await page.waitForTimeout(1500);await expect(page.locator('.vraag-bericht')).toHaveCount(0);
 });
 
+// --- Het MDK’tje spreekt eerst (22/12/2026, nr. 7 en 13 van de werklijst) ---------------------------------------------------
+// De server rekent de zinnen uit (tests/integration/log-app11.test.mjs); hier gaat het over wat de app ermee doet.
+const OPENINGEN=[{soort:'getraind',tekst:'Je deed vandaag Upper A. Wil je weten wat er beter ging?'},{soort:'klaar',tekst:'Upper B staat klaar. Heb je er tijd voor?'},{soort:'later',tekst:'Zeg het maar. Ik kijk mee naar je training en je eten.'}];
+const ZIN='.vraag-bericht--assistant:not(.vraag-bericht--wacht) .vraag-tekst';
+async function metOpeningen(page){
+ const tel={opgevraagd:0,vragen:[]};
+ await page.route('**/api/v2/log/opening*',route=>{tel.opgevraagd++;return route.fulfill({json:{ok:true,data:{openingen:OPENINGEN}}});});
+ page.on('request',r=>{if(r.method()==='POST'&&r.url().endsWith('/api/v2/vraag/chat'))tel.vragen.push(r.postDataJSON());});
+ return tel;
+}
+test('het MDK’tje spreekt eerst: één zin zonder knoppen, elke soort één keer per dag, en de zin gaat enkel met de eerste vraag mee',async({page})=>{
+ test.setTimeout(60000);
+ const lid=await account('Opening'),tel=await metOpeningen(page);
+ await login(page,lid,{welkom:true});await page.setViewportSize({width:390,height:785});await page.goto(`${origin}/app/vraag.html`);
+ const zinnen=page.locator(ZIN);
+ await expect(zinnen).toHaveText([OPENINGEN[0].tekst]);
+ // Enkel de zin: geen knoppen eronder, en de suggesties in het lege veld blijven staan.
+ await expect(page.locator('.vraag-bericht button')).toHaveCount(0);await expect(page.locator('#vraag-tips')).toBeVisible();
+ await opEenScherm(page,'met het eerste bericht');await noOverflow(page);
+ expect(deepseekVerzoeken,'de zin komt van de server, niet van de AI-dienst').toHaveLength(0);
+ await expect.poll(async()=>page.locator(ANTWOORD).first().evaluate(el=>getComputedStyle(el).opacity)).toBe('1');
+ await page.screenshot({path:'.local/ui-proof/mdktje-opening.png'});
+ await page.setViewportSize({width:320,height:568});await opEenScherm(page,'met het eerste bericht op 320x568');await noOverflow(page);await page.setViewportSize({width:390,height:785});
+ // Herladen: dezelfde zin, en ze wordt niet opnieuw gevraagd.
+ await page.reload();await expect(zinnen).toHaveText([OPENINGEN[0].tekst]);expect(tel.opgevraagd).toBe(1);
+ // De eerste vraag neemt de getoonde zin mee, zodat "ja" een antwoord is; de tweede vraag niet meer.
+ const veld=page.locator('#vraag-tekst'),verstuur=page.locator('#vraag-verstuur');
+ await veld.fill('Ja');await verstuur.click();await expect(page.locator(ANTWOORD)).toHaveCount(2);
+ await veld.fill('En morgen?');await verstuur.click();await expect(page.locator(ANTWOORD)).toHaveCount(3);
+ expect(tel.vragen.map(v=>v.opening)).toEqual([OPENINGEN[0].tekst,undefined]);
+ // Een nieuw gesprek begint met de volgende soort; zijn ze allemaal geweest, dan met de gewone zin.
+ await nieuwGesprek(page);await expect(zinnen).toHaveText([OPENINGEN[1].tekst]);
+ for(let i=0;i<2;i++){
+  await page.goto(`${origin}/app/`);await page.locator('.home-tegel--mdktje').click();
+  await expect(zinnen).toHaveText([OPENINGEN[2].tekst]);
+ }
+});
+
+test('een zin van gisteren blijft niet staan, en zonder toestemming vraagt het MDK’tje eerst of het je logboek mag lezen',async({page})=>{
+ test.setTimeout(60000);
+ const lid=await account('Gisteren'),tel=await metOpeningen(page),zinnen=page.locator(ZIN);
+ await login(page,lid);await page.setViewportSize({width:390,height:785});await page.goto(`${origin}/app/vraag.html`);
+ await expect(zinnen).toHaveText([OPENINGEN[0].tekst]);
+ // Eén minuut voor middernacht: vandaag klopt de zin niet meer.
+ await page.evaluate(id=>{const plaats=`mdk2-vraag-${id}`,bewaard=JSON.parse(localStorage.getItem(plaats)),middernacht=new Date();middernacht.setHours(0,0,0,0);bewaard.sinds=middernacht.getTime()-60000;localStorage.setItem(plaats,JSON.stringify(bewaard));},lid.user.id);
+ await page.reload();await expect(zinnen).toHaveText([OPENINGEN[1].tekst]);
+ // De klant zet het logboek uit: geen zin, geen invoerveld, en er gaat niets naar de AI-dienst.
+ check(await lid.db.from('consents').insert({user_id:lid.user.id,data:aiKeuze('ai_vraag',false,randomUUID())}));
+ const eerder=tel.opgevraagd;await page.goto(`${origin}/app/vraag.html`);
+ await expect(page.locator('.vraag-toestemming .vraag-tekst')).toContainText(KORTE_VRAAG?'Mag ik je logboek lezen?':VENSTER_TEKST);
+ await expect(page.locator('#vraag-form')).toBeHidden();await noOverflow(page);
+ await expect(page.locator('#vraag-lijst')).not.toContainText(OPENINGEN[2].tekst);
+ expect(deepseekVerzoeken).toHaveLength(0);
+ await page.screenshot({path:'.local/ui-proof/mdktje-toestemming.png'});
+ // Na zijn ja staat het bericht er meteen, en de keuze is bewaard met de versie en de volledige uitleg van voordien.
+ await page.locator('#vraag-aanzetten').click();
+ await expect(zinnen).toHaveText([OPENINGEN[2].tekst]);await expect(page.locator('#vraag-form')).toBeVisible();
+ expect(tel.opgevraagd).toBeGreaterThan(eerder);
+ const keuze=check(await admin.from('consents').select('data').eq('user_id',lid.user.id).order('created_at',{ascending:false}).limit(1))[0].data;
+ expect(keuze).toMatchObject({ai_vraag:'ja',versie:AI_VERSIE,bron:'app-chat',venster_tekst:VENSTER_TEKST});
+});
+
 // Gesprekken in de databank (beslissing Maxime, 17/11/2026). Vraagt migratie 20261117100000 in de lokale databank.
 test('gesprekken: een gesprek staat in de databank, is terug te openen en te verwijderen, en een ander leest het niet',async({page})=>{
  test.setTimeout(60000);
@@ -731,6 +801,23 @@ test('gesprekken: een gesprek staat in de databank, is terug te openen en te ver
  // In de databank: één gesprek van deze klant, met zijn eerste vraag als titel.
  const bewaard=async()=>check(await admin.from('mdktje_gesprekken').select('titel').eq('user_id',lid.user.id).order('created_at')).map(r=>r.titel);
  await expect.poll(bewaard).toEqual(['Hoeveel eiwit eet ik best per dag?']);
+ // Gesprekken is een eigen pagina bovenop de chat (23/12/2026): "‹ Jouw MDK’tje" en ook de terugknop van de telefoon
+ // gaan terug naar het gesprek, met wat er stond en wat de klant al typte.
+ const terug=page.locator('#vraag-terug'),titel=page.locator('#vraag-paneel h1'),kop=page.locator('.vraag-kop'),beginstand=await page.evaluate(()=>history.length);
+ await veld.fill('Nog een vra');await page.locator('#vraag-gesprekken').click();
+ await expect(titel).toHaveText('Gesprekken');await expect(titel).toBeFocused();await expect(kop).toBeHidden();await expect(veld).toBeHidden();await expect(page.locator('#vraag-lijst')).toBeHidden();
+ await expect(terug).toHaveText('Jouw MDK’tje');await expect(terug).toHaveAttribute('aria-label','Terug naar Jouw MDK’tje');await expect(terug).toHaveAttribute('data-veeg','');
+ expect((await terug.boundingBox()).height).toBeGreaterThanOrEqual(44);
+ await terug.click();await expect(kop).toBeVisible();await expect(page.locator('.vraag-bericht')).toHaveCount(2);await expect(veld).toHaveValue('Nog een vra');await expect(page.locator('#vraag-gesprekken')).toBeFocused();
+ await expect.poll(()=>page.evaluate(()=>history.state?.gesprekken===true)).toBe(false);
+ await page.locator('#vraag-gesprekken').click();await expect(titel).toBeVisible();await page.goBack();
+ await expect(kop).toBeVisible();await expect(titel).toHaveCount(0);await expect(page).toHaveURL(/vraag\.html$/);await expect(veld).toHaveValue('Nog een vra');
+ // De stap stapelt niet op: hoogstens één plaats meer in de geschiedenis.
+ expect(await page.evaluate(()=>history.length)).toBeLessThanOrEqual(beginstand+1);
+ await veld.fill('');
+ // Herladen op die pagina, of er een andere taal kiezen: de klant staat er nog, en terug is weer het gesprek.
+ await page.locator('#vraag-gesprekken').click();await expect(titel).toBeVisible();await page.reload();await expect(titel).toHaveText('Gesprekken');await expect(kop).toBeHidden();
+ await page.goBack();await expect(kop).toBeVisible();await expect(titel).toHaveCount(0);await expect(page.locator('.vraag-bericht')).toHaveCount(2);
  // Een tweede gesprek via de lijst; het eerste blijft bestaan.
  await page.locator('#vraag-gesprekken').click();await page.locator('#vraag-paneel-nieuw').click();await expect(page.locator('.vraag-bericht')).toHaveCount(0);
  await veld.fill('En wat met cardio?');await page.locator('#vraag-verstuur').click();await expect(page.locator(ANTWOORD)).toHaveCount(1);
@@ -760,14 +847,16 @@ test('de kopie zonder naam: schakelaar en kenmerken op Meer, een rij zonder acco
  const lid=await account('Kopie');await maakKompasLid(lid);
  const merk=`ref-${randomUUID().slice(0,8)}`,rijen=async()=>check(await admin.from(ANONIEM_TABEL).select('*').like('vraag',`%${merk}%`).order('id'));
  try{
-  await login(page,lid);await page.setViewportSize({width:390,height:785});await page.goto(`${origin}/app/meer.html`);
+  await login(page,lid);await page.setViewportSize({width:390,height:785});await page.goto(`${origin}/app/meer.html?deel=mdktje`);
   // Drie schakelaars voor een Kompas-lid, alle drie aan; de derde is de kopie zonder naam.
   const schakelaars=page.locator('.schakelaar');await expect(schakelaars).toHaveCount(3);
   const kopie=page.locator('[data-toestemming="mdktje_bewaren"]');
   await expect(kopie).toHaveAttribute('aria-checked','true');
   await expect(page.locator('#toestemming-mdktje_bewaren')).toHaveText('MDK bewaart mijn gesprekken met Jouw MDK’tje zonder mijn naam');
-  // Over jou: drie velden, invullen hoeft niet.
-  const blok=page.locator('.meer-kenmerken');await expect(blok).toContainText('Over jou');await expect(blok).toContainText('zonder je naam');
+  // Over jou is sinds 22/12/2026 een eigen deel van Meer: drie velden, invullen hoeft niet, en het zegt wat er met de kopie gebeurt.
+  await page.goto(`${origin}/app/meer.html?deel=over-jou`);
+  await expect(page.locator('.meer-kenmerken')).toBeVisible();await expect(page.locator('h1')).toHaveText('Over jou');
+  await expect(page.locator('.meer-uitleg')).toContainText('zonder je naam');
   for(const veld of ['#kenmerk-geslacht','#kenmerk-jaar','#kenmerk-beroep']){
    const maat=await page.locator(veld).evaluate(el=>({letter:parseFloat(getComputedStyle(el).fontSize),hoogte:el.getBoundingClientRect().height}));
    expect(maat.letter,`${veld}: iOS zoomt niet in`).toBeGreaterThanOrEqual(16);expect(maat.hoogte,veld).toBeGreaterThanOrEqual(44);
@@ -795,11 +884,14 @@ test('de kopie zonder naam: schakelaar en kenmerken op Meer, een rij zonder acco
   for(const geheim of [lid.user.id,lid.email,'Kopie'])expect(tekst.includes(geheim),`de rij bevat ${geheim} niet`).toBe(false);
   // Naar de AI-dienst gaat niets van de kenmerken.
   expect(JSON.stringify(deepseekVerzoeken[0].body)).not.toContain('personal trainer');
-  // De klant zet de kopie uit: het blok Over jou verdwijnt en een nieuwe vraag laat geen rij achter.
-  await page.goto(`${origin}/app/meer.html`);
+  // De klant zet de kopie uit: Over jou blijft (het kiest ook het figuur na de training), maar zegt niets meer over
+  // een kopie, en een nieuwe vraag laat geen rij achter.
+  await page.goto(`${origin}/app/meer.html?deel=mdktje`);
   await page.locator('[data-toestemming="mdktje_bewaren"]').click();
   await expect(page.locator('[data-toestemming="mdktje_bewaren"]')).toHaveAttribute('aria-checked','false');
-  await expect(page.locator('.meer-kenmerken')).toHaveCount(0);
+  await expect(page.locator('[data-toestemming="mdktje_bewaren"]')).toBeEnabled();
+  await page.goto(`${origin}/app/meer.html?deel=over-jou`);
+  await expect(page.locator('#kenmerk-beroep')).toHaveValue('personal trainer');await expect(page.locator('.meer-uitleg')).not.toContainText('zonder je naam');
   await page.goto(`${origin}/app/vraag.html`);await expect(page.locator(KOPKNOP)).toBeVisible();await nieuwGesprek(page);
   await page.locator('#vraag-tekst').fill(`En nu, zonder kopie? ${merk}`);await page.locator('#vraag-verstuur').click();
   await expect(page.locator(ANTWOORD).last()).toHaveText(/Antwoord op: En nu, zonder kopie\?/);
@@ -811,18 +903,20 @@ test('een klant in begeleiding heeft op Meer de schakelaars van het MDK’tje en
  test.setTimeout(60000);
  const merk=`ref-${randomUUID().slice(0,8)}`,kopieen=async()=>check(await admin.from(ANONIEM_TABEL).select('*').like('vraag',`%${merk}%`).order('id'));
  try{
-  await login(page,zonderKompas);await page.setViewportSize({width:390,height:785});await page.goto(`${origin}/app/meer.html`);
-  // Dezelfde drie schakelaars als een Kompas-lid, alle drie aan, en het blok Over jou.
+  await login(page,zonderKompas);await page.setViewportSize({width:390,height:785});await page.goto(`${origin}/app/meer.html?deel=mdktje`);
+  // Dezelfde drie schakelaars als een Kompas-lid, alle drie aan.
   await expect(page.locator('.schakelaar')).toHaveCount(3);
-  await expect(page.locator('.meer-toestemmingen .row-title')).toHaveText(['AI bekijkt mijn foto’s en schermafbeeldingen (via Anthropic, VS)','MDK’tje (ook voor mijn coach) en AI-advies gebruiken mijn logboek (Anthropic, VS)','MDK bewaart mijn gesprekken met Jouw MDK’tje zonder mijn naam']);
+  await expect(page.locator('.meer-toestemmingen .meer-rij-naam')).toHaveText(['AI bekijkt mijn foto’s en schermafbeeldingen (via Anthropic, VS)','MDK’tje (ook voor mijn coach) en AI-advies gebruiken mijn logboek (Anthropic, VS)','MDK bewaart mijn gesprekken met Jouw MDK’tje zonder mijn naam']);
   for(const naam of ['ai_vraag','mdktje_bewaren'])await expect(page.locator(`[data-toestemming="${naam}"]`)).toHaveAttribute('aria-checked','true');
-  await expect(page.locator('.meer-kenmerken')).toContainText('Over jou');
-  for(const veld of ['#kenmerk-geslacht','#kenmerk-jaar','#kenmerk-beroep'])await expect(page.locator(veld)).toBeVisible();
   await noOverflow(page);await page.setViewportSize({width:320,height:640});await noOverflow(page);
   // Beeldbewijs op het smalste scherm: de drie schakelaars in het midden van het beeld, zodra ze volledig getekend zijn.
   await page.evaluate(()=>document.querySelector('.meer-toestemmingen').scrollIntoView({block:'center'}));
-  await expect.poll(()=>page.evaluate(()=>{let el=document.querySelector('.meer-toestemmingen .row-title');for(;el;el=el.parentElement)if(Number(getComputedStyle(el).opacity)<1)return false;return true;})).toBe(true);
+  await expect.poll(()=>page.evaluate(()=>{let el=document.querySelector('.meer-toestemmingen .meer-rij-naam');for(;el;el=el.parentElement)if(Number(getComputedStyle(el).opacity)<1)return false;return true;})).toBe(true);
   await page.screenshot({path:'.local/ui-proof/meer-schakelaars-320.png'});await page.setViewportSize({width:390,height:785});
+  // Over jou staat er ook voor deze klant, langs zijn eigen rij op Meer; de terugknop gaat terug naar de rijen.
+  await page.goto(`${origin}/app/meer.html`);await page.locator('[data-rij="over-jou"]').click();
+  for(const veld of ['#kenmerk-geslacht','#kenmerk-jaar','#kenmerk-beroep'])await expect(page.locator(veld)).toBeVisible();
+  await page.locator('#meer-terug').click();await expect(page.locator('.meer-rij')).toHaveCount(6);
   // De kopie zonder naam zegt bij deze klant dat hij in begeleiding is.
   modus='kopie';await page.goto(`${origin}/app/vraag.html`);await expect(page.locator('#vraag-tekst')).toBeVisible();
   if(await page.locator(KOPKNOP).isVisible())await nieuwGesprek(page);
@@ -832,9 +926,9 @@ test('een klant in begeleiding heeft op Meer de schakelaars van het MDK’tje en
   expect(rij[0]).toMatchObject({klanttype:'begeleiding',met_voorstel:false,masterprompt:MASTERPROMPT_VERSIE});
   for(const geheim of [zonderKompas.user.id,zonderKompas.email])expect(JSON.stringify(rij[0]).includes(geheim)).toBe(false);
   // Hij zet de schakelaar van het MDK’tje uit. Sinds 26/11/2026 staat het MDK’tje dan helemaal uit (vroeger ging de
-  // vraag dan zonder feiten weg): de chat toont de tekst van de schakelaar met de knop om het weer aan te zetten,
+  // vraag dan zonder feiten weg): het MDK’tje vraagt in één korte zin of het je logboek mag lezen, met een knop,
   // en er gaat niets naar de AI-dienst.
-  await page.goto(`${origin}/app/meer.html`);
+  await page.goto(`${origin}/app/meer.html?deel=mdktje`);
   await page.locator('[data-toestemming="ai_vraag"]').click();
   // De schakelaar is weer bruikbaar zodra de keuze bewaard is; pas dan gaat de test naar een andere pagina.
   await expect(page.locator('[data-toestemming="ai_vraag"]')).toBeEnabled();
@@ -842,14 +936,17 @@ test('een klant in begeleiding heeft op Meer de schakelaars van het MDK’tje en
   modus='feiten';deepseekVerzoeken=[];
   await page.goto(`${origin}/app/vraag.html`);
   await expect(page.locator('#vraag-aanzetten')).toHaveText('MDK’tje aanzetten');
-  await expect(page.locator('.vraag-toestemming-tekst')).toHaveText('MDK’tje (ook voor mijn coach) en AI-advies gebruiken mijn logboek (Anthropic, VS)');
+  await expect(page.locator('.vraag-toestemming .vraag-tekst')).toHaveText(KORTE_VRAAG?'Mag ik je logboek lezen? Dan denk ik mee over je training en je eten. Je logboek gaat daarvoor naar Anthropic, in de VS. Je kan dit altijd weer uitzetten bij Meer.':VENSTER_TEKST);
+  // Bij de korte vraag staat de volledige uitleg, met wat de knop precies aanzet, achter "Lees meer".
+  if(KORTE_VRAAG){await expect(page.locator('#vraag-toestemming-volledig')).toBeHidden();await page.locator('#vraag-toestemming-meer').click();}
+  else await expect(page.locator('#vraag-toestemming-meer')).toHaveCount(0);
+  await expect(page.locator('#vraag-toestemming-volledig')).toContainText('MDK’tje (ook voor mijn coach) en AI-advies gebruiken mijn logboek (Anthropic, VS)');
   await expect(page.locator('#vraag-form')).toBeHidden();
   expect(deepseekVerzoeken,'zonder toestemming gaat er niets naar de AI-dienst').toHaveLength(0);
-  // De kopie uitzetten haalt het blok Over jou weg, zoals bij een Kompas-lid.
-  await page.goto(`${origin}/app/meer.html`);
+  // De kopie zonder naam zet hij even makkelijk uit.
+  await page.goto(`${origin}/app/meer.html?deel=mdktje`);
   await page.locator('[data-toestemming="mdktje_bewaren"]').click();
   await expect(page.locator('[data-toestemming="mdktje_bewaren"]')).toHaveAttribute('aria-checked','false');
-  await expect(page.locator('.meer-kenmerken')).toHaveCount(0);
  }finally{check(await admin.from(ANONIEM_TABEL).delete().like('vraag',`%${merk}%`));}
 });
 
@@ -870,7 +967,7 @@ test('het MDK’tje op het beginscherm: ’s ochtends met een tas koffie, ’s n
  await expect(botje).toHaveAttribute('data-stand','ochtend');await expect(botje).toHaveAttribute('data-fase','stand');
  await expect(botje.locator('.mdktje-koffie')).toHaveCount(1);
  expect(await botje.locator('.mdktje-a-nip').evaluate(el=>getComputedStyle(el).animationName)).toBe('mdktje-nip');
- expect(Math.round((await botje.boundingBox()).width)).toBe(82);
+ expect(Math.round((await botje.boundingBox()).width)).toBe(78);
  await nietAfgesneden(page,'.home-tegel--mdktje .mdktje-hand');await noOverflow(page);
  await kaartInBeeld(page);await page.screenshot({path:'.local/ui-proof/mdktje-kaart-ochtend.png'});
  // Na 22 uur ligt het op zijn zij te slapen, met zzz boven zijn hoofd. Het blijft slapen: geen tussendoortjes.
@@ -932,7 +1029,7 @@ test('het MDK’tje op het beginscherm reageert één keer per dag op de check-i
   expect(JSON.parse(await page.evaluate(id=>localStorage.getItem(`mdk2-mdktje-gezien-${id}`),lid.user.id))).toEqual({dag:vandaag,namen:['checkin'],feedback:null});
   // Een tweede bezoek op dezelfde dag: het vinkje komt niet opnieuw.
   await page.reload();
-  await expect(page.locator('.home-tegel--dagboek')).toContainText('Vandaag ingevuld');await expect(page.locator('.home-tegel--dagboek .home-vink')).toHaveCount(1);
+  await expect(page.locator('.home-tegel--dagboek')).toContainText('Ingevuld');await expect(page.locator('.home-tegel--dagboek .home-vink')).toHaveCount(1);
   await expect(botje).toHaveAttribute('data-stand',/^rust(-kijk)?$/);await page.waitForTimeout(1200);
   await expect(botje).toHaveAttribute('data-stand',/^rust(-kijk)?$/);await expect(botje.locator('.mdktje-vink')).toHaveCount(0);
   // Drie dagen na elkaar een check-in: een vlammetje (dat gaat voor op het vinkje).
@@ -1016,6 +1113,48 @@ test('eten loggen via de chat: het MDK’tje zet de producten klaar, de klant ve
  expect(deepseekVerzoeken.length).toBe(vragen);
 });
 
+// Twee kaarten na elkaar (23/12/2026): sluit de klant het blad terwijl de eerste maaltijd nog bewaard wordt, dan staat ze op
+// haar eigen kaart, en blijft het blad van de tweede staan. Een lijst hoort altijd bij haar eigen beschrijving.
+test('eten loggen via de chat: het blad sluiten terwijl het bewaart, en intussen een andere maaltijd nakijken',async({page})=>{
+ test.setTimeout(90000);
+ const klant=await account('Twee'),eten=(name,item,kcal)=>({ok:true,data:{name,confidence:'medium',note:'',items:[{name:item,grams:100,kcal,eiwit:10,vet:5,kh:20,vezels:1}]}}),teksten=[];
+ await page.route('**/api/v2/ai/meal',route=>{const {text}=route.request().postDataJSON();teksten.push(text);return route.fulfill({json:text.includes('sandwiches')?eten('Sandwiches met kipfilet','Sandwich',300):eten('Yoghurt','Yoghurt',120)});});
+ await login(page,klant);await page.setViewportSize({width:390,height:785});await page.goto(`${origin}/app/vraag.html`);
+ const kaarten=page.locator('.vraag-voeding'),blad=page.locator('#meal-text-dialog'),titel=blad.locator('h2'),namen=blad.locator('.photo-ingredient strong'),terug=blad.locator('.blad-terug');
+ const rijen=async()=>check(await admin.from('nutrition_logs').select('data').eq('user_id',klant.user.id).order('id')).map(r=>`${r.data.maaltijd}: ${r.data.name}`);
+ const zeg=async tekst=>{await page.locator('#vraag-tekst').fill(tekst);await page.locator('#vraag-verstuur').click();};
+ await zeg('Ik at net 2 sandwiches met kipfilet');await expect(namen).toHaveText(['Sandwich']);
+ // Een stap terug is de beschrijving, daarna het gesprek. De lijst wacht erachter, zonder een nieuwe aanvraag.
+ await expect(terug).toHaveText('Wat heb je gegeten?');await terug.click();await expect(titel).toHaveText('Wat heb je gegeten?');await expect(terug).toHaveCount(0);await page.keyboard.press('Escape');await expect(blad).toBeHidden();
+ await kaarten.first().getByRole('button',{name:'Porties nakijken'}).click();await expect(titel).toHaveText('Klopt dit?');expect(teksten).toHaveLength(1);
+ // Bewaren, en meteen dicht.
+ const log=await houTegen(page,url=>/\/log\/save$|\/rest\/v1\/nutrition_logs$/.test(url.pathname));
+ await blad.locator('#meal-text-save').click();await expect(terug).toBeDisabled();await blad.locator('[data-sluit]').click();await expect(blad).toBeHidden();
+ await expect(kaarten.first()).toHaveAttribute('data-stand','open');
+ await zeg('en ook nog een kom yoghurt');await expect(namen).toHaveText(['Yoghurt']);
+ log.los();await expect(kaarten.first()).toHaveAttribute('data-stand','gelogd');await expect(kaarten.first().locator('.vraag-actie-regel')).toHaveText('Lunch · Sandwiches met kipfilet · 300 kcal · 10 g eiwit');
+ await expect(blad).toBeVisible();await expect(titel).toHaveText('Klopt dit?');await expect(namen).toHaveText(['Yoghurt']);await expect(kaarten.last()).toHaveAttribute('data-stand','open');
+ // De tweede mislukt met het blad al dicht: de fout staat in het gesprek, en de kaart blijft klaarstaan met dezelfde lijst.
+ log.hou();await blad.locator('#meal-text-save').click();await blad.locator('[data-sluit]').click();await expect(blad).toBeHidden();log.faal();
+ await expect(page.locator('#vraag-fout')).toHaveText(/^Nog niet opgeslagen: /);await expect(kaarten.last()).toHaveAttribute('data-stand','open');expect(await rijen()).toEqual(['lunch: Sandwiches met kipfilet']);
+ log.hou();log.los();await kaarten.last().getByRole('button',{name:'Porties nakijken'}).click();await expect(namen).toHaveText(['Yoghurt']);await expect(blad.locator('#meal-text-message')).toHaveText('');
+ await blad.locator('#meal-text-save').click();await expect(blad).toBeHidden();await expect(kaarten.last()).toHaveAttribute('data-stand','gelogd');
+ expect(await rijen()).toEqual(['lunch: Sandwiches met kipfilet','snack: Yoghurt']);expect(teksten).toEqual(['2 sandwiches met kipfilet','een kom yoghurt']);
+});
+
+test('eten loggen via de chat: kwam het antwoord niet aan, dan geeft een andere portie opnieuw bewaren één maaltijd',async({page})=>{
+ test.setTimeout(60000);
+ const klant=await account('Kwijt');await page.route('**/api/v2/ai/meal',route=>route.fulfill({json:{ok:true,data:{name:'Yoghurt',confidence:'medium',note:'',items:[{name:'Yoghurt',grams:100,kcal:120,eiwit:10,vet:5,kh:20,vezels:1}]}}}));
+ await login(page,klant);await page.setViewportSize({width:390,height:785});await page.goto(`${origin}/app/vraag.html`);
+ const blad=page.locator('#meal-text-dialog'),bewaar=blad.locator('#meal-text-save'),rijen=async()=>check(await admin.from('nutrition_logs').select('data').eq('user_id',klant.user.id)).map(r=>r.data.items.map(i=>`${i.name} ${i.grams}`).join(', '));
+ // Deze server heeft geen eigen weg voor logs: de app schrijft dan zelf in de databank.
+ await antwoordKwijt(page,url=>url.pathname.endsWith('/rest/v1/nutrition_logs'));
+ await page.locator('#vraag-tekst').fill('Ik at net een kom yoghurt');await page.locator('#vraag-verstuur').click();await expect(blad.locator('.photo-ingredient strong')).toHaveText(['Yoghurt']);
+ await bewaar.click();await expect(blad.locator('#meal-text-message')).toHaveText(/^Nog niet opgeslagen: /);expect(await rijen()).toEqual(['Yoghurt 100']);
+ await blad.locator('input[type=number][data-item="0"][data-field="grams"]').fill('150');await bewaar.click();await expect(blad).toBeHidden();
+ await expect(page.locator('.vraag-voeding').first()).toHaveAttribute('data-stand','gelogd');expect(await rijen()).toEqual(['Yoghurt 150']);
+});
+
 test('trainen via de chat: workout kiezen, oefening per oefening, afronden met het blad van de figuur, de records en het totale volume',async({page})=>{
  test.setTimeout(90000);
  const klant=await account('Trainer'),programmaId=`mdktje-${randomUUID()}`,dag=vandaagBrussel();
@@ -1027,8 +1166,8 @@ test('trainen via de chat: workout kiezen, oefening per oefening, afronden met h
  await login(page,klant);await page.setViewportSize({width:390,height:785});await page.goto(`${origin}/app/vraag.html`);
  await page.locator('#vraag-tekst').fill('Ik ga nu trainen, wat moet ik doen?');await page.locator('#vraag-verstuur').click();
  const kaart=page.locator('.vraag-training').last();
- await expect(page.locator(ANTWOORD).last().locator('.vraag-tekst')).toHaveText('Kies je workout. Ik loop de oefeningen met je door.');
- await expect(kaart.locator('.vraag-actie-kop')).toHaveText('Welke workout doe je?');
+ await expect(page.locator(ANTWOORD).last().locator('.vraag-tekst')).toHaveText('Kies je training. Ik loop de oefeningen met je door.');
+ await expect(kaart.locator('.vraag-actie-kop')).toHaveText('Welke training doe je?');
  await expect(kaart.locator('.vraag-actie-keuze strong')).toHaveText(['Upper A','Lower A']);
  await page.waitForTimeout(300);await page.screenshot({path:'.local/ui-proof/mdktje-training-keuze.png'});
  await kaart.locator('.vraag-actie-keuze',{hasText:'Upper A'}).click();
@@ -1052,12 +1191,12 @@ test('trainen via de chat: workout kiezen, oefening per oefening, afronden met h
  await expect(kaart.locator('.vraag-actie-vorige')).toHaveText('Nog geen registratie');
  // Een onmogelijke waarde: de melding noemt de oefening en de set, er wordt niets bewaard.
  await kaart.locator('.vraag-set').first().locator('[data-veld="kg"]').fill('40');await kaart.locator('.vraag-set').first().locator('[data-veld="reps"]').fill('tien');
- await kaart.getByRole('button',{name:'Workout afronden'}).click();
- await expect(kaart.locator('.vraag-actie-fout').last()).toHaveText(/^Lat Pulldown, set 1: Herhalingen/);
+ await kaart.getByRole('button',{name:'Training afronden'}).click();
+ await expect(kaart.locator('.vraag-actie-fout').last()).toHaveText('Lat Pulldown, set 1: Typ de herhalingen als een heel getal, bijvoorbeeld 10.');
  const logs=async()=>check(await admin.from('workout_logs').select('log_date,data').eq('user_id',klant.user.id).eq('log_date',dag));
  expect(await logs()).toEqual([]);
  await kaart.locator('.vraag-set').first().locator('[data-veld="reps"]').fill('10');
- await kaart.getByRole('button',{name:'Workout afronden'}).click();
+ await kaart.getByRole('button',{name:'Training afronden'}).click();
  // Het blad: de figuur, het record op de bench press en het totale volume.
  const blad=page.locator('#mdktje-klaar');
  await expect(blad).toBeVisible();
@@ -1076,15 +1215,16 @@ test('trainen via de chat: workout kiezen, oefening per oefening, afronden met h
  const [log]=await logs();
  expect(log.data.workout_name).toBe('Upper A');expect(log.data.sets.map(s=>[s.exercise_id,s.set_num,s.weight_kg,s.reps])).toEqual([['ex_001',1,70,8],['ex_001',2,60,8],['ex_001',3,60,8],['ex_016',1,40,10]]);
  await page.waitForTimeout(300);await page.screenshot({path:'.local/ui-proof/mdktje-training-gelogd.png'});
- // Het totale volume staat ook op Progressie: bij elke training en als som van de laatste 30 dagen.
- await page.goto(`${origin}/app/progressie.html`);
- await expect(page.locator('.volume-regel')).toHaveText('Totaal volume, laatste 30 dagen 3.360 kg');
- await expect(page.locator('#trainingen .training-sets').first()).toHaveText('4 sets · 1.920 kg');
+ // Het totale volume staat ook op Progressie: als som van de laatste 30 dagen, en bij elke vorige training.
+ await page.goto(`${origin}/app/progressie.html?deel=training`);
+ await expect(page.locator('.prog-feiten dd').first()).toHaveText('3.360 kg');
+ await page.goto(`${origin}/app/progressie.html?deel=kracht&toon=trainingen`);
+ await expect(page.locator('.prog-vak a.prog-rij').first()).toContainText('4 sets, 1.920 kg');
  // De snelle keuze start hetzelfde zonder de assistent; de workout van vandaag is al afgerond.
  const vragen=deepseekVerzoeken.length;
  await page.goto(`${origin}/app/vraag.html`);await page.locator('[data-snel="training"]').click();
  await page.locator('.vraag-actie-keuze',{hasText:'Upper A'}).click();
- await expect(page.locator('.vraag-training .vraag-actie-regel')).toHaveText('Deze workout is vandaag al afgerond.');
+ await expect(page.locator('.vraag-training .vraag-actie-regel')).toHaveText('Deze training is vandaag al afgerond.');
  expect(deepseekVerzoeken.length).toBe(vragen);
 });
 

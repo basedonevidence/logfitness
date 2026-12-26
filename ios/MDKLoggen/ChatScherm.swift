@@ -1,5 +1,6 @@
 // Jouw MDK'tje, het scherm: het figuurtje naast de titel, het gesprek in ballonnen, de eerdere gesprekken, en onderaan
 // de foto, het invoerveld en de verzendknop. Zelfde opbouw als app/vraag.html (vraag.js en vraag.css) in de web-app.
+// Het gesprek begint met één bericht van het MDK'tje, zonder knoppen eronder (ChatOpening.swift, nr. 7).
 // De regels en het netwerk staan in ChatModel.swift, de kaarten van voorstellen en acties in ChatKaarten.swift,
 // voeding loggen in ChatVoeding.swift, een training in ChatTraining.swift, een schermafbeelding in ChatOvername.swift.
 // Het figuurtje in de kop volgt het gesprek zoals in vraag.js: het zwaait bij het openen, leest mee terwijl de klant
@@ -24,6 +25,9 @@ struct ChatScherm: View {
     @State private var gegroet = false
     @State private var onderkant: CGFloat = 0
     @FocusState private var focus: Bool
+    @Environment(\.accessibilityReduceMotion) private var stil
+    @Environment(\.dynamicTypeSize) private var letters
+    @Environment(\.scenePhase) private var fase
 
     /// De basis van het figuurtje: nadenken zolang een antwoord onderweg is (niet tijdens het welkom), meelezen
     /// terwijl de klant typt, anders rust.
@@ -32,7 +36,7 @@ struct ChatScherm: View {
     }
     /// De suggesties in het lege veld: zolang de klant in dit gesprek nog niets vroeg en niets typte.
     private var tips: Bool {
-        model.stand == .klaar && model.beschikbaar && !model.bezig && !model.paneelOpen && model.bijlage == nil && vraag.isEmpty && !model.gevraagd
+        model.stand == .klaar && model.beschikbaar && !model.bezig && model.bijlage == nil && vraag.isEmpty && !model.gevraagd
     }
 
     var body: some View {
@@ -40,22 +44,15 @@ struct ChatScherm: View {
             kop
             switch model.stand {
             case .laden:
-                Text("Laden…").font(.tekst(14)).foregroundStyle(Kleur.dim).padding(.top, 16)
-                Spacer(minLength: 0)
+                ProgressView().tint(Kleur.accent).frame(maxWidth: .infinity, maxHeight: .infinity).accessibilityLabel(t("Laden…"))
             case .fout(let tekst):
-                foutVak(tekst).padding(.top, 8)
-                Button("Opnieuw proberen") { model.stand = .laden; Task { await model.start(sessie) } }.buttonStyle(ProgressieStilleKnop()).padding(.top, 12)
-                Spacer(minLength: 0)
+                ScrollView { PaginaFout(tekst: tekst) { model.stand = .laden; Task { await model.start(sessie) } }.padding(.top, 8) }
             case .toestemming:
-                Spacer(minLength: 0)
-                if let fout = model.fout { foutVak(fout) }
-                VStack(alignment: .leading, spacing: 12) {
-                    Text(ChatModel.toestemmingTekst).font(.tekst(16)).foregroundStyle(Kleur.tekst)
-                    Button(model.bezig ? "Bezig…" : "MDK’tje aanzetten") { Task { await model.zetAan(sessie) } }.buttonStyle(HoofdKnop()).disabled(model.bezig)
+                ScrollView {
+                    ChatToestemming(soort: .logboek, bezig: model.bezig, fout: model.fout, ja: { Task { await model.zetAan(sessie) } }).padding(.top, 8).padding(.bottom, 12)
                 }
-                .padding(16).overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(Color.white.opacity(0.12), lineWidth: 1)).padding(.vertical, 12)
             case .klaar:
-                if model.paneelOpen { paneel } else { gesprek }
+                gesprek
                 onder
             }
         }
@@ -64,9 +61,13 @@ struct ChatScherm: View {
         .padding(.bottom, max(0, onderkant - toetsenbord.top))
         .background(GeometryReader { g in Color.clear.preference(key: ChatOnderkant.self, value: g.frame(in: .global).maxY) })
         .onPreferenceChange(ChatOnderkant.self) { onderkant = $0 }
-        .animation(.easeOut(duration: 0.22), value: toetsenbord.top)
+        .animation(stil ? nil : .easeOut(duration: 0.22), value: toetsenbord.top)
+        // iOS zelf schuift hier niet mee: twee regelingen samen duwden de invoer even tot onder de titel.
+        .ignoresSafeArea(.keyboard, edges: .bottom)
         .pagina()
+        .navigationDestination(isPresented: $model.paneelOpen) { ChatGesprekkenScherm(model: model) { focus = true } }
         .task { if model.stand == .laden { await model.start(sessie) } }
+        .onChange(of: fase) { if fase == .active { model.verversOpening(sessie) } }
         .onAppear {
             voeding.koppel(sessie)
             if !gegroet { gegroet = true; figuur.speel(.groet) }
@@ -85,10 +86,10 @@ struct ChatScherm: View {
             gekozen = nil
             Task { model.kiesFoto(try? await item.loadTransferable(type: Data.self)) }
         }
-        .confirmationDialog("Foto meesturen", isPresented: $fotoKeuze, titleVisibility: .hidden) {
-            Button("Foto nemen") { camera = true }
-            Button("Kies uit je bibliotheek") { bibliotheek = true }
-            Button("Annuleren", role: .cancel) {}
+        .confirmationDialog(t("Foto meesturen"), isPresented: $fotoKeuze, titleVisibility: .hidden) {
+            Button(t("Foto nemen")) { camera = true }
+            Button(t("Kies uit je bibliotheek")) { bibliotheek = true }
+            Button(t("Annuleren"), role: .cancel) {}
         }
         .photosPicker(isPresented: $bibliotheek, selection: $gekozen, matching: .images, photoLibrary: .shared())
         .fullScreenCover(isPresented: $camera) {
@@ -98,7 +99,7 @@ struct ChatScherm: View {
             }
             .ignoresSafeArea()
         }
-        .sheet(isPresented: $voeding.open) { ChatPortieBlad(stroom: voeding) }
+        .sheet(isPresented: $voeding.open, onDismiss: { voeding.naSluiten() }) { ChatPortieBlad(stroom: voeding) }
         .background { if let f = fotoStroom { Color.clear.modifier(ChatFotoBladHouder(model: f.model)) } }
     }
 
@@ -117,7 +118,7 @@ struct ChatScherm: View {
             if let i = model.berichten.firstIndex(where: { $0.id == s.bericht }), i > 0, model.berichten[i - 1].rol == "user" { beeld = model.berichten[i - 1].beeld }
             if !stroom.open(s, beeld: beeld) {
                 model.werkBij(s, sessie) { $0["stand"] = "gesloten" }
-                model.fout = "Deze foto staat niet meer klaar. Stuur ze opnieuw."
+                model.fout = t("Deze foto staat niet meer klaar. Stuur ze opnieuw.")
             }
             return
         }
@@ -134,34 +135,40 @@ struct ChatScherm: View {
     // MARK: de kop
 
     private var kop: some View {
-        HStack(alignment: .center, spacing: 12) {
-            HStack(spacing: 10) {
-                MDKtjeFiguur(grootte: 44, speler: figuur)
-                Text("JOUW MDK’TJE").font(.kop(37)).lineLimit(1).minimumScaleFactor(0.6)
-                    .foregroundStyle(LinearGradient(colors: [.white, Color(hex: 0xaaaaaa), Color(hex: 0x777777)], startPoint: .top, endPoint: .bottom))
-                    .accessibilityAddTraits(.isHeader)
-            }
-            Spacer(minLength: 4)
-            if model.stand == .klaar, !model.bezig {
-                // Met de lijst uit de databank staat hier Gesprekken (Nieuw gesprek zit dan in de lijst); zonder lijst Nieuw gesprek.
-                if let lijst = model.gesprekken {
-                    if !lijst.isEmpty || model.gevraagd { kopKnop(model.paneelOpen ? "Terug" : "Gesprekken") { model.paneelOpen.toggle(); model.fout = nil } }
-                } else if model.gevraagd {
-                    kopKnop("Nieuw gesprek") { model.nieuw(); focus = true }
-                }
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .center, spacing: 10) { titel(krimp: false); Spacer(minLength: 4); kopKnoppen }
+            VStack(alignment: .leading, spacing: 0) { titel(krimp: true); kopKnoppen }
+        }
+        .padding(.top, 6).padding(.bottom, 10)
+    }
+    private func titel(krimp: Bool) -> some View {
+        HStack(spacing: 10) {
+            MDKtjeFiguur(grootte: 54, speler: figuur)
+            Text(t("Jouw MDK’tje").uppercased()).font(.kop(44)).lineLimit(1).minimumScaleFactor(krimp ? 0.5 : 1)
+                .foregroundStyle(LinearGradient.titel)
+                .accessibilityLabel(t("Jouw MDK’tje")).accessibilityAddTraits(.isHeader)
+        }
+    }
+    /// Met de lijst uit de databank staat hier Gesprekken (Nieuw gesprek zit dan in de lijst); zonder lijst Nieuw gesprek.
+    @ViewBuilder private var kopKnoppen: some View {
+        if model.stand == .klaar, !model.bezig {
+            if let lijst = model.gesprekken {
+                if !lijst.isEmpty || model.gevraagd { kopKnop(t("Gesprekken")) { focus = false; model.fout = nil; model.paneelOpen = true } }
+            } else if model.gevraagd {
+                kopKnop(t("Nieuw gesprek")) { model.nieuw(sessie); focus = true }
             }
         }
-        .padding(.top, 6).padding(.bottom, 6)
     }
     private func kopKnop(_ tekst: String, _ actie: @escaping () -> Void) -> some View {
-        Button(action: actie) { Text(tekst).font(.tekst(13)).underline().foregroundStyle(Kleur.dim).lineLimit(1).fixedSize().frame(minHeight: 44).padding(.horizontal, 4).contentShape(Rectangle()) }.buttonStyle(.plain)
+        Button(action: actie) { Text(tekst).font(.tekst(15)).underline().foregroundStyle(Kleur.dim).lineLimit(1).frame(minWidth: 44, minHeight: 44, alignment: .trailing).contentShape(Rectangle()) }.buttonStyle(.plain)
     }
 
     private func foutVak(_ tekst: String) -> some View {
-        Text(tekst).font(.tekst(14)).foregroundStyle(Color(hex: 0xffb8ad)).padding(.horizontal, 12).padding(.vertical, 8).frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color(hex: 0x351d1c)).clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(Color(hex: 0x8c4b48), lineWidth: 1))
-            .accessibilityLabel("Fout: \(tekst)")
+        Text(tekst).font(.tekst(15)).foregroundStyle(Color(hex: 0xffb8ad)).fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, 12).padding(.vertical, 10).frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color(hex: 0x351d1c)).clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(Color(hex: 0x8c4b48), lineWidth: 1))
+            .accessibilityLabel(t("Fout: {tekst}", ["tekst": tekst]))
     }
 
     // MARK: het gesprek
@@ -176,114 +183,130 @@ struct ChatScherm: View {
                         ChatBallon(bericht: bericht, nr: lijst[..<i].filter { $0.rol == "assistant" }.count, model: model, openVoeding: openVoeding).id(bericht.id)
                     }
                     if model.bezig {
-                        ChatWachtBallon(tekst: lijst.last?.foto.bool == true ? "Ik bekijk je foto…" : "Even denken…", nr: lijst.filter { $0.rol == "assistant" }.count).id("wacht")
+                        ChatWachtBallon(tekst: lijst.last?.foto.bool == true ? t("Ik bekijk je foto…") : t("Even denken…"), nr: lijst.filter { $0.rol == "assistant" }.count).id("wacht")
                     }
                     Color.clear.frame(height: 1).id("einde")
                 }
                 .padding(.top, 4).padding(.bottom, 10)
             }
             .scrollDismissesKeyboard(.interactively)
-            .onChange(of: model.berichten.count) { withAnimation { rol.scrollTo("einde", anchor: .bottom) } }
-            .onChange(of: model.bezig) { withAnimation { rol.scrollTo("einde", anchor: .bottom) } }
-            .onChange(of: toetsenbord.top) { rol.scrollTo("einde", anchor: .bottom) }
+            .onChange(of: model.berichten.count) { withAnimation(stil ? nil : .default) { rol.scrollTo("einde", anchor: .bottom) } }
+            .onChange(of: model.bezig) { withAnimation(stil ? nil : .default) { rol.scrollTo("einde", anchor: .bottom) } }
+            // Typ je een vraag, dan zie je het einde van het gesprek; typ je in een kaart, dan blijft dat veld in beeld.
+            .onChange(of: toetsenbord.top) {
+                if focus { rol.scrollTo("einde", anchor: .bottom); return }
+                Task { try? await Task.sleep(for: .milliseconds(300)); AfwerkingToetsenbord.toonVeld(rustig: stil) }
+            }
+            // Geen naam op het geheel: iOS maakt er dan één element van, en VoiceOver las enkel "Gesprek" in plaats van de berichten.
             .onAppear { rol.scrollTo("einde", anchor: .bottom) }
-            .accessibilityLabel("Gesprek")
         }
     }
 
     // MARK: de eerdere gesprekken
 
-    private var paneel: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 8) {
-                Button { model.nieuw(); model.paneelOpen = false; focus = true } label: {
-                    Text("Nieuw gesprek").font(.tekst(15, .semibold)).foregroundStyle(Color(hex: 0x0f0f0f)).frame(maxWidth: .infinity, minHeight: 48)
-                        .background(Kleur.accent).clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                }
-                .buttonStyle(.plain)
-                let lijst = model.gesprekken ?? []
-                if lijst.isEmpty { Text("Je hebt nog geen eerdere gesprekken.").font(.tekst(14)).foregroundStyle(Kleur.dim).padding(.vertical, 6) }
-                ForEach(lijst) { g in ChatGesprekRij(gesprek: g, huidig: g.id == model.gesprekId, open: { Task { await model.open(g.id, sessie) } }, verwijder: { Task { await model.verwijder(g.id, sessie) } }) }
-            }
-            .padding(.top, 4).padding(.bottom, 10)
-        }
-        .accessibilityLabel("Je gesprekken")
-    }
-
     // MARK: onderaan: resterende vragen, de melding, de foto en het invoerveld
+
+    private var fotoToestemming: some View {
+        ChatToestemming(soort: .foto, bezig: model.bezig, fout: model.fout, ja: {
+            Task { if await model.zetFotoAan(sessie), model.bijlage == nil { kiesFoto() } }
+        }, nee: { model.fotoVraag = false; model.fout = nil })
+    }
 
     @ViewBuilder private var onder: some View {
         let over = ChatRegels.restTekst(model.rest)
-        if !over.isEmpty, !model.paneelOpen { Text(over).font(.tekst(13)).foregroundStyle(Kleur.dim).frame(maxWidth: .infinity, alignment: .leading).padding(.bottom, 8) }
-        if let fout = model.fout { foutVak(fout).padding(.bottom, 8) }
-        if !model.paneelOpen {
+        if !over.isEmpty { Text(over).font(.tekst(14)).foregroundStyle(Kleur.dim).frame(maxWidth: .infinity, alignment: .leading).padding(.bottom, 8) }
+        if let fout = model.fout, !model.fotoVraag { foutVak(fout).padding(.bottom, 8) }
+        if model.fotoVraag {
+            // De eerste keer een foto: eerst de vraag, dan pas de camera of de bibliotheek. Zonder ja gaat er niets weg.
+            ViewThatFits(in: .vertical) { fotoToestemming; ScrollView { fotoToestemming } }.layoutPriority(1)
+        } else {
             if let bijlage = model.bijlage {
                 HStack(spacing: 10) {
                     Image(uiImage: bijlage.beeld).resizable().scaledToFill().frame(width: 56, height: 56).clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(Kleur.lijn, lineWidth: 1)).accessibilityLabel("Je foto")
-                    Text("Foto klaar. Typ er een vraag bij of verstuur.").font(.tekst(14)).foregroundStyle(Kleur.dim).frame(maxWidth: .infinity, alignment: .leading)
-                    Button { model.bijlage = nil } label: { Image(systemName: "xmark").font(.system(size: 15, weight: .medium)).foregroundStyle(Kleur.dim).frame(width: 44, height: 44) }
-                        .accessibilityLabel("Foto weghalen")
+                        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(Kleur.lijn, lineWidth: 1)).accessibilityLabel(t("Je foto"))
+                    Text(t("Foto klaar. Typ er een vraag bij of verstuur.")).font(.tekst(15)).foregroundStyle(Kleur.dim).frame(maxWidth: .infinity, alignment: .leading)
+                    Button { model.bijlage = nil } label: { Image(systemName: "xmark").font(.system(size: 15, weight: .medium)).foregroundStyle(Kleur.dim).frame(width: 44, height: 44).contentShape(Rectangle()) }
+                        .accessibilityLabel(t("Foto weghalen"))
                 }
                 .padding(.bottom, 8)
             }
             HStack(alignment: .bottom, spacing: 8) {
                 if model.fotoKan {
-                    // De klant kiest zelf tussen zijn camera en zijn foto's.
-                    Button { if FotoKiezer.cameraKan { fotoKeuze = true } else { bibliotheek = true } } label: {
-                        Image(systemName: "camera").font(.system(size: 20, weight: .medium)).foregroundStyle(Color(hex: 0x0f0f0f)).frame(width: 48, height: 48)
-                            .background(Kleur.accent).clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    Button { if model.fotoMag == false { model.fout = nil; model.fotoVraag = true } else { kiesFoto() } } label: {
+                        Image(systemName: "camera").font(.system(size: 20, weight: .medium)).foregroundStyle(Kleur.opGeel).frame(width: 48, height: 48)
+                            .background(Kleur.accent).clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
                     }
-                    .buttonStyle(.plain).disabled(model.bezig).opacity(model.bezig ? 0.5 : 1).accessibilityLabel("Foto meesturen")
+                    .buttonStyle(.plain).disabled(model.bezig).opacity(model.bezig ? 0.5 : 1).accessibilityLabel(t("Foto meesturen"))
                 }
                 ZStack(alignment: .topLeading) {
-                    TextField("", text: $vraag, prompt: tips ? nil : Text("Typ je vraag hier").foregroundStyle(Kleur.dim), axis: .vertical)
-                        .lineLimit(1...4).font(.tekst(16)).foregroundStyle(Kleur.tekst).tint(Kleur.accent).focused($focus)
+                    TextField("", text: $vraag, prompt: tips ? nil : Text(t("Typ je vraag hier")).foregroundStyle(Kleur.dim), axis: .vertical)
+                        .lineLimit(1...4).font(.tekst(17)).foregroundStyle(Kleur.tekst).tint(Kleur.accent).focused($focus)
                         .padding(.horizontal, 14).padding(.vertical, 12).frame(minHeight: 48)
                         .disabled(!model.beschikbaar)
                         .onChange(of: vraag) { if vraag.count > ChatRegels.vraagTekens { vraag = String(vraag.prefix(ChatRegels.vraagTekens)) }; if model.fout != nil, model.beschikbaar { model.fout = nil } }
-                        .accessibilityLabel("Jouw vraag")
+                        .accessibilityLabel(t("Jouw vraag"))
                     if tips { tipsZin.padding(.leading, 14).padding(.trailing, 8) }
                 }
-                .background(Kleur.veld).clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(focus ? Kleur.accent : Kleur.lijn, lineWidth: focus ? 2 : 1))
+                .background(Kleur.veld).clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 13, style: .continuous).stroke(focus ? Kleur.accent : Kleur.lijn, lineWidth: focus ? 2 : 1))
                 Button {
                     let tekst = vraag
                     vraag = ""
                     Task { if await !model.stuur(tekst, sessie), vraag.isEmpty { vraag = tekst } }
                 } label: {
-                    Text(model.bezig ? "…" : "↑").font(.tekst(22, .bold)).foregroundStyle(Color(hex: 0x0f0f0f)).frame(width: 48, height: 48)
-                        .background(Kleur.accent).clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    Image(systemName: model.bezig ? "ellipsis" : "arrow.up").font(.system(size: 20, weight: .bold)).foregroundStyle(Kleur.opGeel).frame(width: 48, height: 48)
+                        .background(Kleur.accent).clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
                 }
                 .buttonStyle(.plain)
                 .disabled(model.bezig || !model.beschikbaar || model.rest == 0).opacity(model.bezig || !model.beschikbaar || model.rest == 0 ? 0.5 : 1)
-                .accessibilityLabel("Verstuur")
+                .accessibilityLabel(t("Verstuur"))
             }
         }
     }
 }
 
 extension ChatScherm {
+    /// De klant kiest zelf tussen zijn camera en zijn foto's.
+    private func kiesFoto() { if FotoKiezer.cameraKan { fotoKeuze = true } else { bibliotheek = true } }
+
     /// "Typ je vraag hier, log eten of sport": één zin op de plaats van de voorbeeldtekst. "log eten" en "sport" zijn
-    /// een tik; de rest van de zin laat de tik door naar het veld. Past de zin niet op één regel, dan breekt hij na de komma.
-    var tipsZin: some View {
-        let begin = Text("Typ je vraag hier,").font(.tekst(16)).foregroundStyle(Kleur.dim).allowsHitTesting(false)
-        let keuzes = HStack(spacing: 5) {
-            tipKnop("log eten", naam: "Eten loggen") { snelStart(training: false) }
-            Text("of").font(.tekst(16)).foregroundStyle(Kleur.dim).allowsHitTesting(false)
-            tipKnop("sport", naam: "Training starten") { snelStart(training: true) }
-        }
-        return ViewThatFits(in: .horizontal) {
-            HStack(spacing: 5) { begin; keuzes }.frame(minHeight: 48)
-            VStack(alignment: .leading, spacing: -10) { begin.padding(.top, 12); keuzes }
+    /// een tik; de rest van de zin laat de tik door naar het veld. De zin staat het liefst op één regel, zo nodig iets
+    /// kleiner; past dat niet, dan breekt hij na de komma.
+    @ViewBuilder var tipsZin: some View {
+        Group {
+            if letters.isAccessibilitySize {
+                // Heel grote letters: elk stuk op zijn eigen regel, zodat niets wegvalt.
+                VStack(alignment: .leading, spacing: 0) {
+                    tipWoord(t("Typ je vraag hier,"), 16).lineLimit(2).fixedSize(horizontal: false, vertical: true).padding(.top, 12)
+                    tipEten(16); tipSport(16)
+                }
+            } else {
+                ViewThatFits(in: .horizontal) {
+                    ForEach([16, 15, 14] as [CGFloat], id: \.self) { maat in
+                        HStack(spacing: 4) { tipWoord(t("Typ je vraag hier,"), maat); tipEten(maat); tipWoord(t("of"), maat); tipSport(maat) }.frame(minHeight: 48)
+                    }
+                    VStack(alignment: .leading, spacing: -10) {
+                        tipWoord(t("Typ je vraag hier,"), 16).padding(.top, 12)
+                        HStack(spacing: 5) { tipEten(16); tipWoord(t("of"), 16); tipSport(16) }
+                    }
+                }
+            }
         }
         .lineLimit(1)
-        .accessibilityElement(children: .contain).accessibilityLabel("Snel starten")
+        .accessibilityElement(children: .contain).accessibilityLabel(t("Snel starten"))
     }
 
-    private func tipKnop(_ tekst: String, naam: String, _ actie: @escaping () -> Void) -> some View {
+    private func tipWoord(_ tekst: String, _ maat: CGFloat) -> some View {
+        Text(tekst).font(.tekst(maat)).foregroundStyle(Kleur.dim).allowsHitTesting(false)
+    }
+    private func tipEten(_ maat: CGFloat) -> some View { tipKnop(t("log eten"), maat, naam: t("Eten loggen")) { snelStart(training: false) } }
+    private func tipSport(_ maat: CGFloat) -> some View { tipKnop(t("sport"), maat, naam: t("Training starten")) { snelStart(training: true) } }
+
+    private func tipKnop(_ tekst: String, _ maat: CGFloat, naam: String, _ actie: @escaping () -> Void) -> some View {
         Button(action: actie) {
-            Text(tekst).font(.tekst(16)).underline(color: Kleur.dim).foregroundStyle(Kleur.dim).fixedSize().frame(minHeight: 44).contentShape(Rectangle())
+            Text(tekst).font(.tekst(maat)).underline(color: Kleur.dim).foregroundStyle(Kleur.dim).fixedSize().frame(minHeight: 44)
+                // Een kort woord is smaller dan een vinger: het tikvlak loopt er aan beide kanten wat over.
+                .padding(.horizontal, 5).contentShape(Rectangle()).padding(.horizontal, -5)
         }
         .buttonStyle(.plain).accessibilityLabel(naam)
     }
@@ -297,19 +320,26 @@ private struct ChatOnderkant: PreferenceKey {
     static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
 }
 
-/// Waar de bovenkant van het toetsenbord staat (in schermcoördinaten). Zonder toetsenbord: ver onder het scherm.
+/// Waar de bovenkant van het toetsenbord staat (in schermcoördinaten), met de balk "Klaar" erbij als die er staat.
+/// Zonder toetsenbord: ver onder het scherm.
 @MainActor
 final class ChatToetsenbord: ObservableObject {
     @Published var top: CGFloat = .greatestFiniteMagnitude
+    /// Ligt er een toetsenbord over het scherm? Met een los toetsenbord komt er hoogstens een smalle balk.
+    @Published private(set) var open = false
     private var waarnemers: [NSObjectProtocol] = []
     init() {
         let centrum = NotificationCenter.default
         waarnemers.append(centrum.addObserver(forName: UIResponder.keyboardWillChangeFrameNotification, object: nil, queue: .main) { [weak self] melding in
             let vak = (melding.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? NSValue)?.cgRectValue
-            Task { @MainActor in self?.top = vak.map { $0.height > 0 ? $0.minY : .greatestFiniteMagnitude } ?? .greatestFiniteMagnitude }
+            let scherm = (melding.object as? UIScreen)?.bounds.height ?? .greatestFiniteMagnitude
+            Task { @MainActor in
+                self?.top = vak.map { $0.height > 0 ? $0.minY - AfwerkingToetsenbord.balkHoogte : .greatestFiniteMagnitude } ?? .greatestFiniteMagnitude
+                self?.open = vak.map { $0.height > 100 && $0.minY < scherm } ?? false
+            }
         })
         waarnemers.append(centrum.addObserver(forName: UIResponder.keyboardWillHideNotification, object: nil, queue: .main) { [weak self] _ in
-            Task { @MainActor in self?.top = .greatestFiniteMagnitude }
+            Task { @MainActor in self?.top = .greatestFiniteMagnitude; self?.open = false }
         })
     }
     deinit { waarnemers.forEach(NotificationCenter.default.removeObserver) }
@@ -333,13 +363,13 @@ struct ChatBallon: View {
                 if !vanMij { ChatWie(stand: MDKtjeStanden.kleinStand("kalm", nr: nr)) }
                 let alleenFoto = bericht.tekst == ChatRegels.fotoTekst
                 if vanMij, let beeld = bericht.beeld {
-                    Image(uiImage: beeld).resizable().scaledToFill().frame(maxWidth: 220, maxHeight: 260).clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous)).accessibilityLabel("Je foto")
+                    Image(uiImage: beeld).resizable().scaledToFill().frame(maxWidth: 220, maxHeight: 260).clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous)).accessibilityLabel(t("Je foto"))
                         .padding(.bottom, alleenFoto ? 0 : 6)
                 } else if vanMij, !bericht.foto.isNull, !alleenFoto {
-                    Text(ChatRegels.fotoTekst).font(.tekst(11, .semibold)).textCase(.uppercase).tracking(0.6).opacity(0.7).padding(.bottom, 4)
+                    Text(t("Foto")).font(.tekst(13, .semibold)).foregroundStyle(Kleur.opGeel).opacity(0.75).padding(.bottom, 4)
                 }
                 if !(vanMij && bericht.beeld != nil && alleenFoto) {
-                    Text(bericht.tekst).font(.tekst(15)).lineSpacing(4).foregroundStyle(vanMij ? Color(hex: 0x0f0f0f) : Kleur.tekst).textSelection(.enabled)
+                    Text(bericht.tekst).font(.tekst(17)).lineSpacing(5).foregroundStyle(vanMij ? Kleur.opGeel : Kleur.tekst).textSelection(.enabled)
                 }
                 ForEach(Array(bericht.voorstellen.enumerated()), id: \.offset) { nummer, voorstel in
                     ChatVoorstelKaart(voorstel: voorstel, sleutel: "\(bericht.id)-v\(nummer)", model: model,
@@ -351,24 +381,32 @@ struct ChatBallon: View {
                 }
             }
             .frame(maxWidth: kaarten ? .infinity : nil, alignment: .leading)
-            .padding(.horizontal, 14).padding(.vertical, 10)
-            .background(vanMij ? Kleur.accent : Kleur.kaart)
-            .clipShape(UnevenRoundedRectangle(topLeadingRadius: 14, bottomLeadingRadius: vanMij ? 14 : 4, bottomTrailingRadius: vanMij ? 4 : 14, topTrailingRadius: 14, style: .continuous))
-            .overlay(UnevenRoundedRectangle(topLeadingRadius: 14, bottomLeadingRadius: vanMij ? 14 : 4, bottomTrailingRadius: vanMij ? 4 : 14, topTrailingRadius: 14, style: .continuous).stroke(vanMij ? Color.clear : Kleur.lijn, lineWidth: 1))
+            .padding(.horizontal, 16).padding(.top, 12).padding(.bottom, 14)
+            .modifier(ChatVlak(vanMij: vanMij))
             if !vanMij { Spacer(minLength: 40) }
         }
     }
 }
 
-/// "MDK'TJE" met het kleine figuurtje, boven elk antwoord.
+/// De vorm van een ballon: het puntje rechtsonder bij de klant, linksonder bij het MDK'tje.
+struct ChatVlak: ViewModifier {
+    let vanMij: Bool
+    func body(content: Content) -> some View {
+        let vorm = UnevenRoundedRectangle(topLeadingRadius: 18, bottomLeadingRadius: vanMij ? 18 : 5, bottomTrailingRadius: vanMij ? 5 : 18, topTrailingRadius: 18, style: .continuous)
+        content.background(vanMij ? Kleur.accent : Color(hex: 0x1a1a1a)).clipShape(vorm)
+            .overlay(vorm.stroke(vanMij ? Color.clear : Color(hex: 0x3a3a3a), lineWidth: 1))
+    }
+}
+
+/// "MDK'tje" met het kleine figuurtje, boven elk antwoord.
 struct ChatWie: View {
     var stand: MDKtjeStand = .kalm
     var body: some View {
         HStack(spacing: 6) {
             MDKtjeStandBeeld(grootte: 22, stand: stand)
-            Text("MDK’TJE").font(.tekst(11)).tracking(0.7).foregroundStyle(Kleur.dim)
+            Text(t("MDK’tje")).font(.tekst(13)).foregroundStyle(Kleur.dim)
         }
-        .padding(.bottom, 4).accessibilityElement().accessibilityLabel("MDK’tje")
+        .padding(.bottom, 4).accessibilityElement().accessibilityLabel(t("MDK’tje"))
     }
 }
 
@@ -379,12 +417,10 @@ struct ChatWachtBallon: View {
         HStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 0) {
                 ChatWie(stand: MDKtjeStanden.kleinStand("wipt", nr: nr))
-                Text(tekst).font(.tekst(15)).italic().foregroundStyle(Kleur.dim)
+                Text(tekst).font(.tekst(17)).italic().foregroundStyle(Kleur.dim)
             }
-            .padding(.horizontal, 14).padding(.vertical, 10)
-            .background(Kleur.kaart)
-            .clipShape(UnevenRoundedRectangle(topLeadingRadius: 14, bottomLeadingRadius: 4, bottomTrailingRadius: 14, topTrailingRadius: 14, style: .continuous))
-            .overlay(UnevenRoundedRectangle(topLeadingRadius: 14, bottomLeadingRadius: 4, bottomTrailingRadius: 14, topTrailingRadius: 14, style: .continuous).stroke(Kleur.lijn, lineWidth: 1))
+            .padding(.horizontal, 16).padding(.top, 12).padding(.bottom, 14)
+            .modifier(ChatVlak(vanMij: false))
             Spacer(minLength: 40)
         }
     }
@@ -397,15 +433,17 @@ struct ChatGesprekRij: View {
     let open: () -> Void
     let verwijder: () -> Void
     @State private var zeker = false
+    @Environment(\.dynamicTypeSize) private var letters
 
     var body: some View {
-        HStack(spacing: 4) {
+        let naast = letters.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0)) : AnyLayout(HStackLayout(spacing: 4))
+        naast {
             Button(action: open) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(gesprek.titel).font(.tekst(15, .medium)).foregroundStyle(Kleur.tekst).lineLimit(1)
-                    Text(ChatRegels.gesprekDatum(gesprek.gewijzigd)).font(.tekst(12)).foregroundStyle(Kleur.dim)
+                    Text(gesprek.titel).font(.tekst(16, .medium)).foregroundStyle(Kleur.tekst).lineLimit(letters.isAccessibilitySize ? 4 : 2).multilineTextAlignment(.leading)
+                    Text(ChatRegels.gesprekDatum(gesprek.gewijzigd)).font(.tekst(14)).foregroundStyle(Kleur.dim)
                 }
-                .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading).padding(.leading, 14).padding(.trailing, 6).contentShape(Rectangle())
+                .padding(.vertical, 10).frame(maxWidth: .infinity, minHeight: 60, alignment: .leading).padding(.leading, 14).padding(.trailing, 6).contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             Button {
@@ -414,11 +452,33 @@ struct ChatGesprekRij: View {
                     Task { try? await Task.sleep(nanoseconds: 4_000_000_000); zeker = false }
                 }
             } label: {
-                Text(zeker ? "Zeker?" : "Verwijder").font(.tekst(13)).underline().foregroundStyle(Kleur.dim).frame(minWidth: 44, minHeight: 44).padding(.horizontal, 12).contentShape(Rectangle())
+                Text(zeker ? t("Zeker?") : t("Verwijder")).font(.tekst(14)).underline().foregroundStyle(Kleur.dim).frame(minWidth: 44, minHeight: 44).padding(.horizontal, 12).contentShape(Rectangle())
             }
-            .buttonStyle(.plain).accessibilityLabel(zeker ? "Zeker?" : "Verwijder het gesprek \(gesprek.titel)")
+            .buttonStyle(.plain).accessibilityLabel(zeker ? t("Zeker? Tik nog eens om te verwijderen") : t("Verwijder het gesprek {titel}", ["titel": gesprek.titel]))
         }
-        .background(Kleur.kaart).clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(huidig ? Kleur.accent : Kleur.lijn, lineWidth: 1))
+        .background(Kleur.kaart).clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(huidig ? Kleur.accent : Kleur.kaartRand, lineWidth: 1))
+    }
+}
+
+/// Je eerdere gesprekken, als een pagina bovenop het gesprek: vegen of tikken brengt je terug.
+struct ChatGesprekkenScherm: View {
+    @EnvironmentObject private var sessie: Sessie
+    @ObservedObject var model: ChatModel
+    let begonnen: () -> Void
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 8) {
+                PaginaKop(titel: t("Gesprekken"), terug: t("Jouw MDK’tje")).padding(.bottom, 8)
+                Button(t("Nieuw gesprek")) { model.nieuw(sessie); model.paneelOpen = false; begonnen() }.buttonStyle(HoofdKnop()).padding(.bottom, 4)
+                let lijst = model.gesprekken ?? []
+                if lijst.isEmpty { Text(t("Je hebt nog geen eerdere gesprekken.")).font(.tekst(16)).foregroundStyle(Kleur.dim).padding(.vertical, 6) }
+                ForEach(lijst) { g in ChatGesprekRij(gesprek: g, huidig: g.id == model.gesprekId, open: { Task { await model.open(g.id, sessie) } }, verwijder: { Task { await model.verwijder(g.id, sessie) } }) }
+                if let fout = model.fout { FoutRegel(tekst: fout) }
+            }
+            .padding(.horizontal, 16).padding(.top, 4).padding(.bottom, 40)
+        }
+        .pagina()
     }
 }

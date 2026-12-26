@@ -25,6 +25,24 @@ export function schaalItem(item, key, value) {
   return volgend;
 }
 
+// Een ingrediënt in de lijst bijwerken terwijl de klant typt of schuift (16/12/2026). Elke toets is een wijziging: wie
+// "150" typt, gaat langs 1 en 15 gram. Rekent elke stap verder op de afgeronde vorige, dan worden kleine waarden 0 en
+// blijven ze 0. Daarom vertrekt een ander gewicht altijd van de waarden van voor het schuiven (de basis). Verbetert de
+// klant zelf een voedingswaarde, dan is wat er dan staat de nieuwe basis. De basis staat naast het ingrediënt en niet
+// erin: ze wordt niet bewaard.
+const BASIS = new WeakMap();
+export function werkIngredientBij(item, key, value) {
+  if (key === 'grams') {
+    if (!BASIS.has(item)) BASIS.set(item, { ...item });
+    const { grams, ...waarden } = schaalItem(BASIS.get(item), 'grams', value);
+    for (const veld of NUTRIENTS) if (veld in waarden) item[veld] = waarden[veld];
+    item.grams = grams;
+    return item;
+  }
+  if (NUTRIENTS.includes(key)) BASIS.delete(item);
+  return Object.assign(item, schaalItem(item, key, value));
+}
+
 // --- Een ingrediënt erbij (30/11/2026, vraag van Maxime) ----------------------------------------------------------
 // De herkenning klopt niet altijd. Naast weghalen kan de klant daarom een ingrediënt toevoegen aan de lijst die hij
 // nakijkt: hij kiest het in het gewone zoekvenster van de voedingspagina (een voedingsmiddel, een merkproduct of een

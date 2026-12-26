@@ -178,24 +178,26 @@ test('de app leest de keuze één keer per pagina en stopt voor er iets verstuur
  assert.ok(tekst.indexOf("await eisMaaltijdAi(session.user.id, listAllRecords);")>0&&tekst.indexOf("await eisMaaltijdAi(")<tekst.indexOf("await askAi('meal'"));
 });
 
-test('de pagina Meer: schakelaars zonder uitleg, standaard aan, die van het MDK’tje bij elke klant',()=>{
+test('Meer, Wat het MDK’tje mag zien: drie schakelaars bij elke klant, de volledige uitleg achter "Lees meer"',()=>{
  const meer=lees2('assets/features/client/more.js');
  assert.match(meer,/<button type="button" class="schakelaar" role="switch" aria-checked="\$\{stand\[scope\.key\]\.aan\}" aria-labelledby="toestemming-\$\{scope\.key\}" data-toestemming="\$\{scope\.key\}">/);
- // Elke klant heeft de chat (19/11/2026): alle schakelaars staan er voor iedereen, en het blok Over jou hangt alleen
- // nog af van de schakelaar voor de kopie zonder naam. De pagina vraagt de Kompas-status niet meer op.
- assert.match(meer,/<p class="eyebrow">\$\{t\('Toestemmingen'\)\}<\/p>\$\{AI_SCOPES\.map\(scope=>/);
+ // Sinds 22/12/2026 (nr. 22 van de werklijst) staan ze op hun eigen deel. Elke klant heeft de chat (19/11/2026): alle
+ // schakelaars staan er voor iedereen, en de pagina vraagt de Kompas-status niet op.
+ const deel=meer.slice(meer.indexOf('async function toonToestemmingen(s){'),meer.indexOf('\ntry {\n'));
+ assert.match(deel,/\$\{AI_SCOPES\.map\(scope=>/);
  assert.doesNotMatch(meer,/getKompasAccess|scope\.kompas|\bkompas=|\bkompas&&/);
- assert.match(meer,/if\(!kenmerken\|\|!keuzeRijen\|\|!aiToestemmingUit\(keuzeRijen\)\.mdktje_bewaren\.aan\)return '';/);
- assert.match(meer,/if\(!keuzeFout\)kenmerken=await getKenmerken\(\)\.catch\(\(\)=>null\);/);
- assert.match(meer,/saveRecord\('consents',\{user_id:s\.user\.id,data:aiKeuze\(knop\.dataset\.toestemming,aan,crypto\.randomUUID\(\)\)\}\)/);
- assert.match(meer,/catch\(error\)\{knop\.setAttribute\('aria-checked',String\(!aan\)\);toast\(error\.message,\{error:true\}\);\}/,'mislukt het bewaren, dan springt de schakelaar terug');
- const blok=meer.slice(meer.indexOf('function toestemmingen()'),meer.indexOf('async function laadToestemmingen()'));
- assert.equal((blok.match(/<p /g)||[]).length,2,'alleen de kop "Toestemmingen" (in beide takken), geen uitlegtekst');
- assert.doesNotMatch(blok,/class="stil"|row-detail/);
+ assert.match(deel,/saveRecord\('consents',\{user_id:s\.user\.id,data:aiKeuze\(knop\.dataset\.toestemming,aan,crypto\.randomUUID\(\)\)\}\)/);
+ assert.match(deel,/catch\(error\)\{knop\.setAttribute\('aria-checked',String\(!aan\)\);toast\(error\.message,\{error:true\}\);\}/,'mislukt het bewaren, dan springt de schakelaar terug');
+ // De regel naast de schakelaar is precies wat bewaard wordt (scope_text), zonder uitleg ernaast. Wie meer wil weten,
+ // leest achter "Lees meer" dezelfde volledige tekst als in het keuzevenster.
+ assert.match(deel,/<span class="meer-rij-naam" id="toestemming-\$\{scope\.key\}">\$\{e\(t\(scope\.title\)\)\}<\/span><button/);
+ assert.match(deel,/<details class="meer-leesmeer"><summary>\$\{t\('Lees meer'\)\}<\/summary><p>\$\{t\(VENSTER_TEKST\)\}<\/p>/);
  assert.ok(lees2('app/meer.html').includes('<link rel="stylesheet" href="/assets/features/client/meer.css">'));
  const css=lees2('assets/features/client/meer.css').replace(/\/\*[\s\S]*?\*\//g,'');
  for(const [,kiezer] of css.matchAll(/([^{}]+)\{[^{}]*\}/g))assert.match(kiezer.trim(),/^\.mdk-shell--client /,kiezer);
  assert.match(css,/\.schakelaar\[aria-checked="true"\]\{background:var\(--accent\)/);
- // De accountpagina toont een keuze van Meer met haar eigen regel.
- assert.match(lees2('assets/features/client/account.js'),/row\.data\?\.type==='ai-toestemming'\?aiKeuzeHtml\(row\)/);
+ // De accountpagina toont een keuze van Meer met haar eigen regel, en met de uitleg die de klant toen las.
+ const account=lees2('assets/features/client/account.js');
+ assert.match(account,/row\.data\?\.type==='ai-toestemming'\?aiKeuzeHtml\(row\)/);
+ assert.match(account,/row\.data\?\.venster_tekst\?`<p class="scope-text">\$\{e\(t\(row\.data\.venster_tekst\)\)\}<\/p>`/);
 });

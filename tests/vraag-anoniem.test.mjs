@@ -169,11 +169,14 @@ test('de route schrijft de kopie met de servicesleutel, de tabel is dicht voor k
  assert.doesNotMatch(sql,/mdktje_anonieme_gesprekken[^;]*to authenticated/);
  assert.doesNotMatch(sql,/can_manage/,'geen toegang voor coach of beheerder langs de app');
  assert.match(sql,/create policy klant_kenmerken_read on public\.klant_kenmerken for select to authenticated using\(user_id=\(select auth\.uid\(\)\)\);/);
+ // Over jou staat er sinds 22/12/2026 altijd (het geslacht telt ook voor het figuur en het dagboek). Staat de kopie
+ // aan, dan zegt de pagina dat wat je invult bij die gesprekken komt, zonder naam.
  const meer=lees('assets/features/client/more.js');
- assert.match(meer,/aiToestemmingUit\(keuzeRijen\)\.mdktje_bewaren\.aan\)return '';/,'het blok Over jou is er alleen als de kopie aan staat');
+ assert.match(meer,/aiToestemmingUit\(rijen\)\.mdktje_bewaren\.aan\)\.catch\(\(\)=>null\)/);
+ assert.match(meer,/\$\{bewaard\?` \$\{t\('Wat je hier invult, staat ook bij je bewaarde gesprekken/);
  assert.match(meer,/saveKenmerken\(\{geslacht:/);
  assert.match(lees('assets/services/index.js'),/export \{ getKenmerken, saveKenmerken \} from '\.\/kenmerken\.js';/);
- const copy=meer.match(/<p class="stil">Vul je dit in[^<]*<\/p>/)?.[0]||'';
+ const copy=meer.match(/t\('(Wat je hier invult, staat ook bij je bewaarde gesprekken[^']*)'\)/)?.[1]||'';
  assert.match(copy,/zonder je naam/);assert.doesNotMatch(copy,/[\u{1F300}-\u{1FAFF}]|—/u);
 });
 

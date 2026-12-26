@@ -412,13 +412,19 @@ test('de pagina\'s gebruiken de beweging waar de klant iets kiest of toevoegt',(
  assert.match(voeding,/if \(m === oplichten\) nieuweKaart = sectie;/);
  assert.match(voeding,/root\.appendChild\(sectie\);\n      \}\n[^\n]*\n      if \(nieuweKaart\) markeerNieuw\(nieuweKaart\);/,'pas als de kaart op de pagina staat');
  // Terug naar vandaag is een echte knop die naast de titel past.
- assert.match(voeding,/<button type="button" id="dag-vandaag" class="dag-vandaag-knop" aria-label="Naar vandaag" hidden>Vandaag<\/button>/);
- assert.doesNotMatch(voeding.match(/\.dag-vandaag-knop \{[^}]*\}/)[0],/underline/);
+ // Sinds 22/12/2026 staat er voluit "Naar vandaag", onder de datum; de stijl staat in nutrition.css.
+ assert.match(voeding,/<button type="button" id="dag-vandaag" class="dag-vandaag-knop" hidden>Naar vandaag<\/button>/);
+ assert.doesNotMatch(lees('assets/features/client/nutrition.css').match(/\.dag-vandaag-knop\{[^}]*\}/)[0],/underline/);
  const workout=lees('app/workout.html');
  assert.match(workout,/import \{ markeerNieuw \} from '\/assets\/ui\/vloei\.js';/);
- assert.match(workout,/sluitModal\('modal-oefening'\);\n        render\(\);\n[^\n]*\n        markeerNieuw\(document\.querySelector\(`\.oefening-kaart\[data-exercise-index="\$\{idx\}"\]`\)\);/);
+ // Wie van oefening naar oefening gaat, blijft in het blad; wie het sluit, ziet in het overzicht waar hij aan bezig was.
+ assert.match(workout,/sluitModal\(id\);\n  render\(\);\n  if \(id === 'modal-oefening' && rijen\[openIdx\] && isBegonnen\(rijen\[openIdx\]\)\) markeerNieuw\(document\.querySelector\(`\.oefening-kaart\[data-exercise-index="\$\{openIdx\}"\]`\)\);/);
  assert.match(lees('assets/features/client/journal.js'),/const kant=Math\.sign\(nextPage-page\);\n const token=\+\+request;page=nextPage;/);
  assert.match(lees('assets/features/client/journal.js'),/if\(kant\)vloeiWissel\(\$\('journal-content'\),kant\);/);
- assert.match(lees('assets/features/client/progress.js'),/function wisselSpieren\(\)\{tekenSpieren\(\);vloeiWissel\(document\.querySelector\('#spieren \.spierkaart'\),0\);\}/);
+ // Progressie (22/12/2026): een deel dieper schuift van rechts, terug van links; een andere periode ververst ter plaatse.
+ const progressie=lees('assets/features/client/progress.js');
+ assert.match(progressie,/ root\.innerHTML=scherm\.html;scherm\.klaar\?\.\(root,sein\.signal\);\n if\(richting\)vloeiWissel\(root,richting\);/);
+ assert.match(progressie,/richting=stap<diepte\?-1:1;/);
+ assert.match(lees('assets/features/client/progressie-spieren.js'),/wissel=\(\)=>\{vak\.innerHTML=figuur\.html\(tekening\);vloeiWissel\(vak,0\);\};/);
  assert.match(lees('assets/features/client/kompas.js'),/if\(getekend&&getekend!==scherm\)vloeiWissel\(root,SCHERMEN\.indexOf\(scherm\)>SCHERMEN\.indexOf\(getekend\)\?1:-1\);/);
 });

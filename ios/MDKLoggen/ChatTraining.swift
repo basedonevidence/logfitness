@@ -1,6 +1,6 @@
 // Jouw MDK'tje: een training volgen in de chat (mdktje-training.js en mdktje-actie.js in de web-app).
-// Eerst kiest de klant zijn workout, daarna komt er één oefening per keer met de sets. Wat hij invult, staat in
-// dezelfde opslag als de workoutpagina van de app (TrainingModel): hij kan op elk moment naar die pagina en terug.
+// Eerst kiest de klant zijn training, daarna komt er één oefening per keer met de sets. Wat hij invult, staat in
+// dezelfde opslag als de trainingspagina van de app (TrainingModel): hij kan op elk moment naar die pagina en terug.
 // Afronden gaat langs dezelfde weg naar het logboek (workout_logs) en toont hetzelfde blad met de lichaamsfiguur.
 import SwiftUI
 
@@ -14,7 +14,7 @@ enum ChatTrainingRegels {
         var oefeningen: Int { workout.oefeningen.count }
     }
 
-    /// De workouts waaruit de klant kan kiezen: van zijn actieve schema's, de recentste versie per schema. Heeft hij
+    /// De trainingen waaruit de klant kan kiezen: van zijn actieve schema's, de recentste versie per schema. Heeft hij
     /// geen actief schema, dan die van een schema op pauze. `rijen` staan nieuwste eerst.
     static func beschikbaar(_ rijen: [JSON]) -> [Keuze] {
         var gezien = Set<String>(), laatste: [JSON] = []
@@ -34,7 +34,7 @@ enum ChatTrainingRegels {
         return uit
     }
 
-    /// Noemde de klant een workout, dan staat die vooraan in de keuze.
+    /// Noemde de klant een training, dan staat die vooraan in de keuze.
     static func sorteer(_ lijst: [Keuze], naam: String?) -> [Keuze] {
         let doel = ChatOvernameRegels.norm(naam ?? "")
         guard !doel.isEmpty else { return lijst }
@@ -50,12 +50,12 @@ enum ChatTrainingRegels {
         }.rounded()
     }
     static func volumeTekst(_ kg: Double) -> String { "\(Opmaak.getal(kg.rounded(), decimalen: 0)) kg" }
-    static func setsTekst(_ n: Int) -> String { n == 1 ? "1 set" : "\(n) sets" }
+    static func setsTekst(_ n: Int) -> String { meervoud(n, "{n} set", "{n} sets") }
 
     /// De schema's van de klant, één keer per bezoek gelezen. Lukt het niet, dan probeert een volgende kaart opnieuw.
     @MainActor private static var bron: [String: Task<[JSON], Error>] = [:]
     @MainActor static func programmas(_ sessie: Sessie) async throws -> [JSON] {
-        guard let wie = sessie.tokens?.userId else { throw AppFout("Log opnieuw in.", status: 401) }
+        guard let wie = sessie.tokens?.userId else { throw AppFout(t("Log opnieuw in."), status: 401) }
         if bron[wie] == nil {
             bron[wie] = Task { try await Rest(sessie: sessie).lees("programs", ["select": "id,data", "user_id": "eq.\(wie)", "order": "id.desc", "limit": "1000"]) }
         }
@@ -63,7 +63,7 @@ enum ChatTrainingRegels {
     }
 }
 
-/// Het blad na de training, zoals op de workoutpagina.
+/// Het blad na de training, zoals op de trainingspagina.
 private struct ChatKlaar: Identifiable { let id = UUID(); let rij: JSON; let lijst: [String: Oefening] }
 
 struct ChatTrainingKaart: View {
@@ -89,19 +89,19 @@ struct ChatTrainingKaart: View {
     @ViewBuilder private var inhoud: some View {
         if stand == "klaar" {
             let r = actie["resultaat"]
-            ChatKaartKop(tekst: "Training gelogd")
-            ChatKaartRegel(tekst: "\(r["naam"].tekst ?? "") · \(R.setsTekst(Int(r["sets"].getal ?? 0))) · \(R.volumeTekst(r["volume"].getal ?? 0)) volume")
+            ChatKaartKop(tekst: t("Training gelogd"))
+            ChatKaartRegel(tekst: [r["naam"].tekst ?? "", R.setsTekst(Int(r["sets"].getal ?? 0)), t("{volume} volume", ["volume": R.volumeTekst(r["volume"].getal ?? 0)])].joined(separator: " · "))
         } else if stand == "gesloten" {
-            ChatKaartKop(tekst: "Training"); ChatKaartRegel(tekst: "Niet gestart.")
+            ChatKaartKop(tekst: t("Training")); ChatKaartRegel(tekst: t("Niet gestart."))
         } else if stand == "bezig", actie["datum"].tekst != Opmaak.iso(Date()) {
-            ChatKaartKop(tekst: "Training"); ChatKaartRegel(tekst: "Deze training is in dit gesprek niet afgerond.")
+            ChatKaartKop(tekst: t("Training")); ChatKaartRegel(tekst: t("Deze training is in dit gesprek niet afgerond."))
         } else if laadFout {
-            Text("Je schema’s laden niet. Controleer je verbinding.").font(.tekst(13)).foregroundStyle(Color(hex: 0xffb8ad))
-            ChatKaartNee(tekst: "Opnieuw proberen") { laadFout = false; Task { await laad() } }
+            Text(t("Je schema’s laden niet. Controleer je verbinding.")).font(.tekst(15)).foregroundStyle(Color(hex: 0xffb8ad))
+            ChatKaartNee(tekst: t("Opnieuw proberen")) { laadFout = false; Task { await laad() } }
         } else if let programmas {
             if stand == "bezig" { bezig(programmas) } else { keuze(programmas) }
         } else {
-            ChatKaartRegel(tekst: "Laden…")
+            ChatKaartRegel(tekst: t("Laden…"))
         }
     }
 
@@ -110,17 +110,17 @@ struct ChatTrainingKaart: View {
         do { programmas = try await R.programmas(sessie) } catch { laadFout = true }
     }
 
-    // MARK: stap 1, welke workout
+    // MARK: stap 1, welke training
 
     @ViewBuilder private func keuze(_ rijen: [JSON]) -> some View {
         let workouts = R.sorteer(R.beschikbaar(rijen), naam: actie["workout"].tekst)
         if workouts.isEmpty {
-            ChatKaartKop(tekst: "Training")
-            ChatKaartRegel(tekst: "Je hebt nog geen actief schema. Je coach zet er een voor je klaar.")
-            ChatKaartLink(tekst: "Naar Training") { navigatie.ga(.training) }
+            ChatKaartKop(tekst: t("Training"))
+            ChatKaartRegel(tekst: t("Je hebt nog geen actief schema. Je coach zet er een voor je klaar."))
+            ChatKaartLink(tekst: t("Naar Training")) { navigatie.ga(.training) }
         } else {
             let meerDanEen = Set(workouts.map(\.programId)).count > 1
-            ChatKaartKop(tekst: "Welke workout doe je?")
+            ChatKaartKop(tekst: t("Welke training doe je?"))
             VStack(spacing: 8) {
                 ForEach(workouts) { w in
                     Button {
@@ -130,8 +130,8 @@ struct ChatTrainingKaart: View {
                         }
                     } label: {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(w.naam).font(.tekst(15, .semibold)).foregroundStyle(Kleur.tekst).multilineTextAlignment(.leading)
-                            Text("\(meerDanEen && !w.schema.isEmpty ? "\(w.schema) · " : "")\(w.oefeningen == 1 ? "1 oefening" : "\(w.oefeningen) oefeningen")").font(.tekst(12)).foregroundStyle(Kleur.dim)
+                            Text(w.naam).font(.tekst(16, .semibold)).foregroundStyle(Kleur.tekst).multilineTextAlignment(.leading)
+                            Text((meerDanEen && !w.schema.isEmpty ? w.schema + " · " : "") + meervoud(w.oefeningen, "{n} oefening", "{n} oefeningen")).font(.tekst(14)).foregroundStyle(Kleur.dim)
                         }
                         .padding(.horizontal, 14).padding(.vertical, 8).frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
                         .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(Kleur.lijn, lineWidth: 1)).contentShape(Rectangle())
@@ -139,7 +139,7 @@ struct ChatTrainingKaart: View {
                     .buttonStyle(.plain)
                 }
             }
-            ChatKaartNee(tekst: "Niet nu") { model.werkBij(sleutel, sessie) { $0["stand"] = "gesloten" } }
+            ChatKaartNee(tekst: t("Niet nu")) { model.werkBij(sleutel, sessie) { $0["stand"] = "gesloten" } }
         }
     }
 
@@ -153,14 +153,14 @@ struct ChatTrainingKaart: View {
                                 klaar: { rij in rondAfKlaar(rij, gekozen) },
                                 open: { openWorkout(gekozen.workout) })
             } else {
-                ChatKaartRegel(tekst: "Laden…").task(id: gekozen.id) {
+                ChatKaartRegel(tekst: t("Laden…")).task(id: gekozen.id) {
                     let t = TrainingModel(workout: gekozen.workout)
                     await t.laad(sessie)
                     training = t
                 }
             }
         } else {
-            ChatKaartKop(tekst: "Training"); ChatKaartRegel(tekst: "Deze workout staat niet meer in je schema.")
+            ChatKaartKop(tekst: t("Training")); ChatKaartRegel(tekst: t("Deze training staat niet meer in je schema."))
         }
     }
 
@@ -174,7 +174,7 @@ struct ChatTrainingKaart: View {
         klaar = ChatKlaar(rij: rij, lijst: training?.lijst ?? [:])
     }
 
-    /// De workoutpagina van de app, op het tabblad Training.
+    /// De trainingspagina van de app, op het tabblad Training.
     private func openWorkout(_ w: Workout) {
         var pad = NavigationPath()
         pad.append(w)
@@ -194,51 +194,59 @@ private struct ChatOefeningVak: View {
     let open: () -> Void
     @State private var melding: String?
     @State private var bezig = false
+    /// De sets waar nog iets van ontbreekt: het blad vraagt ernaar, net als op de trainingspagina.
+    @State private var vraag: TrainingVraag?
+    @State private var naSluiten = false
+    /// Het vak waar je in typt: van welke set, en welk getal.
+    private struct Plek: Hashable { let set: Int; let pad: WritableKeyPath<SetInvoer, String> }
+    @FocusState private var focus: Plek?
 
     var body: some View {
         let schema = training.slots.filter { !$0.extra }
         if training.afgerond {
             ChatKaartKop(tekst: keuze.naam)
-            ChatKaartRegel(tekst: "Deze workout is vandaag al afgerond.")
-            ChatKaartLink(tekst: "Open de workout", actie: open)
+            ChatKaartRegel(tekst: t("Deze training is vandaag al afgerond."))
+            ChatKaartLink(tekst: t("Open de training"), actie: open)
         } else if schema.isEmpty {
-            ChatKaartKop(tekst: "Training"); ChatKaartRegel(tekst: "Deze workout staat niet meer in je schema.")
+            ChatKaartKop(tekst: t("Training")); ChatKaartRegel(tekst: t("Deze training staat niet meer in je schema."))
         } else {
             let i = min(max(0, idx), schema.count - 1), slot = schema[i], laatste = i == schema.count - 1
             let vorige = training.vorige(slot)
-            ChatKaartKop(tekst: "\(keuze.naam) · oefening \(i + 1) van \(schema.count)")
+            ChatKaartKop(tekst: t("{workout} · oefening {n} van {totaal}", ["workout": keuze.naam, "n": i + 1, "totaal": schema.count]))
             Text(slot.naam).font(.tekst(17, .semibold)).foregroundStyle(Kleur.tekst).fixedSize(horizontal: false, vertical: true)
-            ChatKaartRegel(tekst: "Doel: \(doel(slot))")
+            let doel = TrainingTekst.doelzin(slot)
+            if !doel.isEmpty { ChatKaartRegel(tekst: t("Doel: {doel}", ["doel": doel])) }
             if let uitleg = slot.uitleg, !uitleg.isEmpty {
-                Text(uitleg).font(.tekst(13)).foregroundStyle(Kleur.tekst).padding(.leading, 10)
+                Text(uitleg).font(.tekst(15)).foregroundStyle(Kleur.tekst).padding(.leading, 10)
                     .overlay(alignment: .leading) { Rectangle().fill(Kleur.accent).frame(width: 2) }.fixedSize(horizontal: false, vertical: true)
             }
-            ChatKaartRegel(tekst: vorige.map { v in "Vorige keer: " + v.sets.map { s in slot.cardio ? TrainingTekst.cardio(s) : setTekst(s) }.joined(separator: " / ") } ?? "Nog geen registratie")
+            ChatKaartRegel(tekst: vorige.map { v in t("Vorige keer: {sets}", ["sets": v.sets.map { s in slot.cardio ? TrainingTekst.cardio(s) : setTekst(s) }.joined(separator: " / ")]) } ?? t("Nog geen registratie"))
             VStack(spacing: 6) {
-                ForEach(Array(training.sets(slot).enumerated()), id: \.offset) { n, _ in setRij(slot, n, vorige?.sets) }
+                ForEach(Array(training.sets(slot).enumerated()), id: \.offset) { n, _ in setRij(slot, n) }
             }
             HStack(spacing: 16) {
-                if vorige != nil, !slot.cardio { stil("Zelfde als vorige keer") { neemVorigeOver(slot, vorige?.sets ?? []) } }
-                stil(slot.cardio ? "Reeks erbij" : "Set erbij") { if training.sets(slot).count < 12 { training.voegSetToe(slot) } }
+                if vorige != nil, !slot.cardio { stil(t("Zelfde als vorige keer")) { neemVorigeOver(slot, vorige?.sets ?? []) } }
+                stil(slot.cardio ? t("Reeks erbij") : t("Set erbij")) { if training.sets(slot).count < 12 { training.voegSetToe(slot) } }
             }
             let v = volumeTotNu
-            if v > 0 { Text("Volume tot nu: \(ChatTrainingRegels.volumeTekst(v))").font(.tekst(13)).foregroundStyle(Kleur.accent).monospacedDigit() }
-            if let melding { Text(melding).font(.tekst(13)).foregroundStyle(Color(hex: 0xffb8ad)).fixedSize(horizontal: false, vertical: true) }
+            if v > 0 { Text(t("Volume tot nu: {volume}", ["volume": ChatTrainingRegels.volumeTekst(v)])).font(.tekst(14)).foregroundStyle(Kleur.accent).monospacedDigit() }
+            if let melding { Text(melding).font(.tekst(15)).foregroundStyle(Color(hex: 0xffb8ad)).fixedSize(horizontal: false, vertical: true) }
             HStack(spacing: 8) {
                 if i > 0 {
                     Button { melding = nil; naar(i - 1) } label: {
-                        Text("Vorige").font(.tekst(15)).foregroundStyle(Kleur.tekst).padding(.horizontal, 16).frame(minHeight: 44)
+                        Text(t("Vorige")).font(.tekst(15)).foregroundStyle(Kleur.tekst).padding(.horizontal, 16).frame(minHeight: 44)
                             .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(Kleur.lijn, lineWidth: 1)).contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                 }
                 Button { if laatste { Task { await rondAf() } } else { melding = nil; naar(i + 1) } } label: {
-                    Text(bezig ? "Bezig…" : laatste ? "Workout afronden" : "Volgende oefening").font(.tekst(15, .semibold)).foregroundStyle(Color(hex: 0x0f0f0f))
+                    Text(bezig ? t("Bezig…") : laatste ? t("Training afronden") : t("Volgende oefening")).font(.tekst(15, .semibold)).foregroundStyle(Color(hex: 0x0f0f0f))
                         .frame(maxWidth: .infinity, minHeight: 44).background(Kleur.accent).clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                 }
                 .buttonStyle(.plain).disabled(bezig)
             }
             .padding(.top, 4)
+            .sheet(item: $vraag, onDismiss: { if naSluiten { naSluiten = false; Task { await rondAf() } } }) { TrainingVraagBlad(model: training, vraag: $0) { naSluiten = true } }
             // Naast elkaar als het past, anders onder elkaar (zoals flex-wrap in de web-app).
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 16) { onder(laatste) }
@@ -248,20 +256,15 @@ private struct ChatOefeningVak: View {
     }
 
     @ViewBuilder private func onder(_ laatste: Bool) -> some View {
-        if !laatste { stil("Nu al afronden") { Task { await rondAf() } } }
-        Button(action: open) { Text("Wisselen of de uitvoering bekijken").font(.tekst(13)).underline().foregroundStyle(Kleur.dim).multilineTextAlignment(.leading).frame(minHeight: 44).contentShape(Rectangle()) }
+        if !laatste { stil(t("Nu al afronden")) { Task { await rondAf() } } }
+        Button(action: open) { Text(t("Wisselen of de uitvoering bekijken")).font(.tekst(14)).underline().foregroundStyle(Kleur.dim).multilineTextAlignment(.leading).frame(minHeight: 44).contentShape(Rectangle()) }
             .buttonStyle(.plain)
     }
 
-    private func doel(_ slot: Slot) -> String {
-        if slot.cardio { return TrainingTekst.cardioDoel(slot.sets, slot.repsDoel) }
-        let kg = slot.kgDoel.flatMap { $0 > 0 ? " · \(TrainingTekst.nl($0)) kg" : nil } ?? ""
-        return "\(slot.sets) × \(slot.repsDoel ?? "?")\(kg)"
-    }
     /// "60 kg × 8", of "8 herhalingen" zonder gewicht (setTekst in records-model.js).
     private func setTekst(_ s: JSON) -> String {
-        let kg = s["weight_kg"].getal ?? 0, reps = TrainingTekst.js(s["reps"].getal ?? 0)
-        return kg > 0 ? "\(TrainingTekst.nl(kg)) kg × \(reps)" : "\(reps) herhalingen"
+        let kg = s["weight_kg"].getal ?? 0, reps = s["reps"].getal ?? 0
+        return kg > 0 ? t("{kg} kg × {n}", ["kg": TrainingTekst.nl(kg), "n": TrainingTekst.nl(reps)]) : reps == 1 ? t("1 herhaling") : t("{n} herhalingen", ["n": TrainingTekst.nl(reps)])
     }
 
     private var volumeTotNu: Double {
@@ -275,37 +278,39 @@ private struct ChatOefeningVak: View {
         return som.rounded()
     }
 
-    private func setRij(_ slot: Slot, _ n: Int, _ vorig: [JSON]?) -> some View {
-        let v = vorig.flatMap { $0.indices.contains(n) ? $0[n] : $0.last }
+    private func setRij(_ slot: Slot, _ n: Int) -> some View {
+        // Dezelfde grijze cijfers als op het blad van de oefening: vorige keer, anders je schema.
+        let hint = training.hint(slot, n), sets = training.sets(slot), mist = sets.indices.contains(n) ? sets[n].mist(cardio: slot.cardio) : nil
         return HStack(spacing: 6) {
-            Text(slot.cardio ? "Reeks \(n + 1)" : "Set \(n + 1)").font(.tekst(13)).foregroundStyle(Kleur.dim).frame(width: 56, alignment: .leading)
+            Text(slot.cardio ? t("Reeks {n}", ["n": n + 1]) : t("Set {n}", ["n": n + 1])).font(.tekst(14)).foregroundStyle(Kleur.dim).frame(width: 56, alignment: .leading)
             if slot.cardio {
-                veld(slot, n, \.min, "Minuten", v?["duration_min"].getal.map(Getal.veld) ?? "", decimaal: true); eenheid("min")
-                veld(slot, n, \.km, "Kilometers", v?["distance_km"].getal.map(Getal.veld) ?? "", decimaal: true); eenheid("km")
+                veld(slot, n, \.min, t("Set {n} minuten", ["n": n + 1]), hint.min, decimaal: true, mist: mist == .minuten); eenheid(t("min"))
+                veld(slot, n, \.km, t("Set {n} kilometers", ["n": n + 1]), hint.km, decimaal: true); eenheid(t("km"))
             } else {
-                let kg = v?["weight_kg"].getal ?? slot.kgDoel.flatMap { $0 > 0 ? $0 : nil }
-                veld(slot, n, \.kg, "Gewicht", kg.map(Getal.veld) ?? "", decimaal: true); eenheid("kg"); eenheid("×")
-                veld(slot, n, \.reps, "Herhalingen", v?["reps"].getal.map(Getal.veld) ?? "", decimaal: false)
+                veld(slot, n, \.kg, t("Set {n} gewicht in kilogram", ["n": n + 1]), hint.kg, decimaal: true, mist: mist == .kg); eenheid(t("kg")); eenheid("×")
+                veld(slot, n, \.reps, t("Set {n} herhalingen", ["n": n + 1]), hint.reps, decimaal: false, mist: mist == .reps)
             }
         }
     }
-    private func eenheid(_ t: String) -> some View { Text(t).font(.tekst(13)).foregroundStyle(Kleur.dim).fixedSize() }
-    private func veld(_ slot: Slot, _ n: Int, _ pad: WritableKeyPath<SetInvoer, String>, _ label: String, _ voorbeeld: String, decimaal: Bool) -> some View {
-        TextField("", text: Binding(get: { training.sets(slot).indices.contains(n) ? training.sets(slot)[n][keyPath: pad] : "" }, set: { nieuw in
+    private func eenheid(_ tekst: String) -> some View { Text(tekst).font(.tekst(14)).foregroundStyle(Kleur.dim).fixedSize() }
+    /// Zoals op het blad van de oefening: dik geel om het vak waar je in typt, en dun geel om wat ontbreekt zodra je uit die set bent.
+    private func veld(_ slot: Slot, _ n: Int, _ pad: WritableKeyPath<SetInvoer, String>, _ label: String, _ voorbeeld: String, decimaal: Bool, mist: Bool = false) -> some View {
+        let plek = Plek(set: n, pad: pad), actief = focus == plek, typt = focus?.set == n
+        return TextField("", text: Binding(get: { training.sets(slot).indices.contains(n) ? training.sets(slot)[n][keyPath: pad] : "" }, set: { nieuw in
             guard var sets = training.concept.sets[slot.sleutel], sets.indices.contains(n) else { return }
             sets[n][keyPath: pad] = nieuw.trimmingCharacters(in: .whitespaces)
             sets[n].klaar = sets[n].ingevuld(cardio: slot.cardio)
             training.concept.sets[slot.sleutel] = sets
             melding = nil
-        }), prompt: Text(voorbeeld).foregroundStyle(Kleur.dim.opacity(0.7)))
+        }), prompt: !voorbeeld.isEmpty ? Text(voorbeeld).foregroundStyle(TrainingKleur.setVoorbeeld) : mist ? Text(t("vul in")).foregroundStyle(typt ? TrainingKleur.setVoorbeeld : Kleur.accent) : nil)
         .keyboardType(decimaal ? .decimalPad : .numberPad).multilineTextAlignment(.center).monospacedDigit()
-        .font(.tekst(16)).foregroundStyle(Kleur.tekst).tint(Kleur.accent)
+        .font(.tekst(16)).foregroundStyle(Kleur.tekst).tint(Kleur.accent).focused($focus, equals: plek)
         .frame(maxWidth: .infinity, minHeight: 44).background(Kleur.kaart).clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(Kleur.lijn, lineWidth: 1))
-        .accessibilityLabel("\(label), set \(n + 1)")
+        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(actief || (mist && !typt) ? Kleur.accent : Kleur.lijn, lineWidth: actief ? 2 : 1))
+        .accessibilityLabel(label + (mist ? ", " + t("vul in") : ""))
     }
     private func stil(_ tekst: String, _ actie: @escaping () -> Void) -> some View {
-        Button(action: actie) { Text(tekst).font(.tekst(13)).underline().foregroundStyle(Kleur.dim).frame(minHeight: 44).contentShape(Rectangle()) }.buttonStyle(.plain)
+        Button(action: actie) { Text(tekst).font(.tekst(14)).underline().foregroundStyle(Kleur.dim).frame(minHeight: 44).contentShape(Rectangle()) }.buttonStyle(.plain)
     }
 
     /// Wat nog leeg is, krijgt de waarde van vorige keer.
@@ -323,15 +328,18 @@ private struct ChatOefeningVak: View {
     private func rondAf() async {
         guard !bezig else { return }
         melding = nil
+        // Een set met een vak te weinig verdwijnt nooit stil: eerst vraagt de app wat er ontbreekt.
+        let halve = training.halve
+        guard halve.isEmpty else { vraag = TrainingVraag(sets: halve); return }
         let sets: [JSON]
         do { sets = try TrainingRegels.bouw(training.slots, training.concept) } catch { melding = error.localizedDescription; return }
-        guard !sets.isEmpty else { melding = "Vul eerst minstens één set in."; return }
+        guard !sets.isEmpty else { melding = t("Vul eerst minstens één set in."); return }
         bezig = true
         defer { bezig = false }
         switch await training.rondAf(sessie) {
         case .nieuw(let rij): klaar(rij)
         case .bijgewerkt: break
-        case nil: melding = training.fout ?? "Opslaan mislukt."
+        case nil: melding = training.fout ?? t("Opslaan is mislukt. Probeer opnieuw.")
         }
     }
 }

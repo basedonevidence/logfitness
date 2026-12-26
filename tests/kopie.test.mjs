@@ -61,6 +61,22 @@ test('leeslaag: een coach, een andere klant en een oproep zonder sleutel krijgen
   await assert.rejects(() => ander(async () => [], () => 'programs')(), { code: 'OFFLINE' });
 });
 
+// Sinds 22/12/2026 (de kaart van het Dagboek): een kopie per dag en één van de laatste kaart.
+test('leeslaag: een antwoord onder meer namen, en zonder verbinding telt de eerste kopie die past', async () => {
+  const kopie = geheugenKopie(), gemeld = []; let weg = false;
+  const metKopie = maakLeeslaag({ opslag: kopie, getSession: async () => klant(), zonderVerbinding: async () => weg, nu: () => 8000, meld: op => gemeld.push(op) });
+  const lees = metKopie(async dag => { if (weg) throw new AppError('De verbinding met de database is mislukt. Probeer opnieuw.', 'SERVICE_ERROR'); return { dag }; },
+    ([dag]) => [`kaart|${dag}`, null, 'kaart'], (data, [dag], naam) => naam === 'kaart' && data.dag === 'zondag' ? undefined : { ...data, gevraagd: dag, naam });
+  await lees('maandag'); await lees('dinsdag'); weg = true;
+  assert.deepEqual(await lees('maandag'), { dag: 'maandag', gevraagd: 'maandag', naam: 'kaart|maandag' });
+  assert.deepEqual(await lees('vrijdag'), { dag: 'dinsdag', gevraagd: 'vrijdag', naam: 'kaart' });
+  assert.deepEqual(gemeld, [8000, 8000], 'de balk hoort één keer per antwoord van wanneer het is');
+  // Past geen enkele kopie, dan is het alsof er geen is.
+  await kopie.bewaar('klant-1|kaart', { op: 1, data: { dag: 'zondag' } });
+  await assert.rejects(() => lees('vrijdag'), { code: 'SERVICE_ERROR' });
+  assert.equal(gemeld.length, 2);
+});
+
 test('opslag die niets mag bewaren: lezen geeft niets, bewaren en wissen gooien niet', async () => {
   const stuk = veiligeKopie({ lees: async () => { throw new Error('geblokkeerd'); }, bewaar: async () => { throw new Error('vol'); }, wisAlles: async () => { throw new Error('geblokkeerd'); } });
   assert.equal(await stuk.lees('x'), null);

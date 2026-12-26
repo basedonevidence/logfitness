@@ -1,11 +1,12 @@
 import { calculateAdherence, recordingDays, uniqueRecords, validCalendarDate } from './adherence.js';
+import { gelijkeOefening, gelijkVanaf, laatsteDag, laatstTekst, logUitRijen, redenVan, samenLog, zelfIngevuld } from './reden.js';
 
 export const ROSTER_WINDOW_DAYS = 14;
 // Kept for callers providing a capped legacy result; the live loader reads all pages.
 export const ROSTER_ROW_LIMIT = 500;
 export const rosterSources = { daily: 'daily_logs', nutrition: 'nutrition_logs', workouts: 'workout_logs', metrics: 'body_metrics', weekly: 'weekly_summaries' };
 
-export const rosterOrder = (a, b) => Number(b.attention) - Number(a.attention) || Number(b.unavailable) - Number(a.unavailable) || (a.client.voornaam || a.client.email || '').localeCompare(b.client.voornaam || b.client.email || '');
+export const rosterOrder = (a, b) => Number(b.attention) - Number(a.attention) || Number(Boolean(b.unavailable)) - Number(Boolean(a.unavailable)) || (a.client.voornaam || a.client.email || '').localeCompare(b.client.voornaam || b.client.email || '');
 
 export function rosterWindow(today) {
   if (!validCalendarDate(today)) throw new Error('Ongeldige datum voor het klantoverzicht.');
@@ -55,19 +56,34 @@ function wellnessOf(rows) {
   return result;
 }
 
-export function summarizeRosterClient(client, sources, errors = {}, today, { limit = ROSTER_ROW_LIMIT, complete = false, trainingenPerWeek = null } = {}) {
-  const window = rosterWindow(today), dates = new Set(window.days), activityDays = new Set(), summary = {}, truncated = [], normalized = {};
+// Wat de lijst over een klant zegt, in woorden: de reden waarom iemand aandacht vraagt en de ene regel eronder.
+// `rijen` zijn de rijen van de voorbije 14 dagen, `laatste` komt uit laatste-log.js en kijkt verder terug.
+// `gelezen` is onwaar als die 14 dagen niet volledig geladen zijn: dan zeggen we niets over stilte.
+function inWoorden(client, rijen, trainingen, laatste, today, { gelezen = true } = {}) {
+  const log = samenLog(logUitRijen(rijen, today), laatste);
+  const weten = { client, log, vandaag: today, bekend: Boolean(laatste) || gelezen, terug: laatste ? null : ROSTER_WINDOW_DAYS };
+  const reden = redenVan({ ...weten, gelijk: gelijkeOefening(trainingen, today) });
+  return { log, reden, attention: Boolean(reden), regel: laatstTekst(weten) };
+}
+// Alles leest 14 dagen terug, de trainingen iets verder: anders haalt een oefening van één keer per week nooit vier keer.
+const vanaf = (key, today) => key === 'workouts' ? gelijkVanaf(today) : rosterWindow(today).from;
+
+export function summarizeRosterClient(client, sources, errors = {}, today, { limit = ROSTER_ROW_LIMIT, complete = false, trainingenPerWeek = null, laatste = null } = {}) {
+  const window = rosterWindow(today), dates = new Set(window.days), activityDays = new Set(), summary = {}, truncated = [], normalized = {}, geteld = {};
   for (const key of Object.keys(rosterSources)) {
     const raw = sources[key] || [];
     normalized[key] = uniqueRecords(raw).map(row => key === 'weekly' ? { ...row, log_date: weeklyDate(row) } : row).filter(row => dates.has(row.log_date));
-    const days = [...new Set(normalized[key].map(row => row.log_date))].sort().reverse();
+    // Stappen en slaap die het toestel zelf doorstuurt, staan ook in het dagboek. Ze tellen mee bij gewicht en slaap,
+    // maar zijn geen dag waarop de klant iets invulde (zelfde regel als `ingevuld` op de kaart van de klant).
+    geteld[key] = key === 'daily' ? normalized[key].filter(row => zelfIngevuld(row.data)) : normalized[key];
+    const days = [...new Set(geteld[key].map(row => row.log_date))].sort().reverse();
     days.forEach(date => activityDays.add(date));
     if (!complete && raw.length >= limit) truncated.push(key);
-    summary[key] = { count: normalized[key].length, days: days.length, last: days[0] || null, error: errors[key] || null, partial: truncated.includes(key) };
+    summary[key] = { count: geteld[key].length, days: days.length, last: days[0] || null, error: errors[key] || null, partial: truncated.includes(key) };
   }
-  normalized.targets = sources.targets;
+  geteld.targets = sources.targets;
   if (!complete && sources.targets?.length >= limit) truncated.push('targets');
-  const recordings = recordingDays(normalized);
+  const recordings = recordingDays(geteld);
   // Include alternate official routes without double-counting the same day.
   summary.workouts.count = recordings.workouts.length;
   summary.workouts.selfReported = recordings.selfReported.length;
@@ -80,7 +96,7 @@ export function summarizeRosterClient(client, sources, errors = {}, today, { lim
   summary.nutrition.partial ||= Boolean(errors.daily || truncated.includes('daily'));
   summary.daily.days = recordings.daily.length;
   summary.daily.last = recordings.daily.sort().at(-1) || null;
-  summary.daily.count = normalized.daily.length + normalized.weekly.length;
+  summary.daily.count = geteld.daily.length + geteld.weekly.length;
   summary.daily.error ||= errors.weekly || null;
   summary.daily.partial ||= Boolean(errors.weekly || truncated.includes('weekly'));
 
@@ -109,13 +125,13 @@ export function summarizeRosterClient(client, sources, errors = {}, today, { lim
   const bodySeries = [...composition.values()].sort((a,b) => a.date.localeCompare(b.date));
   const fat = bodySeries.findLast(point => point.fatPct !== null), muscle = bodySeries.findLast(point => point.muscleKg !== null);
   const bodyComposition = fat || muscle ? { fatPct: fat?.fatPct ?? null, muscleKg: muscle?.muscleKg ?? null, date: [fat?.date,muscle?.date].filter(Boolean).sort().at(-1), fatDate: fat?.date || null, muscleDate: muscle?.date || null, partial, series: bodySeries } : null;
-  const latest = [...activityDays].sort().at(-1) || null;
-  const daysSince = latest ? Math.round((Date.parse(today) - Date.parse(latest)) / 86400000) : null;
   const unavailable = Object.values(errors).some(Boolean) || truncated.length > 0;
-  const attention = !unavailable && (daysSince === null || daysSince > 2);
-  const scoringSources = Object.fromEntries(Object.entries(normalized).map(([key,rows]) => [key, Array.isArray(sources[key]) ? rows : undefined]));
+  const woorden = inWoorden(client, normalized, uniqueRecords(sources.workouts || []), laatste, today, { gelezen: !unavailable });
+  const latest = laatsteDag(woorden.log);
+  const daysSince = latest ? Math.round((Date.parse(today) - Date.parse(latest)) / 86400000) : null;
+  const scoringSources = Object.fromEntries(Object.entries(geteld).map(([key,rows]) => [key, Array.isArray(sources[key]) ? rows : undefined]));
   const adherence = calculateAdherence({ client, sources: scoringSources, errors, truncated, window, today, trainingenPerWeek });
-  return { client, window, summary, activityDays: [...activityDays].sort(), latest, daysSince, weight, bodyComposition, wellness: wellnessOf(normalized.daily), adherence, attention, unavailable, truncated, errors };
+  return { client, window, summary, activityDays: [...activityDays].sort(), latest, daysSince, weight, bodyComposition, wellness: wellnessOf(normalized.daily), adherence, ...woorden, unavailable, truncated, errors };
 }
 
 export async function loadRosterEntry(client, read, today, access = null) {
@@ -128,7 +144,7 @@ export async function loadRosterEntry(client, read, today, access = null) {
   };
   // Read all measurement history for the body-composition chart; activity and
   // the recent weight comparison remain restricted to the displayed 14 days.
-  await Promise.all(Object.entries(rosterSources).filter(([key]) => key !== 'weekly').map(([key,table]) => fetch(key,table,{userId:client.id,...(key === 'metrics' ? {} : {from:window.from}),to:window.to})));
+  await Promise.all(Object.entries(rosterSources).filter(([key]) => key !== 'weekly').map(([key,table]) => fetch(key,table,{userId:client.id,...(key === 'metrics' ? {} : {from:vanaf(key,today)}),to:window.to})));
   await Promise.all([
     // Weekly rows are keyed by weekVan, but can cover a custom weekTot much
     // later. A lower bound on that key could silently omit an in-window check-in.
@@ -139,21 +155,21 @@ export async function loadRosterEntry(client, read, today, access = null) {
   return { ...summarizeRosterClient(client,sources,errors,today,{complete:true}), kompas };
 }
 
-// Alle klanten in een keer laden: zes bulkqueries plus een voor Kompas, in plaats van
-// zeven queries per klant. De datumgrenzen zijn identiek aan de per-klant-versie, inclusief
-// de bewuste uitzonderingen: body_metrics zonder ondergrens voor de historische grafiek,
+// Alle klanten in een keer laden: zes bulkqueries plus een voor Kompas, een voor het tempo uit het programma en een
+// voor de laatste log, in plaats van zeven queries per klant. De datumgrenzen zijn identiek aan de per-klant-versie,
+// inclusief de bewuste uitzonderingen: body_metrics zonder ondergrens voor de historische grafiek,
 // weekly_summaries zonder ondergrens omdat een weekrij met een sleutel voor het venster een
 // einddatum erbinnen kan hebben, en targets zonder ondergrens zodat een oudere doelversie
 // aan het begin van het venster nog geldt.
-export async function loadRosterBulk(clients, readBulk, today, readAccess = null, readProgramRates = null) {
+export async function loadRosterBulk(clients, readBulk, today, readAccess = null, readProgramRates = null, leesLaatste = null) {
   const window = rosterWindow(today), ids = clients.map(client => client.id), sources = {}, errors = {};
   const fetch = async (key, table, options) => {
     try { const rows = await readBulk(table, { userIds: ids, ...options }); if (!Array.isArray(rows)) throw new Error('Gegevens zijn niet beschikbaar.'); sources[key] = rows; }
     catch (error) { errors[key] = error.message || 'Gegevens niet beschikbaar.'; sources[key] = []; }
   };
-  const [, kompas, tempo] = await Promise.all([
+  const [, kompas, tempo, laatste] = await Promise.all([
     Promise.all([
-      ...Object.entries(rosterSources).filter(([key]) => key !== 'weekly').map(([key, table]) => fetch(key, table, { ...(key === 'metrics' ? {} : { from: window.from }), to: window.to })),
+      ...Object.entries(rosterSources).filter(([key]) => key !== 'weekly').map(([key, table]) => fetch(key, table, { ...(key === 'metrics' ? {} : { from: vanaf(key, today) }), to: window.to })),
       fetch('weekly', rosterSources.weekly, { to: window.to }),
       fetch('targets', 'targets', { to: today }),
     ]),
@@ -161,6 +177,8 @@ export async function loadRosterBulk(clients, readBulk, today, readAccess = null
     // De trainingsfrequentie verfijnt alleen de aanname; lukt het niet, dan geldt de
     // ondergrens van twee per week en blijft de score gewoon bestaan.
     readProgramRates ? readProgramRates(ids).catch(() => null) : Promise.resolve(null),
+    // Lukt deze niet, dan weten we enkel iets over de voorbije 14 dagen.
+    leesLaatste && ids.length ? leesLaatste(ids, today).catch(() => null) : Promise.resolve(null),
   ]);
   // Een klant zonder rijen krijgt een lege lijst, nooit undefined: summarizeRosterClient
   // vertaalt een niet-lijst naar een ontbrekende bron en dan verdwijnt het percentage.
@@ -168,9 +186,22 @@ export async function loadRosterBulk(clients, readBulk, today, readAccess = null
   const perKlant = new Map(clients.map(client => [client.id, leeg()]));
   for (const [key, rows] of Object.entries(sources)) for (const row of rows) perKlant.get(row.user_id)?.[key].push(row);
   return clients.map(client => ({
-    ...summarizeRosterClient(client, perKlant.get(client.id) || leeg(), errors, today, { complete: true, trainingenPerWeek: tempo?.get(client.id) ?? null }),
+    ...summarizeRosterClient(client, perKlant.get(client.id) || leeg(), errors, today, { complete: true, trainingenPerWeek: tempo?.get(client.id) ?? null, laatste: laatste?.get(client.id) || null }),
     kompas: kompas === 'onbereikbaar' ? { unavailable: true } : kompas?.get(client.id) || null,
   })).sort(rosterOrder);
+}
+
+// De lijst op een gsm toont geen score, geen balkjes en geen grafiek. Ze heeft genoeg aan twee vragen: de laatste log
+// per klant en de trainingen van de voorbije weken (voor een oefening die gelijk blijft). De voeding, veruit het meeste
+// werk, blijft weg. `licht` zegt dat de rest ontbreekt: de kaarten op een computer laden dan alles.
+export async function loadRosterLicht(clients, readBulk, today, leesLaatste) {
+  const ids = clients.map(client => client.id);
+  if (!ids.length) return [];
+  const [workouts, laatste] = await Promise.all([readBulk('workout_logs', { userIds: ids, from: vanaf('workouts', today), to: today }).catch(() => null), leesLaatste(ids, today).catch(() => null)]);
+  if (!workouts && !laatste) throw new Error('De klanten konden niet worden geladen. Probeer het opnieuw.');
+  const perKlant = new Map(ids.map(id => [id, []]));
+  for (const row of workouts || []) perKlant.get(row.user_id)?.push(row);
+  return clients.map(client => { const eigen = perKlant.get(client.id); return { client, licht: true, ...inWoorden(client, { workouts: eigen }, eigen, laatste?.get(client.id) || null, today, { gelezen: false }) }; }).sort(rosterOrder);
 }
 
 export async function loadRosterEntries(clients, read, today, onProgress = () => {}, access = null) {

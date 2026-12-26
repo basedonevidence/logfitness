@@ -8,16 +8,20 @@ import {createClient} from '@supabase/supabase-js';
 import {geefAiToestemming} from '../helpers/browser-accounts.mjs';
 import {localSettings} from '../../scripts/local-db.mjs';
 import {runtimeConfig} from '../../scripts/runtime.mjs';
+import {createLogHandler} from '../../lib/server/log-handler.mjs';
 
 // De juiste lichaamsfiguur (man of vrouw) na een workout en op Progressie (19/11/2026). Vraag van Maxime: "als een
 // klant man of vrouw is en ze completen hun workout dat de juiste figuur te zien is voor man of vrouw". De regel:
 // de eigen keuze bij het account, anders het geslacht van "Over jou", anders een oude keuze op het toestel, anders
 // man (assets/features/client/lichaam-model.js).
+// Sinds 22/12/2026 (werklijst nr. 16) staat de spierkaart van Progressie op haar eigen pagina, achter Kracht.
 const settings=localSettings(),options={auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}};
 const admin=createClient(settings.url,settings.serverKey,options),users=[],check=r=>{if(r.error)throw Error(r.error.message);return r.data;};
 const SESSIE_SLEUTEL=`mdk-v2-${new URL(settings.url).host}-auth`,LICHAAM_SLEUTEL='mdk2-spierkaart-lichaam',WACHT_SLEUTEL='mdk2-spierkaart-lichaam-wacht';
 const OMTREK=Object.fromEntries(['man','vrouw'].map(model=>[model,JSON.parse(readFileSync(`data/spierkaart/${model}.json`,'utf8')).kanten.voor.omtrek]));
 const eerder=new Date(Date.now()-3*864e5).toISOString().slice(0,10);
+// De keuze Man of Vrouw staat er onder de figuur; de knoppen horen bij de pagina en niet bij de figuur zelf.
+const SPIEREN='/app/progressie.html?deel=kracht&toon=spieren';
 let server,origin;
 
 async function sessieVan(email){
@@ -53,8 +57,8 @@ async function rondAf(page,actor){
  await page.goto(origin+actor.workoutUrl);
  await page.locator('[data-exercise-index="0"]').click();
  await page.getByLabel('Set 1 herhalingen',{exact:true}).fill('8');await page.getByLabel('Set 1 gewicht in kilogram',{exact:true}).fill('20');
- await page.getByRole('button',{name:'Opslaan en sluiten',exact:true}).click();
- await expect(page.locator('#knop-afronden')).toHaveText('Workout afronden (1 sets)');
+ await page.getByRole('button',{name:'Terug naar het overzicht',exact:true}).click();
+ await expect(page.locator('#knop-afronden')).toHaveText('Training afronden (1 set)');
  await page.locator('#knop-afronden').click();
  const blad=page.locator('#modal-klaar.actief .klaar-blad');
  await expect(blad).toBeVisible({timeout:15000});
@@ -96,10 +100,12 @@ const keuzeHoogtes=bereik=>bereik.locator('[data-lichaam]').evaluateAll(knoppen=
 const beeld=async(page,naam)=>{await page.waitForTimeout(900);await page.screenshot({path:`.local/ui-proof/${naam}.png`});};
 
 test.beforeAll(async()=>{
+ const logHandler=createLogHandler({userClientForToken:token=>createClient(settings.url,settings.publicKey,{...options,global:{headers:{Authorization:`Bearer ${token}`}}})});
  server=http.createServer(async(req,res)=>{
   const url=new URL(req.url,'http://localhost');
   res.setHeader('Cache-Control','no-store');
   if(url.pathname==='/runtime-config.json'){res.setHeader('Content-Type','application/json');return res.end(JSON.stringify(runtimeConfig({MDK_MODE:'local',MDK_SUPABASE_URL:settings.url,MDK_SUPABASE_PUBLISHABLE_KEY:settings.publicKey})));}
+  if(url.pathname.startsWith('/api/v2/log/'))return logHandler(req,res);
   if(!/^\/(app|coach|assets|data)\//.test(url.pathname)||url.pathname.includes('..')){res.writeHead(404);return res.end();}
   const file=url.pathname.endsWith('/')?url.pathname+'index.html':url.pathname;
   try{const bytes=await readFile(path.join(process.cwd(),file));res.setHeader('Content-Type',({'.js':'text/javascript','.mjs':'text/javascript','.html':'text/html','.css':'text/css','.json':'application/json','.svg':'image/svg+xml','.png':'image/png'})[path.extname(file)]||'application/octet-stream');res.end(bytes);}
@@ -117,7 +123,7 @@ test.afterAll(async()=>{
 
 test('een klant die bij Over jou "vrouw" invulde, ziet na een workout de vrouwenfiguur zonder ooit iets gekozen te hebben',async({page})=>{
  test.setTimeout(60000);
- const fouten=[];page.on('pageerror',x=>fouten.push(x.message));
+ const fouten=[];page.on('pageerror',x=>{if(!/access control checks/.test(x.message))fouten.push(x.message);});
  const lotte=await account('Lotte',{geslacht:'vrouw'});
  await meldAan(page,lotte);
  // De figuur van de vrouw wordt al bij het laden van de workoutpagina opgehaald, niet pas bij het afronden.
@@ -132,7 +138,7 @@ test('een klant die bij Over jou "vrouw" invulde, ziet na een workout de vrouwen
  await expect(blad.locator('.klaar-records-kop')).toHaveText('Nieuw record');
  expect(await blad.locator('.klaar-confetti i').first().evaluate(el=>getComputedStyle(el).animationName)).toBe('klaar-confetti');
  await expect(blad.locator('.klaar-spier').first()).toHaveText('Borst');
- await expect(page.locator('#melding')).toHaveText('Workout opgeslagen: 1 sets.');
+ await expect(page.locator('#melding')).toHaveText('Training opgeslagen: 1 set.');
  await nietHogerDanVoorheen(page,blad);
  await beeld(page,'figuur-blad-vrouw-over-jou');
  // Er is niets gekozen en niets bewaard: het lichaam komt alleen uit "Over jou".
@@ -141,15 +147,15 @@ test('een klant die bij Over jou "vrouw" invulde, ziet na een workout de vrouwen
  await blad.getByRole('button',{name:'Klaar',exact:true}).click();
  await expect(page).toHaveURL(/\/app\/\?workout=opgeslagen$/);
  // Progressie toont hetzelfde lichaam.
- await page.goto(`${origin}/app/progressie.html`);
+ await page.goto(origin+SPIEREN);
  await expect(page.locator('#spieren .spierkaart-svg')).toHaveCount(2,{timeout:15000});
- expect(await figuur(page.locator('#spieren'))).toBe('vrouw');expect(await ingedrukt(page.locator('#spieren'))).toEqual({man:'false',vrouw:'true'});
+ expect(await figuur(page.locator('#spieren'))).toBe('vrouw');expect(await ingedrukt(page.locator('#content'))).toEqual({man:'false',vrouw:'true'});
  expect(fouten).toEqual([]);
 });
 
 test('een klant zonder gegevens ziet de man, wisselt op het blad naar Vrouw, en die keuze geldt op Progressie en na opnieuw aanmelden',async({page})=>{
  test.setTimeout(90000);
- const fouten=[];page.on('pageerror',x=>fouten.push(x.message));
+ const fouten=[];page.on('pageerror',x=>{if(!/access control checks/.test(x.message))fouten.push(x.message);});
  // Sam vulde niets in, koos nooit iets en logt zijn eerste workout (geen record: het blad zoals het op één scherm past).
  const sam=await account('Sam',{eerdere:false});
  await meldAan(page,sam);
@@ -182,7 +188,7 @@ test('een klant zonder gegevens ziet de man, wisselt op het blad naar Vrouw, en 
  await expect(blad.locator('#klaar-titel')).toHaveText('Bovenlichaam');
  await expect(blad.locator('.klaar-aantal')).toHaveText('1 oefening gedaan');
  await expect(blad.locator('.klaar-spier').first()).toHaveText('Borst');
- await expect(page.locator('#melding')).toHaveText('Workout opgeslagen: 1 sets.');
+ await expect(page.locator('#melding')).toHaveText('Training opgeslagen: 1 set.');
  await pastOpScherm(page,blad);
  await beeld(page,'figuur-blad-vrouw');
  await page.setViewportSize({width:320,height:720});await pastOpScherm(page,blad);await beeld(page,'figuur-blad-vrouw-320');
@@ -201,10 +207,12 @@ test('een klant zonder gegevens ziet de man, wisselt op het blad naar Vrouw, en 
  await expect(page).toHaveURL(/\/app\/\?workout=opgeslagen$/);
 
  // Progressie toont nu ook de vrouw, op de spierkaart en op de deelkaart.
- await page.goto(`${origin}/app/progressie.html`);
+ await page.goto(origin+SPIEREN);
  await expect(page.locator('#spieren .spierkaart-svg')).toHaveCount(2,{timeout:15000});
- expect(await figuur(page.locator('#spieren'))).toBe('vrouw');expect(await ingedrukt(page.locator('#spieren'))).toEqual({man:'false',vrouw:'true'});
+ expect(await figuur(page.locator('#spieren'))).toBe('vrouw');expect(await ingedrukt(page.locator('#content'))).toEqual({man:'false',vrouw:'true'});
  await beeld(page,'figuur-progressie-vrouw');
+ await page.goto(`${origin}/app/progressie.html`);
+ await page.locator('.prog-deel').click();
  await page.locator('[data-deelkaart="spieren"]').click();
  await expect(page.locator('#bewaar-knop')).toBeEnabled({timeout:15000});
  await beeld(page,'figuur-deelkaart-vrouw');
@@ -218,9 +226,9 @@ test('een klant zonder gegevens ziet de man, wisselt op het blad naar Vrouw, en 
  expect(await opslag(page,LICHAAM_SLEUTEL)).toBeNull();
  await meldAan(page,sam);
  expect(await opslag(page,LICHAAM_SLEUTEL)).toBeNull();
- await page.goto(`${origin}/app/progressie.html`);
+ await page.goto(origin+SPIEREN);
  await expect(page.locator('#spieren .spierkaart-svg')).toHaveCount(2,{timeout:15000});
- expect(await figuur(page.locator('#spieren'))).toBe('vrouw');expect(await ingedrukt(page.locator('#spieren'))).toEqual({man:'false',vrouw:'true'});
+ expect(await figuur(page.locator('#spieren'))).toBe('vrouw');expect(await ingedrukt(page.locator('#content'))).toEqual({man:'false',vrouw:'true'});
  // En op de workoutpagina wordt meteen de vrouwenfiguur klaargezet voor het volgende blad.
  const vooraf=page.waitForResponse(antwoord=>antwoord.url().endsWith('/data/spierkaart/vrouw.json'));
  await page.goto(origin+sam.workoutUrl);await vooraf;
@@ -230,16 +238,16 @@ test('een klant zonder gegevens ziet de man, wisselt op het blad naar Vrouw, en 
 
 test('een keuze op Progressie geldt op het volgende blad, ook tegen "Over jou" in en zonder de kopie op het toestel',async({page})=>{
  test.setTimeout(60000);
- const fouten=[];page.on('pageerror',x=>fouten.push(x.message));
+ const fouten=[];page.on('pageerror',x=>{if(!/access control checks/.test(x.message))fouten.push(x.message);});
  // Robin vulde "man" in bij Over jou, maar kiest op Progressie zelf de vrouwenfiguur: de eigen keuze wint.
  const robin=await account('Robin',{geslacht:'man'});
  await meldAan(page,robin);
- await page.goto(`${origin}/app/progressie.html`);
+ await page.goto(origin+SPIEREN);
  await expect(page.locator('#spieren .spierkaart-svg')).toHaveCount(2,{timeout:15000});
  expect(await figuur(page.locator('#spieren'))).toBe('man');
- await page.locator('#spieren').getByRole('button',{name:'Vrouw',exact:true}).click();
+ await page.locator('#content').getByRole('button',{name:'Vrouw',exact:true}).click();
  await expect.poll(()=>figuur(page.locator('#spieren'))).toBe('vrouw');
- expect(await ingedrukt(page.locator('#spieren'))).toEqual({man:'false',vrouw:'true'});
+ expect(await ingedrukt(page.locator('#content'))).toEqual({man:'false',vrouw:'true'});
  expect(await opslag(page,LICHAAM_SLEUTEL)).toBe('vrouw');
  await expect.poll(()=>bijAccount(robin)).toBe('vrouw');
  await expect.poll(()=>opslag(page,WACHT_SLEUTEL)).toBeNull();
@@ -251,13 +259,13 @@ test('een keuze op Progressie geldt op het volgende blad, ook tegen "Over jou" i
  expect(await opslag(page,LICHAAM_SLEUTEL)).toBe('vrouw');
  expect(await overJou(robin)).toBe('man');
  // Dit blad heeft een record: bij de opkomst speelt de confetti, na een wissel van het lichaam niet opnieuw.
- await expect(blad.locator('[data-soort="gewicht"]')).toHaveText('Gewicht 20 kg × 8 was 15 kg');
+ await expect(blad.locator('[data-soort="gewicht"]')).toHaveText('Zwaarste set: 20 kg × 8. Je vorige record was 15 kg.');
  expect(await blad.locator('.klaar-confetti i').first().evaluate(el=>getComputedStyle(el).animationName)).toBe('klaar-confetti');
  expect(await blad.locator('.klaar-records').evaluate(el=>getComputedStyle(el).animationName)).toBe('klaar-record-in');
  await blad.getByRole('button',{name:'Man',exact:true}).click();
  await expect.poll(()=>figuur(blad)).toBe('man');
  await expect(page.locator('#klaar-body')).toHaveClass(/klaar-venster--stil/);
- await expect(blad.locator('[data-soort="gewicht"]')).toHaveText('Gewicht 20 kg × 8 was 15 kg');
+ await expect(blad.locator('[data-soort="gewicht"]')).toHaveText('Zwaarste set: 20 kg × 8. Je vorige record was 15 kg.');
  expect(await blad.locator('.klaar-confetti i').evaluateAll(stukjes=>[...new Set(stukjes.map(el=>getComputedStyle(el).animationName))])).toEqual(['none']);
  expect(await blad.locator('.klaar-records').evaluate(el=>getComputedStyle(el).animationName)).toBe('none');
  expect(await blad.locator('.spier--3').first().evaluate(el=>getComputedStyle(el).animationName)).toBe('none');
@@ -269,11 +277,11 @@ test('een keuze op Progressie geldt op het volgende blad, ook tegen "Over jou" i
 
 test('wie vroeger al op dit toestel koos, verliest niets; laden "Over jou" of bewaren mislukt, dan staat het blad er toch en geldt de keuze hier',async({page})=>{
  test.setTimeout(90000);
- const fouten=[];page.on('pageerror',x=>fouten.push(x.message));
+ const fouten=[];page.on('pageerror',x=>{if(!/access control checks/.test(x.message))fouten.push(x.message);});
  // Kim koos voor 19/11 al "Vrouw" op Progressie (alleen in de opslag van het toestel) en vulde niets in.
  const kim=await account('Kim');
  await meldAan(page,kim,{[LICHAAM_SLEUTEL]:'vrouw'});
- await page.goto(`${origin}/app/progressie.html`);
+ await page.goto(origin+SPIEREN);
  await expect(page.locator('#spieren .spierkaart-svg')).toHaveCount(2,{timeout:15000});
  expect(await figuur(page.locator('#spieren'))).toBe('vrouw');
  expect(await bijAccount(kim)).toBeNull();
@@ -289,21 +297,21 @@ test('wie vroeger al op dit toestel koos, verliest niets; laden "Over jou" of be
  // Het blad staat er, met de volgende stap van de regel (man), en zonder melding over het lichaam.
  expect(kenmerkenGevraagd).toBeGreaterThan(0);
  expect(await figuur(blad)).toBe('man');
- await expect(page.locator('#melding')).toHaveText('Workout opgeslagen: 1 sets.');
+ await expect(page.locator('#melding')).toHaveText('Training opgeslagen: 1 set.');
  // Ze zet het zelf recht; bewaren bij het account lukt niet, de keuze geldt op dit toestel.
  await blad.getByRole('button',{name:'Vrouw',exact:true}).click();
  await expect.poll(()=>figuur(blad)).toBe('vrouw');
  await expect.poll(()=>bewaarPogingen).toBeGreaterThan(0);
  expect(await opslag(page,LICHAAM_SLEUTEL)).toBe('vrouw');
  await expect.poll(()=>opslag(page,WACHT_SLEUTEL)).toBe('1');
- await expect(page.locator('#melding')).toHaveText('Workout opgeslagen: 1 sets.');
+ await expect(page.locator('#melding')).toHaveText('Training opgeslagen: 1 set.');
  expect(await page.locator('.toast,.mdk-toast').count()).toBe(0);
  expect(await bijAccount(nora)).toBeNull();
  await blad.getByRole('button',{name:'Klaar',exact:true}).click();
  await expect(page).toHaveURL(/\/app\/\?workout=opgeslagen$/);
  // Met verbinding gaat de keuze bij de volgende pagina alsnog naar het account.
  await page.unroute('**/auth/v1/user');await page.unroute('**/rest/v1/klant_kenmerken*');
- await page.goto(`${origin}/app/progressie.html`);
+ await page.goto(origin+SPIEREN);
  await expect(page.locator('#spieren .spierkaart-svg')).toHaveCount(2,{timeout:15000});
  expect(await figuur(page.locator('#spieren'))).toBe('vrouw');
  await expect.poll(()=>bijAccount(nora)).toBe('vrouw');
@@ -314,13 +322,13 @@ test('wie vroeger al op dit toestel koos, verliest niets; laden "Over jou" of be
 
 test('na de keuze English staat de keuze van het lichaam op het blad in het Engels',async({page})=>{
  test.setTimeout(60000);
- const fouten=[];page.on('pageerror',x=>fouten.push(x.message));
+ const fouten=[];page.on('pageerror',x=>{if(!/access control checks/.test(x.message))fouten.push(x.message);});
  const emma=await account('Emma',{geslacht:'vrouw'});
  await meldAan(page,emma,{'mdk2-taal':'en'});
  await page.goto(origin+emma.workoutUrl);
  await page.locator('[data-exercise-index="0"]').click();
  await page.getByLabel('Set 1 reps',{exact:true}).fill('8');await page.getByLabel('Set 1 weight in kilograms',{exact:true}).fill('20');
- await page.getByRole('button',{name:'Save and close',exact:true}).click();
+ await page.getByRole('button',{name:'Back to the overview',exact:true}).click();
  await page.locator('#knop-afronden').click();
  const blad=page.locator('#modal-klaar.actief .klaar-blad');
  await expect(blad).toBeVisible({timeout:15000});

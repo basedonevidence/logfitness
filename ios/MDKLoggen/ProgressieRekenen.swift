@@ -1,8 +1,10 @@
-// De rekenregels van de pagina Progressie, overgenomen uit de web-app zodat beide dezelfde cijfers tonen:
-//   - assets/features/client/progressie-model.js (gewicht, weken, voeding per dag, schaal van de staven)
+// De rekenregels van de detailpagina's van Progressie, overgenomen uit de web-app zodat beide dezelfde cijfers tonen:
+//   - assets/features/client/progressie-model.js (gewicht, weken, voeding per dag)
+//   - assets/features/client/progressie-detail-model.js (het vlak van je gewicht, records met het vorige beste, één training)
 //   - assets/services/training-rekenen.js (sessies per oefening, records, verloop, volume)
 //   - assets/features/client/spieren-model.js (sets per spier)
-// Zuivere functies: geen scherm en geen netwerk. Niets wordt geschat behalve de 1RM (Epley, 2 tot 10 herhalingen).
+// Zuivere functies: geen scherm en geen netwerk. Niets wordt geschat behalve het maximum voor één herhaling (Epley, 2
+// tot 10 herhalingen). Wat op de vier kaarten staat, rekent de server uit (`GET log/progressie`).
 import Foundation
 
 enum PDag {
@@ -27,35 +29,63 @@ enum PDag {
         let weekdag = kalender.component(.weekday, from: d) // zondag = 1
         return terug(iso, (weekdag + 5) % 7)
     }
-    /// "8 dec 2026", zoals formatDate in de web-app.
-    static func lang(_ iso: String?) -> String {
-        guard let iso, let d = datum(String(iso.prefix(10))) else { return "—" }
-        let f = DateFormatter(); f.locale = Opmaak.locale; f.timeZone = TimeZone(identifier: "UTC"); f.dateFormat = "d MMM yyyy"
-        return f.string(from: d).replacingOccurrences(of: ".", with: "")
-    }
+    /// "8 dec", enkel op een deelkaart: daar is geen plaats voor de maand voluit.
     static func kort(_ iso: String?) -> String {
         guard let iso, let d = datum(String(iso.prefix(10))) else { return "" }
-        let f = DateFormatter(); f.locale = Opmaak.locale; f.timeZone = TimeZone(identifier: "UTC"); f.dateFormat = "d MMM"
+        let f = DateFormatter(); f.locale = Taal.nu.locale; f.timeZone = TimeZone(identifier: "UTC"); f.dateFormat = "d MMM"
         return f.string(from: d).replacingOccurrences(of: ".", with: "")
+    }
+    /// "december", of "december 2025" als het niet dit jaar is.
+    static func maand(_ iso: String, vandaag: String) -> String {
+        guard let d = datum(String(iso.prefix(7)) + "-15") else { return "" }
+        let f = DateFormatter(); f.locale = Taal.nu.locale; f.timeZone = TimeZone(identifier: "UTC"); f.dateFormat = iso.prefix(4) == vandaag.prefix(4) ? "MMMM" : "MMMM yyyy"
+        return f.string(from: d)
     }
 }
 
 struct PPunt: Identifiable { let datum: String; let waarde: Double; var id: String { datum } }
 struct PPeriode { let punten: [PPunt]; let eerste: PPunt?; let laatste: PPunt?; let verschil: Double? }
-struct PLijn {
+/// Een weging met het gemiddelde van die dag en de zes dagen ervoor.
+struct PWeging: Identifiable, Equatable { let datum: String; let kg: Double; let gemiddelde: Double; var id: String { datum } }
+/// Het stuk van de wegingen binnen een periode. `heel`: de reeks loopt over (bijna) de hele periode.
+struct PGewicht { let punten: [PWeging]; let heel: Bool; let verschil: Double?; var eerste: PWeging? { punten.first }; var laatste: PWeging? { punten.last } }
+/// Waar een lijn staat in een vlak van 0 tot 1 (x van links, y van boven), met de losse punten en het doel.
+struct PVlak {
     struct Plek { let x: Double; let y: Double }
-    let laag: Double, hoog: Double, yLaag: Double, yHoog: Double
-    let doel: (waarde: Double, y: Double)?
-    let punten: [Plek]
+    let lijn: [Plek]
+    var punten: [Plek] = []
+    var doel: (waarde: Double, y: Double)? = nil
 }
 struct PWeek: Identifiable { let start: String; let aantal: Int; let volume: Double; let huidig: Bool; var id: String { start } }
-struct PVoedingDag: Identifiable { let datum: String; let kcal: Double; let eiwit: Double; let gelogd: Bool; let vandaag: Bool; var id: String { datum } }
-struct PVoeding { let dagen: [PVoedingDag]; let gelogd: Int; let gemiddeldKcal: Double?; let gemiddeldEiwit: Double? }
+/// Wat er in een dag of een week eten zat, in kcal en gram.
+struct PMacros: Equatable {
+    var kcal = 0.0, eiwit = 0.0, kh = 0.0, vet = 0.0, vezels = 0.0
+    static func + (a: PMacros, b: PMacros) -> PMacros { PMacros(kcal: a.kcal + b.kcal, eiwit: a.eiwit + b.eiwit, kh: a.kh + b.kh, vet: a.vet + b.vet, vezels: a.vezels + b.vezels) }
+    func gedeeld(_ n: Double) -> PMacros { PMacros(kcal: (kcal / n).rounded(), eiwit: (eiwit / n).rounded(), kh: (kh / n).rounded(), vet: (vet / n).rounded(), vezels: (vezels / n).rounded()) }
+}
+/// Een staaf bij Voeding: één dag, of het gemiddelde per dag van de gelogde dagen van een week of een maand.
+/// `nogNiet`: van deze week of maand is enkel vandaag gelogd. De staaf blijft leeg, maar er is wel iets gelogd.
+struct PVoedingStaaf: Identifiable { let start: String; let macros: PMacros; let gelogd: Bool; let nu: Bool; var nogNiet = false; var id: String { start } }
+/// Hoe breed zo'n staaf is.
+enum PStap { case dag, week, maand }
+/// Een punt op een lange lijn: de dag tot waar het telt, en de waarde. Zonder gegevens is er geen waarde.
+struct PLang: Equatable { let datum: String; let waarde: Double? }
+/// Eén oefening binnen een training, met elke set.
+struct PTrainingDeel: Identifiable {
+    struct Set: Identifiable { let id: Int; let reps: Double?; let kg: Double?; let zwaar: Double?; let minuten: Double?; let km: Double? }
+    let id: String
+    var naam: String
+    var cardio = false, extra = false
+    var van = ""
+    var notities: [String] = []
+    var sets: [Set] = []
+}
+struct PTraining: Identifiable { let id: String; let datum: String; let naam: String; let sets: Int; let volume: Double }
 
 struct PWaarde { let waarde: Double; var kg: Double? = nil; var reps: Int? = nil; var datum: String = "" }
 struct PSessie { let datum: String; let sets: Int; let topKg: Double; let topReps: Int; let e1rm: PWaarde?; let volume: Double; let reps: Int; let score: Double? }
 struct POefening { let sleutel: String; let naam: String; let gewogen: Bool; let sessies: [PSessie] }
-struct PRecord: Identifiable { let sleutel: String; let naam: String; let soort: String; let datum: String; let waarde: PWaarde; var id: String { sleutel } }
+struct PRecord: Identifiable { let sleutel: String; let naam: String; let soort: String; let datum: String; let waarde: PWaarde; var ervoor: PWaarde? = nil; var id: String { sleutel } }
 struct PVerloop { let status: String; let eerderKg: Double; let eerderReps: Int; let recentKg: Double; let recentReps: Int }
 struct PReeks: Identifiable { let datum: String; let score: Double?; let kg: Double; let reps: Int; var id: String { datum } }
 struct POverzicht: Identifiable {
@@ -86,6 +116,14 @@ struct POefenInfo: Decodable {
     enum Sleutels: String, CodingKey { case id, name_nl, spiergroep, spieren, hulpspieren }
 }
 
+extension Opmaak {
+    /// Zoals `getal`, maar een halve gaat naar boven, zoals op web: 81,25 wordt "81,3" en niet "81,2".
+    static func afgerond(_ waarde: Double, decimalen: Int = 1) -> String {
+        let schaal = pow(10, Double(decimalen))
+        return getal((waarde * schaal).rounded() / schaal, decimalen: decimalen)
+    }
+}
+
 enum PRekenen {
     static func rond1(_ v: Double) -> Double { (v * 10).rounded() / 10 }
     static func rond2(_ v: Double) -> Double { (v * 100).rounded() / 100 }
@@ -94,19 +132,48 @@ enum PRekenen {
     private static func eerste(_ a: JSON, _ b: JSON) -> JSON { a.isNull ? b : a }
 
     /// Getallen zoals de klant ze leest: hoogstens twee decimalen, een komma, een punt per duizend.
-    static func nl(_ n: Double) -> String { Opmaak.getal(n, decimalen: 2) }
-    static func setTekst(kg: Double, reps: Int) -> String { kg > 0 ? "\(nl(kg)) kg × \(reps)" : "\(reps) herhalingen" }
+    static func nl(_ n: Double) -> String { Opmaak.afgerond(n, decimalen: 2) }
+    static func setTekst(kg: Double, reps: Int) -> String { kg > 0 ? "\(nl(kg)) kg × \(reps)" : meervoud(reps, "1 herhaling", "{n} herhalingen") }
     static func recordTekst(_ soort: String, _ w: PWaarde) -> String {
         switch soort {
         case "gewicht": return setTekst(kg: w.kg ?? w.waarde, reps: w.reps ?? 0)
         case "e1rm": return "\(nl(w.waarde)) kg"
         case "volume": return "\(nl(w.waarde.rounded())) kg"
-        default: return "\(Int(w.waarde)) herhalingen"
+        default: return meervoud(Int(w.waarde), "1 herhaling", "{n} herhalingen")
         }
     }
-    static let soortLabel = ["gewicht": "Zwaarste set", "e1rm": "Geschatte 1RM", "volume": "Meeste volume", "reps": "Meeste herhalingen"]
-    static let statusLabel = ["sterker": "Sterker", "plateau": "Plateau", "terugval": "Terugval"]
-    static func setsTekst(_ sets: Double) -> String { "\(Opmaak.getal(sets, decimalen: 1)) \(sets == 1 ? "set" : "sets")" }
+    /// Een record in een gewone zin: "87,5 kg, 8 keer. Je vorige record was 85 kg." Bleef het gewicht gelijk, dan staan
+    /// de herhalingen er twee keer: "87,5 kg, 8 keer. Je vorige record was 87,5 kg, 7 keer."
+    static func recordZin(_ r: PRecord) -> String {
+        func keer(_ n: Int) -> String { meervoud(n, "1 keer", "{n} keer") }
+        /// Een schatting staat op één cijfer na de komma: meer zegt ze niet.
+        func schatting(_ kg: Double) -> String { Opmaak.afgerond(kg) }
+        let kg = r.waarde.kg ?? r.waarde.waarde, nieuw: String
+        switch r.soort {
+        case "gewicht": nieuw = "\(nl(kg)) kg, \(keer(r.waarde.reps ?? 0))."
+        case "e1rm": nieuw = t("Geschat maximum: {kg} kg.", ["kg": schatting(r.waarde.waarde)])
+        case "volume": nieuw = t("In totaal {volume} in één training.", ["volume": "\(nl(r.waarde.waarde.rounded())) kg"])
+        default: nieuw = keer(Int(r.waarde.waarde)) + "."
+        }
+        guard let e = r.ervoor else { return nieuw }
+        let oud: String
+        switch r.soort {
+        case "gewicht": oud = "\(nl(e.kg ?? e.waarde)) kg" + ((e.kg ?? e.waarde) == kg ? ", \(keer(e.reps ?? 0))" : "")
+        case "e1rm": oud = "\(schatting(e.waarde)) kg"
+        case "volume": oud = "\(nl(e.waarde.rounded())) kg"
+        default: oud = keer(Int(e.waarde))
+        }
+        return nieuw + " " + t("Je vorige record was {oud}.", ["oud": oud])
+    }
+    static func soortLabel(_ soort: String) -> String {
+        switch soort {
+        case "gewicht": return t("Zwaarste set")
+        case "e1rm": return t("Geschat maximum")
+        case "volume": return t("Meeste volume")
+        default: return t("Meeste herhalingen")
+        }
+    }
+    static func setsTekst(_ sets: Double) -> String { "\(Opmaak.afgerond(sets)) \(sets == 1 ? t("set") : t("sets"))" }
 
     // MARK: gewicht en lichaamssamenstelling
 
@@ -114,6 +181,7 @@ enum PRekenen {
         "gewicht": (["weight", "weight_kg", "gewicht_kg", "gewicht", "tanitaGewicht"], 500),
         "vet": (["fat_pct", "tanitaVet"], 90),
         "spier": (["muscle", "muscle_kg", "tanitaSpier"], 300),
+        "taille": (["waist_cm"], 250),
     ]
 
     /// Eén waarde per dag, oudste eerst. Een meting wint van het dagboek van dezelfde dag.
@@ -139,16 +207,38 @@ enum PRekenen {
         return PPeriode(punten: punten, eerste: punten.first, laatste: punten.last, verschil: verschil)
     }
 
-    /// Waar elk punt staat in een vlak van 0 tot 100 (y: 0 is boven). De schaal is nooit smaller dan 2 en rekt mee tot het doel erin past.
-    static func lijn(_ punten: [PPunt], doel: Double?) -> PLijn? {
-        guard punten.count >= 2 else { return nil }
-        let waarden = punten.map(\.waarde), laag = waarden.min()!, hoog = waarden.max()!
-        let onder = doel.map { min(laag, $0) } ?? laag, top = doel.map { max(hoog, $0) } ?? hoog
-        let bereik = max(2, (top - onder) * 1.25), boven = (onder + top) / 2 + bereik / 2
-        let dagen = Double(max(1, PDag.tussen(punten.first!.datum, punten.last!.datum)))
-        func plaats(_ w: Double) -> Double { rond2(100 * (boven - w) / bereik) }
-        return PLijn(laag: laag, hoog: hoog, yLaag: plaats(laag), yHoog: plaats(hoog), doel: doel.map { ($0, plaats($0)) },
-                     punten: punten.map { .init(x: rond2(100 * Double(PDag.tussen(punten.first!.datum, $0.datum)) / dagen), y: plaats($0.waarde)) })
+    /// Verder terug dan 90 dagen rekent de app zelf, met dezelfde regel als de server: het gemiddelde van de wegingen van
+    /// die dag en de zes dagen ervoor.
+    static func metGemiddelde(_ reeks: [PPunt]) -> [PWeging] {
+        reeks.enumerated().map { plek, punt in
+            let van = PDag.terug(punt.datum, 6)
+            var eerste = plek
+            while eerste > 0, reeks[eerste - 1].datum >= van { eerste -= 1 }
+            let mee = reeks[eerste...plek]
+            return PWeging(datum: punt.datum, kg: punt.waarde, gemiddelde: (100 * mee.reduce(0) { $0 + $1.waarde } / Double(mee.count)).rounded() / 100)
+        }
+    }
+    static func gewicht(_ punten: [PWeging], vandaag: String, dagen: Int) -> PGewicht {
+        let vanaf = PDag.terug(vandaag, dagen - 1), stuk = punten.filter { $0.datum >= vanaf && $0.datum <= vandaag }.sorted { $0.datum < $1.datum }
+        let heel = stuk.first.map { Double(PDag.tussen($0.datum, vandaag)) >= Double(dagen) * 5 / 6 } ?? false
+        return PGewicht(punten: stuk, heel: heel, verschil: stuk.count > 1 ? rond1(rond1(stuk.last!.gemiddelde) - rond1(stuk.first!.gemiddelde)) : nil)
+    }
+    /// Het vlak van je gewicht: de schaal krijgt wat lucht, is nooit smaller dan 2 kg en rekt mee tot je doel erin past.
+    static func gewichtVlak(_ punten: [PWeging], doel: Double?) -> PVlak? {
+        guard punten.count >= 2, let eerste = punten.first, let laatste = punten.last else { return nil }
+        let waarden = punten.flatMap { [$0.kg, $0.gemiddelde] } + (doel.map { [$0] } ?? [])
+        let onder = waarden.min()!, top = waarden.max()!, bereik = max(2, (top - onder) * 1.16), boven = (onder + top) / 2 + bereik / 2
+        let dagen = Double(max(1, PDag.tussen(eerste.datum, laatste.datum)))
+        func y(_ w: Double) -> Double { (boven - w) / bereik }
+        func x(_ datum: String) -> Double { Double(PDag.tussen(eerste.datum, datum)) / dagen }
+        return PVlak(lijn: punten.map { .init(x: x($0.datum), y: y($0.gemiddelde)) }, punten: punten.map { .init(x: x($0.datum), y: y($0.kg)) }, doel: doel.map { ($0, y($0)) })
+    }
+    /// Het vlak van een oefening: elke keer even ver van de vorige, met lucht boven en onder.
+    static func waardeVlak(_ waarden: [Double], doel: Double?) -> PVlak? {
+        guard waarden.count >= 2 else { return nil }
+        let alle = waarden + (doel.map { [$0] } ?? []), onder = alle.min()!, top = alle.max()!
+        let bereik = max((top - onder) * 1.7, abs(top) * 0.06, 1), boven = (onder + top) / 2 + bereik / 2
+        return PVlak(lijn: waarden.enumerated().map { .init(x: Double($0.offset) / Double(waarden.count - 1), y: (boven - $0.element) / bereik) }, doel: doel.map { ($0, (boven - $0) / bereik) })
     }
 
     // MARK: volume en weken
@@ -160,7 +250,9 @@ enum PRekenen {
     static func workoutVolume(_ rij: JSON) -> Double { setsVan(rij).reduce(0) { $0 + setVolume($1) }.rounded() }
     static func totaalVolume(_ rijen: [JSON]) -> Double { rijen.reduce(0) { $0 + workoutVolume($1) } }
 
-    static func weken(_ rijen: [JSON], vandaag: String, aantal: Int = 8) -> [PWeek] {
+    /// De laatste dertien weken, en nooit van voor je eerste training: een rij nullen vooraan zegt niets.
+    static func weken(_ rijen: [JSON], vandaag: String, aantal: Int = 13) -> [PWeek] {
+        guard let eerste = rijen.map(datumVan).filter({ PDag.geldig($0) && $0 <= vandaag }).min() else { return [] }
         let dezeWeek = PDag.maandag(vandaag)
         let starts = (0..<aantal).map { PDag.terug(dezeWeek, 7 * (aantal - 1 - $0)) }
         var telling: [String: (Int, Double)] = Dictionary(uniqueKeysWithValues: starts.map { ($0, (0, 0)) })
@@ -170,26 +262,105 @@ enum PRekenen {
             let week = PDag.maandag(datum)
             if let w = telling[week] { telling[week] = (w.0 + 1, w.1 + workoutVolume(rij)) }
         }
-        return starts.map { PWeek(start: $0, aantal: telling[$0]!.0, volume: telling[$0]!.1, huidig: $0 == dezeWeek) }
+        return starts.filter { $0 >= PDag.maandag(eerste) }.map { PWeek(start: $0, aantal: telling[$0]!.0, volume: telling[$0]!.1, huidig: $0 == dezeWeek) }
     }
 
-    /// De gelogde voeding per dag. Een dag zonder log telt niet mee in het gemiddelde.
-    static func voeding(_ rijen: [JSON], vandaag: String, dagen: Int) -> PVoeding {
-        let lijst = (0..<dagen).map { PDag.terug(vandaag, dagen - 1 - $0) }
-        var perDag: [String: (kcal: Double, eiwit: Double, items: Int)] = Dictionary(uniqueKeysWithValues: lijst.map { ($0, (0, 0, 0)) })
+    // MARK: voeding
+
+    /// Wat er per dag gelogd is. Een dag zonder log staat er niet in: een lege dag is geen dag van nul kcal.
+    private static func eten(_ rijen: [JSON], vandaag: String, dagen: Int) -> [String: PMacros] {
+        let vanaf = PDag.terug(vandaag, dagen - 1)
+        var perDag: [String: PMacros] = [:]
+        for rij in rijen {
+            let datum = datumVan(rij), items = rij["data"]["items"].lijst
+            guard PDag.geldig(datum), datum >= vanaf, datum <= vandaag, !items.isEmpty else { continue }
+            func veld(_ item: JSON, _ naam: String) -> Double { item[naam].getal ?? 0 }
+            let maaltijd = items.reduce(PMacros()) { $0 + PMacros(kcal: veld($1, "kcal"), eiwit: veld($1, "eiwit"), kh: veld($1, "kh"), vet: veld($1, "vet"), vezels: veld($1, "vezels")) }
+            perDag[datum] = (perDag[datum] ?? PMacros()) + maaltijd
+        }
+        return perDag
+    }
+    /// Het gemiddelde per dag waarop je iets logde. Vandaag telt niet mee, want die dag is nog niet om, tenzij het de
+    /// enige is (zelfde regel als de server).
+    static func voedingGemiddeld(_ rijen: [JSON], vandaag: String, dagen: Int) -> PMacros? {
+        var perDag = eten(rijen, vandaag: vandaag, dagen: dagen)
+        if perDag.count > 1 { perDag[vandaag] = nil }
+        return perDag.isEmpty ? nil : perDag.values.reduce(PMacros(), +).gedeeld(Double(perDag.count))
+    }
+    /// Hoeveel dagen er tussen je eerste gelogde dag en vandaag zitten, beide mee: de periode van "All time".
+    static func voedingDagen(_ rijen: [JSON], vandaag: String) -> Int {
+        guard let eerste = rijen.filter({ !$0["data"]["items"].lijst.isEmpty }).map(datumVan).filter({ PDag.geldig($0) && $0 <= vandaag }).min() else { return 0 }
+        return PDag.tussen(eerste, vandaag) + 1
+    }
+    /// Tot een maand een staaf per dag, tot een half jaar per week en daarboven per maand.
+    static func voedingStap(_ dagen: Int) -> PStap { dagen <= 31 ? .dag : dagen <= 183 ? .week : .maand }
+    /// Per week of per maand is een staaf het gemiddelde per dag van de gelogde dagen; vandaag telt dan niet mee.
+    static func voedingStaven(_ rijen: [JSON], vandaag: String, dagen: Int) -> [PVoedingStaaf] {
+        let perDag = eten(rijen, vandaag: vandaag, dagen: dagen), lijst = (0..<dagen).map { PDag.terug(vandaag, dagen - 1 - $0) }, stap = voedingStap(dagen)
+        if stap == .dag { return lijst.map { PVoedingStaaf(start: $0, macros: (perDag[$0] ?? PMacros()).gedeeld(1), gelogd: perDag[$0] != nil, nu: $0 == vandaag) } }
+        let bak: (String) -> String = { stap == .week ? PDag.maandag($0) : String($0.prefix(7)) + "-01" }
+        let enkelVandaag = perDag.keys.allSatisfy { $0 == vandaag }
+        var bakken: [(start: String, som: PMacros, gelogd: Double)] = []
+        for dag in lijst {
+            let start = bak(dag)
+            if bakken.last?.start != start { bakken.append((start, PMacros(), 0)) }
+            if let e = perDag[dag], dag != vandaag || enkelVandaag { bakken[bakken.count - 1].som = bakken[bakken.count - 1].som + e.gedeeld(1); bakken[bakken.count - 1].gelogd += 1 }
+        }
+        let staven = bakken.map { PVoedingStaaf(start: $0.start, macros: $0.gelogd > 0 ? $0.som.gedeeld($0.gelogd) : PMacros(), gelogd: $0.gelogd > 0, nu: $0.start == bak(vandaag), nogNiet: $0.start == bak(vandaag) && $0.gelogd == 0 && perDag[vandaag] != nil) }
+        return Array(staven.drop { !$0.gelogd })
+    }
+
+    // MARK: van begin tot nu
+
+    /// Een schaal met ronde getallen: de kleinste stap die hoogstens vijf vakken geeft. Begint ze niet bij nul (je gewicht),
+    /// dan beslaat ze minstens 2 kg, met de lijn in het midden: een schommeling van een halve kilo vult niet de hele hoogte.
+    static func schaal(_ laag: Double, _ hoog: Double, vanNul: Bool) -> [Double] {
+        let midden = (laag + hoog) / 2, onder = vanNul ? 0 : min(laag, midden - 1), boven = vanNul ? hoog : max(hoog, midden + 1), bereik = vanNul ? max(hoog, 1) : boven - onder
+        var macht = pow(10, floor(log10(bereik / 5)))
+        while true {
+            // Een halve als hulplijn (77,5) leest niet; 25 en 250 wel.
+            for deel in [1, 2, 2.5, 5] where deel != 2.5 || macht >= 10 {
+                let stap = deel * macht, begin = (onder / stap).rounded(.down), einde = max(begin + 1, (boven / stap).rounded(.up))
+                if einde - begin <= 5 { return stride(from: begin, through: einde, by: 1).map { rond2($0 * stap) } }
+            }
+            macht *= 10
+        }
+    }
+    /// De dagen waarop een lange lijn een punt krijgt: vandaag, en telkens een week terug tot aan de eerste dag die telt.
+    static func langeDagen(vanaf: String, vandaag: String) -> [String] {
+        let weken = PDag.tussen(vanaf, vandaag) / 7
+        return weken < 0 ? [] : (0...weken).map { PDag.terug(vandaag, 7 * (weken - $0)) }
+    }
+    /// Je gewicht van begin tot nu: per week het gemiddelde van de wegingen van die week.
+    static func langGewicht(_ reeks: [PPunt], vandaag: String) -> [PLang] {
+        guard let eerste = reeks.first?.datum else { return [] }
+        let punten = langeDagen(vanaf: eerste, vandaag: vandaag).map { dag -> PLang in
+            let van = PDag.terug(dag, 6), week = reeks.filter { $0.datum >= van && $0.datum <= dag }
+            return PLang(datum: dag, waarde: week.isEmpty ? nil : rond2(week.reduce(0) { $0 + $1.waarde } / Double(week.count)))
+        }
+        return genoeg(punten)
+    }
+    /// Je trainingen en je volume van begin tot nu: per punt het gemiddelde per week over de vier weken ervoor. Zo zie je
+    /// de richting, en niet elke drukke of rustige week. Ben je nog geen vier weken bezig, dan telt wat er is.
+    static func langTraining(_ rijen: [JSON], vandaag: String) -> (volume: [PLang], aantal: [PLang]) {
+        var perDag: [String: (volume: Double, aantal: Double)] = [:]
         for rij in rijen {
             let datum = datumVan(rij)
-            guard var dag = perDag[datum] else { continue }
-            let items = rij["data"]["items"].lijst
-            for item in items { dag.kcal += item["kcal"].getal ?? 0; dag.eiwit += item["eiwit"].getal ?? 0 }
-            dag.items += items.count
-            perDag[datum] = dag
+            guard PDag.geldig(datum), datum <= vandaag else { continue }
+            let was = perDag[datum] ?? (0, 0)
+            perDag[datum] = (was.volume + workoutVolume(rij), was.aantal + 1)
         }
-        let uit = lijst.map { d -> PVoedingDag in let v = perDag[d]!; return PVoedingDag(datum: d, kcal: v.kcal.rounded(), eiwit: rond1(v.eiwit), gelogd: v.items > 0, vandaag: d == vandaag) }
-        let gelogd = uit.filter(\.gelogd), n = Double(gelogd.count)
-        return PVoeding(dagen: uit, gelogd: gelogd.count, gemiddeldKcal: gelogd.isEmpty ? nil : (gelogd.reduce(0) { $0 + $1.kcal } / n).rounded(),
-                        gemiddeldEiwit: gelogd.isEmpty ? nil : rond1(gelogd.reduce(0) { $0 + $1.eiwit } / n))
+        guard let eerste = perDag.keys.min() else { return ([], []) }
+        var volume: [PLang] = [], aantal: [PLang] = []
+        for dag in langeDagen(vanaf: PDag.terug(eerste, -13), vandaag: vandaag) {
+            let dagen = min(28, PDag.tussen(eerste, dag) + 1), van = PDag.terug(dag, dagen - 1), weken = Double(dagen) / 7
+            let som = perDag.filter { $0.key >= van && $0.key <= dag }.values.reduce((0.0, 0.0)) { ($0.0 + $1.volume, $0.1 + $1.aantal) }
+            volume.append(PLang(datum: dag, waarde: (som.0 / weken).rounded())); aantal.append(PLang(datum: dag, waarde: rond1(som.1 / weken)))
+        }
+        return (volume.contains { ($0.waarde ?? 0) > 0 } ? genoeg(volume) : [], genoeg(aantal))
     }
+    /// Met minder dan drie punten is er nog geen lijn.
+    private static func genoeg(_ punten: [PLang]) -> [PLang] { punten.filter { $0.waarde != nil }.count >= 3 ? punten : [] }
 
     // MARK: records en verloop
 
@@ -286,12 +457,15 @@ enum PRekenen {
         for o in oefeningen {
             let recent = recordVerloop(o).filter { $0.datum >= vanaf && $0.datum <= vandaag }
             guard let laatste = recent.map(\.datum).max() else { continue }
-            if let kies = recent.filter({ $0.datum == laatste }).min(by: { voorrang.firstIndex(of: $0.soort)! < voorrang.firstIndex(of: $1.soort)! }) { uit.append(kies) }
+            if var kies = recent.filter({ $0.datum == laatste }).min(by: { voorrang.firstIndex(of: $0.soort)! < voorrang.firstIndex(of: $1.soort)! }) {
+                kies.ervoor = beste(POefening(sleutel: o.sleutel, naam: o.naam, gewogen: o.gewogen, sessies: o.sessies.filter { $0.datum < laatste }))[kies.soort]
+                uit.append(kies)
+            }
         }
         return uit.sorted { $0.datum != $1.datum ? $0.datum > $1.datum : $0.naam.localizedCompare($1.naam) == .orderedAscending }
     }
 
-    /// Sterker, plateau of terugval: de beste van de laatste twee sessies tegenover de sessies daarvoor, binnen de laatste zes.
+    /// Vooruit ("sterker"), gelijk ("plateau") of iets minder ("terugval"): de beste van de laatste twee sessies tegenover de sessies daarvoor, binnen de laatste zes.
     static func verloop(_ o: POefening, vandaag: String) -> PVerloop? {
         let sessies = o.sessies.filter { $0.score != nil && $0.datum <= vandaag }
         guard sessies.count >= 4, let laatste = sessies.last, PDag.tussen(laatste.datum, vandaag) <= 35 else { return nil }
@@ -350,9 +524,9 @@ enum PRekenen {
             }
         }
         return spieren.map { (sleutel, label) in
-            let t = telling[sleutel]!
-            let oefeningen = t.oefeningen.map { (naam: $0.key, sets: rond1($0.value)) }.sorted { $0.sets != $1.sets ? $0.sets > $1.sets : $0.naam < $1.naam }
-            return PSpier(spier: sleutel, label: label, sets: rond1(t.sets), oefeningen: oefeningen)
+            let telt = telling[sleutel]!
+            let oefeningen = telt.oefeningen.map { (naam: $0.key, sets: rond1($0.value)) }.sorted { $0.sets != $1.sets ? $0.sets > $1.sets : $0.naam < $1.naam }
+            return PSpier(spier: sleutel, label: t(label), sets: rond1(telt.sets), oefeningen: oefeningen)
         }.sorted { $0.sets != $1.sets ? $0.sets > $1.sets : $0.label < $1.label }
     }
 
@@ -361,5 +535,55 @@ enum PRekenen {
         guard sets > 0 else { return 0 }
         let perWeek = sets * 7 / Double(dagen)
         return perWeek < 4 ? 1 : perWeek < 10 ? 2 : 3
+    }
+
+    // MARK: vorige trainingen
+
+    static func trainingNaam(_ rij: JSON) -> String { (rij["data"]["workout_name"].tekst ?? rij["data"]["training"].tekst ?? "").trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    /// Alle trainingen, nieuwste eerst, per maand (JJJJ-MM).
+    static func trainingenPerMaand(_ rijen: [JSON]) -> [(maand: String, trainingen: [PTraining])] {
+        let op = rijen.filter { PDag.geldig(datumVan($0)) }.sorted {
+            let a = datumVan($0), b = datumVan($1)
+            return a != b ? a > b : ($0["created_at"].tekst ?? "") > ($1["created_at"].tekst ?? "")
+        }
+        var uit: [(maand: String, trainingen: [PTraining])] = []
+        for rij in op {
+            let datum = datumVan(rij), maand = String(datum.prefix(7))
+            if uit.last?.maand != maand { uit.append((maand, [])) }
+            uit[uit.count - 1].trainingen.append(PTraining(id: rij["id"].idTekst ?? datum, datum: datum, naam: trainingNaam(rij), sets: setsVan(rij).count, volume: workoutVolume(rij)))
+        }
+        return uit
+    }
+
+    /// Wat de app zelf voor een notitie zet als je een oefening wisselde of toevoegde, eruit gehaald.
+    static func notitie(_ tekst: String) -> (tekst: String, van: String, extra: Bool) {
+        var rest = tekst.trimmingCharacters(in: .whitespacesAndNewlines), van = "", extra = false
+        if rest.hasPrefix("[Gewisseld van: "), let einde = rest.firstIndex(of: "]") {
+            van = rest[rest.index(rest.startIndex, offsetBy: 16)..<einde].trimmingCharacters(in: .whitespaces)
+            rest = rest[rest.index(after: einde)...].trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        if rest.hasPrefix("[Extra oefening]") { extra = true; rest = rest.dropFirst(16).trimmingCharacters(in: .whitespacesAndNewlines) }
+        return (rest, van == "onbekend" ? "" : van, extra)
+    }
+
+    /// Eén training, oefening per oefening in de volgorde waarin ze gedaan is. Dezelfde oefening die twee keer in het
+    /// schema staat, blijft samen. Een notitie staat bij elke set van een oefening; ze komt er één keer uit.
+    static func trainingInhoud(_ rij: JSON) -> [PTrainingDeel] {
+        var uit: [PTrainingDeel] = [], plek: [String: Int] = [:]
+        for set in setsVan(rij) {
+            let id = (set["exercise_id"].idTekst ?? "").trimmingCharacters(in: .whitespaces)
+            let eigenNaam = (set["exercise_name"].tekst ?? "").trimmingCharacters(in: .whitespacesAndNewlines), naam = eigenNaam.isEmpty ? id : eigenNaam
+            let sleutel = id.isEmpty ? "naam:" + naam.lowercased() : id
+            if plek[sleutel] == nil { plek[sleutel] = uit.count; uit.append(PTrainingDeel(id: sleutel, naam: naam)) }
+            let i = plek[sleutel]!, bij = notitie(set["notes"].tekst ?? ""), minuten = set["duration_min"].getal
+            if let minuten, minuten > 0 { uit[i].cardio = true }
+            if uit[i].van.isEmpty { uit[i].van = bij.van.isEmpty ? (set["original_exercise_name"].tekst ?? "").trimmingCharacters(in: .whitespaces) : bij.van }
+            if bij.extra { uit[i].extra = true }
+            if !bij.tekst.isEmpty, !uit[i].notities.contains(bij.tekst) { uit[i].notities.append(bij.tekst) }
+            uit[i].sets.append(.init(id: uit[i].sets.count + 1, reps: eerste(set["reps"], set["reps_done"]).getal, kg: eerste(set["weight_kg"], set["kg"]).getal, zwaar: set["rpe"].getal, minuten: minuten, km: set["distance_km"].getal))
+        }
+        for i in uit.indices where uit[i].van == uit[i].naam { uit[i].van = "" }
+        return uit
     }
 }

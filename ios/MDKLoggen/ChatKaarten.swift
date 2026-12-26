@@ -4,7 +4,7 @@
 //     schermafbeelding (ChatOvername.swift).
 import SwiftUI
 
-private func getalTekst(_ j: JSON) -> String { j.getal.map { Opmaak.getal($0, decimalen: 1) } ?? "geen" }
+private func getalTekst(_ j: JSON) -> String { j.getal.map { Opmaak.getal($0, decimalen: 1) } ?? t("geen") }
 
 struct ChatKaartVak<Inhoud: View>: View {
     let open: Bool
@@ -25,8 +25,9 @@ struct ChatRegel: View {
         ViewThatFits(in: .horizontal) {
             HStack(alignment: .firstTextBaseline, spacing: 12) { Text(naam).foregroundStyle(Kleur.dim); Spacer(minLength: 0); Text(waarde).foregroundStyle(Kleur.tekst).monospacedDigit() }
             VStack(alignment: .leading, spacing: 2) { Text(naam).foregroundStyle(Kleur.dim); Text(waarde).foregroundStyle(Kleur.tekst).monospacedDigit() }
+                .fixedSize(horizontal: false, vertical: true)
         }
-        .font(.tekst(14)).accessibilityElement(children: .combine)
+        .font(.tekst(15)).accessibilityElement(children: .combine)
     }
 }
 
@@ -38,12 +39,12 @@ struct ChatKnoppen: View {
     var body: some View {
         HStack(spacing: 8) {
             Button(action: jaActie) {
-                Text(bezig ? "Bezig…" : ja).font(.tekst(15, .semibold)).foregroundStyle(Color(hex: 0x0f0f0f)).frame(maxWidth: .infinity, minHeight: 44)
+                Text(bezig ? t("Bezig…") : ja).font(.tekst(16, .bold)).foregroundStyle(Kleur.opGeel).padding(.horizontal, 8).frame(maxWidth: .infinity, minHeight: 48)
                     .background(Kleur.accent).clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
             }
             .buttonStyle(.plain)
             Button(action: neeActie) {
-                Text("Niet nu").font(.tekst(15)).foregroundStyle(Kleur.tekst).padding(.horizontal, 16).frame(minHeight: 44)
+                Text(t("Niet nu")).font(.tekst(16)).foregroundStyle(Kleur.tekst).padding(.horizontal, 16).frame(minHeight: 48)
                     .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(Kleur.lijn, lineWidth: 1)).contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -63,7 +64,7 @@ struct ChatVoorstelKaart: View {
     var body: some View {
         let stand = voorstel["stand"].tekst ?? "open", doelen = voorstel["soort"].tekst == "doelen"
         ChatKaartVak(open: stand == "open") {
-            Text(doelen ? "Voorstel: voedingsdoelen" : "Voorstel: \(voorstel["schema"].tekst ?? ""), \(voorstel["workout"].tekst ?? "")").font(.tekst(13, .semibold)).foregroundStyle(Kleur.tekst)
+            ChatKaartKop(tekst: doelen ? t("Voorstel: voedingsdoelen") : t("Voorstel: {schema}, {training}", ["schema": voorstel["schema"].tekst ?? "", "training": voorstel["workout"].tekst ?? ""]))
             VStack(alignment: .leading, spacing: 6) {
                 ForEach(Array(voorstel["regels"].lijst.enumerated()), id: \.offset) { _, regel in
                     if doelen {
@@ -74,12 +75,12 @@ struct ChatVoorstelKaart: View {
                     }
                 }
             }
-            if let reden = voorstel["reden"].tekst, !reden.isEmpty { Text(reden).font(.tekst(13)).foregroundStyle(Kleur.dim) }
+            if let reden = voorstel["reden"].tekst, !reden.isEmpty { ChatKaartRegel(tekst: reden) }
             if stand == "open" {
-                ChatKnoppen(ja: "Toepassen", bezig: model.kaartBezig == sleutel, jaActie: ja, neeActie: nee)
-                if let fout = model.kaartFout[sleutel] { Text(fout).font(.tekst(13)).foregroundStyle(Color(hex: 0xffb8ad)) }
+                ChatKnoppen(ja: t("Toepassen"), bezig: model.kaartBezig == sleutel, jaActie: ja, neeActie: nee)
+                if let fout = model.kaartFout[sleutel] { Text(fout).font(.tekst(14)).foregroundStyle(Color(hex: 0xffb8ad)).fixedSize(horizontal: false, vertical: true) }
             } else {
-                Text(["toegepast": "Toegepast.", "geweigerd": "Niet toegepast.", "verouderd": "Niet meer geldig: er is intussen iets gewijzigd. Vraag het opnieuw."][stand] ?? "").font(.tekst(13)).foregroundStyle(Kleur.dim)
+                ChatKaartStil(tekst: ["toegepast": t("Toegepast."), "geweigerd": t("Niet toegepast."), "verouderd": t("Niet meer geldig: er is intussen iets gewijzigd. Vraag het opnieuw.")][stand] ?? "")
             }
         }
     }
@@ -115,16 +116,17 @@ struct ChatVoedingKaart: View {
         let stand = actie["stand"].tekst ?? "", r = actie["resultaat"]
         ChatKaartVak(open: stand == "open") {
             if stand == "gelogd" {
-                ChatKaartKop(tekst: "Toegevoegd aan je dag")
-                ChatKaartRegel(tekst: "\(ChatRegels.maaltijd[r["maaltijd"].tekst ?? ""] ?? "") · \(r["naam"].tekst ?? "") · \(Int(r["kcal"].getal ?? 0)) kcal · \(Int(r["eiwit"].getal ?? 0)) g eiwit")
-                ChatKaartLink(tekst: "Bekijk je dag") { navigatie.ga(.voeding) }
+                ChatKaartKop(tekst: t("Toegevoegd aan je dag"))
+                ChatKaartRegel(tekst: t("{maaltijd}: {naam}, {kcal} kcal, {eiwit} g eiwit", ["maaltijd": ChatRegels.maaltijd[r["maaltijd"].tekst ?? ""] ?? t("Maaltijd"), "naam": r["naam"].tekst ?? "",
+                                                                                            "kcal": Opmaak.getal(r["kcal"].getal ?? 0, decimalen: 0), "eiwit": Opmaak.getal(r["eiwit"].getal ?? 0, decimalen: 0)]))
+                ChatKaartLink(tekst: t("Bekijk je dag")) { navigatie.ga(.voeding) }
             } else {
-                ChatKaartKop(tekst: "Voeding loggen")
+                ChatKaartKop(tekst: t("Voeding loggen"))
                 let tekst = actie["tekst"].tekst ?? "", foto = actie["foto"].bool == true
-                if foto { ChatKaartRegel(tekst: "Foto van je eten") } else if !tekst.isEmpty { ChatKaartRegel(tekst: tekst) }
-                if stand == "gesloten" { ChatKaartStil(tekst: "Niet toegevoegd.") }
+                if foto { ChatKaartRegel(tekst: t("Foto van je eten")) } else if !tekst.isEmpty { ChatKaartRegel(tekst: tekst) }
+                if stand == "gesloten" { ChatKaartStil(tekst: t("Niet toegevoegd.")) }
                 else {
-                    ChatKnoppen(ja: foto || !tekst.isEmpty ? "Porties nakijken" : "Beschrijven", bezig: false, jaActie: openVoeding,
+                    ChatKnoppen(ja: foto || !tekst.isEmpty ? t("Porties nakijken") : t("Beschrijven"), bezig: false, jaActie: openVoeding,
                                 neeActie: { model.werkBij(sleutel, sessie) { $0["stand"] = "gesloten" } })
                 }
             }
@@ -134,21 +136,21 @@ struct ChatVoedingKaart: View {
 
 struct ChatKaartKop: View {
     let tekst: String
-    var body: some View { Text(tekst).font(.tekst(13, .semibold)).foregroundStyle(Kleur.tekst).fixedSize(horizontal: false, vertical: true) }
+    var body: some View { Text(tekst).font(.tekst(15, .semibold)).foregroundStyle(Kleur.tekst).fixedSize(horizontal: false, vertical: true) }
 }
 struct ChatKaartRegel: View {
     let tekst: String
-    var body: some View { Text(tekst).font(.tekst(14)).lineSpacing(3).foregroundStyle(Kleur.dim).fixedSize(horizontal: false, vertical: true) }
+    var body: some View { Text(tekst).font(.tekst(15)).lineSpacing(3).foregroundStyle(Kleur.dim).fixedSize(horizontal: false, vertical: true) }
 }
 struct ChatKaartStil: View {
     let tekst: String
-    var body: some View { Text(tekst).font(.tekst(13)).foregroundStyle(Kleur.dim).fixedSize(horizontal: false, vertical: true) }
+    var body: some View { Text(tekst).font(.tekst(14)).foregroundStyle(Kleur.dim).fixedSize(horizontal: false, vertical: true) }
 }
 struct ChatKaartLink: View {
     let tekst: String
     let actie: () -> Void
     var body: some View {
-        Button(action: actie) { Text(tekst).font(.tekst(13)).underline().foregroundStyle(Kleur.dim).multilineTextAlignment(.leading).frame(minHeight: 44).contentShape(Rectangle()) }.buttonStyle(.plain)
+        Button(action: actie) { Text(tekst).font(.tekst(15)).underline().foregroundStyle(Kleur.dim).multilineTextAlignment(.leading).frame(minHeight: 44).contentShape(Rectangle()) }.buttonStyle(.plain)
     }
 }
 /// Een knop met een rand ("Niet nu", "Opnieuw proberen").
@@ -157,7 +159,7 @@ struct ChatKaartNee: View {
     let actie: () -> Void
     var body: some View {
         Button(action: actie) {
-            Text(tekst).font(.tekst(15)).foregroundStyle(Kleur.tekst).padding(.horizontal, 16).frame(minHeight: 44)
+            Text(tekst).font(.tekst(16)).foregroundStyle(Kleur.tekst).padding(.horizontal, 16).frame(minHeight: 44)
                 .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(Kleur.lijn, lineWidth: 1)).contentShape(Rectangle())
         }
         .buttonStyle(.plain)

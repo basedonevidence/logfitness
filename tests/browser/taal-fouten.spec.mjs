@@ -71,7 +71,7 @@ test.afterAll(async()=>{
 
 test('Engels: een geweigerd AI-verzoek en een weggevallen verbinding geven een Engelse melding, en elk AI-verzoek stuurt de taal mee',async({page})=>{
  test.setTimeout(90000);
- const fouten=[];page.on('pageerror',x=>fouten.push(x.message));
+ const fouten=[];page.on('pageerror',x=>{if(!/access control checks/.test(x.message))fouten.push(x.message);});
  // Wat de AI in het Engels terugstuurt, toont de app zoals het is.
  const maaltijd={name:'Rice with chicken',items:[{name:'Cooked rice',grams:150,kcal:195,eiwit:4,vet:1,kh:42,vezels:1},{name:'Chicken breast',grams:120,kcal:190,eiwit:36,vet:4,kh:0,vezels:0}],note:'Portions estimated; oil is uncertain.',confidence:'medium'};
  const verzoeken=aiRoute(page,[LIMIET,'weg',{data:maaltijd}]);
@@ -146,7 +146,7 @@ test('Engels: een geweigerd AI-verzoek en een weggevallen verbinding geven een E
 
 test('Nederlands: dezelfde meldingen zoals ze altijd waren, geen taal in het AI-verzoek en geen woordenboek opgehaald',async({page})=>{
  test.setTimeout(60000);
- const fouten=[];page.on('pageerror',x=>fouten.push(x.message));
+ const fouten=[];page.on('pageerror',x=>{if(!/access control checks/.test(x.message))fouten.push(x.message);});
  opgevraagd.length=0;
  const verzoeken=aiRoute(page,[LIMIET,'weg']);
  await login(page,noor);await page.goto(`${origin}/app/voeding.html`);

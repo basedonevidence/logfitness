@@ -18,7 +18,7 @@ export const MELDINGEN = Object.freeze({
 
 // Safari en de app op het beginscherm onthouden een inlog los van elkaar. Wie in Safari inlogt
 // en daarna het icoon opent, staat daar opnieuw voor het inlogscherm.
-export const ICOON_TIP = 'Gebruik je MDK via het icoon op je beginscherm? Log dan daar in. Safari en het icoon onthouden je inlog los van elkaar.';
+export const ICOON_TIP = 'Staat MDK als icoon op je beginscherm? Open dan het icoon en log daar in.';
 export function toonIcoonTip({ userAgent = '', platform = '', maxTouchPoints = 0, standalone = false } = {}) {
   const ios = /iPhone|iPad|iPod/.test(userAgent) || (platform === 'MacIntel' && maxTouchPoints > 1);
   return ios && !standalone;

@@ -1,13 +1,22 @@
 import {requireSession,listClients,listClientRecords,listKompasAccess,listClientProgramRates,today} from '../../services/index.js';
-import {mountShell,escapeHtml as e,renderError,renderEmpty} from '../../ui/shell.js';
-import {loadRosterBulk} from './roster-summary.js';
-import {renderRosterCard} from './roster-view.js';
+import {mountShell,escapeHtml as e,renderError} from '../../ui/shell.js';
+import {loadRosterBulk,loadRosterLicht} from './roster-summary.js';
+import {renderAandachtRij,renderRosterCard,renderRosterRij} from './roster-view.js';
+import {leesLaatsteLog} from './laatste-log.js';
+import {aandachtVolgorde} from './reden.js';
+import {datumVoluit} from './datum-woorden.js';
 import {addClient,MAIL_MELDING} from '../../services/coach-client.js';
 import {mountCoachMdktje} from './coach-mdktje.js';
 await mountShell({role:'coach',active:'klanten'});
 // Het MDK’tje van de coach: de knop bovenaan opent een chat per klant (coach-mdktje.js).
 mountCoachMdktje();
 const root=document.getElementById('roster'),stats=document.getElementById('roster-stats'),refreshButton=document.getElementById('refresh-roster');
+const aandachtVak=document.getElementById('roster-aandacht'),bijgewerkt=document.getElementById('roster-updated');
+// Tot 820 px breed is dit een lijst met één regel per klant (22/12/2026, nr. 20). Tegels, filter en schuif horen bij de
+// kaarten op een computer. De lijst heeft genoeg aan een lichte lading: vier verzoeken in plaats van dertien.
+const smal=matchMedia('(max-width: 820px)');
+const AANDACHT_GSM=6,AANDACHT_BREED=8;
+let alleAandacht=false,opgehaald=0;
 // Kaartgrootte van volle lijstweergave (150%) tot een overzicht waarin er tien op een rij passen (30%).
 // De stappen 2 tot en met 6 houden exact de waarden van voordien, zodat een opgeslagen voorkeur blijft kloppen.
 const DENSITY_STEPS=[1.5,1.35,1.2,1.1,1,0.9,0.8,0.7,0.6,0.5,0.45,0.4,0.35,0.3];
@@ -38,7 +47,7 @@ function applyDensity(){
 // het dashboard opnieuw laadt. Daarom onthouden we welke kaart bovenaan stond en zetten we
 // die na de verandering terug op dezelfde plek.
 function bewaarAnker(){
- const grid=document.getElementById('roster-grid');
+ const grid=document.getElementById('roster-grid')||document.getElementById('roster-rijen');
  if(!grid)return null;
  for(const kaart of grid.children){
   const doos=kaart.getBoundingClientRect();
@@ -63,43 +72,72 @@ function applyView(){
  const grid=document.getElementById('roster-grid');if(grid)grid.dataset.view=view;
  for(const button of document.querySelectorAll('[data-view-button]'))button.setAttribute('aria-pressed',String(button.dataset.view===view));
 }
-const anoniemSinds=op=>new Date(op).toLocaleDateString('nl-BE',{day:'2-digit',month:'2-digit',year:'numeric',timeZone:'Europe/Brussels'});
+const anoniemSinds=op=>datumVoluit(new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Brussels'}).format(new Date(op)),today());
 function anoniemeKlanten(lijst){
  if(!lijst.length)return '';
  return `<details class="roster-anoniem"><summary>Anonieme klanten <span class="roster-anoniem-aantal">${lijst.length}</span></summary><ul class="roster-anoniem-lijst">${lijst.map(x=>{const id=encodeURIComponent(x.client.id);return `<li data-client-id="${e(x.client.id)}"><a class="roster-anoniem-naam" href="/coach/klant.html?id=${id}"><strong>${e(x.client.voornaam||'Anonieme klant')}</strong><small>Anoniem sinds ${e(anoniemSinds(x.client.geanonimiseerd_op))}</small></a><a class="roster-anoniem-knop" href="/coach/doc.html?klant=${id}">Logboek</a></li>`;}).join('')}</ul></details>`;
 }
+const opNaam=(a,b)=>(a.client.voornaam||a.client.email||'').localeCompare(b.client.voornaam||b.client.email||'');
+// Eerst wie je nodig heeft, met de reden in woorden. Wie pas stilviel staat bovenaan; de rest zit achter één knop.
+function toonAandacht(actief,past,query){
+ const lijst=actief.filter(x=>x.reden&&past(x)).sort(aandachtVolgorde),grens=smal.matches?AANDACHT_GSM:AANDACHT_BREED;
+ const alles=alleAandacht||Boolean(query)||lijst.length<=grens+1;
+ aandachtVak.hidden=!lijst.length;
+ aandachtVak.innerHTML=lijst.length?`<h2>Vraagt aandacht</h2><div class="cg-rijen">${(alles?lijst:lijst.slice(0,grens)).map(renderAandachtRij).join('')}</div>${alles?'':`<button type="button" class="cg-toon" id="aandacht-alle">Toon alle ${lijst.length}</button>`}`:'';
+ const knop=document.getElementById('aandacht-alle');
+ if(knop)knop.onclick=()=>{alleAandacht=true;render();aandachtVak.querySelectorAll('.cg-rij')[grens]?.focus({preventScroll:true});};
+}
 function render(){
- const query=document.getElementById('zoek').value.trim().toLowerCase(),filter=document.getElementById('filter').value;
- const priority={low:0,attention:1,unknown:2,good:3};
+ // Werd het scherm breder na een lichte lading, dan ontbreekt wat de kaarten tonen: eerst alles ophalen.
+ if(!smal.matches&&entries.some(x=>x.licht)){refresh();return;}
+ const query=document.getElementById('zoek').value.trim().toLowerCase(),past=x=>`${x.client.voornaam||''} ${x.client.email||''}`.toLowerCase().includes(query);
  // Wie 2 jaar niet actief was, is anoniem gemaakt (bewaartermijn, DPIA M14). Het logboek blijft te zien, maar op een
  // aparte lijst: die klanten tellen niet mee in de statussen.
  const anoniem=entries.filter(x=>x.client.geanonimiseerd_op),actief=entries.filter(x=>!x.client.geanonimiseerd_op);
- const rows=actief.filter(x=>`${x.client.voornaam||''} ${x.client.email||''}`.toLowerCase().includes(query)&&(filter==='all'||(filter==='recent'?x.daysSince===0:x.adherence?.state===filter))).sort((a,b)=>(priority[a.adherence?.state]??2)-(priority[b.adherence?.state]??2)||(a.client.voornaam||a.client.email||'').localeCompare(b.client.voornaam||b.client.email||''));
- const states=[['all','Jouw klanten',actief.length],['good','Op koers',actief.filter(x=>x.adherence?.state==='good').length],['attention','Aandacht',actief.filter(x=>x.adherence?.state==='attention').length],['low','Bespreken',actief.filter(x=>x.adherence?.state==='low').length],['unknown','Nog geen score',actief.filter(x=>x.adherence?.score==null).length]];
- stats.innerHTML=states.map(([key,label,count])=>`<button type="button" class="roster-stat" data-status-filter="${key}" aria-pressed="${filter===key}"><span>${label}</span><strong>${count}</strong>${key==='unknown'?'<small>Afspraken of gegevens nodig</small>':''}</button>`).join('');
+ toonAandacht(actief,past,query);
+ if(smal.matches)toonRijen(actief,past);else toonKaarten(actief,past);
+ root.insertAdjacentHTML('beforeend',anoniemeKlanten(anoniem.filter(past)));
+ const wis=document.getElementById('roster-wis');if(wis)wis.onclick=()=>{document.getElementById('zoek').value='';document.getElementById('filter').value='all';render();document.getElementById('zoek').focus();};
+ const eerste=document.getElementById('roster-eerste');if(eerste)eerste.onclick=()=>document.getElementById('new-client').click();
+ applyView();
+}
+const leeg=actief=>actief.length?'<div class="roster-leeg"><p>Geen klant gevonden.</p><button type="button" class="knop knop--stil" id="roster-wis">Toon alle klanten</button></div>':'<div class="roster-leeg"><p>Je hebt nog geen klanten.</p><button type="button" class="knop" id="roster-eerste">Klant toevoegen</button></div>';
+// Op een gsm: alle klanten op naam, ook wie hierboven al bij "Vraagt aandacht" staat. Zo vind je iedereen op zijn plek.
+function toonRijen(actief,past){
+ const rows=actief.filter(past).sort(opNaam);
+ stats.innerHTML='';
+ root.innerHTML=`<h2>Alle klanten</h2>${rows.length?`<div id="roster-rijen" class="cg-rijen">${rows.map(renderRosterRij).join('')}</div>`:leeg(actief)}`;
+}
+function toonKaarten(actief,past){
+ const filter=document.getElementById('filter').value,priority={low:0,attention:1,unknown:2,good:3};
+ const rows=actief.filter(x=>past(x)&&(filter==='all'||(filter==='recent'?x.daysSince===0:x.adherence?.state===filter))).sort((a,b)=>(priority[a.adherence?.state]??2)-(priority[b.adherence?.state]??2)||opNaam(a,b));
+ const states=[['all','Alle klanten',actief.length],['good','Op koers',actief.filter(x=>x.adherence?.state==='good').length],['attention','Wisselend',actief.filter(x=>x.adherence?.state==='attention').length],['low','Bespreken',actief.filter(x=>x.adherence?.state==='low').length],['unknown','Nog geen score',actief.filter(x=>x.adherence?.score==null).length]];
+ stats.innerHTML=states.map(([key,label,count])=>`<button type="button" class="roster-stat" data-status-filter="${key}" aria-pressed="${filter===key}"><span>${label}</span><strong>${count}</strong></button>`).join('');
  for(const button of stats.querySelectorAll('button'))button.onclick=()=>{document.getElementById('filter').value=button.dataset.statusFilter;render();};
  const errors=actief.filter(x=>x.unavailable).length;
- root.innerHTML=`${errors?`<p class="roster-data-warning" role="status">Bij ${errors} ${errors===1?'klant zijn':'klanten zijn'} niet alle gegevens beschikbaar. Een ontbrekende score betekent geen achterstand.</p>`:''}<div class="roster-section-heading"><h2>Jouw klanten</h2><p class="roster-count">${rows.length} van ${actief.length} ${actief.length===1?'klant':'klanten'}</p></div>${rows.length?`<div id="roster-grid" class="roster-list" data-view="${view}">${rows.map(renderRosterCard).join('')}</div>`:renderEmpty('Geen klanten in deze selectie.','Pas je zoekopdracht of filter aan.')}${anoniemeKlanten(anoniem.filter(x=>(x.client.voornaam||'').toLowerCase().includes(query)))}`;
- applyView();
+ root.innerHTML=`${errors?`<p class="roster-data-warning" role="status">Bij ${errors} ${errors===1?'klant kon':'klanten kon'} niet alles geladen worden. Geen score betekent dus niet dat iemand achterloopt.</p>`:''}<div class="roster-section-heading"><h2>Alle klanten</h2><p class="roster-count">${rows.length} van ${actief.length} ${actief.length===1?'klant':'klanten'}</p></div>${rows.length?`<div id="roster-grid" class="roster-list" data-view="${view}">${rows.map(renderRosterCard).join('')}</div>`:leeg(actief)}`;
 }
 // Het overzicht blijft binnen dit tabblad bewaard, zodat terugkeren van een klantpagina
 // niet opnieuw alle klanten ophaalt. Het staat in sessionStorage: alleen dit tabblad, weg
 // zodra het sluit, en uitloggen wist het mee omdat de sleutel met mdk2- begint. Scores gaan
 // over kalenderdagen, dus bij een nieuwe dag geldt het bewaarde overzicht niet meer.
 let cacheSleutel=null;
+const CACHE_VERSIE=2;
 const tijdstip=op=>new Date(op).toLocaleTimeString('nl-BE',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/Brussels'});
 function leesOverzicht(){
  if(!cacheSleutel)return null;
  try{
   const bewaard=JSON.parse(sessionStorage.getItem(cacheSleutel)||'null');
-  if(!bewaard||bewaard.dag!==today()||!Array.isArray(bewaard.entries)||!bewaard.entries.length)return null;
-  return bewaard;
+  // Een overzicht van een vorige versie van de app mist de reden in woorden: dan halen we alles opnieuw op.
+  if(!bewaard||bewaard.versie!==CACHE_VERSIE||bewaard.dag!==today()||!Array.isArray(bewaard.entries)||!bewaard.entries.length)return null;
+  // De lichte lijst van een gsm heeft niet wat de kaarten tonen; andersom kan wel.
+  return !smal.matches&&bewaard.entries.some(x=>x.licht)?null:bewaard;
  }catch{return null;}
 }
 function bewaarOverzicht(op=Date.now()){
  if(!cacheSleutel)return;
  // Past het niet in de opslag, dan werkt het dashboard gewoon door zonder bewaren.
- try{sessionStorage.setItem(cacheSleutel,JSON.stringify({op,dag:today(),entries}));}
+ try{sessionStorage.setItem(cacheSleutel,JSON.stringify({versie:CACHE_VERSIE,op,dag:today(),entries}));}
  catch{try{sessionStorage.removeItem(cacheSleutel);}catch{/* opslag niet beschikbaar */}}
 }
 // Sloeg de coach bij een klant iets op dat in de score meetelt, dan zet de servicelaag die
@@ -153,6 +191,7 @@ function herstelScroll(){
  };
  requestAnimationFrame(zet);
 }
+const laad=(klanten,licht)=>licht?loadRosterLicht(klanten,listClientRecords,today(),leesLaatsteLog):loadRosterBulk(klanten,listClientRecords,today(),listKompasAccess,listClientProgramRates,leesLaatsteLog);
 async function refresh(){
  if(loading)return;loading=true;refreshButton.disabled=true;root.setAttribute('aria-busy','true');stats.setAttribute('aria-busy','true');
  for(const button of stats.querySelectorAll('button'))button.disabled=true;
@@ -160,13 +199,15 @@ async function refresh(){
   const clients=await listClients();
   // Staan er al kaarten, dan blijven die staan terwijl we bijwerken. Ze leegvegen voelde als
   // een herlaadbeurt en kostte bovendien de plek in de lijst.
-  if(entries.length)document.getElementById('roster-updated').textContent='Bijwerken…';
-  else root.innerHTML=`<p class="roster-loading" role="status">Klantgegevens laden… ${clients.length} ${clients.length===1?'klant':'klanten'}</p>`;
+  if(entries.length&&(smal.matches||!entries.some(x=>x.licht)))bijgewerkt.textContent='Bijwerken…';
+  else root.innerHTML=`<p class="roster-loading" role="status">${clients.length} ${clients.length===1?'klant':'klanten'} laden…</p>`;
   const anker=bewaarAnker();
-  entries=await loadRosterBulk(clients,listClientRecords,today(),listKompasAccess,listClientProgramRates);
-  render();herstelAnker(anker);bewaarOverzicht();wisVuil();document.getElementById('roster-updated').textContent=`Bijgewerkt ${tijdstip(Date.now())}`;
- }catch(error){entries=[];stats.innerHTML='';root.innerHTML=`${renderError(error.message)}<button id="retry-roster" class="knop knop--stil" type="button">Opnieuw proberen</button>`;document.getElementById('retry-roster').onclick=refresh;document.getElementById('roster-updated').textContent='Bijwerken mislukt';}
+  entries=await laad(clients,smal.matches);opgehaald=Date.now();
+  render();herstelAnker(anker);bewaarOverzicht();wisVuil();bijgewerkt.textContent=`Bijgewerkt ${tijdstip(opgehaald)}`;
+ }catch(error){entries=[];stats.innerHTML='';aandachtVak.hidden=true;root.innerHTML=`${renderError(error.message)}<button id="retry-roster" class="knop knop--stil" type="button">Opnieuw proberen</button>`;document.getElementById('retry-roster').onclick=refresh;bijgewerkt.textContent='Bijwerken mislukt';}
  finally{loading=false;refreshButton.disabled=false;root.removeAttribute('aria-busy');stats.removeAttribute('aria-busy');}
+ // Werd het scherm breder tijdens het laden, dan volgt meteen de volledige lading.
+ if(!smal.matches&&entries.some(x=>x.licht))refresh();
 }
 // Alleen de klanten opnieuw rekenen waar de coach net iets bij opsloeg. Dezelfde bulklezer,
 // met een kortere lijst: zes queries voor een handvol klanten in plaats van voor allemaal. De
@@ -177,7 +218,7 @@ async function ververs(ids,op){
  if(loading||!klanten.length){wisVuil();return;}
  loading=true;refreshButton.disabled=true;root.setAttribute('aria-busy','true');
  try{
-  const verse=await loadRosterBulk(klanten,listClientRecords,today(),listKompasAccess,listClientProgramRates);
+  const verse=await laad(klanten,entries.some(x=>x.licht));
   const perId=new Map(verse.map(x=>[x.client.id,x]));
   entries=entries.map(x=>perId.get(x.client.id)||x);
   const anker=bewaarAnker();render();herstelAnker(anker);bewaarOverzicht(op);wisVuil();
@@ -208,6 +249,13 @@ densityInput.addEventListener('input',()=>{
  if(schuifFrame===null)schuifFrame=requestAnimationFrame(pasDichtheidToe);
 });
 refreshButton.onclick=refresh;
+// Op een gsm staat Vernieuwen onderaan, want bovenaan telt wie je nodig heeft. Daarom ververst de lijst daar ook vanzelf
+// als je naar de app terugkeert en ze ouder is dan vijf minuten.
+const voet=document.getElementById('roster-voet'),acties=document.querySelector('.roster-heading-actions');
+function zetVernieuwen(){if(smal.matches)voet.append(bijgewerkt,refreshButton);else{acties.prepend(bijgewerkt);acties.append(refreshButton);}}
+zetVernieuwen();
+smal.addEventListener('change',()=>{zetVernieuwen();if(!loading&&entries.length)render();});
+addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&smal.matches&&entries.length&&Date.now()-opgehaald>300000)refresh();});
 for(const id of ['zoek','filter'])document.getElementById(id).addEventListener(id==='zoek'?'input':'change',()=>{if(!loading)render();});
 // Klant toevoegen: account aanmaken, meteen aan deze coach koppelen en de link tonen.
 // Dezelfde module draait ook op pagina's zonder dit formulier; die slaan het over.
@@ -227,7 +275,7 @@ document.getElementById('new-client-close').onclick=()=>dialog.close();
 document.getElementById('new-client-again').onclick=()=>resetNewClient();
 document.getElementById('new-client-copy').onclick=async()=>{
  try{await navigator.clipboard.writeText(clientLink());document.getElementById('new-client-status').textContent='Link gekopieerd.';}
- catch{document.getElementById('new-client-status').textContent='Kopiëren lukt niet in deze browser; selecteer de link hierboven.';}
+ catch{document.getElementById('new-client-status').textContent='Kopiëren lukt niet in deze browser. Selecteer de link hierboven.';}
 };
 newClientForm.onsubmit=async event=>{
  event.preventDefault();
@@ -240,7 +288,7 @@ newClientForm.onsubmit=async event=>{
   const naam=result.client.voornaam||(result.status==='bestond_al'?'Deze klant':'De klant');
   const kop=result.status==='bestond_al'?`${naam} stond al bij jou.`:`${naam} is toegevoegd.`;
   document.getElementById('new-client-done-text').textContent=result.mail==='verstuurd'?`${kop} De uitlegmail is verstuurd. De link:`
-   :`${kop}${MAIL_MELDING[result.mail]?` ${MAIL_MELDING[result.mail]}`:''} Stuur hem deze link:`;
+   :`${kop}${MAIL_MELDING[result.mail]?` ${MAIL_MELDING[result.mail]}`:''} Stuur de klant deze link:`;
   document.getElementById('new-client-link').textContent=clientLink();
   document.getElementById('new-client-done').hidden=false;
   status.textContent='';
@@ -261,8 +309,8 @@ try{const session=await requireSession({coach:true});if(session){viewKey+='-'+se
  // cijfers wil, drukt op Vernieuwen. Zo kost terugkeren geen enkele nieuwe ophaling.
  const bewaard=leesOverzicht();
  if(bewaard){
-  entries=bewaard.entries;render();herstelScroll();
-  document.getElementById('roster-updated').textContent=`Bijgewerkt ${tijdstip(bewaard.op)}`;
+  entries=bewaard.entries;opgehaald=bewaard.op;render();herstelScroll();
+  bijgewerkt.textContent=`Bijgewerkt ${tijdstip(bewaard.op)}`;
   const vuil=leesVuil().filter(id=>entries.some(x=>x.client.id===id));
   if(vuil.length)await ververs(vuil,bewaard.op);else wisVuil();
  }

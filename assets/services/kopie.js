@@ -145,19 +145,26 @@ export function lijstBinnenGrenzen(rijen, opties = {}) {
 // sleutelVan(args, sessie) geeft de naam waaronder dit antwoord bewaard wordt, of null als deze oproep geen kopie
 // krijgt (een coach die een klant leest, een deel van de geschiedenis). naKopie(data, args) past het bewaarde
 // antwoord aan de vraag aan, bijvoorbeeld "tot en met vandaag".
+// Sinds 22/12/2026 mogen het ook meer namen zijn: het antwoord komt dan onder elk daarvan te staan, en zonder
+// verbinding telt de eerste kopie die past. naKopie(data, args, naam) zegt met undefined dat een kopie niet past.
 export function maakLeeslaag({ opslag, getSession, zonderVerbinding, nu = () => Date.now(), meld = () => {} }) {
   return function metKopie(fn, sleutelVan, naKopie = data => data) {
     return async (...args) => {
       let sessie = null;
       try { sessie = await getSession(); } catch { return fn(...args); }
-      const naam = sessie?.role === 'client' && sessie.user?.id ? sleutelVan(args, sessie) : null;
-      if (!naam) return fn(...args);
-      const sleutel = `${sessie.user.id}|${naam}`;
+      const namen = sessie?.role === 'client' && sessie.user?.id ? [sleutelVan(args, sessie)].flat().filter(Boolean) : [];
+      if (!namen.length) return fn(...args);
+      const sleutel = naam => `${sessie.user.id}|${naam}`;
       const uitKopie = async () => {
-        const rij = await opslag.lees(sleutel);
-        if (!rij || !Number.isFinite(rij.op)) return null;
-        meld(rij.op);
-        return { data: naKopie(rij.data, args) };
+        for (const naam of namen) {
+          const rij = await opslag.lees(sleutel(naam));
+          if (!rij || !Number.isFinite(rij.op)) continue;
+          const data = naKopie(rij.data, args, naam);
+          if (data === undefined) continue;
+          meld(rij.op);
+          return { data };
+        }
+        return null;
       };
       if (sessie.offline) {
         const kopie = await uitKopie();
@@ -172,7 +179,7 @@ export function maakLeeslaag({ opslag, getSession, zonderVerbinding, nu = () => 
         if (await zonderVerbinding()) { const kopie = await uitKopie(); if (kopie) return kopie.data; }
         throw fout;
       }
-      opslag.bewaar(sleutel, { op: nu(), data });
+      for (const naam of namen) opslag.bewaar(sleutel(naam), { op: nu(), data });
       return data;
     };
   };

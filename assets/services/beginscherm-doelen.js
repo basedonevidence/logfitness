@@ -70,7 +70,7 @@ function hoofddoelVan(soort,versies,bronnen,vandaag){
 
 // De workouts per week: de afspraak met de coach (0 = niet verwacht), anders het actieve programma.
 // `programmas`: de versies van de programma's, nieuwste eerst; per programma telt alleen de nieuwste.
-function workoutsPerWeek(data,programmas){
+export function workoutsPerWeek(data,programmas){
  const afspraak=data?.adherence?.workouts_per_week;
  if(Number.isInteger(afspraak)&&afspraak>=0)return afspraak||null;
  const gezien=new Set();

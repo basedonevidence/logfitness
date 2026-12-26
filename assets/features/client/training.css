@@ -1,0 +1,250 @@
+/* De schermen van Training: de pagina Training (app/programma.html) en de training zelf (app/workout.html).
+   Opgezet op 22/12/2026 naar de schetsen van versie 1.1 (nrs. 9, 18, 23 en 35 van de werklijst). */
+
+/* --- Gedeeld: het beeld naast een oefening, een rij, een gele link ------------------------------------------------ */
+.oefening-beeldje { position: relative; flex: none; display: block; width: 58px; height: 58px; overflow: hidden; border: 1px solid #383838; border-radius: 12px; background: #272727; }
+.oefening-beeldje svg { position: absolute; inset: 0; width: 26px; height: 26px; margin: auto; fill: none; stroke: #8d8d8d; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.oefening-beeldje img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; }
+.mdk-main > header:has(> .training-onder) { margin-bottom: 14px; }
+.mdk-main > header:has(> .training-onder:not(:empty)) h1 { margin-bottom: 0; }
+.training-onder:empty { display: none; }
+.training-onder { margin: 4px 0 0; font-size: 16px; line-height: 1.4; color: #b0b0b0; overflow-wrap: anywhere; }
+.training-link { display: inline-flex; align-items: center; min-height: 44px; padding: 0; border: 0; background: none; color: #cfcfcf; font: inherit; font-size: 15.5px; font-weight: 600; text-align: left; text-decoration: none; cursor: pointer; }
+.training-link:disabled { opacity: .5; }
+.training-pijl { flex: none; color: #8d8d8d; font-size: 20px; line-height: 1; }
+.training-tussen { margin: 24px 0 10px; font-family: var(--font-body); font-size: 16px; font-weight: 650; line-height: 1.3; }
+.training-leeg { padding: 26px 0 4px; font-size: 16px; line-height: 1.45; color: #b0b0b0; }
+.training-leeg + .knop { width: 100%; margin-top: 14px; }
+
+/* --- De pagina Training -------------------------------------------------------------------------------------------- */
+.volgende-training { margin-top: 16px; padding: 18px; border: 1px solid #6a5a20; border-radius: 16px; background: #181818; }
+.volgende-training .k { margin: 0; font-size: 14px; line-height: 1.4; color: #b0b0b0; }
+.volgende-training h2 { margin: 4px 0 6px; font-family: var(--font-editorial); font-size: 34px; font-weight: 400; line-height: 1.05; letter-spacing: 0; overflow-wrap: anywhere; }
+.volgende-training p { margin: 0; font-size: 16px; line-height: 1.4; overflow-wrap: anywhere; }
+.volgende-training .d { color: #b0b0b0; }
+.volgende-training .knop { display: block; width: 100%; margin-top: 14px; text-align: center; text-decoration: none; }
+/* Blokjes: een programma (gele rand) en een andere training, elk met de naam in de smalle titelletter. */
+.programma-lijst { display: grid; gap: 10px; margin-top: 16px; }
+:is(.prog-actief, .workout-kaart) { width: 100%; border: 1px solid #2e2e2e; border-radius: 16px; background: #181818; color: var(--text); font: inherit; text-align: left; text-decoration: none; cursor: pointer; }
+:is(.prog-actief, .workout-kaart) .naam { font-family: var(--font-editorial); font-weight: 400; line-height: 1.05; overflow-wrap: anywhere; }
+.prog-actief { display: block; padding: 20px; border-color: var(--accent); border-radius: 18px; }
+.prog-actief .sub { font-size: 13px; font-weight: 700; line-height: 1.3; letter-spacing: 1.8px; text-transform: uppercase; color: var(--accent); }
+.prog-actief .naam { margin-top: 8px; font-size: 32px; }
+.workout-kaart { display: flex; align-items: center; gap: 14px; margin-top: 10px; padding: 15px 18px; }
+.workout-kaart .naam { font-size: 26px; }
+.workout-kaart .sub { margin-top: 5px; font-size: 15px; line-height: 1.4; color: #b0b0b0; overflow-wrap: anywhere; }
+.training-rij { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 66px; padding: 10px 0; border: 0; border-bottom: 1px solid #2a2a2a; background: none; color: var(--text); font: inherit; text-align: left; text-decoration: none; cursor: pointer; }
+:is(.workout-kaart, .prog-actief, .training-rij, .oefening-kaart, .wissel-item) :is(.info, .naam, .doel, .sub) { display: block; }
+:is(.workout-kaart, .training-rij) .info { flex: 1; min-width: 0; }
+.training-rij .naam { font-size: 16px; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
+.training-rij .sub { margin-top: 2px; font-size: 14px; line-height: 1.4; color: #b0b0b0; overflow-wrap: anywhere; }
+.alle-programmas { margin-top: 6px; color: var(--accent); font-size: 1rem; }
+.training-kompas { margin-top: 26px; border-top: 1px solid #2a2a2a; }
+.training-kompas .training-rij { min-height: 58px; }
+.training-kompas .mdk-dp-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 16px; }
+.training-kompas .mdk-dp-btn { display: flex; align-items: center; justify-content: center; min-height: 48px; margin: 0; padding: 8px 12px; border: 1px solid #383838; border-radius: 13px; background: none; color: var(--text); font-family: var(--font-body); font-size: 15px; font-weight: 600; letter-spacing: 0; text-align: center; }
+.training-kompas .mdk-dp-advies { margin: 12px 0 0; font-size: 16px; line-height: 1.5; }
+.training-kompas .mdk-dp-advies[hidden] { display: none; }
+.training-kompas .mdk-dp-advies h4 { font-family: var(--font-body); font-size: 16px; letter-spacing: 0; text-transform: none; }
+.training-kompas .mdk-dp-advies :is(li, .aanm) { font-size: 16px; line-height: 1.5; }
+.training-kompas .mdk-dp-advies .mdk-dp-sub { font-size: 14px; }
+
+/* --- De training zelf ---------------------------------------------------------------------------------------------- */
+.mdk-shell .training-scherm { padding-bottom: calc(170px + env(safe-area-inset-bottom)); }
+.mdk-shell .training-scherm.twee-knoppen { padding-bottom: calc(236px + env(safe-area-inset-bottom)); }
+#oefening-lijst { margin-top: 10px; }
+.oefening-kaart { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 78px; padding: 9px 0; border: 0; border-bottom: 1px solid #2a2a2a; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.oefening-kaart .info { flex: 1; min-width: 0; }
+.oefening-kaart .naam { font-size: 17px; font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; }
+.oefening-kaart .doel { margin-top: 2px; font-size: 15px; line-height: 1.35; color: #b0b0b0; overflow-wrap: anywhere; }
+.oefening-kaart .stand { flex: none; font-size: 15px; font-weight: 600; color: #cfcfcf; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.oefening-kaart.klaar .stand { color: var(--accent); }
+.oefening-kaart .stand svg { display: block; width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.oefening-erbij { margin-top: 6px; }
+
+/* De knoppen onderaan, boven het menu. De balk loopt door tot onder het menu: zo schijnt de lijst er niet door. */
+.afrond-balk { position: fixed; bottom: 0; left: 0; right: 0; z-index: 10; padding: 22px 16px calc(14px + env(safe-area-inset-bottom)); background: linear-gradient(180deg, transparent 0, var(--bg) 22px); pointer-events: none; }
+.mdk-shell .afrond-balk { padding-bottom: calc(80px + env(safe-area-inset-bottom)); }
+.afrond-balk .binnen { display: grid; gap: 8px; max-width: 448px; margin: 0 auto; pointer-events: auto; }
+.afrond-balk .knop { width: 100%; margin: 0; overflow-wrap: anywhere; }
+.afrond-balk .knop--stil { padding: 12px 16px; font-size: 16px; background: var(--bg); }
+.afrond-balk .knop[hidden], .afrond-balk .melding:empty { display: none; }
+.afrond-balk .melding { margin: 0; font-size: 15px; line-height: 1.4; }
+
+/* --- De bladen onderaan -------------------------------------------------------------------------------------------- */
+.modal-achtergrond { position: fixed; inset: 0; z-index: 100; display: none; align-items: flex-end; justify-content: center; background: rgba(0, 0, 0, .75); }
+.modal-achtergrond.actief { display: flex; }
+.modal { position: relative; width: 100%; max-width: 480px; max-height: 92vh; overflow-y: auto; overscroll-behavior: contain; padding: 18px 20px calc(24px + env(safe-area-inset-bottom)); border-top: 1px solid #2a2a2a; border-radius: 22px 22px 0 0; background: #171717; }
+.modal-sluit { position: absolute; top: 4px; right: 6px; z-index: 2; width: 44px; height: 44px; padding: 0; border: 0; background: none; color: #b0b0b0; font-size: 26px; line-height: 1; cursor: pointer; }
+.modal .titel { margin: 0 44px 0 0; font-family: var(--font-editorial); font-weight: 400; letter-spacing: .01em; line-height: 1; overflow-wrap: anywhere; }
+.modal .sub { margin: 6px 0 14px; font-size: 15px; line-height: 1.4; color: #b0b0b0; }
+.modal .leeg { padding: 22px 0; font-size: 16px; line-height: 1.45; color: #b0b0b0; }
+
+/* Het oefenblad: alles op één scherm, met drie sets (390 bij 844). De gele knop en de rij eronder blijven onderaan staan, de
+   rest begint bovenaan en schuift eronder door (Max, 23/12/2026). */
+#modal-oefening .modal { --rand: 18px; display: flex; flex-direction: column; max-height: calc(100dvh - 30px - env(safe-area-inset-top)); padding: 12px var(--rand) 0; }
+#modal-oefening .modal::before { flex: none; }
+#oefening-body, .oefenblad-inhoud { flex: 1 0 auto; }
+#oefening-body { display: flex; flex-direction: column; }
+.oefenblad-inhoud { padding-bottom: 18px; }
+.oefenblad-onderaan { position: relative; z-index: 2; flex: none; margin: 0 calc(-1 * var(--rand)); padding: 0 var(--rand) calc(12px + env(safe-area-inset-bottom)); background: #171717; }
+.oefenblad-onderaan::before { content: ''; position: absolute; inset: auto 0 100%; height: 18px; background: linear-gradient(rgba(23, 23, 23, 0), #171717); pointer-events: none; }
+/* Op een telefoon is het blad altijd even hoog. Terwijl je typt, of op een heel laag scherm, staan de knoppen onder de sets:
+   anders blijft er te weinig over om in te vullen. */
+@media (max-width: 600px) {
+  #modal-oefening .modal { height: calc(100dvh - 30px - env(safe-area-inset-top)); }
+}
+@media (min-height: 481px) {
+  #modal-oefening .modal:not([data-toetsen]) { scroll-padding-bottom: 150px; }
+  #modal-oefening .modal:not([data-toetsen]) .oefenblad-onderaan { position: sticky; bottom: 0; }
+}
+.oefenblad-kop { display: flex; align-items: flex-start; gap: 14px; }
+.oefenblad-kop > div { flex: 1; min-width: 0; padding-top: 4px; }
+#modal-oefening .titel { margin: 0; font-size: 42px !important; line-height: .95; text-transform: uppercase; }
+#modal-oefening .titel.lang { font-size: 32px !important; line-height: 1; }
+.oefenblad-onder { margin: 6px 0 0; font-size: 15px; line-height: 1.35; color: #b0b0b0; overflow-wrap: anywhere; }
+/* Het vakje met de uitleg: het woord, en daaronder de beweging zelf in een wit venster (23/12/2026). */
+.oefenblad-uitleg { flex: none; display: block; width: 118px; padding: 0; overflow: hidden; border: 1px solid #3d3d3d; border-radius: 14px; background: #2a2a2a; color: #fff; font: inherit; text-decoration: none; cursor: pointer; }
+.oefenblad-uitleg-kop { display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 38px; font-size: 15px; font-weight: 600; line-height: 1.2; }
+a.oefenblad-uitleg .oefenblad-uitleg-kop { min-height: 44px; }
+.oefenblad-uitleg-kop svg { width: 19px; height: 19px; margin: 0 -3px 0 -5px; fill: var(--accent); }
+.oefenblad-venster { display: block; width: 100%; aspect-ratio: 1; background: #fff; }
+.oefenblad-venster--tekening { box-sizing: border-box; padding: 8px; background: #242424; color: var(--text); }
+.oefenblad-wissel { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 8px; font-size: 15px; line-height: 1.35; color: #b0b0b0; }
+.oefenblad-wissel p { margin: 0; overflow-wrap: anywhere; }
+.oefenblad-wissel button { flex: none; min-height: 44px; padding: 0; border: 0; background: none; color: var(--accent); font: inherit; font-weight: 600; cursor: pointer; }
+.oefenblad-tip { display: block; margin: 12px 0 0; padding: 2px 0 2px 12px; border: 0; border-left: 3px solid var(--accent); background: none; color: inherit; font: inherit; font-size: 15.5px; line-height: 1.4; text-align: left; white-space: pre-wrap; overflow-wrap: anywhere; }
+button.oefenblad-tip { width: 100%; min-height: 44px; cursor: pointer; }
+.oefenblad-tip span { color: var(--accent); font-weight: 600; white-space: nowrap; }
+.oefenblad-vorige { margin-top: 14px; padding: 12px 16px 14px; border: 1px solid #2e2e2e; border-radius: 16px; background: #1e1e1e; }
+.vorige-regel { display: flex; align-items: center; gap: 12px; }
+.vorige-regel > div { flex: 1; min-width: 0; }
+.vorige-wanneer { margin: 0; font-size: 14px; line-height: 1.4; color: #b0b0b0; }
+.vorige-sets { margin: 1px 0 0; font-size: 19px; font-weight: 650; line-height: 1.3; overflow-wrap: anywhere; }
+.oefenblad-nog-niet { margin: 14px 0 0; font-size: 16px; line-height: 1.4; color: #b0b0b0; }
+.historiek-knop { flex: none; display: flex; align-items: center; justify-content: center; width: 46px; height: 46px; padding: 0; border: 1px solid #3d3d3d; border-radius: 12px; background: none; color: #cfcfcf; cursor: pointer; }
+.historiek-knop svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.zelfde-knop { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 46px; margin-top: 10px; padding: 10px 14px; border: 1px solid var(--accent); border-radius: 12px; background: none; color: var(--accent); font: inherit; font-size: 16px; font-weight: 600; cursor: pointer; }
+.zelfde-knop:disabled { border-color: #4a4a4a; color: #9a9a9a; cursor: default; }
+
+.set-rij { display: grid; grid-template-columns: 26px minmax(0, 1fr) minmax(0, 1fr) 78px; gap: 8px; align-items: center; margin-top: 8px; }
+.set-rij.kop { margin-top: 10px; font-size: 13.5px; font-weight: 500; line-height: 1.4; text-align: center; color: #b0b0b0; }
+.set-rij.kop span:first-child, .set-num { text-align: left; }
+.set-num { min-height: 50px; padding: 0; border: 0; background: none; font: inherit; font-size: 17px; font-weight: 600; line-height: 50px; color: #cfcfcf; font-variant-numeric: tabular-nums; }
+.set-rij input { width: 100%; height: 50px; margin: 0; padding: 0 4px; border: 1px solid #383838; border-radius: 12px; background: #242424; color: #fff; font-family: inherit; font-weight: 600; text-align: center; font-variant-numeric: tabular-nums; }
+/* De gedeelde stijl zet elk invoerveld op 16 px met een zware kiezer; een getypt cijfer moet daar boven, anders staat het
+   kleiner dan het voorbeeld ernaast. */
+.set-rij.set-rij input[type][inputmode] { font-size: 19px !important; }
+/* In een leeg vak staat het cijfer van vorige keer: even groot als wat je typt, maar duidelijk zachter, zodat het niet
+   ingevuld lijkt (24/12/2026). */
+.set-rij input::placeholder { color: #757575; opacity: 1; font-size: 19px; font-weight: 400; }
+.set-rij input[data-veld=rpe]::placeholder { font-size: 15px; }
+/* Wat nog ontbreekt, krijgt een dunne gele rand, en pas als je uit die set bent: zolang je erin typt, is er maar één vak geel. */
+.set-rij input.ontbreekt { border-color: var(--accent); }
+.set-rij input.vul-in::placeholder { color: var(--accent); font-size: 15px; font-weight: 500; }
+.set-rij:has(input:focus) input.ontbreekt:not(:focus) { border-color: #383838; }
+.set-rij:has(input:focus) input.vul-in::placeholder { color: #757575; }
+.set-rij input[aria-invalid=true] { border-color: #ffada6; }
+/* De dikke gele rand staat altijd en alleen op het vak waar je in typt. Deze regel blijft de laatste voor een vak. */
+.set-rij input:focus { border: 2px solid var(--accent); outline: 0; }
+.set-error { grid-column: 2 / -1; margin: -2px 0 2px; font-size: 14px; line-height: 1.4; color: #ffada6; }
+.set-error:empty { display: none; }
+/* Heeft de klant er zelf een set bijgezet, dan staat er een kruisje achter: enkel wat hij toevoegde, mag weg. */
+.set-rij.met-weg { grid-template-columns: 26px minmax(0, 1fr) minmax(0, 1fr) 74px 32px; }
+.set-verwijder { position: relative; width: 32px; height: 50px; margin: 0; padding: 0; border: 0; background: none; color: #b0b0b0; font: inherit; font-size: 24px; line-height: 1; cursor: pointer; }
+/* Zijn tikvlak is 44 breed: het loopt door in de rand van het blad. */
+.set-verwijder::before { content: ''; position: absolute; inset: 0 -12px 0 0; }
+#oefenblad-fout { margin: 0 0 10px; font-size: 15px; }
+.oefenblad-notitie { width: 100%; min-height: 62px; margin-top: 10px; padding: 10px 14px; border: 1px solid #383838; border-radius: 12px; background: #242424; color: #fff; font-family: inherit; font-size: 16px; line-height: 1.4; resize: none; }
+#modal-oefening .knop { width: 100%; margin-top: 0; overflow-wrap: anywhere; }
+.oefenblad-voet { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 12px; margin-top: 4px; }
+.oefenblad-voet p { flex: 1 0 100%; margin: 8px 0 0; font-size: 15px; line-height: 1.4; overflow-wrap: anywhere; }
+.oefenblad-voet button { min-height: 44px; padding: 0; border: 0; background: none; color: #cfcfcf; font: inherit; font-size: 15.5px; cursor: pointer; }
+@media (max-width: 359px) {
+  #modal-oefening .modal { --rand: 14px; }
+  #modal-oefening .titel { font-size: 34px !important; }
+  #modal-oefening .titel.lang { font-size: 28px !important; }
+  .set-rij { grid-template-columns: 22px minmax(0, 1fr) minmax(0, 1fr) 74px; gap: 6px; }
+  .set-rij.met-weg { grid-template-columns: 22px minmax(0, 1fr) minmax(0, 1fr) 68px 28px; }
+  .set-rij.met-weg .set-verwijder { width: 28px; }
+  .set-verwijder::before { inset: 0 -14px 0 -2px; }
+  .set-rij.kop { font-size: 13px; }
+  #modal-oefening .knop { padding-left: 10px; padding-right: 10px; font-size: 16px; }
+  .oefenblad-voet { gap: 0 8px; }
+  .oefenblad-voet button { font-size: 15px; }
+}
+/* Naar de volgende oefening schuift de inhoud van het blad even in; het blad zelf blijft staan. */
+@media (prefers-reduced-motion: no-preference) {
+  #oefening-body.schuif-in .oefenblad-inhoud { animation: oefenblad-schuif .22s cubic-bezier(.2, .7, .2, 1); }
+}
+@keyframes oefenblad-schuif { from { opacity: 0; transform: translateX(28px); } to { opacity: 1; transform: none; } }
+
+/* Wissel oefening: eerst wat erop lijkt, dan zoeken in de volledige lijst (zoek-blad.css houdt het vak op zijn plaats). */
+#modal-wissel .modal { padding: 16px 18px calc(16px + env(safe-area-inset-bottom)); }
+#modal-wissel .titel { font-size: 32px !important; text-transform: uppercase; }
+#modal-wissel .zoek-blad-kop { margin-bottom: 8px; }
+#modal-wissel .sub { margin: -2px 0 6px; }
+.lijkt-hierop { margin: 0 0 12px; }
+.lijkt-hierop h3 { margin: 4px 0 2px; font-family: var(--font-body); font-size: 16px; font-weight: 650; line-height: 1.3; }
+.wissel-zoek { width: 100%; min-height: 50px; margin: 0; padding: 0 14px; border: 1px solid #383838; border-radius: 12px; background: #242424; color: #fff; font-family: inherit; font-size: 16px; }
+.wissel-zoek::placeholder { color: #9a9a9a; opacity: 1; }
+.wissel-lijst { max-height: 50vh; margin-top: 6px; overflow-y: auto; }
+.wissel-item { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 5px 0; border: 0; border-bottom: 1px solid #262626; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.wissel-item:last-child { border-bottom: 0; }
+.wissel-item .oefening-beeldje { width: 46px; height: 46px; border-radius: 10px; }
+.wissel-item .info { flex: 1; min-width: 0; }
+.wissel-item .naam { font-size: 16px; font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; }
+.wissel-item .sub, #modal-wissel .wissel-item .sub { margin: 1px 0 0; font-size: 14px; line-height: 1.35; color: #b0b0b0; }
+/* Op een laag scherm blijft er plaats voor het zoekvak en de lijst: dan drie gelijkaardige in plaats van vijf. */
+@media (max-height: 760px) { .lijkt-hierop .wissel-item:nth-of-type(n+4) { display: none; } }
+
+/* De eerdere keren van een oefening. */
+#modal-historiek .titel, #modal-oefenbeeld .titel { font-size: 32px !important; text-transform: uppercase; }
+.historiek-record { margin: 12px 0 4px; padding: 12px 14px; border: 1px solid #6a5a20; border-radius: 12px; font-size: 16px; line-height: 1.4; }
+.historiek-record .lbl { display: block; font-size: 14px; color: #b0b0b0; }
+.historiek-lijst { max-height: 60vh; overflow-y: auto; }
+.historiek-sessie { padding: 12px 0; border-bottom: 1px solid #2a2a2a; }
+.historiek-sessie:last-child { border-bottom: 0; }
+.historiek-sessie .datum { font-size: 14px; color: #b0b0b0; }
+.historiek-sessie .sets { margin: 2px 0 0; font-size: 16px; line-height: 1.5; }
+.historiek-sessie .zwaarte { margin: 0; font-size: 14px; line-height: 1.4; color: #b0b0b0; }
+
+/* --- De uitleg van een oefening (oefenvideo.js, oefenanimatie.js, oefenbeeld.js) ----------------------------------- */
+/* Lijntekening bij de oefening (data/exercise-art, CC BY-SA 4.0): begin- en eindpose wisselen elkaar af.
+   Bij minder beweging blijft de beginpose staan. */
+.oefenbeeld-svg { display: block; width: 100%; height: 100%; }
+.oefenbeeld-pose { fill: currentColor; }
+.oefenbeeld-pose--2 { opacity: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .oefenbeeld-pose--1 { animation: oefenbeeld-een 2.6s ease-in-out infinite; }
+  .oefenbeeld-pose--2 { animation: oefenbeeld-twee 2.6s ease-in-out infinite; }
+}
+@keyframes oefenbeeld-een { 0%, 40% { opacity: 1; } 50%, 90% { opacity: 0; } 100% { opacity: 1; } }
+@keyframes oefenbeeld-twee { 0%, 40% { opacity: 0; } 50%, 90% { opacity: 1; } 100% { opacity: 0; } }
+/* Animatie bij de oefening (data/exercise-anim, eigen figuur van MDK): de beelden staan onder elkaar als een
+   filmstrook die in stappen heen en terug schuift. Bij minder beweging blijft het eerste beeld staan. */
+.oefenanim { display: block; flex: 1; width: 100%; height: 100%; overflow: hidden; }
+.oefenanim-film { display: block; width: 100%; height: calc(var(--vakjes) * 100%); fill: currentColor; }
+@media (prefers-reduced-motion: no-preference) {
+  .oefenanim-film { animation-name: oefenanim-film; animation-iteration-count: infinite; animation-direction: alternate; }
+}
+@keyframes oefenanim-film { from { transform: translateY(0); } to { transform: translateY(var(--eind)); } }
+.oefenbeeld-groot { box-sizing: border-box; width: min(100%, 320px); aspect-ratio: 1; margin: 12px auto 0; padding: 12px; border-radius: 12px; background: var(--input-bg); color: var(--text); }
+.oefenbeeld-notitie { margin: 10px 0 0; font-size: 14px; line-height: 1.5; color: #b0b0b0; }
+.oefenbeeld-bron { margin: 12px 0 0; font-size: 13px; line-height: 1.5; color: #9a9a9a; }
+.oefenbeeld-bron a { color: inherit; }
+/* Eigen oefenvideo met uitleg (data/exercise-video, oefenvideo.js): de korte video zwart op wit (keuze Max 16/12) in
+   hetzelfde vierkant als de animatie, de uitlegvideo breed met bediening; daaronder de tekst. */
+.oefenvideo-kader { display: block; padding: 0; overflow: hidden; background: #fff; }
+.oefenvideo { display: block; width: 100%; height: 100%; object-fit: contain; background: #fff; }
+.oefenvideo--klein { pointer-events: none; }
+.oefenvideo--uitleg { height: auto; aspect-ratio: 16 / 9; margin-top: 12px; border-radius: 12px; background: #fff; }
+.oefenuitleg { margin-top: 16px; font-size: 16px; line-height: 1.5; }
+.oefenuitleg-naam { margin: 0 0 6px; font-family: var(--font-body); font-size: 17px; }
+.oefenuitleg-intro { margin: 0 0 12px; }
+.oefenuitleg-feiten { display: grid; gap: 8px; margin: 0 0 14px; }
+.oefenuitleg-feiten dd { margin: 0; color: var(--text); }
+.oefenuitleg .lbl { display: block; margin: 0 0 2px; font-size: 14px; color: #b0b0b0; }
+.oefenuitleg-stappen, .oefenuitleg-fouten { margin: 0 0 14px; padding-left: 1.3em; }
+.oefenuitleg-stappen li, .oefenuitleg-fouten li { margin-bottom: 4px; }
+.oefenuitleg-stappen li::marker { color: var(--accent); font-weight: 700; }

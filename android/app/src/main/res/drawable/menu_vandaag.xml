@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Menu onderaan: dezelfde lijnen als assets/ui/iconen.js van de web-app. De kleur komt van het scherm. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+ <path android:pathData="M4 11.2L12 4L20 11.2V19A1 1 0 0 1 19 20H14.8V14.4H9.2V20H5A1 1 0 0 1 4 19Z" android:strokeColor="#FFFFFF" android:strokeWidth="1.9" android:strokeLineCap="round" android:strokeLineJoin="round" />
+</vector>

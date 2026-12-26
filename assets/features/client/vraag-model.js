@@ -45,6 +45,35 @@ export function welkomBericht(voornaam,{voorstellen=true,vertaal=vulIn}={}){
  const begin=naam?vertaal(WELKOM_ZINNEN.metNaam,{naam}):vertaal(WELKOM_ZINNEN.zonderNaam);
  return voorstellen?`${begin} ${vertaal(WELKOM_ZINNEN.voorstel)}`:begin;
 }
+// --- Het MDK’tje begint zelf (22/12/2026, nr. 7 en 13 van de werklijst) ------------------------------------------------
+// De server stuurt de openingszinnen die nu kloppen, de belangrijkste eerst en altijd met `later` als laatste
+// (GET /api/v2/log/opening). De app toont de eerste waarvan de soort vandaag nog niet getoond is, anders `later`. Welke
+// soorten er vandaag al stonden, onthoudt dit toestel per gebruiker (OPENING_MERK + gebruiker). De opening staat als
+// gewoon bericht in het gesprek; stelt de klant daarna zijn eerste vraag, dan gaat de getoonde tekst mee, zodat het
+// MDK’tje een antwoord als "ja" begrijpt.
+export const OPENING_MERK='mdk2-mdktje-opening-';
+export const OPENING_TEKENS=300;
+export const OPENING_LATER='later';
+export function leesOpeningen(ruw){
+ return (Array.isArray(ruw)?ruw:[]).filter(o=>o&&typeof o.soort==='string'&&o.soort&&typeof o.tekst==='string').map(o=>({soort:o.soort,tekst:schoonBericht(o.tekst)})).filter(o=>o.tekst&&o.tekst.length<=OPENING_TEKENS);
+}
+export function kiesOpening(openingen,getoond=[]){
+ const lijst=leesOpeningen(openingen),al=Array.isArray(getoond)?getoond:[];
+ return lijst.find(o=>o.soort!==OPENING_LATER&&!al.includes(o.soort))||lijst.find(o=>o.soort===OPENING_LATER)||null;
+}
+// Wat er op `dag` (JJJJ-MM-DD) al getoond is; een andere dag telt niet meer.
+export function leesGetoond(ruw,dag){
+ try{const data=typeof ruw==='string'?JSON.parse(ruw):ruw;return data?.dag===dag&&Array.isArray(data.soorten)?data.soorten.filter(s=>typeof s==='string'):[];}catch{return [];}
+}
+export const metGetoond=(ruw,dag,soort)=>JSON.stringify({dag,soorten:[...new Set([...leesGetoond(ruw,dag),soort])]});
+// De tekst die met de vraag meegaat: alleen bij de eerste vraag van het gesprek, en alleen als het met een opening begon.
+export function openingBijVraag(berichten){
+ const lijst=Array.isArray(berichten)?berichten:[];
+ if(lijst.some(b=>b?.role==='user'))return null;
+ const opening=lijst.filter(b=>b?.role==='assistant'&&b.opening===true).at(-1);
+ return opening?opening.content.slice(0,OPENING_TEKENS):null;
+}
+
 // Het antwoord van de server als de AI-dienst de vraag zelf weigerde. Gedeeld, zodat de app de zin herkent.
 export const ANTWOORD_GEFILTERD='Op deze vraag kan ik hier geen antwoord geven. Stel ze gerust aan je coach.';
 // De notitie die de app onder een antwoord zet dat op de lengtegrens is afgebroken.
@@ -89,7 +118,7 @@ export function leesBewaard(ruw,nu=Date.now()){
   if(!data||typeof data!=='object'||!Array.isArray(data.berichten)||typeof data.sinds!=='number')return [];
   if(nu-data.sinds>VRAAG_GRENZEN.bewaarUren*3600*1000||data.sinds>nu+60000)return [];
   // Een bewaard voorstel komt alleen terug als zijn vorm klopt; anders blijft alleen de tekst van het antwoord over.
-  return data.berichten.filter(b=>b&&ROLLEN.includes(b.role)&&typeof b.content==='string'&&b.content.trim()).map(b=>{const kaarten=b.role==='assistant'&&Array.isArray(b.voorstellen)?b.voorstellen.filter(geldigVoorstel):[],acties=b.role==='assistant'&&Array.isArray(b.acties)?b.acties.filter(geldigeActie):[],foto=b.role==='user'?(leesFotoInfo(b.foto)||(b.foto===true?true:null)):null;return {role:b.role,content:b.content,...(foto?{foto}:{}),...(kaarten.length?{voorstellen:kaarten}:{}),...(acties.length?{acties}:{})};}).slice(-40);
+  return data.berichten.filter(b=>b&&ROLLEN.includes(b.role)&&typeof b.content==='string'&&b.content.trim()).map(b=>{const kaarten=b.role==='assistant'&&Array.isArray(b.voorstellen)?b.voorstellen.filter(geldigVoorstel):[],acties=b.role==='assistant'&&Array.isArray(b.acties)?b.acties.filter(geldigeActie):[],foto=b.role==='user'?(leesFotoInfo(b.foto)||(b.foto===true?true:null)):null;return {role:b.role,content:b.content,...(b.role==='assistant'&&b.opening===true?{opening:true}:{}),...(foto?{foto}:{}),...(kaarten.length?{voorstellen:kaarten}:{}),...(acties.length?{acties}:{})};}).slice(-40);
  }catch{return [];}
 }
 // Begint dit bezoek met een nieuw gesprek? Ja bij een gewone navigatie naar de pagina (een tik op de tegel of een
@@ -115,7 +144,8 @@ export function gesprekTitel(berichten){
 // Wat naar de databank gaat: dezelfde opgeschoonde vorm als het gesprek in de browser. Een gesprek zonder vraag
 // van de klant (alleen het welkom) wordt niet bewaard. Is het te groot, dan gaan de kaarten van voorstellen eraf.
 export function voorOpslag(berichten){
- const lijst=uitOpslag(berichten);
+ // Dat het eerste bericht een opening was, telt alleen in de browser, tot de eerste vraag; de databank krijgt gewoon de tekst.
+ const lijst=uitOpslag(berichten).map(({opening:_opening,...b})=>b);
  if(!lijst.some(b=>b.role==='user'))return null;
  if(JSON.stringify(lijst).length<=GESPREK_GRENZEN.opslagTekens)return lijst;
  const kaal=lijst.map(({role,content})=>({role,content}));
@@ -123,15 +153,15 @@ export function voorOpslag(berichten){
 }
 // Wat uit de databank komt, gaat door dezelfde controle als het gesprek uit de browser.
 export const uitOpslag=berichten=>leesBewaard({sinds:Date.now(),berichten:Array.isArray(berichten)?berichten:[]});
-// Wanneer het gesprek laatst gewijzigd is, in de tijd van België: "vandaag 14:05", "gisteren" of "12 nov".
-// Met `vertaal` en `locale` van de app staan de woorden en de maand in de gekozen taal ("today 14:05", "12 Nov").
+// Wanneer het gesprek laatst gewijzigd is, in de tijd van België: "vandaag 14:05", "gisteren" of "12 november".
+// Met `vertaal` en `locale` van de app staan de woorden en de maand in de gekozen taal ("today 14:05", "12 November").
 const inBelgie=(datum,opties,locale='nl-BE')=>new Intl.DateTimeFormat(locale,{timeZone:'Europe/Brussels',...opties}).format(datum);
 const dagVan=datum=>inBelgie(datum,{year:'numeric',month:'2-digit',day:'2-digit'});
 export function gesprekDatum(iso,nu=Date.now(),{vertaal=vulIn,locale='nl-BE'}={}){
  const datum=new Date(iso);if(Number.isNaN(datum.getTime()))return '';
  if(dagVan(datum)===dagVan(new Date(nu)))return vertaal('vandaag {tijd}',{tijd:inBelgie(datum,{hour:'2-digit',minute:'2-digit'},locale)});
  if(dagVan(datum)===dagVan(new Date(nu-24*3600*1000)))return vertaal('gisteren');
- return inBelgie(datum,{day:'numeric',month:'short'},locale).replace('.','');
+ return inBelgie(datum,{day:'numeric',month:'long'},locale);
 }
 // Hoeveel vragen er vandaag nog kunnen. De klant ziet het pas als hij dicht bij de grens komt.
 export function restTekst(rest,{vertaal=vulIn}={}){

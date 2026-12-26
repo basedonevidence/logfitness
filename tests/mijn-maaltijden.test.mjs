@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {PORTIES,leesMaaltijden,zoekMaaltijden,geldigePorties,maaltijdTotalen,totalenRegel,maaltijdItems,komma} from '../assets/features/client/mijn-maaltijden-model.js';
+import {leesMaaltijden,zoekMaaltijden,geldigePorties,maaltijdTotalen,maaltijdItems} from '../assets/features/client/mijn-maaltijden-model.js';
+import {komma,macroTekst} from '../assets/features/client/macro-tekst.js';
 import {normalizeMeal} from '../assets/services/meal-model.js';
 import {metScript} from './helpers/pagina-met-script.mjs';
 
@@ -36,11 +37,14 @@ test('porties: het totaal schaalt mee, en alleen een aantal groter dan nul telt'
  assert.deepEqual(maaltijdTotalen(havermout,1.5),{kcal:498,eiwit:42.2,kh:64.5,vet:6.9,vezels:9});
  assert.deepEqual(maaltijdTotalen(recept,2),{kcal:1080,eiwit:98,kh:104,vet:28,vezels:0});
  assert.deepEqual(maaltijdTotalen(havermout,0),{kcal:0,eiwit:0,kh:0,vet:0,vezels:0});
- assert.equal(totalenRegel(maaltijdTotalen(havermout,1.5)),'42,2g eiwit · 64,5g KH · 6,9g vet');
+ assert.equal(macroTekst(maaltijdTotalen(havermout,1.5)),'42,2 g eiwit, 64,5 g koolhydraten, 6,9 g vet, 9 g vezels');
+ assert.equal(macroTekst({eiwit:33,kh:65,vet:null},{vezels:false}),'33 g eiwit, 65 g koolhydraten, 0 g vet');
  assert.equal(komma(0.25),'0,3');assert.equal(komma(2),'2');
  // Een waarde die ontbreekt telt als 0 in plaats van het totaal te breken.
  assert.deepEqual(maaltijdTotalen({items:[{name:'Soep',grams:300,kcal:90,eiwit:null,vet:null,kh:null,vezels:null}]},2),{kcal:180,eiwit:0,kh:0,vet:0,vezels:0});
- assert.deepEqual(PORTIES,{min:0.25,max:4,stap:0.25,hoogste:20});
+ // Ook een waarde die geen getal is, telt als 0 (een vak dat de klant half invulde), en zonder ingrediënten zijn het nullen.
+ assert.deepEqual(maaltijdTotalen({items:[{name:'Rijst',kcal:NaN,eiwit:4},{name:'Kip',kcal:190,eiwit:36}]}),{kcal:190,eiwit:40,kh:0,vet:0,vezels:0});
+ assert.deepEqual(maaltijdTotalen({items:[]}),{kcal:0,eiwit:0,kh:0,vet:0,vezels:0});assert.deepEqual(maaltijdTotalen(null),{kcal:0,eiwit:0,kh:0,vet:0,vezels:0});
  for(const n of [0.1,0.25,1,4,20])assert.equal(geldigePorties(n),true,String(n));
  for(const n of [0,-1,20.5,NaN,Infinity,'2',null,undefined])assert.equal(geldigePorties(n),false,String(n));
 });
@@ -66,22 +70,34 @@ test('toevoegen aan de dag: elk ingrediënt geschaald, als bron Mijn maaltijden'
 
 test('de voedingspagina: achter de plus staat Mijn maaltijden, met een eigen venster',()=>{
  const pagina=lees('../app/voeding.html');
- assert.match(pagina,/<button class="knop knop--beschrijf" id="knop-maaltijden" type="button" disabled>.*<\/svg> Mijn maaltijden<\/button>/);
+ // Sinds 22/12/2026 (nr. 10) een van de vier knoppen onder het zoekveld.
+ assert.match(pagina,/<button id="knop-maaltijden" type="button" disabled>Mijn maaltijden<\/button>/);
  assert.match(pagina,/<div class="modal-achter" id="modal-maaltijden" aria-hidden="true">\s*<div class="modal keuze-venster">/);
  assert.match(pagina,/'modal-maaltijden': 'Mijn maaltijden'/);
  assert.match(pagina,/createMijnMaaltijdenFlow\(\{trigger:\$\('knop-maaltijden'\),inhoud:\$\('maaltijden-inhoud'\)/);
- assert.match(pagina,/const voegMaaltijdToe = \(\{ naam, items \}, maaltijd\) => voegRijToe\(\{ datum: dag, maaltijd, items, photoUrl: null, remember: false, name: naam \}\);/,'een maaltijd uit de bibliotheek wordt niet opnieuw bewaard');
- assert.match(pagina,/eigenMaaltijd:\(\)=>\{sluitModal\('modal-maaltijden'\);pendingMaaltijd=actieMaaltijd\|\|raadMaaltijd\(\);openEigen\(\);\}/);
+ assert.match(pagina,/const maaltijdRij = \(\{ naam, items \}\) => rijVan\(items, actieMaaltijd, \{ name: naam \}\);/);
+ assert.match(pagina,/const rijVan = \(items, maaltijd, extra = \{\}\) => \(\{ datum: dag, maaltijd, items, photoUrl: null, remember: false, \.\.\.extra \}\);/,'een maaltijd uit de bibliotheek wordt niet opnieuw bewaard');
+ // De plus voegt meteen één portie toe, met "Zet terug"; het blad met porties sluit na het toevoegen.
+ assert.match(pagina,/meteen:\(keuzeUit\)=>voegToeMetTerug\(\[maaltijdRij\(keuzeUit\)\]\),maakVoegToe:\(\)=>\{const bewaar=maakBewaarder\(\);return \(keuzeUit\)=>voegToeEnSluit\(maaltijdRij\(keuzeUit\),bewaar\);\},/);
+ // Een eigen maaltijd is een stap verder: Mijn maaltijden blijft eronder liggen ("‹ Mijn maaltijden", 23/12/2026).
+ assert.match(pagina,/eigenMaaltijd:openEigen\}\);/);
  assert.match(pagina,/\$\('knop-maaltijden'\)\.disabled=false;/);
- // De link naar de pagina Mijn maaltijden (beheren) blijft onderaan staan.
- assert.match(pagina,/<a class="nutrition-library" href="\/app\/maaltijden\.html">/);
+ // De link naar de pagina Mijn maaltijden (beheren) staat onder de lijst, en enkel als er iets te beheren is.
+ assert.match(pagina,/<a class="nutrition-library" id="maaltijden-beheren" href="\/app\/maaltijden\.html" hidden>Maaltijden beheren of delen<\/a>/);
+ assert.match(pagina,/beheren:\$\('maaltijden-beheren'\)/);
  const flow=lees('../assets/features/client/mijn-maaltijden-flow.js');
- assert.match(flow,/\+ Eigen maaltijd toevoegen/);assert.match(flow,/Nog geen maaltijden bewaard\./);
+ assert.match(flow,/if\(beheren\)\{beheren\.hidden=!lijst\?\.length;\$\('maaltijden-resultaten'\)\.after\(beheren\);\}/);
+ assert.match(flow,/<button type="button" class="tekst-knop" id="maaltijden-eigen">\$\{t\('Zelf een maaltijd invoeren'\)\}<\/button>/);assert.match(flow,/Nog geen maaltijden bewaard\./);
  assert.doesNotMatch(flow,/[\u{1F300}-\u{1FAFF}]/u,'geen emoji');
+ // Het aantal porties is een stap binnen dit venster: de knop bovenaan gaat terug naar de maaltijden (23/12/2026), en
+ // op de lijst zelf naar het blad met de vier keuzes, dat er echt onder ligt.
+ assert.match(flow,/function tekenPortie\(\)\{\n  zoekVenster\(false\);zetTerug\(t\('Mijn maaltijden'\)\);/);
+ assert.match(flow,/gekozen=null;zetTerug\(maaltijd\(\),'modal-zoek'\);/);
+ assert.match(flow,/return \{open:start,stapTerug,ververs:laadLijst\};/);assert.doesNotMatch(flow,/Andere maaltijd kiezen|maaltijden-terug/);
  // Huisregel: elke actie is een echte knop, geen onderstreept linkje.
- assert.match(flow,/<button type="button" class="knop knop--stil" id="maaltijden-terug">Andere maaltijd kiezen<\/button>/);
  assert.doesNotMatch(flow,/action-link|<a /);assert.doesNotMatch(lees('../assets/features/client/recept-portie.js'),/action-link|<a /);
  const stijl=lees('../assets/features/client/nutrition.css');
- assert.match(stijl,/\.keuze-venster \.pill\{[^}]*min-height:44px/);
+ for(const knop of ['pill','tekst-knop'])assert.match(stijl,new RegExp(`\\.${knop}\\{[^}]*min-height:44px`),knop);
+ assert.doesNotMatch(stijl.match(/\.tekst-knop\{[^}]*\}/)[0],/underline/);
  assert.doesNotMatch(stijl,/kookboek-venster|kookboek-pillen|kookboek-terug|keuze-terug/);
 });

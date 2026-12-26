@@ -6,24 +6,28 @@ import assert from 'node:assert/strict';
 import {readFileSync,readdirSync} from 'node:fs';
 import {Readable} from 'node:stream';
 import {paginas,scriptblokken,handlers,vingerafdruk,vingerafdrukken,scriptSrc,meldbeleid,zetMeldkop,MELDKOP,MELDADRES} from '../scripts/sync-csp.mjs';
-import {VROEG_SCRIPT,INVOER_SCRIPT,klantPaginas} from '../scripts/sync-klant-schil.mjs';
+import {VROEG_SCRIPT,INVOER_SCRIPT,LETTER_PAGINAS,klantPaginas} from '../scripts/sync-klant-schil.mjs';
+import {letterScript} from '../assets/ui/letters.js';
 import {createCspMeldingHandler,leesMeldingen,zonderZoekdeel} from '../lib/server/csp-melding.mjs';
 const lees=pad=>readFileSync(new URL(`../${pad}`,import.meta.url),'utf8');
 const vercel=JSON.parse(lees('vercel.json')),koppen=Object.fromEntries(vercel.headers.find(h=>h.source==='/(.*)').headers.map(h=>[h.key,h.value]));
 
-test('geen pagina heeft nog een eigen scriptblok of een handler in de opmaak; alleen de twee vaste stukjes in de kop van de klantpagina\'s',()=>{
+test('geen pagina heeft nog een eigen scriptblok of een handler in de opmaak; alleen de drie vaste stukjes in de kop van de klantpagina\'s, waarvan één ook op het inlogscherm',()=>{
  assert.ok(paginas().length>=33,`${paginas().length} pagina's`);
- const klant=new Set(klantPaginas().map(naam=>`app/${naam}`));
+ const klant=new Set(klantPaginas().map(naam=>`app/${naam}`)),letters=new Set(LETTER_PAGINAS.map(naam=>`app/${naam}`));
  for(const pad of paginas()){
   const html=lees(pad),blokken=scriptblokken(html);
   assert.deepEqual(handlers(html),[],`${pad}: een handler in de opmaak`);
   assert.doesNotMatch(html,/href\s*=\s*["']\s*javascript:/i,pad);
+  // 22/12/2026: het inlogscherm draagt alleen het stukje dat de letters de telefoon laat volgen.
+  if(letters.has(pad)){assert.deepEqual(blokken,[letterScript()],pad);continue;}
   if(!klant.has(pad)){assert.equal(blokken.length,0,`${pad}: een scriptblok in de pagina`);continue;}
-  assert.equal(blokken.length,2,`${pad}: ${blokken.length} scriptblokken`);
+  assert.equal(blokken.length,3,`${pad}: ${blokken.length} scriptblokken`);
   assert.equal(blokken[0],`${VROEG_SCRIPT}${INVOER_SCRIPT}`,pad);
-  assert.match(blokken[1],/overgangSoort/,pad);
+  assert.equal(blokken[1],letterScript(),pad);
+  assert.match(blokken[2],/overgangSoort/,pad);
  }
- assert.equal(vingerafdrukken().length,2,'elke klantpagina heeft dezelfde twee');
+ assert.equal(vingerafdrukken().length,3,'elke klantpagina heeft dezelfde drie');
 });
 test('ook de code zelf zet geen script of handler in een pagina',()=>{
  const loop=map=>readdirSync(new URL(`../${map}/`,import.meta.url),{withFileTypes:true}).flatMap(e=>e.isDirectory()?(e.name==='vendor'?[]:loop(`${map}/${e.name}`)):/\.js$/.test(e.name)?[`${map}/${e.name}`]:[]);

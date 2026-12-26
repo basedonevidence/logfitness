@@ -1,12 +1,13 @@
-// De eigen oefenvideo's met uitleg achter "Uitvoering": de bestanden in data/exercise-video/
+// De eigen oefenvideo's met uitleg achter de knop "Uitleg": de bestanden in data/exercise-video/
 // (scripts/maak-oefenvideos.mjs) en hoe de app ze toont (assets/features/client/oefenvideo.js).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync,readdirSync,existsSync,statSync} from 'node:fs';
 import {join,dirname} from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {maakIndex,appTekst,VIDEO_MAP} from '../scripts/maak-oefenvideos.mjs';
-import {geldigeIndex,videoVoor,videoHtml,uitlegHtml,toonOefenvideo,laadIndex,vergeetIndex,INDEX_URL,korteVideoUrl,uitlegVideoUrl} from '../assets/features/client/oefenvideo.js';
+import {maakIndex,koppelOpNaam,appTekst,VIDEO_MAP} from '../scripts/maak-oefenvideos.mjs';
+import {geldigeIndex,videoVoor,videoHtml,uitlegHtml,toonOefenvideo,toonKleineVideo,kleineVideoHtml,laadIndex,vergeetIndex,vergeetEngels,INDEX_URL,TEKST_EN_URL,korteVideoUrl,uitlegVideoUrl} from '../assets/features/client/oefenvideo.js';
+import {gebruikTaal} from '../assets/ui/taal.js';
 import {canCacheRequest} from '../assets/ui/pwa-policy.js';
 
 const ROOT=join(dirname(fileURLToPath(import.meta.url)),'..');
@@ -128,19 +129,55 @@ test('de video\'s blijven buiten de werker, de index niet',()=>{
  assert.equal(canCacheRequest(vraag('/data/exercise-anim/squat.json'),o),true);
 });
 
-test('het kleine beeld op het oefenblad toont de eigen video, anders blijft de animatie',async()=>{
- const {toonKleineVideo,vergeetIndex}=await import('../assets/features/client/oefenvideo.js');
- const d={oefeningen:{ex_016:'mdk-wg-lat-pulldown'},videos:{'mdk-wg-lat-pulldown':{uitleg:true}}};
- const fetchImpl=async()=>({ok:true,json:async()=>d});
- const el={isConnected:true,innerHTML:'',classList:{toegevoegd:[],add(c){this.toegevoegd.push(c);}}};
+// Sinds 22/12/2026 (nr. 24): wie Engels koos, krijgt de uitleg in het Engels, uit een eigen bestand dat alleen dan geladen wordt.
+test('de uitleg in het Engels komt uit een eigen bestand; ontbreekt ze, dan blijft de Nederlandse tekst staan',async()=>{
+ const engels={versie:1,videos:{'mdk-a':{naam:'Bench',intro:'Lie down on the bench.',spieren:['chest'],cues:['Step one'],fouten:['Mistake one']}}};
+ const gehaald=[];let tekstLukt=true;
+ const net=async url=>{gehaald.push(url);return url===INDEX_URL?{ok:true,json:async()=>proefIndex}:{ok:tekstLukt,json:async()=>engels};};
+ const toon=async id=>{const el=nepElement();assert.equal(await toonOefenvideo(el,id,{titel:'Bench',fetchImpl:net}),'uitlegvideo');return el.innerHTML;};
+ vergeetIndex();vergeetEngels();
+ assert.match(await toon('ex_001'),/<li>Stap een<\/li>/);
+ assert.deepEqual(gehaald,[INDEX_URL],'in het Nederlands wordt het Engelse bestand niet geladen');
+ await gebruikTaal('en');
+ try{
+  const html=await toon('ex_001');
+  assert.match(html,/Lie down on the bench\./);assert.match(html,/<p class="lbl">How to do it<\/p><ol class="oefenuitleg-stappen"><li>Step one<\/li><\/ol>/);assert.doesNotMatch(html,/Stap een/);
+  await toon('ex_001');
+  assert.deepEqual(gehaald,[INDEX_URL,TEKST_EN_URL],'één keer opgehaald');
+  // Geen verbinding, of een video die er niet in staat: de Nederlandse tekst, en een volgende keer opnieuw proberen.
+  vergeetEngels();tekstLukt=false;
+  assert.match(await toon('ex_001'),/<li>Stap een<\/li>/);
+  tekstLukt=true;assert.match(await toon('ex_001'),/<li>Step one<\/li>/);
+  vergeetEngels();engels.videos={};assert.match(await toon('ex_001'),/<li>Stap een<\/li>/);
+ }finally{await gebruikTaal('nl');vergeetIndex();vergeetEngels();}
+ // De echte bestanden: elke video met een Nederlandse tekst en een Engelse heeft in beide talen dezelfde opbouw.
+ const echt=JSON.parse(readFileSync(join(VIDEO_MAP,'tekst-en.json'),'utf8')).videos;
+ assert.ok(Object.keys(echt).length>100);
+ for(const [naam,tekst] of Object.entries(echt)){const nl=index.videos[naam]?.tekst;if(!nl)continue;assert.equal(tekst.cues?.length??0,nl.cues?.length??0,`${naam}: evenveel stappen`);assert.equal(tekst.fouten?.length??0,nl.fouten?.length??0,`${naam}: evenveel punten om op te letten`);}
+});
+
+test('een oefening van Workout Guide zonder video krijgt de video met exact haar naam',()=>{
+ const i={oefeningen:{ex_9:'mdk-wrist-curl'},videos:{'mdk-wrist-curl':{uitleg:false,tekst:{naam:'Wrist Curl'}},'mdk-assisted-dip':{uitleg:false,tekst:{naam:'Assisted Dip'}},'mdk-zonder':{uitleg:false}}};
+ const lijst=[{id:'ex_9',name_nl:'Wrist Curl',source:'workout-guide'},{id:'ex_1',name_nl:'wrist-curl',source:'workout-guide'},{id:'ex_2',name_nl:'Wrist Curl',source:'opengym'},{id:'ex_3',name_nl:'Wrist Curl (Cable)',source:'workout-guide'},{id:'ex_173',name_nl:'Assisted Dip',source:'workout-guide'}];
+ assert.deepEqual(koppelOpNaam(i,lijst),['ex_1']);
+ assert.deepEqual(i.oefeningen,{ex_9:'mdk-wrist-curl',ex_1:'mdk-wrist-curl'});
+});
+test('in de index staat geen gelijknamige oefening van Workout Guide meer zonder video',()=>{
+ assert.deepEqual(koppelOpNaam(structuredClone(index),[...oefeningen.values()]),[]);
+ assert.equal([...oefeningen.values()].filter(o=>o.source==='workout-guide'&&!index.oefeningen[o.id]).length,0);
+});
+
+test('het vakje op het oefenblad: de korte video speelt vanzelf, in een lus en zonder geluid, met haar eerste beeld als poster',async()=>{
  vergeetIndex();
- assert.equal(await toonKleineVideo(el,'ex_016',{fetchImpl,rustig:false}),true);
- assert.match(el.innerHTML,/<video class="oefenvideo oefenvideo--klein" src="\/data\/exercise-video\/mdk-wg-lat-pulldown\.mp4#t=0\.1" muted loop playsinline autoplay/);
- assert.deepEqual(el.classList.toegevoegd,['oefenbeeld--video']);
- const leeg={isConnected:true,innerHTML:'oud',classList:{add(){}}};
- assert.equal(await toonKleineVideo(leeg,'ex_999',{fetchImpl}),false);
- assert.equal(leeg.innerHTML,'oud');
- assert.equal(await toonKleineVideo(leeg,'ex_016',{fetchImpl,rustig:true}),true);
- assert.doesNotMatch(leeg.innerHTML,/autoplay/);
+ const html=kleineVideoHtml('mdk-a',{poster:'/data/oefening-beeld/mdk-a.jpg',rustig:false});
+ for(const stuk of ['src="/data/exercise-video/mdk-a.mp4"','poster="/data/oefening-beeld/mdk-a.jpg"',' autoplay ',' muted ',' loop ',' playsinline ','aria-hidden="true"','tabindex="-1"'])assert.ok(html.includes(stuk),stuk);
+ assert.doesNotMatch(html,/controls/);
+ // Vraagt het toestel om minder beweging, dan staat enkel het beeld er en komt de video niet binnen.
+ const stil=kleineVideoHtml('mdk-a',{poster:'/p.jpg',rustig:true});assert.doesNotMatch(stil,/autoplay/);assert.match(stil,/preload="none"/);assert.match(stil,/poster="\/p\.jpg"/);
+ assert.doesNotMatch(kleineVideoHtml('mdk-a',{rustig:true}),/poster/);
+ // Een oefening met een uitlegvideo speelt hier ook de korte; zonder video blijft het element leeg (dan volgt de tekening).
+ const element=nepElement();assert.equal(await toonKleineVideo(element,'ex_001',{fetchImpl:nepFetch(proefIndex),rustig:false}),true);assert.match(element.innerHTML,/exercise-video\/mdk-a\.mp4/);assert.doesNotMatch(element.innerHTML,/uitleg/);
+ const leeg=nepElement();for(const id of ['ex_999','',null,undefined,'ex_003'])assert.equal(await toonKleineVideo(leeg,id,{fetchImpl:nepFetch(proefIndex)}),false);assert.equal(leeg.innerHTML,'');
+ assert.equal(await toonKleineVideo({isConnected:false,innerHTML:''},'ex_001',{fetchImpl:nepFetch(proefIndex)}),false);
  vergeetIndex();
 });

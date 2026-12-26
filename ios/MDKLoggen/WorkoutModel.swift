@@ -5,6 +5,7 @@
 //   - alleen ingevulde sets worden bewaard; "vorige keer" is de laatste training waarin de oefening voorkomt;
 //   - een gewisselde oefening geldt alleen voor vandaag: het schema van de coach blijft ongewijzigd en elke set
 //     draagt `[Gewisseld van: ...]` in de notitie en de oorspronkelijke oefening in `original_exercise_*`.
+import Combine
 import Foundation
 
 struct Oefening: Decodable, Identifiable, Hashable {
@@ -57,30 +58,44 @@ struct Oefening: Decodable, Identifiable, Hashable {
 enum Oefenlijst {
     private static var bewaard: [String: Oefening]?
     private static var gesorteerd: [Oefening]?
+    /// De genormaliseerde naam van elke oefening met haar id (`TrainingRegels.opNaam`).
+    private(set) static var opNaam: [String: String] = [:]
+    /// Schrijfwijzen, oefeningen met je eigen gewicht en wat op elkaar lijkt. Leeg zolang het bestand er niet is.
+    private(set) static var extra = OefeningExtra()
+    private static var extraGeladen = false
 
     static func haal(_ sessie: Sessie) async -> [String: Oefening] {
-        if let bewaard { return bewaard }
+        // De index van de video's hoort erbij: zonder weet `kiesbaar` niet wat er te kiezen is.
+        async let videos: Void = OefenVideos.verwarm()
+        async let bij: Void = haalExtra()
+        if let bewaard { await videos; await bij; return bewaard }
         struct Bestand: Decodable { let exercises: [Oefening] }
-        var uit: [String: Oefening] = [:]
-        if let data = await Statisch.haal("data/exercises.json", wacht: 30), let bestand = try? JSONDecoder().decode(Bestand.self, from: data) {
-            for o in bestand.exercises { uit[o.id] = o }
-        }
+        var alles: [Oefening] = []
+        if let data = await Statisch.haal("data/exercises.json", wacht: 30), let bestand = try? JSONDecoder().decode(Bestand.self, from: data) { alles = bestand.exercises }
         // Lukt het lezen van de eigen oefeningen niet, dan volstaat de vaste lijst.
-        if let eigen = try? await Rest(sessie: sessie).lees("custom_exercises", ["select": "id,data", "limit": "1000"]) {
-            for rij in eigen { if let o = Oefening(eigen: rij["data"]) { uit[o.id] = o } }
-        }
-        if !uit.isEmpty { bewaard = uit; gesorteerd = nil }
+        if let eigen = try? await Rest(sessie: sessie).lees("custom_exercises", ["select": "id,data", "limit": "1000"]) { alles += eigen.compactMap { Oefening(eigen: $0["data"]) } }
+        let uit = Dictionary(alles.map { ($0.id, $0) }) { _, eigen in eigen }
+        if !uit.isEmpty { bewaard = uit; gesorteerd = nil; opNaam = TrainingRegels.opNaam(alles) }
+        await videos
+        await bij
         return uit
     }
 
-    /// De lijst om uit te kiezen (wisselen, toevoegen): per spiergroep, dan op naam, zoals de web-app.
+    /// Komt dit bestand niet snel, dan gaat de training zonder open; het beginscherm zette het normaal al klaar.
+    private static func haalExtra() async {
+        guard !extraGeladen, let data = await Statisch.haal("data/oefening-extra.json", wacht: 4), let nieuw = OefeningExtra(data: data) else { return }
+        extra = nieuw; extraGeladen = true
+    }
+
+    /// De lijst om uit te kiezen (wisselen, toevoegen): per spiergroep, dan op naam, zoals de web-app. Alleen wat
+    /// `OefenVideos.teKiezen` toelaat (assets/features/oefening-met-video.js); wat al in een schema staat, blijft staan.
     static func kiesbaar(_ lijst: [String: Oefening]) -> [Oefening] {
         if let gesorteerd, bewaard != nil { return gesorteerd }
-        let uit = lijst.values.filter { $0.needs_media != true }.sorted {
+        let uit = lijst.values.filter { OefenVideos.teKiezen($0) }.sorted {
             let a = $0.spiergroep ?? "", b = $1.spiergroep ?? ""
             return a != b ? a < b : $0.name_nl.localizedCompare($1.name_nl) == .orderedAscending
         }
-        if bewaard != nil { gesorteerd = uit }
+        if bewaard != nil, !uit.isEmpty { gesorteerd = uit }
         return uit
     }
 }
@@ -94,6 +109,19 @@ struct Programma: Identifiable, Hashable {
     var workouts: [Workout] { data["workouts"].lijst.map { Workout(programId: id, data: $0) } }
     static func == (a: Programma, b: Programma) -> Bool { a.data == b.data }
     func hash(into hasher: inout Hasher) { hasher.combine(id) }
+
+    /// De programma's uit de rijen van de tabel `programs` (nieuwste eerst). Elke versie van een programma is een
+    /// nieuwe rij: de nieuwste per programma telt. Concepten blijven verborgen.
+    static func lijst(uit rijen: [JSON]) -> [Programma] {
+        var gezien = Set<String>()
+        return rijen.map { Programma(data: $0["data"]) }.filter { gezien.insert($0.id).inserted && ["actief", "afgerond", "vorig", "pauze"].contains($0.status) }
+    }
+
+    /// Bouwt een Kompas-lid aan een schema dat nog niet actief staat?
+    static func inConcept(_ rijen: [JSON]) -> Bool {
+        var gezien = Set<String>()
+        return rijen.map { Programma(data: $0["data"]) }.contains { gezien.insert($0.id).inserted && $0.data["source"].tekst == "kompas" && $0.status == "concept" }
+    }
 }
 
 struct Workout: Identifiable, Hashable {
@@ -121,15 +149,20 @@ struct Slot: Identifiable {
     let sets: Int
     let repsDoel: String?
     let kgDoel: Double?
-    let rust: Int?
-    let rpeDoel: Double?
     let uitleg: String?
     let extra: Bool
+    /// Staat ze in de oefenlijst? Een onbekende oefening heeft enkel de naam uit het schema.
+    var bekend = true
+    /// Hoe ze in het schema getypt staat, als de app ze aan die naam herkende: vroegere sets dragen nog die naam.
+    var getypt: String? = nil
     var id: String { sleutel }
     var oefeningId: String { oefening.id }
     var naam: String { oefening.name_nl }
     var cardio: Bool { oefening.isCardio }
     var gewisseld: Bool { origineelId != nil }
+
+    /// Het aantal sets dat het schema voor een oefening vraagt, minstens één.
+    static func aantal(_ oefening: JSON) -> Int { max(1, Int(oefening["sets"].getal ?? 1)) }
 }
 
 struct SetInvoer: Codable, Equatable {
@@ -137,9 +170,13 @@ struct SetInvoer: Codable, Equatable {
     var klaar = false
     /// Een set telt zodra herhalingen én gewicht ingevuld zijn (lichaamsgewicht = 0 kg); cardio zodra de minuten er staan.
     func ingevuld(cardio: Bool) -> Bool {
-        func vol(_ t: String) -> Bool { !t.trimmingCharacters(in: .whitespaces).isEmpty }
-        return cardio ? vol(min) : vol(reps) && vol(kg)
+        cardio ? vol(\.min) : vol(\.reps) && vol(\.kg)
     }
+    func vol(_ veld: KeyPath<SetInvoer, String>) -> Bool { !self[keyPath: veld].trimmingCharacters(in: .whitespaces).isEmpty }
+    /// Zoals `ingevuld`, voor wie de soort oefening niet kent.
+    var volledig: Bool { ingevuld(cardio: true) || ingevuld(cardio: false) }
+    /// Eén ingevuld vak is genoeg om begonnen te zijn. "Hoe zwaar" alleen zegt niets over wat er gedaan is.
+    var begonnen: Bool { vol(\.reps) || vol(\.kg) || vol(\.min) || vol(\.km) }
 }
 
 /// Wat er van een training op het toestel staat tot ze afgerond is, en daarna om wijzigingen te kunnen bewaren.
@@ -155,25 +192,38 @@ struct Concept: Codable {
     var opgeslagen: String?
     /// Per plaats in het schema de oefening die de klant er vandaag voor in de plaats doet.
     var wissels: [String: Wissel]?
+    /// Wanneer de klant laatst iets invulde of weghaalde (OpenTraining). Ontbreekt bij een concept van voor versie 1.1.
+    var gewijzigd: Date?
+    /// Wanneer hij afrondde terwijl er geen verbinding was: de training wacht dan in de wachtrij, met `aanvraag`.
+    var ingediend: Date?
+
+    /// Er staat minstens één ingevuld vak.
+    var begonnen: Bool { sets.values.contains { $0.contains(where: \.begonnen) } }
+    /// Wat de klant zelf invulde; lege sets die het scherm klaarzet, tellen niet mee.
+    func zelfdeInvoer(als ander: Concept) -> Bool {
+        func gevuld(_ c: Concept) -> [String: [SetInvoer]] { c.sets.filter { $0.value.contains { $0 != SetInvoer() } } }
+        return gevuld(self) == gevuld(ander) && notities == ander.notities && extra == ander.extra && (wissels ?? [:]) == (ander.wissels ?? [:])
+    }
+
+    /// Waar de concepten van een klant staan: "mdk2-wo-<klant>-<programma>-<training>-<dag>".
+    static func voorvoegsel(_ userId: String) -> String { "mdk2-wo-\(userId)-" }
+    static func sleutel(_ userId: String, _ workout: Workout, _ datum: String) -> String { voorvoegsel(userId) + "\(workout.programId)-\(workout.workoutId)-\(datum)" }
 }
 
-/// De voorbeeldwaarden van een set: de overeenkomstige set van vorige keer, anders het doel uit het schema.
+/// De grijze voorbeeldwaarden van een set: de overeenkomstige set van vorige keer, anders het doel uit het schema.
+/// Altijd een getal dat zo in het vak kan ("8" bij het doel "8-10").
 struct SetHint { var reps = "", kg = "", min = "", km = "" }
 
 enum TrainingRegels {
-    static func vorige(_ historie: [JSON], oefening: String, zonder: String?) -> (datum: String, sets: [JSON])? {
-        for rij in historie where rij["id"].idTekst != zonder || zonder == nil {
-            let sets = rij["data"]["sets"].lijst.filter { $0["exercise_id"].tekst == oefening }
-            if !sets.isEmpty { return (rij["log_date"].tekst ?? "", sets) }
-        }
-        return nil
+    static func vorige(_ historie: [JSON], _ slot: Slot, zonder: String?) -> (datum: String, sets: [JSON])? {
+        historiek(historie, slot, zonder: zonder, hoogstens: 1).first
     }
 
     /// Alle sessies waarin de oefening voorkomt, nieuwste eerst: het historiekvenster. De eerste regel is "vorige keer".
-    static func historiek(_ historie: [JSON], oefening: String, zonder: String?, hoogstens: Int = 20) -> [(datum: String, sets: [JSON])] {
+    static func historiek(_ historie: [JSON], _ slot: Slot, zonder: String?, hoogstens: Int = 20) -> [(datum: String, sets: [JSON])] {
         var uit: [(datum: String, sets: [JSON])] = []
         for rij in historie where rij["id"].idTekst != zonder || zonder == nil {
-            let sets = rij["data"]["sets"].lijst.filter { $0["exercise_id"].tekst == oefening }
+            let sets = rij["data"]["sets"].lijst.filter { hoortBij($0, slot) }
             if !sets.isEmpty { uit.append((rij["log_date"].tekst ?? "", sets)) }
             if uit.count >= hoogstens { break }
         }
@@ -195,17 +245,11 @@ enum TrainingRegels {
         return beste
     }
 
-    /// De controle van één getal, met de meldingen van de web-app (workout-validation.js).
-    private static func getal(_ tekst: String, _ label: String, _ min: Double, _ max: Double, heel: Bool = false) throws -> Double {
+    /// De controle van één getal. De melding zegt wat je moet doen.
+    private static func getal(_ tekst: String, _ min: Double, _ max: Double, heel: Bool = false, _ melding: String) throws -> Double {
         let schoon = tekst.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: ",", with: ".")
-        if schoon.isEmpty { throw AppFout("\(label): vul een waarde in.") }
-        guard schoon.range(of: #"^\d+(\.\d+)?$"#, options: .regularExpression) != nil, let n = Double(schoon), n.isFinite else {
-            throw AppFout("\(label): gebruik een geldig positief getal.")
-        }
-        if n < min || n > max || (heel && n != n.rounded()) {
-            let a = TrainingTekst.js(min).replacingOccurrences(of: ".", with: ","), b = TrainingTekst.js(max).replacingOccurrences(of: ".", with: ",")
-            throw AppFout(heel ? "\(label): gebruik een geheel getal tussen \(a) en \(b)." : "\(label): gebruik een getal tussen \(a) en \(b).")
-        }
+        guard schoon.range(of: #"^\d+(\.\d+)?$"#, options: .regularExpression) != nil, let n = Double(schoon), n.isFinite,
+              n >= min, n <= max, !heel || n == n.rounded() else { throw AppFout(melding) }
         return n
     }
 
@@ -224,20 +268,20 @@ enum TrainingRegels {
                                    "notes": .tekst(notitie), "original_exercise_id": .tekst(slot.origineelId ?? ""), "original_exercise_name": .tekst(slot.origineelNaam ?? "")]
                 do {
                     if slot.cardio {
-                        regel["duration_min"] = .getal(try getal(set.min, "Minuten", 0.1, 1440))
+                        regel["duration_min"] = .getal(try getal(set.min, 0.1, 1440, t("Typ het aantal minuten, bijvoorbeeld 20.")))
                         if set.km.trimmingCharacters(in: .whitespaces).isEmpty { regel["distance_km"] = nil }
                         else {
                             // Nul kilometer is geen afstand.
-                            let km = try getal(set.km, "Kilometers", 0, 1000)
+                            let km = try getal(set.km, 0, 1000, t("Typ de afstand in km, bijvoorbeeld 4,2."))
                             regel["distance_km"] = km > 0 ? .getal(km) : .null
                         }
                     } else {
-                        regel["reps"] = .getal(try getal(set.reps, "Herhalingen", 1, 1000, heel: true))
-                        regel["weight_kg"] = .getal(try getal(set.kg, "Gewicht", 0, 1500))
+                        regel["reps"] = .getal(try getal(set.reps, 1, 1000, heel: true, t("Typ de herhalingen als een heel getal, bijvoorbeeld 10.")))
+                        regel["weight_kg"] = .getal(try getal(set.kg, 0, 1500, t("Typ het gewicht in kg, bijvoorbeeld 42,5.")))
                     }
                     if set.rpe.trimmingCharacters(in: .whitespaces).isEmpty { regel["rpe"] = nil }
-                    else { regel["rpe"] = .getal(try getal(set.rpe, "RPE", 1, 10)) }
-                } catch { throw AppFout("\(slot.naam), set \(i + 1): \(error.localizedDescription)") }
+                    else { regel["rpe"] = .getal(try getal(set.rpe, 1, 10, t("Kies hoe zwaar het was, van 1 tot 10."))) }
+                } catch { throw AppFout(t("{naam}, set {n}. {melding}", ["naam": slot.naam, "n": i + 1, "melding": error.localizedDescription])) }
                 uit.append(regel)
             }
         }
@@ -253,36 +297,72 @@ enum TrainingRegels {
 @MainActor
 final class WorkoutsModel: ObservableObject {
     @Published var programmas: [Programma] = []
+    /// De trainingen van de klant, nieuwste eerst: genoeg om de volgende te kiezen en "laatst op 19 december" te tonen.
+    @Published private(set) var logs: [TrainingLog] = []
     @Published var geladen = false
     @Published var fout: String?
-    /// Alleen een Kompas-lid ziet "Mijn workout-data" (zoals in de web-app).
+    /// Alleen een Kompas-lid ziet "Mijn training-data" en "Schema bouwen" (zoals in de web-app).
     @Published var kompas = false
+    /// Heeft hij een schema dat nog niet af is?
+    @Published private(set) var inConcept = false
     /// Zonder verbinding: van wanneer de programma's op het scherm zijn (kopie op het toestel). Nil = vers.
     @Published var standVan: Date?
+    /// Er is een training bewaard sinds dit gelezen werd: de volgende training is dan een andere.
+    static var verouderd = false
+    private var gelezen: Date?
+
+    /// Telkens als het tabblad in beeld komt: opnieuw lezen na een training, of als het langer dan vijf minuten geleden is.
+    func verversAlsNodig(_ sessie: Sessie) async {
+        guard geladen, Self.verouderd || (gelezen.map { Date().timeIntervalSince($0) > 300 } ?? true) else { return }
+        await laad(sessie)
+    }
 
     func laad(_ sessie: Sessie) async {
         guard let wie = sessie.tokens?.userId else { return }
+        Self.verouderd = false; gelezen = Date()
         let rest = Rest(sessie: sessie)
+        async let gelogd = Self.haalLogs(rest, wie)
+        async let lid = Self.haalKompas(rest, wie)
         do {
-            // Elke versie van een programma is een nieuwe rij: de nieuwste per programma telt. Concepten blijven verborgen.
             // Zonder verbinding: de laatst geladen programma's (WachtrijKopie).
             let (rijen, stand) = try await WachtrijKopie.metKopie("programmas", voor: wie) { () async throws -> [JSON] in
                 try await rest.lees("programs", ["select": "id,data,created_at", "user_id": "eq.\(wie)", "order": "created_at.desc,id.desc", "limit": "500"])
             }
+            // Lukt het lezen van de trainingen niet, dan is de volgende gewoon de eerste van het schema.
+            logs = await gelogd ?? logs
             standVan = stand
-            var gezien = Set<String>(), lijst: [Programma] = []
-            for rij in rijen {
-                let p = Programma(data: rij["data"])
-                guard gezien.insert(p.id).inserted, ["actief", "afgerond", "vorig", "pauze"].contains(p.status) else { continue }
-                lijst.append(p)
-            }
-            programmas = lijst
+            programmas = Programma.lijst(uit: rijen)
+            inConcept = Programma.inConcept(rijen)
+            // Zonder programma ziet een Kompas-lid iets anders dan een klant met een coach: dan eerst weten wie het is.
+            if programmas.isEmpty, let nu = await lid { kompas = nu }
             fout = nil
         } catch let f as AppFout where f.status == 401 { return }
         catch { fout = error.localizedDescription }
         geladen = true
-        // De Kompas-status: lukt het lezen niet, dan blijft het blok weg.
-        if let stand = try? await rest.roep("kompas_access_state", ["p_user_id": .tekst(wie)]) { kompas = stand["enabled"].bool ?? false }
+        if let nu = await lid { kompas = nu }
+    }
+
+    /// Of de klant Kompas heeft. Lukt het lezen niet, dan blijft het zoals het was.
+    private static func haalKompas(_ rest: Rest, _ wie: String) async -> Bool? {
+        guard let stand = try? await rest.roep("kompas_access_state", ["p_user_id": .tekst(wie)]) else { return nil }
+        return stand["enabled"].bool ?? false
+    }
+
+    /// Enkel de dag, het programma en de training: licht genoeg om ze allemaal te lezen. Wat zonder verbinding
+    /// afgerond is en nog wacht, telt mee.
+    private static func haalLogs(_ rest: Rest, _ wie: String) async -> [TrainingLog]? {
+        let gelezen = try? await WachtrijKopie.metKopie("training-laatste", voor: wie) { () async throws -> [JSON] in
+            try await rest.lees("workout_logs", ["select": "id,log_date,program_id:data->>program_id,workout_id:data->>workout_id", "user_id": "eq.\(wie)", "order": "log_date.desc,id.desc", "limit": "1000"])
+        }.waarde
+        func log(_ dag: JSON, _ programma: JSON, _ training: JSON) -> TrainingLog? {
+            guard let dag = dag.tekst, let programma = programma.idTekst, let training = training.idTekst else { return nil }
+            return TrainingLog(datum: String(dag.prefix(10)), programId: programma, workoutId: training)
+        }
+        let wacht = Wachtrij.gedeeld.wachtend("workout_logs").compactMap { log($0.rij["log_date"], $0.rij["data"]["program_id"], $0.rij["data"]["workout_id"]) }
+        guard gelezen != nil || !wacht.isEmpty else { return nil }
+        let server = (gelezen ?? []).compactMap { log($0["log_date"], $0["program_id"], $0["workout_id"]) }
+        // Stabiel op dag: wat wacht, is het laatst afgerond en staat bij dezelfde dag vooraan.
+        return (wacht.reversed() + server).enumerated().sorted { $0.element.datum != $1.element.datum ? $0.element.datum > $1.element.datum : $0.offset < $1.offset }.map(\.element)
     }
 }
 
@@ -291,34 +371,70 @@ final class TrainingModel: ObservableObject {
     enum Uitkomst { case nieuw(JSON), bijgewerkt }
 
     let workout: Workout
-    let datum = Opmaak.iso(Date())
+    /// De dag van de training: vandaag, of de dag waarop ze begon als de klant een open training verder doet.
+    let datum: String
     @Published var slots: [Slot] = []
-    @Published var concept = Concept() { didSet { bewaarConcept() } }
-    @Published var historie: [JSON] = []
+    @Published var concept = Concept() { didSet { bewaarConcept(oldValue) } }
+    @Published var historie: [JSON] = [] { didSet { gezocht = [:] } }
     @Published var historieFout: String?
     @Published var lijst: [String: Oefening] = [:]
     @Published var geladen = false
     @Published var bezig = false
     @Published var fout: String?
     @Published var melding: String?
-    @Published var rustTot: Date?
     /// Zonder verbinding: van wanneer de historie is (kopie op het toestel). Nil = vers van de server.
     @Published var standVan: Date?
     private var sleutel = ""
+    private var gewijzigd: Date?
+    /// "Vorige keer" per plaats, één keer gezocht: de historie kan duizend trainingen lang zijn en elk vak vraagt ernaar.
+    private var gezocht: [String: (datum: String, sets: [JSON])?] = [:]
 
-    init(workout: Workout) { self.workout = workout }
+    private var meeluisteren: AnyCancellable?
+    private static let gewijzigdElders = Notification.Name("mdk-training-concept")
+
+    init(workout: Workout, datum: String = Opmaak.iso(Date())) {
+        self.workout = workout; self.datum = datum
+        // Dezelfde training kan op twee plaatsen open staan: op het tabblad Training en in de chat van het MDK'tje. Wat
+        // je op de ene plaats invult, staat meteen op de andere; anders overschrijft de ene wat de andere bewaarde.
+        meeluisteren = NotificationCenter.default.publisher(for: Self.gewijzigdElders).sink { [weak self] melding in
+            let sleutel = melding.userInfo?["sleutel"] as? String, bron = melding.object as? TrainingModel
+            MainActor.assumeIsolated {
+                guard let self, bron !== self, let sleutel, sleutel == self.sleutel, self.geladen else { return }
+                self.leesConcept(sleutel); self.bouwSlots()
+            }
+        }
+    }
 
     var afgerond: Bool { concept.afgerondId != nil }
     var aantalSets: Int { slots.reduce(0) { $0 + ingevuld($1) } }
     var totaalSets: Int { slots.reduce(0) { $0 + $1.sets } }
     var kiesbaar: [Oefening] { Oefenlijst.kiesbaar(lijst) }
-    /// Staan er sets op het toestel die nog niet in de afgeronde training zitten?
+    /// Bewaard: op de server, of zonder verbinding in de wachtrij van dit toestel.
+    var bewaard: Bool { afgerond || concept.ingediend != nil }
+    /// Staan er sets op het toestel die nog niet in de bewaarde training zitten?
     var heeftWijzigingen: Bool {
-        guard afgerond else { return false }
+        guard afgerond else { return concept.ingediend.map { (gewijzigd ?? .distantPast) > $0 } ?? false }
+        // Een set met een vak te weinig is ook een wijziging: bij het bewaren vraagt de app ernaar.
+        guard halve.isEmpty else { return true }
         guard let nu = try? TrainingRegels.bouw(slots, concept) else { return true }
         return TrainingRegels.vingerafdruk(nu) != concept.opgeslagen
     }
     var allesVoltooid: Bool { !slots.isEmpty && slots.allSatisfy { klaar($0) } }
+    /// Er staat iets in deze training: dan kan je ze afronden.
+    var begonnen: Bool { slots.contains { sets($0).contains(where: \.begonnen) } }
+    /// De sets waar nog een vak van ontbreekt.
+    var halve: [HalveSet] { TrainingRegels.halve(slots, concept) }
+    /// Waar je verdergaat: de oefening waar je het laatst iets bij invulde, als die nog niet af is; anders de
+    /// eerstvolgende die niet af is. Is alles af, dan is er geen.
+    var verderMet: Slot? {
+        let vanaf = slots.lastIndex { sets($0).contains(where: \.begonnen) } ?? 0
+        return (slots.dropFirst(vanaf) + slots.prefix(vanaf)).first { !klaar($0) }
+    }
+    /// De oefening na deze, in de volgorde van de training; nil bij de laatste.
+    func na(_ slot: Slot) -> Slot? {
+        guard let i = slots.firstIndex(where: { $0.sleutel == slot.sleutel }), slots.indices.contains(i + 1) else { return nil }
+        return slots[i + 1]
+    }
 
     func sets(_ slot: Slot) -> [SetInvoer] { concept.sets[slot.sleutel] ?? [] }
     func ingevuld(_ slot: Slot) -> Int { sets(slot).filter { $0.ingevuld(cardio: slot.cardio) }.count }
@@ -326,19 +442,18 @@ final class TrainingModel: ObservableObject {
         let gelogd = sets(slot)
         return !gelogd.isEmpty && gelogd.count >= slot.sets && ingevuld(slot) == gelogd.count
     }
-    /// "1 / 3": ingevulde sets tegenover het schema; bij een extra oefening tegenover wat de klant zelf klaarzette.
-    func voortgang(_ slot: Slot) -> String { "\(ingevuld(slot)) / \(slot.extra ? max(1, sets(slot).count) : slot.sets)" }
+    /// Hoeveel sets er bij deze oefening horen: die van het schema, en wat de klant er zelf bijzette.
+    func gevraagd(_ slot: Slot) -> Int { max(slot.sets, sets(slot).count) }
 
     func laad(_ sessie: Sessie) async {
         guard let wie = sessie.tokens?.userId else { return }
-        sleutel = "mdk2-wo-\(wie)-\(workout.programId)-\(workout.workoutId)-\(datum)"
-        if let data = UserDefaults.standard.data(forKey: sleutel), let oud = try? JSONDecoder().decode(Concept.self, from: data) { concept = oud }
+        leesConcept(Concept.sleutel(wie, workout, datum))
         async let l = Oefenlijst.haal(sessie)
         async let h = leesHistorie(sessie, wie)
         lijst = await l
         switch await h {
-        case .success(let rijen): historie = rijen; historieFout = nil
-        case .failure(let f): historieFout = "Vorige prestaties konden niet laden: \(f.localizedDescription)"
+        case .success(let rijen): historie = rijen; historieFout = nil; herkenAfgerond(rijen)
+        case .failure(let f): historieFout = t("Je vorige trainingen laden niet. {reden}", ["reden": f.localizedDescription])
         }
         bouwSlots()
         geladen = true
@@ -365,28 +480,32 @@ final class TrainingModel: ObservableObject {
         guard let wie = sessie.tokens?.userId else { return }
         guard case .success(let rijen) = await leesHistorie(sessie, wie) else { return }
         historie = rijen; historieFout = nil
-        if concept.afgerondId == nil, let rij = rijen.first(where: { $0["request_id"].tekst == concept.aanvraag }), let id = rij["id"].idTekst {
-            var c = concept
-            c.afgerondId = id; c.opgeslagen = TrainingRegels.vingerafdruk(rij["data"]["sets"].lijst)
-            concept = c
-            if melding == Wachtrij.wachtTekst("workout_logs") { melding = nil }
-        }
+        herkenAfgerond(rijen)
+    }
+
+    private func herkenAfgerond(_ rijen: [JSON]) {
+        guard concept.afgerondId == nil, let rij = rijen.first(where: { $0["request_id"].tekst == concept.aanvraag }), let id = rij["id"].idTekst else { return }
+        var c = concept
+        c.afgerondId = id; c.opgeslagen = TrainingRegels.vingerafdruk(rij["data"]["sets"].lijst)
+        concept = c
+        if melding == Wachtrij.wachtTekst("workout_logs") { melding = nil }
     }
 
     private func bouwSlots() {
+        gezocht = [:]
         var nieuw: [Slot] = workout.oefeningen.enumerated().map { i, o in
-            let id = o["exercise_id"].tekst ?? "", sleutel = String(i)
-            let schema = lijst[id] ?? Oefening(id: id, naam: o["exercise_name"].tekst ?? id, spiergroep: o["spiergroep"].tekst, equipment: o["equipment"].tekst)
-            let wissel = concept.wissels?[sleutel]
-            let nu = wissel.map { w in lijst[w.id] ?? Oefening(id: w.id, naam: w.naam, cardio: w.cardio) } ?? schema
+            let sleutel = String(i), schema = inSchema(o), wissel = concept.wissels?[sleutel]
+            let nu = wissel.map { w in lijst[w.id] ?? Oefening(id: w.id, naam: w.naam, cardio: w.cardio) } ?? schema.oefening
             return Slot(sleutel: sleutel, oefening: nu, origineelId: wissel?.origineelId, origineelNaam: wissel?.origineelNaam,
-                        sets: max(1, Int(o["sets"].getal ?? 1)), repsDoel: o["reps_target"].tekst ?? o["reps_target"].getal.map { TrainingTekst.js($0) },
-                        kgDoel: o["weight_target_kg"].getal, rust: o["rest_seconds"].getal.flatMap { $0 >= 0 && $0 <= 1800 ? Int($0) : nil },
-                        rpeDoel: o["rpe_target"].getal.flatMap { $0 >= 1 && $0 <= 10 ? $0 : nil }, uitleg: o["notes"].tekst, extra: false)
+                        sets: Slot.aantal(o), repsDoel: o["reps_target"].tekst ?? o["reps_target"].getal.map { TrainingTekst.js($0) },
+                        // Het gewicht hoort bij de oefening van het schema, niet bij die waarnaar gewisseld is.
+                        kgDoel: wissel == nil ? o["weight_target_kg"].getal : nil,
+                        uitleg: o["notes"].tekst, extra: false,
+                        bekend: wissel == nil ? schema.bekend : kent(nu.id), getypt: wissel == nil ? schema.getypt : nil)
         }
         nieuw += concept.extra.map { e in
             Slot(sleutel: "x-\(e.id)", oefening: lijst[e.id] ?? Oefening(id: e.id, naam: e.naam, cardio: e.cardio), origineelId: nil, origineelNaam: nil,
-                 sets: 1, repsDoel: nil, kgDoel: nil, rust: nil, rpeDoel: nil, uitleg: nil, extra: true)
+                 sets: 1, repsDoel: nil, kgDoel: nil, uitleg: nil, extra: true, bekend: kent(e.id))
         }
         var c = concept
         // Velden starten leeg: de vorige sessie (of het doel) staat als grijze voorbeeldwaarde in het vak.
@@ -395,32 +514,54 @@ final class TrainingModel: ObservableObject {
         if c.sets != concept.sets { concept = c }
     }
 
-    func vorige(_ slot: Slot) -> (datum: String, sets: [JSON])? { TrainingRegels.vorige(historie, oefening: slot.oefeningId, zonder: concept.afgerondId) }
-    func historiek(_ slot: Slot) -> [(datum: String, sets: [JSON])] { TrainingRegels.historiek(historie, oefening: slot.oefeningId, zonder: concept.afgerondId) }
+    /// De oefening van één plaats in het schema: op haar id, anders op de naam die er getypt staat (D2).
+    private func inSchema(_ o: JSON) -> (oefening: Oefening, bekend: Bool, getypt: String?) { TrainingRegels.inSchema(o, lijst: lijst, opNaam: Oefenlijst.opNaam, extra: Oefenlijst.extra) }
+    private func kent(_ id: String) -> Bool { lijst[id] != nil || (lijst.isEmpty && !id.isEmpty) }
 
-    /// De grijze voorbeeldwaarden van set `i`: de overeenkomstige set van vorige keer, anders het doel. RPE nooit.
+    func vorige(_ slot: Slot) -> (datum: String, sets: [JSON])? {
+        if let klaar = gezocht[slot.sleutel] { return klaar }
+        let gevonden = TrainingRegels.vorige(historie, slot, zonder: concept.afgerondId)
+        gezocht[slot.sleutel] = .some(gevonden)
+        return gevonden
+    }
+    func historiek(_ slot: Slot) -> [(datum: String, sets: [JSON])] { TrainingRegels.historiek(historie, slot, zonder: concept.afgerondId) }
+
+    /// De grijze voorbeeldwaarden van set `i`: de overeenkomstige set van vorige keer (waren er toen minder, dan de
+    /// laatste), anders het doel. "Hoe zwaar" nooit.
     func hint(_ slot: Slot, _ i: Int) -> SetHint {
-        let vorig = vorige(slot)?.sets, vs = vorig.flatMap { $0.indices.contains(i) ? $0[i] : nil }
+        let vorig = vorige(slot)?.sets, vs = vorig.flatMap { $0.indices.contains(i) ? $0[i] : $0.last }
         var uit = SetHint()
         if slot.cardio {
-            uit.min = (vs?["duration_min"].getal ?? TrainingTekst.doelMinuten(slot.repsDoel)).map { Getal.veld($0) } ?? ""
-            uit.km = vs?["distance_km"].getal.map { Getal.veld($0) } ?? ""
+            uit.min = Getal.veld(vs?["duration_min"].getal ?? TrainingTekst.doelMinuten(slot.repsDoel))
+            uit.km = Getal.veld(TrainingRegels.afstand(vs))
         } else {
-            uit.reps = vs?["reps"].getal.map { Getal.veld($0) } ?? slot.repsDoel ?? ""
-            uit.kg = (vs?["weight_kg"].getal ?? slot.kgDoel).map { Getal.veld($0) } ?? ""
+            uit.reps = Getal.veld(vs?["reps"].getal ?? TrainingDoel(slot.repsDoel).eerste)
+            // Een doel van 0 kg is geen voorbeeld.
+            uit.kg = Getal.veld(vs?["weight_kg"].getal ?? slot.kgDoel.flatMap { $0 > 0 ? $0 : nil })
         }
         return uit
     }
 
-    /// Eén tik op de rij neemt de voorbeeldwaarde over voor wat nog leeg is: "zelfde als vorige keer".
+    /// Eén tik op het nummer van een set neemt de voorbeeldwaarde over voor wat nog leeg is.
     func neemHintOver(_ slot: Slot, _ i: Int) {
         guard var set = concept.sets[slot.sleutel], set.indices.contains(i) else { return }
         let h = hint(slot, i)
         func neem(_ veld: WritableKeyPath<SetInvoer, String>, _ waarde: String) {
-            if set[i][keyPath: veld].isEmpty, Getal.lees(waarde) != nil { set[i][keyPath: veld] = waarde }
+            if !set[i].vol(veld), Getal.lees(waarde) != nil { set[i][keyPath: veld] = waarde }
         }
         if slot.cardio { neem(\.min, h.min); neem(\.km, h.km) } else { neem(\.reps, h.reps); neem(\.kg, h.kg) }
         if set != concept.sets[slot.sleutel] { concept.sets[slot.sleutel] = set }
+    }
+
+    /// Wat "Zelfde invullen" ervan zou maken. Gelijk aan wat er al staat: dan valt er niets in te vullen.
+    private func zelfde(_ slot: Slot) -> [SetInvoer] { TrainingRegels.zelfde(sets(slot), als: vorige(slot)?.sets ?? [], cardio: slot.cardio) }
+    func kanZelfde(_ slot: Slot) -> Bool { zelfde(slot) != sets(slot) }
+    func vulZelfdeIn(_ slot: Slot) { let nieuw = zelfde(slot); if nieuw != sets(slot) { concept.sets[slot.sleutel] = nieuw } }
+
+    /// "Set weglaten" bij het afronden: de rij wordt weer leeg en telt niet mee.
+    func laatWeg(_ halve: HalveSet) {
+        guard concept.sets[halve.sleutel]?.indices.contains(halve.i) == true else { return }
+        concept.sets[halve.sleutel]?[halve.i] = SetInvoer()
     }
 
     func voegSetToe(_ slot: Slot) { concept.sets[slot.sleutel, default: []].append(SetInvoer()) }
@@ -449,10 +590,10 @@ final class TrainingModel: ObservableObject {
     /// Wisselen voor vandaag: de sets en de notitie blijven bij de plaats in het schema staan.
     func wissel(_ slot: Slot, naar o: Oefening) {
         guard !slot.extra, let i = Int(slot.sleutel), workout.oefeningen.indices.contains(i) else { return }
-        let schema = workout.oefeningen[i], id = schema["exercise_id"].tekst ?? ""
+        let schema = inSchema(workout.oefeningen[i]).oefening
         var wissels = concept.wissels ?? [:]
-        if o.id == id { wissels[slot.sleutel] = nil }
-        else { wissels[slot.sleutel] = .init(id: o.id, naam: o.name_nl, cardio: o.isCardio, origineelId: id, origineelNaam: lijst[id]?.name_nl ?? schema["exercise_name"].tekst ?? id) }
+        if o.id == schema.id { wissels[slot.sleutel] = nil }
+        else { wissels[slot.sleutel] = .init(id: o.id, naam: o.name_nl, cardio: o.isCardio, origineelId: schema.id, origineelNaam: schema.name_nl) }
         concept.wissels = wissels
         bouwSlots()
     }
@@ -462,8 +603,6 @@ final class TrainingModel: ObservableObject {
         concept.wissels?[slot.sleutel] = nil
         bouwSlots()
     }
-
-    func startRust(_ slot: Slot) { if let rust = slot.rust, rust > 0 { rustTot = Date().addingTimeInterval(TimeInterval(rust)) } }
 
     /// Na een afgeronde training: een tweede sessie van dezelfde workout op dezelfde dag.
     func nieuweSessie() {
@@ -478,7 +617,9 @@ final class TrainingModel: ObservableObject {
         melding = nil
         let sets: [JSON]
         do { sets = try TrainingRegels.bouw(slots, concept) } catch { fout = error.localizedDescription; return nil }
-        guard !sets.isEmpty else { fout = "Geen afgevinkte sets om te loggen."; return nil }
+        // Een set verdwijnt nooit stil: het scherm vraagt eerst wat er ontbreekt (TrainingVraagBlad).
+        if let half = halve.first, let slot = slots.first(where: { $0.sleutel == half.sleutel }) { fout = slot.naam + ". " + TrainingTekst.vraagTitel(half) + "."; return nil }
+        guard !sets.isEmpty else { fout = t("Vul eerst minstens één set in."); return nil }
         bezig = true; fout = nil
         defer { bezig = false }
         let data: JSON = ["datum": .tekst(datum), "program_id": .tekst(workout.programId), "workout_id": .tekst(workout.workoutId), "workout_name": .tekst(workout.naam), "sets": .lijst(sets)]
@@ -493,33 +634,54 @@ final class TrainingModel: ObservableObject {
                 // Geen verbinding: geen fout. De training staat in de wachtrij op het toestel (met hetzelfde
                 // aanvraag-id, dat blijft) en gaat mee zodra er verbinding is. Tot dan kan de klant nog sets bijwerken;
                 // opnieuw afronden vervangt wat wacht. Het blad toont wat er lokaal is, zonder records.
+                concept.ingediend = Date()
+                WorkoutsModel.verouderd = true
                 melding = Wachtrij.wachtTekst("workout_logs")
                 return .nieuw(item.rij)
             }
-            guard let id = bewaard["id"].idTekst else { throw AppFout("Opslaan werd niet bevestigd. Probeer opnieuw.") }
+            guard let id = bewaard["id"].idTekst else { throw AppFout(t("Opslaan werd niet bevestigd. Probeer opnieuw.")) }
             var c = concept
             c.afgerondId = id; c.opgeslagen = TrainingRegels.vingerafdruk(sets)
             concept = c
+            WorkoutsModel.verouderd = true
             historie = [bewaard] + historie.filter { $0["id"].idTekst != id }
-            let n = sets.count
-            melding = bijwerken ? "Workout bijgewerkt: \(n) sets." : "Workout opgeslagen: \(n) sets."
+            melding = bijwerken ? meervoud(sets.count, "Training bijgewerkt: 1 set.", "Training bijgewerkt: {n} sets.") : meervoud(sets.count, "Training opgeslagen: 1 set.", "Training opgeslagen: {n} sets.")
             return bijwerken ? .bijgewerkt : .nieuw(bewaard)
         } catch {
-            fout = "Opslaan mislukt: \(error.localizedDescription)"
+            fout = t("Opslaan is niet gelukt. {reden}", ["reden": error.localizedDescription])
             return nil
         }
     }
 
-    private func bewaarConcept() {
-        guard !sleutel.isEmpty, let data = try? JSONEncoder().encode(concept) else { return }
+    /// Wat er van deze training al op het toestel staat. Zolang er gelezen wordt, wordt er niets bewaard.
+    private func leesConcept(_ nieuw: String) {
+        sleutel = ""
+        if let data = UserDefaults.standard.data(forKey: nieuw), let oud = try? JSONDecoder().decode(Concept.self, from: data) { concept = oud; gewijzigd = oud.gewijzigd }
+        sleutel = nieuw
+    }
+
+    /// Elke wijziging staat meteen op het toestel. Alleen wat de klant zelf invult, telt als wijziging (`gewijzigd`).
+    private func bewaarConcept(_ oud: Concept) {
+        guard !sleutel.isEmpty else { return }
+        if !concept.zelfdeInvoer(als: oud) {
+            gewijzigd = Date()
+            // De melding ging over wat er stond: na een wijziging klopt ze niet meer. Wacht de training nog op verbinding,
+            // dan blijft dat staan.
+            if fout != nil { fout = nil }
+            if melding != nil, melding != Wachtrij.wachtTekst("workout_logs") { melding = nil }
+        }
+        var nu = concept
+        nu.gewijzigd = gewijzigd
+        guard let data = try? JSONEncoder().encode(nu) else { return }
         UserDefaults.standard.set(data, forKey: sleutel)
+        NotificationCenter.default.post(name: Self.gewijzigdElders, object: self, userInfo: ["sleutel": sleutel])
     }
 }
 
 /// Eén training in cijfers, uitgerekend door de server (GET /api/v2/log/training): sets, volume en nieuwe records.
 struct TrainingCijfers: Decodable {
     struct Record: Decodable, Identifiable {
-        struct Regel: Decodable { let soort: String; let waarde: Double?; let kg: Double?; let reps: Double?; let vorige: Double? }
+        struct Regel: Decodable { let soort: String; let waarde: Double?; let kg: Double?; let reps: Double?; let vorige: Double?; let vorige_reps: Double? }
         let sleutel: String; let naam: String; let regels: [Regel]
         var id: String { sleutel }
     }
@@ -547,12 +709,6 @@ enum TrainingTekst {
     }
     static func isCardio(_ set: JSON) -> Bool { (set["duration_min"].getal ?? 0) > 0 }
 
-    /// Een set uit het logboek: "5 × 105 kg · RPE 8".
-    static func set(_ s: JSON) -> String {
-        let rpe = s["rpe"].isNull || s["rpe"].tekst == "" ? "" : " · RPE \(js(s["rpe"]))"
-        return (isCardio(s) ? cardio(s) : "\(js(s["reps"])) × \(js(s["weight_kg"])) kg") + rpe
-    }
-
     /// Het doel van een cardio-oefening: een kaal getal zijn minuten; bij meer dan één reeks komt het aantal ervoor.
     static func cardioDoel(_ sets: Int, _ doel: String?) -> String {
         let tekst = (doel ?? "").trimmingCharacters(in: .whitespaces)
@@ -565,32 +721,6 @@ enum TrainingTekst {
         guard let doel, let treffer = doel.range(of: #"^\s*\d+([.,]\d+)?\s*(min(uten|uut)?\.?|')?\s*$"#, options: [.regularExpression, .caseInsensitive]) else { return nil }
         let cijfers = doel[treffer].trimmingCharacters(in: .whitespaces).prefix { $0.isNumber || $0 == "." || $0 == "," }
         return Double(cijfers.replacingOccurrences(of: ",", with: "."))
-    }
-
-    /// "3 × 8-10" voor kracht; voor cardio het doel in minuten. Leeg bij een extra oefening.
-    static func doel(_ slot: Slot) -> String {
-        if slot.extra { return "" }
-        return slot.cardio ? cardioDoel(slot.sets, slot.repsDoel) : "\(slot.sets) × \(slot.repsDoel ?? "?")"
-    }
-
-    static func emoji(_ spiergroep: String?) -> String {
-        switch spiergroep ?? "" {
-        case "borst", "armen": return "💪"
-        case "benen": return "🦵"
-        case "schouders": return "🤸"
-        case "billen": return "🍑"
-        case "core": return "🧘"
-        case "kuiten": return "🦶"
-        case "cardio": return "🏃"
-        default: return "🏋️"
-        }
-    }
-
-    /// "Vrijdag 11 december".
-    static func dagVoluit(_ datum: Date = Date()) -> String {
-        let f = DateFormatter(); f.locale = Opmaak.locale; f.timeZone = TimeZone(identifier: "Europe/Brussels"); f.dateFormat = "EEEE d MMMM"
-        let tekst = f.string(from: datum)
-        return tekst.prefix(1).uppercased() + tekst.dropFirst()
     }
 
     /// "12/11" uit een datum in ISO-vorm.

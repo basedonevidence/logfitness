@@ -102,7 +102,7 @@ export function recordVerloop(oefening){
   for(const soort of soortenVan(oefening)){
    const w=waarde(soort,sessie);if(!w)continue;
    if(!beste[soort]){beste[soort]=w;continue;}
-   if(beter(soort,w,beste[soort])){verbeteringen.push({sleutel:oefening.sleutel,naam:oefening.naam,soort,datum:sessie.datum,...w,vorige:beste[soort].waarde});beste[soort]=w;}
+   if(beter(soort,w,beste[soort])){verbeteringen.push({sleutel:oefening.sleutel,naam:oefening.naam,soort,datum:sessie.datum,...w,vorige:beste[soort].waarde,...(soort==='gewicht'?{vorige_reps:beste[soort].reps}:{})});beste[soort]=w;}
   }
  }
  return verbeteringen;
@@ -190,7 +190,7 @@ export function recordsVanTraining(eerder,rij){
   const beste=besteVan(oefening);
   const regels=recordVerloop(oefening).filter(v=>v.datum===datum&&BLAD_SOORTEN.includes(v.soort)&&beste[v.soort]?.datum===datum)
    .sort((a,b)=>BLAD_SOORTEN.indexOf(a.soort)-BLAD_SOORTEN.indexOf(b.soort))
-   .map(({soort,waarde,kg,reps,vorige})=>({soort,waarde,...(kg===undefined?{}:{kg}),...(reps===undefined?{}:{reps}),vorige}));
+   .map(({soort,waarde,kg,reps,vorige,vorige_reps})=>({soort,waarde,...(kg===undefined?{}:{kg}),...(reps===undefined?{}:{reps}),vorige,...(vorige_reps===undefined?{}:{vorige_reps})}));
   if(regels.length)uit.push({sleutel,naam:oefening.naam,regels});
  }
  return uit;

@@ -1,5 +1,7 @@
 // Het inlogscherm, zoals app/login.html met assets/ui/login.css: donker, gecentreerd, een groot woord in de smalle
 // letter en een rustig sterrenveld erachter. Een code per mail is de gewone weg, een wachtwoord de tweede.
+// Het zegt voor wie de app is en wat je kan doen als er geen mail komt (nr. 12), zonder te verklappen of een adres
+// bekend is en zonder link: in de app uit de App Store staat er nergens een link naar Skool.
 // De aanmelding zelf staat in Sessie.swift. Het draaiende 3D-logo van de web-app is hier de vlakke afbeelding.
 import SwiftUI
 
@@ -19,7 +21,15 @@ struct InlogScherm: View {
     @State private var bezig = false
     @State private var melding: String?
     @State private var meldingIsFout = false
+    /// Hoe ver je de stap al naar rechts schoof.
+    @State private var weg: CGFloat = 0
+    /// Losgelaten en op weg naar je e-mailadres.
+    @State private var landt = false
+    /// Waar zolang je vinger veegt. Breekt het toestel de veeg af (een oproep, een melding), dan wordt dit vanzelf onwaar.
+    @GestureState private var veegt = false
     @FocusState private var focus: Stap?
+    @Environment(\.accessibilityReduceMotion) private var stil
+    @ObservedObject private var taal = Taal.nu
 
     private var adres: String { email.trimmingCharacters(in: .whitespacesAndNewlines) }
 
@@ -32,16 +42,15 @@ struct InlogScherm: View {
                     VStack(spacing: 0) {
                         InlogKop()
 
-                        if stap != .wachtwoord {
-                            (Text("Vul je e-mailadres in om toegang te krijgen tot je persoonlijke portaal. Je krijgt een ")
-                             + Text("inlogcode").font(.tekst(15, .semibold)).foregroundColor(Kleur.tekst)
-                             + Text(" per mail, een wachtwoord heb je niet nodig."))
-                                .font(.tekst(15)).foregroundStyle(Kleur.dim).lineSpacing(8).multilineTextAlignment(.center)
-                                .fixedSize(horizontal: false, vertical: true).padding(.bottom, 36)
+                        // Bij de code en het wachtwoord staat er al wat je moet doen: daar is deze uitleg niet meer nodig.
+                        if stap == .adres {
+                            InlogTekst.metVet(t("Vul je e-mailadres in. Je krijgt een <strong>code</strong> per mail, een wachtwoord heb je niet nodig."), maat: 16)
+                                .font(.tekst(16)).foregroundStyle(Kleur.dim).lineSpacing(5).multilineTextAlignment(.center)
+                                .fixedSize(horizontal: false, vertical: true).padding(.bottom, 28)
                         }
 
-                        if Omgeving.isLokaal {
-                            Text("LOKAAL · TESTDATA").font(.tekst(10, .semibold)).tracking(1).foregroundStyle(Kleur.accent.opacity(0.7)).padding(.bottom, 14)
+                        if Omgeving.isLokaal && !Omgeving.zonderLabel {
+                            Text("Test").font(.tekst(13, .medium)).foregroundStyle(Color(hex: 0xb39c63)).padding(.bottom, 12)
                         }
 
                         VStack(spacing: 12) {
@@ -51,94 +60,119 @@ struct InlogScherm: View {
                             case .code: stapCode
                             }
                         }
-
-                        if let melding, !melding.isEmpty {
-                            Text(melding).font(.tekst(13)).lineSpacing(5).multilineTextAlignment(.center)
-                                .foregroundStyle(meldingIsFout ? Kleur.fout : Kleur.dim)
-                                .fixedSize(horizontal: false, vertical: true).padding(.top, 18)
-                                .accessibilityLabel(meldingIsFout ? "Fout: \(melding)" : melding)
-                        }
+                        .offset(x: weg).opacity(1 - Double(min(1, abs(weg) / 400)) * 0.7)
                     }
                     .frame(maxWidth: 380)
                     .padding(.horizontal, 20).padding(.vertical, 40)
                     .frame(maxWidth: .infinity, minHeight: ruimte.size.height)
                 }
                 .scrollDismissesKeyboard(.interactively)
+                .simultaneousGesture(terugVeeg(ruimte.size.width), including: stap == .adres || bezig ? .subviews : .all)
+                .onChange(of: veegt) { if !veegt, !landt, weg != 0 { withAnimation(.easeOut(duration: 0.2)) { weg = 0 } } }
                 // Het toetsenbord mag het veld en de knop van de stap niet bedekken: zodra het open is, schuift de
                 // pagina tot de knop erboven staat (het veld staat er net boven).
                 .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidShowNotification)) { _ in
-                    withAnimation(.easeOut(duration: 0.25)) { lezer.scrollTo(InlogKnopPlek.id, anchor: .bottom) }
+                    withAnimation(stil ? nil : .easeOut(duration: 0.25)) { lezer.scrollTo(InlogKnopPlek.id, anchor: .bottom) }
+                }
+                // Een melding staat onder de knop. Ook met het toetsenbord open komt ze in beeld.
+                .onChange(of: melding) { _, nieuw in
+                    guard nieuw != nil else { return }
+                    Task { @MainActor in
+                        try? await Task.sleep(for: .milliseconds(100))
+                        withAnimation(stil ? nil : .easeOut(duration: 0.25)) { lezer.scrollTo(InlogMelding.id, anchor: .bottom) }
+                    }
                 }
                 .onChange(of: stap) { _, _ in
                     Task { @MainActor in
                         try? await Task.sleep(for: .milliseconds(350))
-                        withAnimation(.easeOut(duration: 0.25)) { lezer.scrollTo(InlogKnopPlek.id, anchor: .bottom) }
+                        withAnimation(stil ? nil : .easeOut(duration: 0.25)) { lezer.scrollTo(InlogKnopPlek.id, anchor: .bottom) }
                     }
                 }
                 }
             }
+            // Een andere taal tekent het scherm opnieuw; wat je intypte blijft staan.
+            .id(taal.code)
         }
+        .overlay(alignment: .topTrailing) { TaalKnoppen().padding(.trailing, 8).padding(.top, 4) }
     }
+
+    /// Naar rechts vegen: terug naar je e-mailadres, zoals overal in de app terug naar het vorige scherm.
+    private func terugVeeg(_ breedte: CGFloat) -> some Gesture {
+        DragGesture(minimumDistance: 16)
+            .updating($veegt) { _, aan, _ in aan = true }
+            .onChanged { v in if !landt { weg = Self.opzij(v) } }
+            .onEnded { v in
+                guard !landt, Self.opzij(v) > 0, v.predictedEndTranslation.width > breedte * 0.4 else { return }
+                landt = true
+                withAnimation(.easeOut(duration: stil ? 0 : 0.2)) { weg = breedte } completion: {
+                    landt = false
+                    naarAdres()
+                    weg = stil ? 0 : -60
+                    withAnimation(.easeOut(duration: 0.22)) { weg = 0 }
+                }
+            }
+    }
+    private static func opzij(_ v: DragGesture.Value) -> CGFloat { v.translation.width > abs(v.translation.height) * 1.4 ? v.translation.width : 0 }
+    private func naarAdres() { code = ""; wachtwoord = ""; melding = nil; stap = .adres; focus = .adres }
 
     // MARK: de drie stappen
 
     @ViewBuilder private var stapAdres: some View {
-        veldLabel("E-mailadres")
-        TextField("", text: $email, prompt: Text("jouw@email.be").foregroundColor(Color(hex: 0x858585)))
+        InlogLabel(tekst: t("E-mailadres"))
+        TextField("", text: $email, prompt: Text(t("jouw@email.be")).foregroundColor(Color(hex: 0x8d8d8d)))
             .textContentType(.username).keyboardType(.emailAddress).textInputAutocapitalization(.never).autocorrectionDisabled()
             .submitLabel(.go).onSubmit { vraagCode() }
             .focused($focus, equals: .adres).disabled(bezig)
-            .modifier(InlogVeld()).accessibilityLabel("E-mailadres")
-        Button(action: vraagCode) { Text("Doorgaan") }.buttonStyle(InlogKnop()).disabled(bezig).modifier(InlogKnopPlek())
-        Button("Inloggen met wachtwoord", action: naarWachtwoord).buttonStyle(InlogStilKnop()).disabled(bezig)
+            .modifier(InlogVeld()).accessibilityLabel(t("E-mailadres"))
+        Button(action: vraagCode) { Text(bezig ? t("Bezig…") : t("Doorgaan")) }.buttonStyle(InlogKnop()).disabled(bezig).modifier(InlogKnopPlek())
+        InlogMelding(tekst: melding, fout: meldingIsFout)
+        Button(t("Inloggen met wachtwoord"), action: naarWachtwoord).buttonStyle(InlogStilKnop()).disabled(bezig)
+        // Voor wie de app in de App Store vond en nog geen klant is.
+        InlogTekst.klein(Text(t("Nog geen klant? De app hoort bij de begeleiding van MDK Personal Coaching en bij het Kompas."))).padding(.top, 10)
     }
 
     @ViewBuilder private var stapWachtwoord: some View {
-        (Text("Inloggen als ") + Text(adres).font(.tekst(13, .semibold)).foregroundColor(Kleur.tekst))
-            .font(.tekst(13)).foregroundStyle(Kleur.dim).multilineTextAlignment(.center)
-            .fixedSize(horizontal: false, vertical: true).padding(.bottom, 2)
-        veldLabel("Wachtwoord")
+        InlogTekst.klein(InlogTekst.metAdres(t("Inloggen als"), adres)).padding(.bottom, 2)
+        InlogLabel(tekst: t("Wachtwoord"))
         SecureField("", text: $wachtwoord)
             .textContentType(.password).submitLabel(.go).onSubmit { logInMetWachtwoord() }
             .onChange(of: wachtwoord) { _, nieuw in if nieuw.count > 72 { wachtwoord = String(nieuw.prefix(72)) } }
             .focused($focus, equals: .wachtwoord).disabled(bezig)
-            .modifier(InlogVeld()).accessibilityLabel("Wachtwoord")
-        Button(action: logInMetWachtwoord) { Text("Inloggen") }.buttonStyle(InlogKnop()).disabled(bezig).modifier(InlogKnopPlek())
-        Button("Inloggen met een code") {
-            wachtwoord = ""; melding = nil; stap = .adres; focus = .adres
-        }
+            .modifier(InlogVeld()).accessibilityLabel(t("Wachtwoord"))
+        Button(action: logInMetWachtwoord) { Text(bezig ? t("Bezig…") : t("Inloggen")) }.buttonStyle(InlogKnop()).disabled(bezig).modifier(InlogKnopPlek())
+        InlogMelding(tekst: melding, fout: meldingIsFout)
+        Button(t("Inloggen met een code"), action: naarAdres)
         .buttonStyle(InlogStilKnop()).disabled(bezig)
     }
 
     @ViewBuilder private var stapCode: some View {
-        veldLabel("Code uit je mail")
+        InlogTekst.klein(InlogTekst.metVet(t("Is <strong>{adres}</strong> bekend bij MDK, dan krijg je nu een code per mail.", ["adres": adres]), maat: 15)).padding(.bottom, 2)
+        InlogLabel(tekst: t("Code uit je mail"))
         // Zoals de web-app: 6 tot 8 cijfers (assets/services/auth-core.js), dus niet vanzelf versturen bij 6.
         // De knop blijft boven het cijferblok; "Klaar" op de balk erboven sluit het blok.
-        TextField("", text: $code, prompt: Text("••••••").foregroundColor(Color(hex: 0x858585)))
+        TextField("", text: $code, prompt: Text("••••••").foregroundColor(Color(hex: 0x8d8d8d)))
             .textContentType(.oneTimeCode).keyboardType(.numberPad)
             .onChange(of: code) { _, nieuw in
                 let cijfers = String(nieuw.filter(\.isNumber).prefix(8))
                 if cijfers != nieuw { code = cijfers }
             }
             .focused($focus, equals: .code).disabled(bezig)
-            .modifier(InlogVeld(code: true)).accessibilityLabel("Code uit je mail")
-        Button(action: bevestigCode) { Text("Inloggen") }.buttonStyle(InlogKnop()).disabled(bezig).modifier(InlogKnopPlek())
-        Button("Ander e-mailadres") {
-            code = ""; melding = nil; stap = .adres; focus = .adres
+            .modifier(InlogVeld(code: true)).accessibilityLabel(t("Code uit je mail"))
+        Button(action: bevestigCode) { Text(bezig ? t("Bezig…") : t("Inloggen")) }.buttonStyle(InlogKnop()).disabled(bezig).modifier(InlogKnopPlek())
+        InlogMelding(tekst: melding, fout: meldingIsFout)
+        // Wie geen mail krijgt, leest hier wat hij kan doen. Of het adres bekend is, zegt de app niet.
+        InlogTekst.klein(Text(t("Geen mail na een minuut? Kijk bij ongewenste mail, of laat het je coach weten."))).padding(.top, 4)
+        Button(t("Ander e-mailadres"), action: naarAdres)
+        .buttonStyle(InlogStilKnop()).disabled(bezig)
+        Button(t("Inloggen met wachtwoord")) {
+            code = ""; naarWachtwoord()
         }
         .buttonStyle(InlogStilKnop()).disabled(bezig)
-        (Text("We stuurden een code naar ") + Text(adres).font(.tekst(13, .semibold)).foregroundColor(Kleur.tekst))
-            .font(.tekst(13)).foregroundStyle(Kleur.dim).multilineTextAlignment(.center)
-            .fixedSize(horizontal: false, vertical: true).padding(.top, 6)
-    }
-
-    private func veldLabel(_ tekst: String) -> some View {
-        Text(tekst.uppercased()).font(.tekst(10, .semibold)).tracking(1.6).foregroundStyle(Color(hex: 0x969c96))
     }
 
     // MARK: acties
 
-    private func toon(_ tekst: String?, fout: Bool = false) { melding = tekst; meldingIsFout = fout }
+    private func toon(_ tekst: String, fout: Bool = false) { melding = tekst; meldingIsFout = fout; InlogMelding.lees(tekst, fout: fout) }
 
     private func doe(_ werk: @escaping () async throws -> Void) {
         guard !bezig else { return }
@@ -146,15 +180,23 @@ struct InlogScherm: View {
         Task {
             defer { bezig = false }
             do { try await werk() }
-            catch { toon(error.localizedDescription.isEmpty ? "Deze actie is mislukt. Probeer opnieuw." : error.localizedDescription, fout: true) }
+            catch { toon(error.localizedDescription.isEmpty ? t("Deze actie is mislukt. Probeer opnieuw.") : error.localizedDescription, fout: true) }
         }
     }
 
+    /// Demo-accounts (zoals dat voor de beoordelaar van Apple) eindigen op dit domein en kunnen geen mail ontvangen.
+    /// Wie zo'n adres invult en op "Doorgaan" tikt, komt meteen bij het wachtwoord in plaats van te wachten op een code.
+    private static let demoDomein = "@mdk.example.test"
+
     private func vraagCode() {
+        if adres.trimmingCharacters(in: .whitespacesAndNewlines).lowercased().hasSuffix(Self.demoDomein) {
+            naarWachtwoord()
+            return
+        }
         doe {
             try await sessie.vraagCode(email: adres)
-            code = ""; stap = .code; focus = .code
-            toon("Als dit adres bekend is, ontvang je een code. Vul de code uit je nieuwste mail hierboven in.")
+            // Voor elk adres precies hetzelfde scherm, zonder melding: zo verklapt het niet of het bekend is.
+            code = ""; melding = nil; stap = .code; focus = .code
         }
     }
 
@@ -169,7 +211,7 @@ struct InlogScherm: View {
         // Hetzelfde e-mailveld als voor de code: eerst het adres, dan de keuze tussen code en wachtwoord.
         guard adres.count <= 254, adres.range(of: #"^[^\s@]+@[^\s@]+\.[^\s@]+$"#, options: .regularExpression) != nil else {
             focus = .adres
-            toon("Vul een geldig e-mailadres in.", fout: true)
+            toon(t("Typ eerst je e-mailadres, bijvoorbeeld jouw@email.be."), fout: true)
             return
         }
         wachtwoord = ""; melding = nil; stap = .wachtwoord; focus = .wachtwoord
@@ -187,7 +229,7 @@ struct InlogScherm: View {
 // MARK: - Een eigen wachtwoord kiezen na een tijdelijk wachtwoord
 
 /// Verplicht na een aanmelding met een tijdelijk wachtwoord (user_metadata.wachtwoord_tijdelijk), zoals de stap
-/// "stap-kies-wachtwoord" van app/login.html: geen knop om over te slaan, wel "Uitloggen / ander account".
+/// "stap-kies-wachtwoord" van app/login.html: geen knop om over te slaan, wel "Uitloggen".
 /// Het bewaren zelf is AccountAuth.kiesWachtwoord (dezelfde regels en meldingen als auth-core.js).
 struct InlogKiesWachtwoordScherm: View {
     @EnvironmentObject private var sessie: Sessie
@@ -198,6 +240,7 @@ struct InlogKiesWachtwoordScherm: View {
     @State private var melding: String?
     @State private var meldingIsFout = false
     @FocusState private var focus: Veld?
+    @Environment(\.accessibilityReduceMotion) private var stil
 
     var body: some View {
         ZStack {
@@ -207,31 +250,26 @@ struct InlogKiesWachtwoordScherm: View {
                 ScrollView {
                     VStack(spacing: 0) {
                         InlogKop()
-                        Text("Kies nu je eigen wachtwoord. Je tijdelijke wachtwoord werkt daarna niet meer.")
-                            .font(.tekst(15)).foregroundStyle(Kleur.dim).lineSpacing(8).multilineTextAlignment(.center)
-                            .fixedSize(horizontal: false, vertical: true).padding(.bottom, 36)
+                        Text(t("Kies nu je eigen wachtwoord. Je tijdelijke wachtwoord werkt daarna niet meer."))
+                            .font(.tekst(16)).foregroundStyle(Kleur.dim).lineSpacing(5).multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true).padding(.bottom, 28)
                         VStack(spacing: 12) {
-                            label("Nieuw wachtwoord")
+                            InlogLabel(tekst: t("Nieuw wachtwoord"))
                             SecureField("", text: $nieuw).textContentType(.newPassword)
                                 .submitLabel(.next).onSubmit { focus = .herhaal }
                                 .onChange(of: nieuw) { _, w in if w.count > AccountAuth.wachtwoordMax { nieuw = String(w.prefix(AccountAuth.wachtwoordMax)) } }
                                 .focused($focus, equals: .nieuw).disabled(bezig)
-                                .modifier(InlogVeld()).accessibilityLabel("Nieuw wachtwoord")
-                            label("Herhaal je wachtwoord")
+                                .modifier(InlogVeld()).accessibilityLabel(t("Nieuw wachtwoord"))
+                            InlogLabel(tekst: t("Herhaal je wachtwoord"))
                             SecureField("", text: $herhaal).textContentType(.newPassword)
                                 .submitLabel(.go).onSubmit(bewaar)
                                 .onChange(of: herhaal) { _, w in if w.count > AccountAuth.wachtwoordMax { herhaal = String(w.prefix(AccountAuth.wachtwoordMax)) } }
                                 .focused($focus, equals: .herhaal).disabled(bezig)
-                                .modifier(InlogVeld()).accessibilityLabel("Herhaal je wachtwoord")
-                            Button(action: bewaar) { Text("Wachtwoord bewaren") }.buttonStyle(InlogKnop()).disabled(bezig).modifier(InlogKnopPlek())
+                                .modifier(InlogVeld()).accessibilityLabel(t("Herhaal je wachtwoord"))
+                            Button(action: bewaar) { Text(bezig ? t("Bezig…") : t("Wachtwoord bewaren")) }.buttonStyle(InlogKnop()).disabled(bezig).modifier(InlogKnopPlek())
                         }
-                        if let melding, !melding.isEmpty {
-                            Text(melding).font(.tekst(13)).lineSpacing(5).multilineTextAlignment(.center)
-                                .foregroundStyle(meldingIsFout ? Kleur.fout : Kleur.dim)
-                                .fixedSize(horizontal: false, vertical: true).padding(.top, 18)
-                                .accessibilityLabel(meldingIsFout ? "Fout: \(melding)" : melding)
-                        }
-                        Button("Uitloggen / ander account") { Task { await sessie.meldAf() } }
+                        InlogMelding(tekst: melding, fout: meldingIsFout).padding(.top, 12)
+                        Button(t("Uitloggen")) { Task { await sessie.meldAf() } }
                             .buttonStyle(InlogStilKnop()).disabled(bezig).padding(.top, 12)
                     }
                     .frame(maxWidth: 380)
@@ -239,17 +277,23 @@ struct InlogKiesWachtwoordScherm: View {
                     .frame(maxWidth: .infinity, minHeight: ruimte.size.height)
                 }
                 .scrollDismissesKeyboard(.interactively)
+                // Een melding staat onder de knop. Ook met het toetsenbord open komt ze in beeld.
+                .onChange(of: melding) { _, nieuw in
+                    guard nieuw != nil else { return }
+                    Task { @MainActor in
+                        try? await Task.sleep(for: .milliseconds(100))
+                        withAnimation(stil ? nil : .easeOut(duration: 0.25)) { lezer.scrollTo(InlogMelding.id, anchor: .bottom) }
+                    }
+                }
                 .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidShowNotification)) { _ in
-                    withAnimation(.easeOut(duration: 0.25)) { lezer.scrollTo(InlogKnopPlek.id, anchor: .bottom) }
+                    withAnimation(stil ? nil : .easeOut(duration: 0.25)) { lezer.scrollTo(InlogKnopPlek.id, anchor: .bottom) }
                 }
                 }
             }
         }
     }
 
-    private func label(_ tekst: String) -> some View {
-        Text(tekst.uppercased()).font(.tekst(10, .semibold)).tracking(1.6).foregroundStyle(Color(hex: 0x969c96))
-    }
+    private func toon(_ tekst: String, fout: Bool) { melding = tekst; meldingIsFout = fout; InlogMelding.lees(tekst, fout: fout) }
 
     private func bewaar() {
         guard !bezig else { return }
@@ -259,12 +303,11 @@ struct InlogKiesWachtwoordScherm: View {
             do {
                 try await AccountAuth(sessie: sessie).kiesWachtwoord(nieuw, herhaal: herhaal)
                 nieuw = ""; herhaal = ""; focus = nil
-                melding = "Je wachtwoord is bewaard."; meldingIsFout = false
+                toon(t("Je wachtwoord is bewaard."), fout: false)
                 // Daarna gaat de app verder, zoals next() in login.js.
                 sessie.wachtwoordGekozen()
             } catch {
-                melding = error.localizedDescription.isEmpty ? "Je wachtwoord kon niet worden bewaard. Probeer opnieuw." : error.localizedDescription
-                meldingIsFout = true
+                toon(error.localizedDescription.isEmpty ? t("Je wachtwoord kon niet worden bewaard. Probeer opnieuw.") : error.localizedDescription, fout: true)
             }
         }
     }
@@ -277,11 +320,55 @@ private struct InlogKop: View {
     var body: some View {
         Image("Logo").resizable().scaledToFit().frame(height: 46).padding(.bottom, 14)
             .accessibilityLabel("MDK Personal Coaching")
-        Text("MEER DAN KRACHTTRAINING").font(.tekst(11, .semibold)).tracking(3.85).foregroundStyle(Kleur.dim)
-            .lineLimit(1).minimumScaleFactor(0.7).padding(.bottom, 36)
-        Text("WELKOM").font(.kop(64)).tracking(0.6)
-            .foregroundStyle(LinearGradient(colors: [.white, Color(hex: 0x888888)], startPoint: .top, endPoint: .bottom))
-            .padding(.bottom, 20).accessibilityAddTraits(.isHeader)
+        // De naam van het merk, met ruimte tussen de letters zoals in het logo.
+        Text(verbatim: "MEER DAN KRACHTTRAINING").font(.tekst(13, .semibold)).tracking(2.6).foregroundStyle(Kleur.dim)
+            .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true).padding(.bottom, 30)
+            .accessibilityLabel("Meer Dan Krachttraining")
+        Text(t("Welkom").uppercased()).font(.kop(64)).tracking(0.6).lineLimit(1).minimumScaleFactor(0.6)
+            .foregroundStyle(LinearGradient.titel)
+            .padding(.bottom, 16).accessibilityLabel(t("Welkom")).accessibilityAddTraits(.isHeader)
+    }
+}
+
+/// Het woord boven een veld.
+private struct InlogLabel: View {
+    let tekst: String
+    var body: some View { Text(tekst).font(.tekst(15, .medium)).foregroundStyle(Kleur.dim).multilineTextAlignment(.center) }
+}
+
+/// De melding meteen onder de knop, rood bij een fout: daar blijft ze in beeld, ook met het toetsenbord open op een
+/// kleine telefoon. De schermlezer leest ze voor.
+private struct InlogMelding: View {
+    static let id = "inlog-melding"
+    let tekst: String?
+    let fout: Bool
+    private static func zin(_ tekst: String, fout: Bool) -> String { fout ? t("Fout: {tekst}", ["tekst": tekst]) : tekst }
+    /// Elke melding wordt voorgelezen, ook als dezelfde twee keer na elkaar komt.
+    static func lees(_ tekst: String, fout: Bool) { AccessibilityNotification.Announcement(zin(tekst, fout: fout)).post() }
+    var body: some View {
+        if let tekst, !tekst.isEmpty {
+            Text(tekst).font(.tekst(15)).lineSpacing(4).multilineTextAlignment(.center)
+                .foregroundStyle(fout ? Kleur.fout : Kleur.dim)
+                .fixedSize(horizontal: false, vertical: true).padding(.top, 4).padding(.bottom, 10)
+                .accessibilityLabel(Self.zin(tekst, fout: fout)).id(Self.id)
+        }
+    }
+}
+
+private enum InlogTekst {
+    /// Een zin uit het woordenboek met één vet stuk: "... een <strong>code</strong> per mail ...".
+    static func metVet(_ zin: String, maat: CGFloat) -> Text {
+        let begin = zin.components(separatedBy: "<strong>"), einde = begin.last?.components(separatedBy: "</strong>") ?? []
+        guard begin.count == 2, einde.count == 2 else { return Text(zin) }
+        return Text(begin[0]) + Text(einde[0]).font(.tekst(maat, .semibold)).foregroundColor(Kleur.tekst) + Text(einde[1])
+    }
+    /// "Inloggen als sam@..." met het adres in het wit.
+    static func metAdres(_ zin: String, _ adres: String) -> Text {
+        Text(zin + " ") + Text(adres).font(.tekst(15, .semibold)).foregroundColor(Kleur.tekst)
+    }
+    /// Een kleinere regel onder of boven het formulier.
+    static func klein(_ tekst: Text) -> some View {
+        tekst.font(.tekst(15)).foregroundStyle(Kleur.dim).lineSpacing(4).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
     }
 }
 
@@ -300,7 +387,7 @@ private struct InlogVeld: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .font(code ? .tekst(28, .semibold) : .tekst(16)).tracking(code ? 10 : 0)
+            .font(code ? .tekst(28, .semibold) : .tekst(17)).tracking(code ? 10 : 0)
             .multilineTextAlignment(.center).foregroundStyle(Kleur.tekst).tint(Kleur.accent)
             .focused($actief)
             .padding(.horizontal, 22).frame(maxWidth: .infinity, minHeight: 58)
@@ -311,18 +398,11 @@ private struct InlogVeld: ViewModifier {
     }
 }
 
-/// De knop van het inlogscherm: een donkere kaart met een rand, hoofdletters met ruimte ertussen.
+/// De knop van het inlogscherm: geel, dezelfde als de hoofdknop op elk ander scherm.
 private struct InlogKnop: ButtonStyle {
     @Environment(\.isEnabled) private var actief
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.tekst(14, .semibold)).tracking(1.4).textCase(.uppercase).foregroundStyle(Kleur.tekst)
-            .padding(.horizontal, 24).frame(maxWidth: .infinity, minHeight: 56)
-            .background(Kleur.kaart)
-            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(configuration.isPressed ? Kleur.accent : Kleur.lijn, lineWidth: 1))
-            .opacity(actief ? 1 : 0.55)
-            .contentShape(Rectangle())
+        HoofdKnop().makeBody(configuration: configuration).opacity(actief ? 1 : 0.55)
     }
 }
 
@@ -330,8 +410,8 @@ private struct InlogStilKnop: ButtonStyle {
     @Environment(\.isEnabled) private var actief
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.tekst(11, .semibold)).tracking(2.2).textCase(.uppercase)
-            .foregroundStyle(configuration.isPressed ? Kleur.tekst : Kleur.dim)
+            .font(.tekst(16, .medium))
+            .foregroundStyle(configuration.isPressed ? Kleur.tekst : Color(hex: 0xcfcfcf))
             .multilineTextAlignment(.center)
             .padding(.horizontal, 12).frame(maxWidth: .infinity, minHeight: 44)
             .opacity(actief ? 1 : 0.55)

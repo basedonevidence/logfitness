@@ -1,34 +1,45 @@
 import { requireSession, listClients, listAllRecords, getTargets, listPrograms, saveFeedback, saveRecord, getKompasAccess, setKompasMode, today } from '../../services/index.js';
-import { mountShell, escapeHtml as e, formatDate, renderError, toast } from '../../ui/shell.js';
-import { createTargetEditor } from './targets.js';
-import { createBeginschermBlok } from './beginscherm.js';
+import { mountShell, escapeHtml as e, renderError, toast } from '../../ui/shell.js';
+import { createTargetEditor, doelenTekst } from './targets.js';
+import { createBeginschermBlok, beginschermTekst } from './beginscherm.js';
+import { createVragen } from './vragen.js';
+import { vragenTekst } from './vragen-model.js';
+import { TABS as SMALLE_TABS, zichtVan, breedVan, tabsHtml, tabInhoud, dagScherm, berichtTekst, veldenHtml } from './client-smal.js';
+import { dagenVan, maaltijdenVan, metingVelden, setRegels, totaalRegel, trainingNaam, trainingRegel } from './client-dagen.js';
+import { dagboekVelden, weekVelden, getalTekst } from './dagboek-woorden.js';
+import { logUitRijen, gelijkeOefening, redenVan, laatstTekst } from './reden.js';
+import { dagTitel, datumVoluit } from './datum-woorden.js';
+import { doelenVan } from '../../services/voeding-rekenen.js';
 import { coachPhotoLink } from './coach-photo-model.js';
 import {getBackup,renderBackup} from './backup.js';
 import { createClientProgress } from './client-progress.js';
 import { weeklyDate } from './roster-summary.js';
-import { HIDDEN_KEYS } from './hidden-keys.js';
 import { workoutOptions, buildWorkoutRow, lineIsEmpty, seedSetRows, syncSetRows, summarizeSetRows, previousForLine, previousSetHint, historyForLine } from './workout-entry-model.js';
 import { heaviestSet } from '../client/training-helpers.js';
 import { spierenVanWorkout, recordsVanWorkout, oefeningenVanWorkout, klaarHtml } from '../client/workout-klaar.js';
 import { workoutVolume } from '../client/volume-model.js';
 import { geldigeKaart } from '../client/spieren-model.js';
 import { filterExercises } from './program-domain.js';
+import { teKiezen, laadIndex } from '../oefening-met-video.js';
 
 await mountShell({ role: 'coach', active: 'klanten' });
 const container = document.getElementById('client-content');
 const userId = new URLSearchParams(location.search).get('id');
-const tabs = [['overview','Overzicht'],['checkins','Check-ins'],['training','Training'],['nutrition','Voeding'],['progress','Progressie'],['feedback','Feedback']];
-const state = { tab: tabs.some(([id])=>id===location.hash.slice(1)) ? location.hash.slice(1) : 'overview', range: '30', data: {}, errors: {}, feedbackDraft: { id: null, text:'', actions:'', log_date:today() }, note:'', dirty:false };
-let loadVersion = 0;
-let targetsDirty = false, beginschermDirty = false;
-let clientName = 'deze klant';
+// De brede pagina, op een computer. Tot 820 px breed staan vijf tabs meteen onder de naam (client-smal.js).
+const tabs = [['overview','Overzicht'],['training','Training'],['nutrition','Voeding'],['checkins','Dagboek'],['progress','Progressie'],['feedback','Feedback']];
+const smal = matchMedia('(max-width: 820px)');
+// `tab` is wat er achter # staat: een tab, een scherm onder Meer of één dag. Beide opmaken lezen hetzelfde adres.
+const state = { tab: location.hash.slice(1) || 'overview', range: '30', data: {}, errors: {}, feedbackDraft: { id: null, text:'', actions:'', log_date:today() }, note:'', dirty:false, aantal:{overview:7,training:14,nutrition:14,checkins:14} };
+let loadVersion = 0, geladen = false;
+let targetsDirty = false, beginschermDirty = false, vragenDirty = false;
+let clientName = 'deze klant', klant = null, volgende = null;
 let kompasPending = null, kompasBusy = false;
 // Workout loggen namens de klant: de coach vult in wat de klant deed tijdens de sessie.
 const emptyLine = () => ({exercise_id:'',exercise_name:'',sets:'',reps:'',kg:'',rpe:'',notes:'',perSet:false,expanded:false,setRows:[],original_exercise_id:'',original_exercise_name:''});
 // "Vorige keer gedaan" naast elke oefening, zoals in de klant-app (whiteboard punt 20).
 // Een cardio-set draagt duration_min en distance_km in plaats van reps en weight_kg.
 const isCardioSet = s => Number(s?.duration_min) > 0;
-const previousText = previous => previous ? `Vorige keer ${formatDate(previous.date)} · ${previous.sets.map(s=>`${isCardioSet(s)?`${n(s.duration_min)} min${Number(s.distance_km)>0?` · ${n(s.distance_km)} km`:''}`:`${s.reps??'?'} × ${s.weight_kg??'?'} kg`}${s.rpe==null||s.rpe===''?'':` · RPE ${s.rpe}`}`).join(' / ')}` : '';
+const previousText = previous => previous ? `Vorige keer, ${datumVoluit(previous.date,today())}: ${setRegels(previous.sets).join('; ')}` : '';
 // Hetzelfde agenda-icoon als in de klant-app: de historiek van één oefening.
 const kalender = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true" focusable="false"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>';
 const chevron = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6"/></svg>';
@@ -40,27 +51,30 @@ const pickedWorkout = (options, value = workoutDraft.option) => value === '' ? n
 // Eén vlag voor drie concepten; elk concept dat nog tekst bevat houdt de waarschuwing aan.
 const anyDirty = () => Boolean(state.feedbackDraft.text || state.feedbackDraft.actions || state.note.trim() || workoutDraft.lines.some(line => !lineIsEmpty(line)));
 const progress = createClientProgress();
-const targetEditor = createTargetEditor({userId,onDirty:dirty=>{targetsDirty=dirty;},onSaved:row=>{state.data.targets=row;delete state.errors.targets;render();}});
-const beginschermBlok = createBeginschermBlok({userId,onDirty:dirty=>{beginschermDirty=dirty;},editorOpen:()=>targetEditor.isOpen(),onSaved:row=>{state.data.targets=row;delete state.errors.targets;render();}});
+// Doelen, beginscherm en vragen staan samen in één doelenrij. Elk van de drie vertrekt bij het bewaren van de laatste
+// versie op de server: zo gaat een keuze die intussen op een ander toestel gemaakt is, niet verloren.
+const nieuwsteDoelen = () => getTargets(userId);
+const bewaardeDoelen = row => {state.data.targets=row;delete state.errors.targets;};
+const targetEditor = createTargetEditor({userId,nieuwste:nieuwsteDoelen,onDirty:dirty=>{targetsDirty=dirty;},onSaved:row=>{bewaardeDoelen(row);render();}});
+const beginschermBlok = createBeginschermBlok({userId,nieuwste:nieuwsteDoelen,onDirty:dirty=>{beginschermDirty=dirty;},editorOpen:()=>targetEditor.isOpen(),onSaved:row=>{bewaardeDoelen(row);render();}});
+// Een schakelaar omzetten hertekent niets: de focus blijft staan waar de coach tikte.
+const vragen = createVragen({userId,nieuwste:nieuwsteDoelen,onDirty:dirty=>{vragenDirty=dirty;},onSaved:bewaardeDoelen});
 const day = days => { const date = new Date(`${today()}T12:00:00Z`); date.setUTCDate(date.getUTCDate()-days); return date.toISOString().slice(0,10); };
 const dateOf = row => row.log_date || row.week || row.valid_from || row.created_at?.slice(0,10);
 const dataOf = row => row?.data || {};
-const n = value => Number.isFinite(Number(value)) && value !== null && value !== '' ? Number(value).toLocaleString('nl-BE',{maximumFractionDigits:1}) : '—';
-const label = key => ({slaap_uren:'Slaap (uur)',gewicht:'Gewicht (kg)',gewicht_kg:'Gewicht (kg)',weight_kg:'Gewicht (kg)',kcal:'Energie (kcal)',eiwit:'Eiwit (g)',kh:'Koolhydraten (g)',vet:'Vet (g)',stappen:'Stappen',energie:'Energie / 10',stress:'Stress / 10',text:'Tekst',actions:'Acties'}[key] || key.replaceAll('_',' '));
-const hidden = HIDDEN_KEYS;
-function values(data) { const pairs=Object.entries(data||{}).filter(([key,value])=>!hidden.has(key)&&value!==null&&value!==''&&typeof value!=='object');return pairs.length?`<dl class="coach-values">${pairs.map(([key,value])=>`<div><dt>${e(label(key))}</dt><dd>${e(typeof value==='boolean'?(value?'Ja':'Nee'):value)}</dd></div>`).join('')}</dl>`:'<p class="coach-muted">Geen aanvullende gegevens.</p>'; }
-function nested(data) { return Object.entries(data||{}).filter(([key,value])=>!hidden.has(key)&&value&&typeof value==='object').map(([key,value])=>`<details><summary>${e(label(key))}</summary>${Array.isArray(value)?value.map(item=>typeof item==='object'?values(item):`<p>${e(item)}</p>`).join(''):values(value)}</details>`).join(''); }
+const n = value => Number.isFinite(Number(value)) && value !== null && value !== '' ? Number(value).toLocaleString('nl-BE',{maximumFractionDigits:2}) : '';
 function visibleRows(key){const from=state.range==='all'?null:day(Number(state.range)-1);return (state.data[key]||[]).filter(row=>{const date=key==='weekly'?weeklyDate(row):dateOf(row);return date&&date<=today()&&(!from||date>=from);});}
-function records(key,render = row => values(dataOf(row))+nested(dataOf(row))) {if(state.errors[key])return `<p class="coach-load-error" role="alert">${e(state.errors[key])}</p>`;const rows=['notes','feedback'].includes(key)?state.data[key]||[]:visibleRows(key);return rows.length?rows.map(row=>`<article class="coach-record"><h3>${e(formatDate(dateOf(row)))}</h3>${render(row)}</article>`).join(''):'<p class="coach-empty">Geen registraties in deze periode.</p>';}
+const kopVan = (key,row) => key==='weekly'?`Week tot ${datumVoluit(weeklyDate(row),today())}`:dagTitel(dateOf(row),today());
+function records(key,render){if(state.errors[key])return `<p class="coach-load-error" role="alert">${e(state.errors[key])}</p>`;const rows=key==='notes'?state.data[key]||[]:visibleRows(key);return rows.length?rows.map(row=>`<article class="coach-record"><h3>${e(kopVan(key,row))}</h3>${render(row)}</article>`).join(''):'<p class="coach-empty">Niets in deze periode.</p>';}
 function section(title,content){return `<section class="coach-panel"><h2>${e(title)}</h2>${content}</section>`;}
 function formStatus(id,message,error=false){const el=document.getElementById(id);if(el){el.textContent=message;el.dataset.error=String(error);}}
 // Kompas switch on the client profile: the coach converts a client to self-service (or back) right here.
 function kompasPanel(){
  if(state.errors.kompas)return `<p class="coach-load-error" role="alert">${e(state.errors.kompas)}</p>`;
- const s=state.data.kompas;if(!s)return '<p class="coach-muted">Kompas-status laden…</p>';
+ const s=state.data.kompas;if(!s)return '<p class="coach-muted">Even laden…</p>';
  const on=s.mode==='kompas'&&s.enabled;
- const grant=s.grant_status==='active'?['actief','on']:s.grant_status==='cancelled'?[s.current_period_end&&Date.parse(s.current_period_end)>Date.now()?`loopt af op ${formatDate(s.current_period_end.slice(0,10))}`:'gestopt','off']:['geen','off'];
- return `<dl class="kompas-state"><div><dt>Begeleidingstype</dt><dd data-tone="${on?'on':'off'}">${on?'Kompas (zelfstandig)':'Begeleiding'}</dd></div><div><dt>Toegang</dt><dd data-tone="${grant[1]}">${e(grant[0])}<small>${s.grant_source==='skool'?'Bron: Skool':'Bron: handmatig'}${s.changed_at?` · ${e(formatDate(s.changed_at.slice(0,10)))}`:''}</small></dd></div><div><dt>Kompas actief voor klant</dt><dd data-tone="${s.enabled?'on':'off'}" id="kompas-enabled">${s.enabled?'Ja':'Nee'}<small>Versie ${e(s.version)}</small></dd></div></dl><div class="kompas-coach-actions">${on?'<button type="button" class="knop knop--stil" id="kompas-disable">Terug naar begeleiding</button>':'<button type="button" class="knop" id="kompas-enable">Zet om naar Kompas</button>'}<a class="knop knop--stil" href="/coach/kompas.html?id=${encodeURIComponent(userId)}">Kompas-preview bekijken</a></div><p class="kompas-coach-status" id="kompas-status" role="status"></p><p class="coach-help">${on?`${e(clientName)} werkt zelfstandig: eigen schema’s, AI-advies op dagboek, voeding en training, en eigen voedingsdoelen. Terug naar begeleiding stopt dat meteen; programma’s, logs en doelen blijven bewaard.`:`Omzetten geeft ${e(clientName)} meteen eigen schema’s, AI-advies op dagboek, voeding en training, en de mogelijkheid om zelf voedingsdoelen aan te passen. Jij houdt fase, focus en afspraken in beheer.`}</p>`;
+ const grant=s.grant_status==='active'?['actief','on']:s.grant_status==='cancelled'?[s.current_period_end&&Date.parse(s.current_period_end)>Date.now()?`loopt af op ${datumVoluit(s.current_period_end.slice(0,10),today())}`:'gestopt','off']:['geen','off'];
+ return `<dl class="kompas-state"><div><dt>Begeleidingstype</dt><dd data-tone="${on?'on':'off'}">${on?'Kompas (zelfstandig)':'Begeleiding'}</dd></div><div><dt>Toegang</dt><dd data-tone="${grant[1]}">${e(grant[0])}<small>${s.grant_source==='skool'?'Bron: Skool':'Bron: handmatig'}${s.changed_at?`, ${e(datumVoluit(s.changed_at.slice(0,10),today()))}`:''}</small></dd></div><div><dt>Kompas actief voor klant</dt><dd data-tone="${s.enabled?'on':'off'}" id="kompas-enabled">${s.enabled?'Ja':'Nee'}<small>Versie ${e(s.version)}</small></dd></div></dl><div class="kompas-coach-actions">${on?'<button type="button" class="knop knop--stil" id="kompas-disable">Terug naar begeleiding</button>':'<button type="button" class="knop" id="kompas-enable">Zet om naar Kompas</button>'}<a class="knop knop--stil" href="/coach/kompas.html?id=${encodeURIComponent(userId)}">Kompas-preview bekijken</a></div><p class="kompas-coach-status" id="kompas-status" role="status"></p>${on?`<p class="coach-help">${e(clientName)} werkt zelfstandig.</p>`:''}`;
 }
 function wireKompas(){
  document.getElementById('kompas-enable')?.addEventListener('click',()=>changeKompas('enable',`${clientName} omzetten van begeleiding naar Kompas?\n\nDe klant krijgt meteen toegang tot eigen schema’s, AI-advies op dagboek, voeding en training, en kan zelf voedingsdoelen aanpassen. Programma’s, logs en jouw doelen blijven staan. Terugzetten kan altijd.`));
@@ -70,54 +84,137 @@ async function changeKompas(action,question){
  if(kompasBusy||!state.data.kompas||!confirm(question))return;
  const current=state.data.kompas;
  if(!kompasPending||kompasPending.action!==action||kompasPending.version!==current.version)kompasPending={requestId:crypto.randomUUID(),action,version:current.version};
- kompasBusy=true;const status=document.getElementById('kompas-status');container.querySelectorAll('#kompas-enable,#kompas-disable').forEach(b=>b.disabled=true);if(status){status.textContent='Kompas-status bijwerken…';delete status.dataset.error;}
+ kompasBusy=true;const status=document.getElementById('kompas-status');container.querySelectorAll('#kompas-enable,#kompas-disable').forEach(b=>b.disabled=true);if(status){status.textContent='Even geduld…';delete status.dataset.error;}
  try{state.data.kompas=await setKompasMode({requestId:kompasPending.requestId,userId,action,expectedVersion:kompasPending.version});delete state.errors.kompas;kompasPending=null;kompasBusy=false;render();toast(action==='enable'?`${clientName} is nu Kompas-klant.`:`${clientName} is terug in begeleiding.`);}
  catch(error){kompasBusy=false;if(error.code==='VERSION_CONFLICT'||error.code==='REQUEST_CONFLICT'){kompasPending=null;try{state.data.kompas=await getKompasAccess(userId);}catch{}}render();const after=document.getElementById('kompas-status');if(after){after.textContent=error.message;after.dataset.error='true';}}
 }
+// Dezelfde inhoud op beide opmaken: op een computer onder elkaar in Overzicht, op een gsm elk een eigen scherm.
+const doelenBlok=()=>targetEditor.render(state.data.targets,state.errors.targets);
+const vragenBlok=()=>vragen.render(state.data.targets,state.errors.targets);
+const beginschermInhoud=()=>beginschermBlok.render(state.data.targets,state.errors.targets);
+const rapportBlok=()=>`<div class="coach-actions"><a class="knop knop--stil" href="/coach/rapport.html?id=${encodeURIComponent(userId)}">Nieuw voortgangsrapport</a></div><div id="rapport-geschiedenis" data-client="${encodeURIComponent(userId)}"><p class="coach-muted">Rapporten laden…</p></div>`;
+const backupBlok=()=>renderBackup(state.data.backup,state.errors.backup);
+const metingen=()=>records('metrics',row=>veldenHtml(metingVelden(dataOf(row))));
 function overview(){
- return `${section('Kompas',kompasPanel())}${section('Doelen en afspraken',targetEditor.render(state.data.targets,state.errors.targets))}${section('Beginscherm van de klant',beginschermBlok.render(state.data.targets,state.errors.targets))}${section('Voortgangsrapporten',`<div class="coach-actions" style="margin-bottom:14px"><a class="knop knop--stil" href="/coach/rapport.html?id=${encodeURIComponent(userId)}">Nieuw voortgangsrapport →</a></div><div id="rapport-geschiedenis" data-client="${encodeURIComponent(userId)}"><p class="coach-muted">Rapportgeschiedenis laden…</p></div>`)}${section('Google-back-up',renderBackup(state.data.backup,state.errors.backup))}`;
+ return `${section('Kompas',kompasPanel())}${section('Doelen en afspraken',doelenBlok())}${section('Vragen voor de klant',vragenBlok())}${section('Beginscherm van de klant',beginschermInhoud())}${section('Voortgangsrapporten',rapportBlok())}${section('Google-back-up',backupBlok())}`;
 }
-function training(){return workoutEntry()+`<div class="coach-actions"><a class="knop knop--stil" href="/coach/programmas.html?id=${encodeURIComponent(userId)}">Programma’s bouwen en aanpassen →</a></div>`+section('Toegewezen programma’s',state.errors.programs?`<p class="coach-load-error">${e(state.errors.programs)}</p>`:(state.data.programs||[]).map(row=>`<article class="coach-record"><h3>${e(row.data?.name||row.data?.naam||row.data?.program_name||'Trainingsprogramma')}</h3>${values(row.data)}${(row.data?.workouts||[]).map(w=>`<details><summary>${e(w.name||w.naam||w.workout_name||'Workout')}</summary>${values(w)}${nested(w)}</details>`).join('')}</article>`).join('')||'<p class="coach-empty">Nog geen programma toegewezen.</p>')+section('Geregistreerde trainingen',records('workouts',row=>{const d=dataOf(row);return `<p>${e(d.workout_name||d.workout_id||'Training')}</p>${values(d)}${Array.isArray(d.sets)&&d.sets.length?`<div class="coach-table-wrap"><table class="coach-table"><thead><tr><th>Oefening</th><th>Herhalingen</th><th>Gewicht</th><th>RPE / RIR</th><th>Notitie</th></tr></thead><tbody>${d.sets.map(s=>`<tr><td>${e(s.exercise_name||s.exercise_id||'Oefening')}</td>${isCardioSet(s)?`<td>${e(n(s.duration_min))} min</td><td>${Number(s.distance_km)>0?`${e(n(s.distance_km))} km`:'—'}</td>`:`<td>${e(s.reps??s.reps_done??'—')}</td><td>${e(n(s.weight_kg??s.kg))} kg</td>`}<td>${e(s.rpe??s.rir??'—')}</td><td>${e(s.notes||'—')}</td></tr>`).join('')}</tbody></table></div>`:nested(d)}`;}));}
+// Een oefening uit het schema in één regel: "Back Squat, 3 sets van 6-8, 85 kg".
+const oefeningRegel=x=>[x.exercise_name||x.naam||x.exercise_id||'Oefening',Number(x.sets)>0?`${n(x.sets)} ${Number(x.sets)===1?'set':'sets'}${x.reps_target?` van ${x.reps_target}`:''}`:x.reps_target||'',Number(x.weight_target_kg)>0?`${n(x.weight_target_kg)} kg`:''].filter(Boolean).join(', ');
+const programma=row=>`<article class="coach-record"><h3>${e(row.data?.program_name||row.data?.name||row.data?.naam||'Programma')}</h3>${(row.data?.workouts||[]).map(w=>`<details><summary>${e(w.workout_name||w.name||w.naam||'Training')}</summary><ul class="coach-detail-list">${(w.exercises||[]).map(x=>`<li>${e(oefeningRegel(x))}</li>`).join('')}</ul></details>`).join('')}</article>`;
+function training(){return section('Training loggen',workoutEntry())+section('Programma’s',`${state.errors.programs?`<p class="coach-load-error">${e(state.errors.programs)}</p>`:(state.data.programs||[]).map(programma).join('')||'<p class="coach-empty">Nog geen programma.</p>'}<div class="coach-actions"><a class="knop knop--stil" href="/coach/programmas.html?id=${encodeURIComponent(userId)}">Programma’s bouwen en aanpassen</a></div>`)
+ +section('Trainingen',records('workouts',row=>{const d=dataOf(row);return `<p><strong>${e(trainingNaam(row))}</strong> <span class="coach-muted">${e(trainingRegel(row,{volume:true}))}</span></p>${Array.isArray(d.sets)&&d.sets.length?`<div class="coach-table-wrap"><table class="coach-table"><thead><tr><th>Oefening</th><th>Herhalingen</th><th>Gewicht</th><th>RPE</th><th>Notitie</th></tr></thead><tbody>${d.sets.map(s=>`<tr><td>${e(s.exercise_name||s.exercise_id||'Oefening')}</td>${isCardioSet(s)?`<td>${e(n(s.duration_min))} min</td><td>${Number(s.distance_km)>0?`${e(n(s.distance_km))} km`:''}</td>`:`<td>${e(s.reps??s.reps_done??'')}</td><td>${n(s.weight_kg??s.kg)===''?'':`${e(n(s.weight_kg??s.kg))} kg`}</td>`}<td>${(s.rpe??'')===''&&(s.rir??'')!==''?`RIR ${e(n(s.rir))}`:e(n(s.rpe))}</td><td>${e(s.notes||'')}</td></tr>`).join('')}</tbody></table></div>`:''}`;}));}
+// Het grijze cijfer in een leeg vak: wat de klant de vorige keer deed, zonder "bv." ervoor (Maxime, 23/12/2026). Deed hij de
+// oefening nog niet, dan staat er niets.
+const vorigCijfer=waarde=>e(n(waarde)||'');
 function workoutEntry(){
  const options=workoutOptions(state.data.programs||[]);
  const lines=workoutDraft.lines.map((line,index)=>{
   // Vorige prestatie van de klant: één keer per regel berekend, voedt zowel de
-  // "Vorige keer"-regel (punt 20) als de grijze voorbeeldwaarden (punt 21).
+  // "Vorige keer"-regel (punt 20) als de grijze cijfers in de vakken (punt 21).
   const previous=previousForLine(state.data.workouts||[],line),quick=previousSetHint(previous,0),prev=previousText(previous);
   return `<tr data-line="${index}">`
   +`<td data-label="Oefening"><div class="workout-entry-name"><button type="button" class="workout-entry-toggle" data-toggle-line="${index}" aria-expanded="${line.expanded?'true':'false'}" aria-controls="workout-entry-sets-${index}" aria-label="${line.expanded?'Sets dichtklappen':'Per set invullen'}" title="${line.expanded?'Sets dichtklappen':'Per set invullen'}">${chevron}</button><input type="text" data-field="exercise_name" value="${e(line.exercise_name)}" placeholder="Oefening" autocomplete="off" aria-label="Oefening"><button type="button" class="workout-entry-toggle workout-entry-swap" data-swap-line="${index}" aria-label="Oefening kiezen of wisselen" title="Oefening kiezen of wisselen">⇄</button><button type="button" class="workout-entry-toggle workout-entry-history" data-history-line="${index}" aria-label="Historiek van deze oefening" title="Historiek"${line.exercise_id||String(line.exercise_name||'').trim()?'':' disabled'}>${kalender}</button></div>${line.original_exercise_name?`<p class="workout-entry-swapped">Gewisseld van ${e(line.original_exercise_name)} · <button type="button" data-unswap-line="${index}">terugzetten</button></p>`:''}<p class="workout-entry-prev"${prev?'':' hidden'}>${e(prev)}</p></td>`
-  +`<td data-label="Sets"><input type="number" data-field="sets" value="${e(line.sets)}" inputmode="numeric" min="1" max="20" step="1" placeholder="3" aria-label="Sets"></td>`
+  +`<td data-label="Sets"><input type="number" data-field="sets" value="${e(line.sets)}" inputmode="numeric" min="1" max="20" step="1" placeholder="${vorigCijfer(previous?.sets.length)}" aria-label="Sets"></td>`
   +(line.perSet
    ?`<td class="workout-entry-summary" data-label="Per set" colspan="3">${e(summarizeSetRows(line)||'Nog niets ingevuld')}</td>`
-   :`<td data-label="Herhalingen"><input type="number" data-field="reps" value="${e(line.reps)}" inputmode="numeric" min="1" max="1000" step="1" placeholder="${e(quick?.reps||'8')}" aria-label="Herhalingen"></td>`
-    +`<td data-label="Gewicht (kg)"><input type="number" data-field="kg" value="${e(line.kg)}" inputmode="decimal" min="0" max="1500" step="0.5" placeholder="${e(quick?.kg||'60')}" aria-label="Gewicht in kilogram"></td>`
-    +`<td data-label="RPE"><input type="number" data-field="rpe" value="${e(line.rpe)}" inputmode="decimal" min="1" max="10" step="0.5" placeholder="${e(quick?.rpe||'—')}" aria-label="RPE"></td>`)
-  +`<td data-label=""><button type="button" class="knop knop--stil" data-remove-line="${index}"${workoutDraft.lines.length===1?' disabled':''}>Regel verwijderen</button></td></tr>`
-  +(line.expanded?`<tr class="workout-entry-setrows" data-setrows="${index}"><td colspan="6"><div class="workout-entry-sets" id="workout-entry-sets-${index}">${(line.setRows||[]).map((row,position)=>{const hint=previousSetHint(previous,position);return `<div class="workout-entry-set" data-set-line="${index}" data-set-row="${position}"><span class="workout-entry-set-label">Set ${position+1}</span><label><span>Herhalingen</span><input type="number" data-set-field="reps" value="${e(row.reps)}" inputmode="numeric" min="1" max="1000" step="1" placeholder="${e(hint?.reps||'8')}"></label><label><span>Gewicht (kg)</span><input type="number" data-set-field="kg" value="${e(row.kg)}" inputmode="decimal" min="0" max="1500" step="0.5" placeholder="${e(hint?.kg||'60')}"></label><label><span>RPE</span><input type="number" data-set-field="rpe" value="${e(row.rpe)}" inputmode="decimal" min="1" max="10" step="0.5" placeholder="${e(hint?.rpe||'—')}"></label></div>`;}).join('')}<button type="button" class="knop knop--stil workout-entry-uniform" data-uniform-line="${index}">Zelfde voor elke set</button></div></td></tr>`:'');
+   :`<td data-label="Herhalingen"><input type="number" data-field="reps" value="${e(line.reps)}" inputmode="numeric" min="1" max="1000" step="1" placeholder="${vorigCijfer(quick?.reps)}" aria-label="Herhalingen"></td>`
+    +`<td data-label="Gewicht (kg)"><input type="number" data-field="kg" value="${e(line.kg)}" inputmode="decimal" min="0" max="1500" step="0.5" placeholder="${vorigCijfer(quick?.kg)}" aria-label="Gewicht in kilogram"></td>`
+    +`<td data-label="RPE"><input type="number" data-field="rpe" value="${e(line.rpe)}" inputmode="decimal" min="1" max="10" step="0.5" placeholder="${vorigCijfer(quick?.rpe)}" aria-label="RPE"></td>`)
+  +`<td data-label=""><button type="button" class="knop knop--stil" data-remove-line="${index}"${workoutDraft.lines.length===1?' disabled':''}>Verwijderen</button></td></tr>`
+  +(line.expanded?`<tr class="workout-entry-setrows" data-setrows="${index}"><td colspan="6"><div class="workout-entry-sets" id="workout-entry-sets-${index}">${(line.setRows||[]).map((row,position)=>{const hint=previousSetHint(previous,position);return `<div class="workout-entry-set" data-set-line="${index}" data-set-row="${position}"><span class="workout-entry-set-label">Set ${position+1}</span><label><span>Herhalingen</span><input type="number" data-set-field="reps" value="${e(row.reps)}" inputmode="numeric" min="1" max="1000" step="1" placeholder="${vorigCijfer(hint?.reps)}"></label><label><span>Gewicht (kg)</span><input type="number" data-set-field="kg" value="${e(row.kg)}" inputmode="decimal" min="0" max="1500" step="0.5" placeholder="${vorigCijfer(hint?.kg)}"></label><label><span>RPE</span><input type="number" data-set-field="rpe" value="${e(row.rpe)}" inputmode="decimal" min="1" max="10" step="0.5" placeholder="${vorigCijfer(hint?.rpe)}"></label></div>`;}).join('')}<button type="button" class="knop knop--stil workout-entry-uniform" data-uniform-line="${index}">Zelfde voor elke set</button></div></td></tr>`:'');
  }).join('');
- return section('Workout loggen',`<p class="coach-help">Leg vast wat ${e(clientName)} deed. De training komt in zijn app te staan alsof hij ze zelf loggde, en telt mee in zijn geschiedenis.</p>`
-  +`<form id="workout-entry-form" class="coach-form">`
+ return `<form id="workout-entry-form" class="coach-form">`
   +`<label>Datum<input name="date" type="date" value="${e(workoutDraft.date)}" max="${e(today())}" required></label>`
-  +`<label>Workout<select name="option" id="workout-entry-option"><option value="">Losse training</option>${options.map((option,index)=>`<option value="${index}"${String(index)===workoutDraft.option?' selected':''}>${e(option.label)}</option>`).join('')}</select></label>`
+  +`<label>Training<select name="option" id="workout-entry-option"><option value="">Losse training</option>${options.map((option,index)=>`<option value="${index}"${String(index)===workoutDraft.option?' selected':''}>${e(option.label)}</option>`).join('')}</select></label>`
   +`<div class="coach-table-wrap"><table class="coach-table coach-entry-table"><thead><tr><th>Oefening</th><th>Sets</th><th>Herhalingen</th><th>Gewicht (kg)</th><th>RPE</th><th>Actie</th></tr></thead><tbody id="workout-entry-lines">${lines}</tbody></table></div>`
-  +`<div class="coach-actions"><button type="button" class="knop knop--stil" id="workout-entry-add">Oefening toevoegen</button><button type="submit" class="knop" id="workout-entry-save"${workoutDraft.busy?' disabled':''}>Workout opslaan</button></div>`
-  +`<p class="coach-status" id="workout-entry-status" role="status"${workoutDraft.error?' data-error="true"':''}>${e(workoutDraft.error)}</p></form>`);
+  +`<div class="coach-actions"><button type="button" class="knop knop--stil" id="workout-entry-add">Oefening toevoegen</button><button type="submit" class="knop" id="workout-entry-save"${workoutDraft.busy?' disabled':''}>Training opslaan</button></div>`
+  +`<p class="coach-status" id="workout-entry-status" role="status"${workoutDraft.error?' data-error="true"':''}>${e(workoutDraft.error)}</p></form>`;
 }
-function nutrition(){return section('Maaltijden en voedingsinname',records('nutrition',row=>{const d=dataOf(row);const photoLink=coachPhotoLink(row);return `${photoLink?`<a class="action-link" style="display:inline-flex;align-items:center;min-height:44px;margin-bottom:12px;" href="${e(photoLink)}">Maaltijdfoto bekijken ↗</a>`:''}${values(d)}${Array.isArray(d.items)&&d.items.length?`<div class="coach-table-wrap"><table class="coach-table"><thead><tr><th>Product</th><th>Hoeveelheid</th><th>kcal</th><th>E / K / V (g)</th></tr></thead><tbody>${d.items.map(it=>`<tr><td>${e(it.name||it.naam||'Product')}</td><td>${e(n(it.grams??it.gram))} g</td><td>${e(n(it.kcal))}</td><td>${e(n(it.eiwit??it.protein))} / ${e(n(it.kh??it.carbs))} / ${e(n(it.vet??it.fat))}</td></tr>`).join('')}</tbody></table></div>`:nested(d)}`;}));}
-function feedback(){const f=state.feedbackDraft;return `<div class="coach-feedback"><section class="coach-panel"><p class="coach-label">Feedback voor je klant</p><h2>${f.id?'Concept verder schrijven':'Maak de volgende stap helder.'}</h2><form id="feedback-form" class="coach-form"><label>Datum<input name="log_date" type="date" value="${e(f.log_date)}" required max="${today()}"></label><label>Jouw feedback<textarea name="text" required maxlength="12000" placeholder="Wat valt op? Wat gaat goed? Waar leg je de focus?">${e(f.text)}</textarea></label><label>Concrete acties<textarea name="actions" maxlength="6000" placeholder="Maak de volgende stap concreet en haalbaar.">${e(f.actions)}</textarea></label><p class="coach-help">Een concept blijft privé. Publiceren maakt deze feedback zichtbaar voor je klant in de app.</p><div class="coach-actions"><button class="knop knop--stil" type="submit" value="draft">Concept opslaan</button><button class="knop" type="submit" value="published">Publiceren voor klant</button></div><p id="feedback-status" class="coach-status" role="status"></p></form></section><section class="coach-panel"><h2>Eerdere feedback</h2>${state.errors.feedback?`<p class="coach-load-error">${e(state.errors.feedback)}</p>`:(state.data.feedback||[]).length?(state.data.feedback||[]).map(row=>`<article class="coach-record"><div class="coach-section-title"><span class="coach-date">${e(formatDate(row.log_date))}</span><span class="status-pill">${row.status==='published'?'Gepubliceerd':'Concept'}</span></div><p>${e(row.data?.text||row.data?.algemeen||'')}</p>${row.data?.actions||row.data?.acties?`<p><strong>Acties</strong><br>${e(row.data.actions||row.data.acties)}</p>`:''}${row.status!=='published'?`<button type="button" class="knop knop--stil edit-draft" data-id="${e(row.id)}">Concept bewerken</button>`:''}</article>`).join(''):'<p class="coach-empty">Je eerste feedback maakt hier het verschil.</p>'}</section></div><section class="coach-panel coach-private"><p class="coach-label">Alleen voor bevoegde coaches</p><h2>Interne notities</h2><p class="coach-help">Deze notities worden afzonderlijk opgeslagen en zijn niet zichtbaar voor de klant.</p><form id="note-form" class="coach-form"><label>Nieuwe interne notitie<textarea name="text" required maxlength="12000" placeholder="Context voor je volgende gesprek…">${e(state.note)}</textarea></label><div class="coach-actions"><button class="knop knop--stil" type="submit">Interne notitie opslaan</button></div><p id="note-status" class="coach-status" role="status"></p></form>${records('notes',row=>`<p>${e(row.data?.text||'')}</p>`)}</section>`;}
+// Alles wat op één dag gegeten is, staat bij elkaar: de som bovenaan en één tabel met de maaltijden.
+function nutrition(){
+ if(state.errors.nutrition)return section('Voeding',`<p class="coach-load-error" role="alert">${e(state.errors.nutrition)}</p>`);
+ const dagen=dagenVan({nutrition:visibleRows('nutrition')},today());
+ return section('Voeding',dagen.map(dag=>`<article class="coach-record"><h3>${e(dagTitel(dag.datum,today()))}</h3><p class="coach-muted">${e(totaalRegel(dag.totaal))}</p><div class="coach-table-wrap"><table class="coach-table"><thead><tr><th>Wat</th><th>Hoeveel</th><th>kcal</th><th>Eiwit</th><th>Koolhydraten</th><th>Vet</th></tr></thead>${maaltijdenVan(dag).map(({naam,rijen,items})=>`<tbody><tr class="coach-table-kop"><th scope="rowgroup" colspan="6">${e(naam)}${rijen.map(coachFoto).join('')}</th></tr>${items.map(it=>`<tr><td>${e(it.naam)}</td><td>${it.gram===null?'':`${e(n(it.gram))} g`}</td><td>${it.kcal===null?'':e(getalTekst(it.kcal,0))}</td>${[it.eiwit,it.kh,it.vet].map(g=>`<td>${g===null?'':`${e(n(g))} g`}</td>`).join('')}</tr>`).join('')}</tbody>`).join('')}</table></div></article>`).join('')||'<p class="coach-empty">Niets in deze periode.</p>');
+}
+const coachFoto=row=>{const link=coachPhotoLink(row);return link?` <a class="action-link" href="${e(link)}">Foto bekijken</a>`:'';};
+const dagboekInhoud=()=>section('Dagboek',records('daily',row=>veldenHtml(dagboekVelden(dataOf(row)))))+section('Weekreflecties',records('weekly',row=>veldenHtml(weekVelden(dataOf(row)))));
+function feedback(){const f=state.feedbackDraft;return `<div class="coach-feedback"><section class="coach-panel"><h2>${f.id?'Concept verder schrijven':'Nieuw bericht'}</h2><form id="feedback-form" class="coach-form"><label>Datum<input name="log_date" type="date" value="${e(f.log_date)}" required max="${today()}"></label><label>Jouw feedback<textarea name="text" required maxlength="12000" placeholder="Wat valt op? Wat gaat goed? Waar leg je de focus?">${e(f.text)}</textarea></label><label>Concrete acties<textarea name="actions" maxlength="6000" placeholder="bv. eiwit bij je ontbijt">${e(f.actions)}</textarea></label><div class="coach-actions"><button class="knop knop--stil" type="submit" value="draft">Concept opslaan</button><button class="knop" type="submit" value="published">Publiceren voor klant</button></div><p id="feedback-status" class="coach-status" role="status"></p></form></section><section class="coach-panel"><h2>Eerdere feedback</h2>${state.errors.feedback?`<p class="coach-load-error">${e(state.errors.feedback)}</p>`:(state.data.feedback||[]).length?(state.data.feedback||[]).map(row=>`<article class="coach-record"><div class="coach-section-title"><h3>${e(dagTitel(row.log_date,today()))}</h3>${row.status==='published'?'':'<span class="status-pill">Concept</span>'}</div><p>${e(row.data?.text||row.data?.algemeen||'')}</p>${row.data?.actions||row.data?.acties?`<p><strong>Acties</strong><br>${e(row.data.actions||row.data.acties)}</p>`:''}${row.status!=='published'?`<button type="button" class="knop knop--stil edit-draft" data-id="${e(row.id)}">Concept bewerken</button>`:''}</article>`).join(''):'<p class="coach-empty">Nog geen feedback.</p>'}</section></div><section class="coach-panel coach-private"><h2>Interne notities</h2><p class="coach-help">Enkel voor coaches. De klant ziet dit niet.</p><form id="note-form" class="coach-form"><label>Nieuwe notitie<textarea name="text" required maxlength="12000">${e(state.note)}</textarea></label><div class="coach-actions"><button class="knop knop--stil" type="submit">Notitie opslaan</button></div><p id="note-status" class="coach-status" role="status"></p></form>${records('notes',row=>`<p>${e(row.data?.text||'')}</p>`)}</section>`;}
+const PERIODES=[['14','Laatste 14 dagen'],['30','Laatste 30 dagen'],['90','Laatste 90 dagen'],['365','Laatste jaar'],['all','Alles']];
+const periodeKeuze=()=>`<label for="period">Periode<select id="period">${PERIODES.map(([waarde,naam])=>`<option value="${waarde}"${state.range===waarde?' selected':''}>${naam}</option>`).join('')}</select></label>`;
+const nietAlles=()=>['daily','weekly','workouts','nutrition','metrics'].some(key=>state.errors[key])?'<p class="client-load-warning" role="status">Niet alles kon laden. Wat hier staat, kan onvolledig zijn. <button type="button" data-herlaad>Opnieuw laden</button></p>':'';
+const zicht=()=>zichtVan(state.tab,{naam:clientName,vandaag:today()});
+// De titel en "terug" staan vast in de pagina. Op een gsm zeggen ze bij elk scherm waar je bent en waar je vandaan kwam.
+function hoofd(z=null){
+ const terug=document.getElementById('klant-terug'),kop=document.getElementById('client-name'),scherm=z&&z.soort!=='tab';
+ kop.textContent=scherm?z.titel:klant?.voornaam||'Klant';
+ document.getElementById('klant-terug-naam').textContent=scherm?clientName:'Klanten';
+ terug.href=scherm?`#${history.state?.van||z.bij}`:'/coach/';
+ document.title=`${kop.textContent} · MDK`;
+}
+// Hertekenen vervangt de rijen. Stond de focus op een rij die iets opent, dan gaat ze naar dezelfde rij terug.
 function render(){
- const failed=['daily','weekly','workouts','nutrition','metrics'].filter(key=>state.errors[key]);
- container.innerHTML=`<div class="client-quick-actions"><a href="/coach/programmas.html?id=${encodeURIComponent(userId)}">Programma’s beheren</a><button type="button" id="jump-targets">Doelen en afspraken</button><button type="button" id="open-feedback">Schrijf feedback</button><a href="/coach/rapport.html?id=${encodeURIComponent(userId)}">Voortgangsrapport</a><a href="/coach/doc.html?klant=${encodeURIComponent(userId)}">Exporteer logboek ↗</a><button type="button" id="refresh-client">Vernieuwen</button></div>${failed.length?'<p class="client-load-warning" role="status">Niet alle gegevens konden worden geladen. De beschikbare registraties blijven zichtbaar en worden als onvolledig aangeduid.</p>':''}${progress.render()}<section id="client-records"><div class="client-records-heading"><h2>Gegevens en coaching</h2><label for="period">Registraties in deze periode<select id="period"><option value="14" ${state.range==='14'?'selected':''}>Laatste 14 dagen</option><option value="30" ${state.range==='30'?'selected':''}>Laatste 30 dagen</option><option value="90" ${state.range==='90'?'selected':''}>Laatste 90 dagen</option><option value="365" ${state.range==='365'?'selected':''}>Laatste jaar</option><option value="all" ${state.range==='all'?'selected':''}>Volledige geschiedenis</option></select></label></div><div class="coach-tabs" role="tablist" aria-label="Klantgegevens">${tabs.map(([id,title])=>`<button type="button" role="tab" id="tab-${id}" aria-controls="panel-${id}" aria-selected="${state.tab===id}" tabindex="${state.tab===id?'0':'-1'}" data-tab="${id}">${title}</button>`).join('')}</div><div class="coach-tabpanel" id="panel-${state.tab}" role="tabpanel" aria-labelledby="tab-${state.tab}" tabindex="0">${state.tab==='overview'?overview():state.tab==='checkins'?section('Dagelijkse check-ins',records('daily'))+section('Weekreflecties',records('weekly')):state.tab==='training'?training():state.tab==='nutrition'?nutrition():state.tab==='progress'?section('Metingen en progressie',records('metrics')):feedback()}</div></section>`;
+ const rij=document.activeElement?.closest?.('#client-content [data-open]')?.dataset.open;
+ (smal.matches?renderSmal:renderBreed)();wire();
+ if(rij&&document.activeElement===document.body)container.querySelector(`[data-open="${CSS.escape(rij)}"]`)?.focus({preventScroll:true});
+}
+function renderBreed(){
+ const tab=breedVan(state.tab),paneel={overview,training,nutrition,checkins:dagboekInhoud,progress:()=>section('Metingen',metingen()),feedback};
+ hoofd();
+ container.innerHTML=`<div class="client-quick-actions"><a href="/coach/programmas.html?id=${encodeURIComponent(userId)}">Programma’s beheren</a><button type="button" id="jump-targets">Doelen en afspraken</button><button type="button" id="open-feedback">Schrijf feedback</button><a href="/coach/rapport.html?id=${encodeURIComponent(userId)}">Voortgangsrapport</a><a href="/coach/doc.html?klant=${encodeURIComponent(userId)}">Logboek exporteren</a><button type="button" id="refresh-client">Vernieuwen</button></div>${nietAlles()}${progress.render()}<section id="client-records"><div class="client-records-heading"><h2>Gegevens en coaching</h2>${periodeKeuze()}</div><div class="coach-tabs" role="tablist" aria-label="Klantgegevens">${tabs.map(([id,title])=>`<button type="button" role="tab" id="tab-${id}" aria-controls="panel-${id}" aria-selected="${tab===id}" tabindex="${tab===id?'0':'-1'}" data-tab="${id}">${title}</button>`).join('')}</div><div class="coach-tabpanel" id="panel-${tab}" role="tabpanel" aria-labelledby="tab-${tab}" tabindex="0">${paneel[tab]()}</div></section>`;
+}
+// --- op een gsm: tabs meteen onder de naam, en elk ander onderdeel een eigen scherm ---------------------------
+const los=inhoud=>`<section class="coach-panel">${inhoud}</section>`;
+const SCHERM={loggen:()=>los(workoutEntry()),feedback,progress:()=>`${progress.render()}${section('Metingen',periodeKeuze()+metingen())}`,doelen:()=>los(doelenBlok()),vragen:vragenBlok,beginscherm:()=>los(beginschermInhoud()),rapport:()=>los(rapportBlok()),kompas:()=>los(kompasPanel()),backup:()=>los(backupBlok())};
+function smalleStand(){
+ const vandaag=today(),d=state.data,weken=(d.weekly||[]).map(row=>({...row,log_date:weeklyDate(row)})).filter(row=>row.log_date&&row.log_date<=vandaag).sort((a,b)=>b.log_date.localeCompare(a.log_date));
+ const over={client:klant,log:logUitRijen({...d,weekly:weken},vandaag),gelijk:gelijkeOefening(d.workouts||[],vandaag),vandaag,bekend:!['workouts','nutrition','daily','metrics','weekly'].some(key=>state.errors[key])};
+ return {id:userId,naam:clientName,mail:klant?.email||'',volgende,vandaag,dagen:dagenVan(d,vandaag),weken:weken.map(row=>({datum:row.log_date,data:dataOf(row)})),aantal:state.aantal,fouten:state.errors,programmas:d.programs,
+  doelen:doelenVan(dataOf(d.targets)),reden:redenVan(over)?.tekst||'',laatst:laatstTekst(over),bericht:state.errors.feedback?'':berichtTekst(d.feedback,vandaag),
+  onder:state.errors.targets?{}:{doelen:doelenTekst(d.targets),vragen:vragenTekst(dataOf(d.targets)),beginscherm:beginschermTekst(d.targets),kompas:!d.kompas?'':d.kompas.mode==='kompas'&&d.kompas.enabled?'De klant werkt zelfstandig':'Begeleiding'}};
+}
+function renderSmal(){
+ const z=zicht(),tab=z.soort==='tab';
+ hoofd(z);
+ container.innerHTML=`${tab?tabsHtml(z.id):''}<div class="cg-paneel" ${tab?`id="panel-${z.id}" role="tabpanel" aria-labelledby="tab-${z.id}" tabindex="0"`:`id="scherm-${z.soort==='dag'?'dag':z.id}"`}>${tab||z.soort==='dag'?nietAlles():''}${tab?tabInhoud(z.id,smalleStand()):z.soort==='dag'?dagScherm(smalleStand(),z.datum,history.state?.van):SCHERM[z.id]()}</div>`;
+}
+const naarTitel=()=>{const kop=document.getElementById('client-name');kop.tabIndex=-1;kop.focus({preventScroll:true});};
+// Een scherm openen komt in de geschiedenis van de browser: vegen of "terug" brengt je waar je was, op dezelfde hoogte.
+function openScherm(naar){
+ const van=state.tab;
+ history.replaceState({...history.state,y:scrollY},'');history.pushState({van},'',`#${naar}`);
+ state.tab=naar;render();scrollTo(0,0);naarTitel();
+}
+document.getElementById('klant-terug').addEventListener('click',event=>{
+ if(!smal.matches||zicht().soort==='tab')return; // gewoon naar de klantenlijst
+ event.preventDefault();
+ if(history.state?.van)history.back();
+ else{state.tab=zicht().bij;history.replaceState(null,'',`#${state.tab}`);render();scrollTo(0,0);naarTitel();}
+});
+addEventListener('popstate',event=>{
+ const vorige=state.tab;state.tab=location.hash.slice(1)||'overview';
+ if(!geladen||state.tab===vorige)return;
+ render();if(!smal.matches)return;
+ scrollTo(0,event.state?.y||0);
+ (container.querySelector(`[data-open="${CSS.escape(vorige)}"]`)||document.getElementById('client-name')).focus({preventScroll:true});
+});
+smal.addEventListener('change',()=>{if(geladen)render();});
+function wire(){
  progress.wire(render);
  const rapportPaneel=document.getElementById('rapport-geschiedenis');
- if(rapportPaneel)import('./report-history.js').then(m=>m.mountReportHistory(rapportPaneel,userId)).catch(()=>{rapportPaneel.innerHTML='<p class="coach-muted">De rapportgeschiedenis is nu niet beschikbaar.</p>';});
- document.getElementById('refresh-client').onclick=load;
- container.querySelectorAll('[data-tab]').forEach(button=>{button.onclick=()=>selectTab(button.dataset.tab);button.onkeydown=event=>{if(['ArrowLeft','ArrowRight','Home','End'].includes(event.key)){event.preventDefault();let index=tabs.findIndex(([id])=>id===state.tab);index=event.key==='Home'?0:event.key==='End'?tabs.length-1:(index+(event.key==='ArrowRight'?1:-1)+tabs.length)%tabs.length;selectTab(tabs[index][0],true);}};});
- document.getElementById('period').onchange=event=>{state.range=event.target.value;render();document.getElementById('period').focus({preventScroll:true});};
- document.getElementById('open-feedback')?.addEventListener('click',()=>selectTab('feedback',true));
+ if(rapportPaneel)import('./report-history.js').then(m=>m.mountReportHistory(rapportPaneel,userId)).catch(()=>{rapportPaneel.innerHTML='<p class="coach-muted">De rapporten konden niet laden. Vernieuw de pagina.</p>';});
+ container.querySelectorAll('#refresh-client,[data-herlaad]').forEach(button=>{button.onclick=load;});
+ const reeks=(smal.matches?SMALLE_TABS:tabs).map(([id])=>id);
+ container.querySelectorAll('[data-tab]').forEach(button=>{button.onclick=()=>selectTab(button.dataset.tab,true);button.onkeydown=event=>{if(['ArrowLeft','ArrowRight','Home','End'].includes(event.key)){event.preventDefault();let index=reeks.indexOf(button.dataset.tab);index=event.key==='Home'?0:event.key==='End'?reeks.length-1:(index+(event.key==='ArrowRight'?1:-1)+reeks.length)%reeks.length;selectTab(reeks[index],true);}};});
+ const periode=document.getElementById('period');if(periode)periode.onchange=()=>{state.range=periode.value;render();document.getElementById('period').focus({preventScroll:true});};
+ document.getElementById('open-feedback')?.addEventListener('click',()=>{selectTab('feedback');const tab=document.getElementById('tab-feedback');tab?.focus();tab?.scrollIntoView({block:'nearest'});});
  document.getElementById('jump-targets')?.addEventListener('click',()=>{selectTab('overview');document.getElementById('edit-targets')?.click();document.getElementById('targets-form')?.scrollIntoView({behavior:'smooth',block:'center'});});
+ container.querySelectorAll('[data-open]').forEach(link=>{link.onclick=event=>{if(event.metaKey||event.ctrlKey||event.shiftKey)return;event.preventDefault();openScherm(link.dataset.open);};});
+ container.querySelectorAll('[data-meer]').forEach(button=>{button.onclick=()=>{const soort=button.dataset.meer,eerste=state.aantal[soort];state.aantal[soort]+=14;render();container.querySelectorAll('[data-open^="dag-"]')[eerste]?.focus({preventScroll:true});};});
+ // Een mail vertrekt niet door een misgetikte rij: eerst vragen. De knop zelf staat in de pagina (uitlegmail-knop.js).
+ document.getElementById('meer-uitlegmail')?.addEventListener('click',()=>{if(confirm(`De uitlegmail sturen naar ${klant.email}?`))document.getElementById('uitlegmail-knop').click();});
  targetEditor.wire(state.data.targets,render);
  beginschermBlok.wire(state.data.targets);
+ vragen.wire();
  wireKompas();
  wireFeedback();
  wireWorkoutEntry();
@@ -130,7 +227,7 @@ function wireWorkoutEntry(){
  // Een gekozen workout vult de oefeningen en de voorgeschreven sets alvast in.
  selectElement.onchange=event=>{
   // Al ingevulde regels mogen niet stil verdwijnen door een andere keuze.
-  if(workoutDraft.lines.some(line=>!lineIsEmpty(line))&&!confirm('Je hebt al iets ingevuld. Een andere workout kiezen vervangt de regels.')){
+  if(workoutDraft.lines.some(line=>!lineIsEmpty(line))&&!confirm('Je hebt al iets ingevuld. Een andere training kiezen vervangt de regels.')){
    event.target.value=workoutDraft.option;return;
   }
   workoutDraft.option=event.target.value;
@@ -209,16 +306,18 @@ function wireWorkoutEntry(){
   // Dezelfde aanvraagcode bij een herhaalde poging: een verloren antwoord mag geen tweede sessie opleveren.
   try{row=buildWorkoutRow({userId,date:workoutDraft.date,workout:pickedWorkout(options),lines:workoutDraft.lines,requestId:workoutDraft.requestId,today:today()});}
   catch(error){workoutDraft.error=error.message;formStatus('workout-entry-status',error.message,true);return;}
-  workoutDraft.busy=true;workoutDraft.error='';setBusy(form,true);formStatus('workout-entry-status','Workout opslaan…');
+  workoutDraft.busy=true;workoutDraft.error='';setBusy(form,true);formStatus('workout-entry-status','Training opslaan…');
   try{
-   // De workouts van voor deze sessie: daartegen worden de nieuwe records gemeten.
+   // De trainingen van voor deze: daartegen worden de nieuwe records gemeten.
    const eerder=[...(state.data.workouts||[])];
    const saved=await saveRecord('workout_logs',row);
    state.data.workouts=[saved,...(state.data.workouts||[])].sort((a,b)=>String(dateOf(b)).localeCompare(String(dateOf(a)))||Number(b.id)-Number(a.id));
    workoutDraft=newWorkoutDraft();state.dirty=anyDirty();
    progress.update(state.data,state.errors,today());
-   render();toast(`Workout opgeslagen voor ${clientName}.`);
-   document.getElementById('workout-entry-add')?.focus({preventScroll:true});
+   // Op een gsm is het scherm klaar: terug naar Training, waar de nieuwe training bovenaan staat.
+   if(smal.matches){state.tab='training';history.replaceState(null,'','#training');}
+   render();toast(`Training opgeslagen voor ${clientName}.`);
+   if(smal.matches){scrollTo(0,0);naarTitel();}else document.getElementById('workout-entry-add')?.focus({preventScroll:true});
    // Het overzicht van de klant-app, ook hier: spieren, nieuwe records, sets. Extra: mislukt het, dan staat de
    // workout er toch.
    toonKlaar(saved,eerder).catch(()=>{});
@@ -239,11 +338,11 @@ function updateLineHints(index){
  if(prevEl){prevEl.textContent=prev;prevEl.hidden=!prev;}
  const historyButton=rowEl.querySelector('[data-history-line]');
  if(historyButton)historyButton.disabled=!(line.exercise_id||String(line.exercise_name||'').trim());
- const place=(scope,selector,hint,fallback)=>{const el=scope.querySelector(selector);if(el)el.placeholder=hint||fallback;};
- place(rowEl,'[data-field="reps"]',quick?.reps,'8');place(rowEl,'[data-field="kg"]',quick?.kg,'60');place(rowEl,'[data-field="rpe"]',quick?.rpe,'—');
+ const place=(scope,selector,hint)=>{const el=scope.querySelector(selector);if(el)el.placeholder=n(hint)||'';};
+ place(rowEl,'[data-field="sets"]',previous?.sets.length);place(rowEl,'[data-field="reps"]',quick?.reps);place(rowEl,'[data-field="kg"]',quick?.kg);place(rowEl,'[data-field="rpe"]',quick?.rpe);
  document.querySelectorAll(`[data-setrows="${index}"] [data-set-line]`).forEach(cell=>{
   const hint=previousSetHint(previous,Number(cell.dataset.setRow));
-  place(cell,'[data-set-field="reps"]',hint?.reps,'8');place(cell,'[data-set-field="kg"]',hint?.kg,'60');place(cell,'[data-set-field="rpe"]',hint?.rpe,'—');
+  place(cell,'[data-set-field="reps"]',hint?.reps);place(cell,'[data-set-field="kg"]',hint?.kg);place(cell,'[data-set-field="rpe"]',hint?.rpe);
  });
 }
 // Oefening kiezen of wisselen in het logpaneel (whiteboard punt 22): zelfde idee als de
@@ -251,10 +350,10 @@ function updateLineHints(index){
 let entryCatalog=null,entryDialog=null;
 async function entryLibrary(){
  if(!entryCatalog){
-  const response=await fetch('/data/exercises.json');
-  if(!response.ok)throw new Error('De oefenbibliotheek kon niet geladen worden. Probeer opnieuw.');
+  const [response,index]=await Promise.all([fetch('/data/exercises.json'),laadIndex()]);
+  if(!response.ok||!index)throw new Error('De oefenbibliotheek kon niet geladen worden. Probeer opnieuw.');
   const data=await response.json();
-  entryCatalog=(data.exercises||[]).sort((a,b)=>a.name_nl.localeCompare(b.name_nl));
+  entryCatalog=teKiezen(data.exercises,index).sort((a,b)=>a.name_nl.localeCompare(b.name_nl));
  }
  return entryCatalog;
 }
@@ -267,7 +366,7 @@ async function openEntrySwap(index){
  try{catalog=await entryLibrary();}
  catch(error){entryDialog.innerHTML=`<p class="coach-load-error" role="alert">${e(error.message)}</p><button type="button" class="knop knop--stil" id="entry-swap-close">Sluiten</button>`;document.getElementById('entry-swap-close').onclick=()=>entryDialog.close();return;}
  const current=String(line.exercise_name||'').trim();
- entryDialog.innerHTML=`<div class="entry-swap-head"><div><p class="eyebrow">${current?'Oefening wisselen':'Oefening kiezen'}</p><h2>${e(current||'Nieuwe oefening')}</h2></div><button type="button" id="entry-swap-close" aria-label="Sluiten">✕</button></div><p class="coach-help">${current?`Alleen voor deze sessie: het programma van ${e(clientName)} blijft ongewijzigd.`:'Kies een oefening uit de bibliotheek; vrij typen in de tabel kan ook.'}</p><label>Zoek<input id="entry-swap-search" type="search" placeholder="Naam, spiergroep of materiaal" autocomplete="off"></label><div class="entry-swap-list" id="entry-swap-results"></div>`;
+ entryDialog.innerHTML=`<div class="entry-swap-head"><div><p class="eyebrow">${current?'Oefening wisselen':'Oefening kiezen'}</p><h2>${e(current||'Nieuwe oefening')}</h2></div><button type="button" id="entry-swap-close" aria-label="Sluiten">✕</button></div>${current?'<p class="coach-help">Alleen voor deze training.</p>':''}<label>Zoek<input id="entry-swap-search" type="search" placeholder="Naam, spiergroep of materiaal" autocomplete="off"></label><div class="entry-swap-list" id="entry-swap-results"></div>`;
  const results=document.getElementById('entry-swap-results');
  const show=()=>{
   const items=filterExercises(catalog,{query:document.getElementById('entry-swap-search').value}).filter(item=>item.id!==line.exercise_id).slice(0,40);
@@ -296,11 +395,10 @@ function openEntryHistory(index){
  const name=String(line.exercise_name||'').trim();if(!line.exercise_id&&!name)return;
  if(!historyDialog){historyDialog=document.createElement('dialog');historyDialog.className='entry-swap-dialog entry-history-dialog';historyDialog.setAttribute('aria-label','Historiek van deze oefening');document.body.appendChild(historyDialog);historyDialog.addEventListener('click',event=>{if(event.target===historyDialog)historyDialog.close();});}
  const sessies=historyForLine(state.data.workouts||[],line),record=heaviestSet(sessies);
- const regel=set=>`${isCardioSet(set)?`${e(n(set.duration_min))} min${Number(set.distance_km)>0?` · ${e(n(set.distance_km))} km`:''}`:`${e(String(set.reps??'?'))} × ${e(String(set.weight_kg??'?'))} kg`}${set.rpe==null||set.rpe===''?'':` · RPE ${e(String(set.rpe))}`}`;
  historyDialog.innerHTML=`<div class="entry-swap-head"><div><p class="eyebrow">Historiek · ${e(clientName)}</p><h2>${e(name||'Oefening')}</h2></div><button type="button" id="entry-history-close" aria-label="Sluiten">✕</button></div>`
   +(state.errors.workouts?`<p class="coach-load-error" role="alert">${e(state.errors.workouts)}</p>`:'')
-  +(record?`<p class="entry-history-record"><span>Zwaarste set</span>${e(String(record.reps))} × ${e(String(record.kg))} kg op ${e(formatDate(record.date))}</p>`:'')
-  +(sessies.length?`<div class="entry-history-list">${sessies.map(sessie=>`<div class="entry-history-session"><span>${e(formatDate(sessie.date))}</span><p>${sessie.sets.map(regel).join(' / ')}</p></div>`).join('')}</div>`
+  +(record?`<p class="entry-history-record"><span>Zwaarste set</span>${e(n(record.kg))} kg × ${e(record.reps)} op ${e(datumVoluit(record.date,today()))}</p>`:'')
+  +(sessies.length?`<div class="entry-history-list">${sessies.map(sessie=>`<div class="entry-history-session"><span>${e(datumVoluit(sessie.date,today()))}</span><p>${setRegels(sessie.sets).map(e).join('<br>')}</p></div>`).join('')}</div>`
    :state.errors.workouts?'':`<p class="coach-empty">${e(clientName)} heeft deze oefening nog niet gelogd.</p>`);
  document.getElementById('entry-history-close').onclick=()=>historyDialog.close();
  const knop=document.querySelector(`[data-history-line="${index}"]`);
@@ -320,13 +418,14 @@ async function laadSpierkaart(model){
 async function toonKlaar(saved,eerder){
  const traag=belofte=>Promise.race([belofte,new Promise(klaar=>setTimeout(()=>klaar(null),2500))]);
  const [catalog,kaart]=await Promise.all([traag(entryLibrary().catch(()=>null)),traag(laadSpierkaart(klaarLichaam))]);
- const stand=spierenVanWorkout(saved,catalog||[]),records=recordsVanWorkout(eerder,saved);
- // Niets te tonen (alleen cardio, geen records): de melding "Workout opgeslagen" volstaat.
+ // Het blad spreekt de klant aan ("Je vorige record was 85 kg"); hier leest de coach.
+ const stand=spierenVanWorkout(saved,catalog||[]),records=recordsVanWorkout(eerder,saved).map(oefening=>({...oefening,regels:oefening.regels.map(regel=>({...regel,tekst:regel.tekst.replace('Je vorige record','Het vorige record')}))}));
+ // Niets te tonen (alleen cardio, geen records): de melding "Training opgeslagen" volstaat.
  if(!stand.getraind.length&&!records.length)return;
  if(!klaarDialog){klaarDialog=document.createElement('dialog');klaarDialog.className='klaar-venster klaar-blad';klaarDialog.setAttribute('aria-labelledby','klaar-titel');document.body.appendChild(klaarDialog);klaarDialog.addEventListener('click',event=>{if(event.target===klaarDialog)klaarDialog.close();});}
  const teken=(figuur,stil=false)=>{
   klaarDialog.classList.toggle('klaar-venster--stil',stil);
-  klaarDialog.innerHTML=klaarHtml({naam:`${saved.data?.workout_name||'Workout'} · ${clientName}`,kaart:stand.getraind.length?figuur:null,...stand,records,oefeningen:oefeningenVanWorkout(saved),volume:workoutVolume(saved)});
+  klaarDialog.innerHTML=klaarHtml({naam:`${saved.data?.workout_name||'Training'} · ${clientName}`,kaart:stand.getraind.length?figuur:null,...stand,records,oefeningen:oefeningenVanWorkout(saved),volume:workoutVolume(saved)});
   const tekening=klaarDialog.querySelector('.spierkaart');
   if(tekening)tekening.insertAdjacentHTML('afterend',`<div class="klaar-lichaam" role="group" aria-label="Lichaam">${['man','vrouw'].map(model=>`<button type="button" data-lichaam="${model}" aria-pressed="${model===klaarLichaam}">${model==='man'?'Man':'Vrouw'}</button>`).join('')}</div>`);
   klaarDialog.querySelectorAll('[data-lichaam]').forEach(knop=>{knop.onclick=async()=>{
@@ -340,7 +439,7 @@ async function toonKlaar(saved,eerder){
  klaarDialog.onclose=()=>document.getElementById('workout-entry-add')?.focus({preventScroll:true});
  klaarDialog.showModal();klaarDialog.querySelector('#klaar-knop')?.focus({preventScroll:true});
 }
-function selectTab(tab,focus=false){state.tab=tab;history.replaceState(null,'',`#${tab}`);render();if(focus)document.getElementById(`tab-${tab}`)?.focus();}
+function selectTab(tab,focus=false){state.tab=tab;history.replaceState(null,'',`#${tab}`);render();if(focus)document.getElementById(`tab-${tab}`)?.focus({preventScroll:true});}
 function setBusy(form,busy){form.querySelectorAll('button,input,textarea').forEach(el=>el.disabled=busy);}
 function wireFeedback(){
  const form=document.getElementById('feedback-form');if(!form)return;
@@ -351,14 +450,42 @@ function wireFeedback(){
 }
 async function load(){
  const version=++loadVersion;container.setAttribute('aria-busy','true');
- const refresh=document.getElementById('refresh-client');if(refresh){refresh.disabled=true;refresh.textContent='Gegevens laden…';}
+ const refresh=document.getElementById('refresh-client');if(refresh){refresh.disabled=true;refresh.textContent='Even laden…';}
  // Load complete history once. Chart and record ranges are display filters;
  // changing them must never replace the latest known client values.
  const options={userId,to:today()};
  const requests={backup:()=>getBackup(userId),daily:()=>listAllRecords('daily_logs',options),weekly:()=>listAllRecords('weekly_summaries',options),workouts:()=>listAllRecords('workout_logs',options),nutrition:()=>listAllRecords('nutrition_logs',options),metrics:()=>listAllRecords('body_metrics',options),targets:()=>getTargets(userId),kompas:()=>getKompasAccess(userId),programs:()=>listPrograms(userId),feedback:()=>listAllRecords('feedback',{userId}),notes:()=>listAllRecords('coach_notes',{userId})};
- await Promise.all(Object.entries(requests).map(async([key,fetch])=>{try{const result=await fetch();if(!['backup','targets','kompas'].includes(key)&&!Array.isArray(result))throw Error('Gegevens zijn niet beschikbaar.');if(version===loadVersion){state.data[key]=result;delete state.errors[key];}}catch(error){if(version===loadVersion){state.data[key]=['backup','targets','kompas'].includes(key)?null:[];state.errors[key]=error.message;}}}));
+ await Promise.all(Object.entries(requests).map(async([key,fetch])=>{try{const result=await fetch();if(!['backup','targets','kompas'].includes(key)&&!Array.isArray(result))throw Error('Deze gegevens konden niet laden. Probeer opnieuw.');if(version===loadVersion){state.data[key]=result;delete state.errors[key];}}catch(error){if(version===loadVersion){state.data[key]=['backup','targets','kompas'].includes(key)?null:[];state.errors[key]=error.message;}}}));
  if(version!==loadVersion)return;
- progress.update(state.data,state.errors,today());container.removeAttribute('aria-busy');render();
+ geladen=true;progress.update(state.data,state.errors,today());container.removeAttribute('aria-busy');render();
 }
-window.addEventListener('beforeunload',event=>{if(state.dirty||targetsDirty||beginschermDirty){event.preventDefault();event.returnValue='';}});
-try {const session=await requireSession({coach:true});if(session){if(!userId)throw new Error('Kies eerst een klant via het klantenoverzicht.');const clients=await listClients();const client=clients.find(c=>c.id===userId);if(!client)throw new Error('Deze klant bestaat niet of je hebt geen toegang.');document.title=`${client.voornaam||'Klant'} — MDK Coaching`;document.getElementById('client-name').textContent=client.voornaam||'Klant';clientName=client.voornaam||client.email||'deze klant';document.getElementById('client-email').textContent=client.email;const index=clients.findIndex(c=>c.id===userId);if(clients.length>1){const next=clients[(index+1)%clients.length];const a=document.getElementById('next-client');a.hidden=false;a.href=`/coach/klant.html?id=${encodeURIComponent(next.id)}`;a.textContent=`${next.voornaam||'Volgende klant'} →`;}await load();if(state.tab!=='overview'&&new URLSearchParams(location.search).get('edit')!=='targets')document.getElementById(`tab-${state.tab}`)?.scrollIntoView({block:'start'});if(new URLSearchParams(location.search).get('edit')==='targets'&&!state.errors.targets){document.getElementById('jump-targets')?.click();if(document.getElementById('targets-form')){const url=new URL(location.href);url.searchParams.delete('edit');history.replaceState(null,'',url.pathname+url.search+url.hash);}}if(new URLSearchParams(location.search).get('log')==='workout'){selectTab('training');const form=document.getElementById('workout-entry-form');if(form){form.scrollIntoView({behavior:'smooth',block:'start'});document.getElementById('workout-entry-option')?.focus({preventScroll:true});const url=new URL(location.href);url.searchParams.delete('log');history.replaceState(null,'',url.pathname+url.search+url.hash);}}}}catch(error){container.innerHTML=renderError(error.message);document.getElementById('client-email').textContent='';}
+window.addEventListener('beforeunload',event=>{if(state.dirty||targetsDirty||beginschermDirty||vragenDirty){event.preventDefault();event.returnValue='';}});
+// Rechtstreeks naar de doelen of naar het loggen, vanuit de klantenlijst. De vraag gaat daarna uit het adres: herladen
+// opent ze niet opnieuw.
+function openVraag(){
+ const url=new URL(location.href),doel=url.searchParams.get('edit')==='targets',log=url.searchParams.get('log')==='workout';
+ if(!doel&&!log){if(!smal.matches&&breedVan(state.tab)!=='overview')document.getElementById(`tab-${breedVan(state.tab)}`)?.scrollIntoView({block:'start'});return;}
+ if(smal.matches){selectTab(doel?'doelen':'loggen');scrollTo(0,0);if(doel)document.getElementById('edit-targets')?.click();else document.getElementById('workout-entry-option')?.focus({preventScroll:true});}
+ else if(doel)document.getElementById('jump-targets')?.click();
+ else{selectTab('training');document.getElementById('workout-entry-form')?.scrollIntoView({behavior:'smooth',block:'start'});document.getElementById('workout-entry-option')?.focus({preventScroll:true});}
+ url.searchParams.delete('edit');url.searchParams.delete('log');history.replaceState(null,'',url.pathname+url.search+location.hash);
+}
+try{
+ const session=await requireSession({coach:true});
+ if(session){
+  if(!userId)throw new Error('Kies eerst een klant in de lijst.');
+  const clients=await listClients(),index=clients.findIndex(c=>c.id===userId);
+  if(index<0)throw new Error('Deze klant bestaat niet of je hebt geen toegang.');
+  klant=clients[index];clientName=klant.voornaam||klant.email||'deze klant';
+  document.getElementById('client-email').textContent=klant.email;
+  if(clients.length>1){
+   const next=clients[(index+1)%clients.length],link=document.getElementById('next-client');
+   volgende={id:next.id,naam:next.voornaam||next.email||'Volgende klant'};
+   link.hidden=false;link.href=`/coach/klant.html?id=${encodeURIComponent(next.id)}`;link.textContent=`${volgende.naam} →`;
+  }
+  // De naam staat er al terwijl de gegevens laden.
+  hoofd(smal.matches?zicht():null);
+  if(smal.matches)try{history.scrollRestoration='manual';}catch{/* niet ondersteund */}
+  await load();openVraag();
+ }
+}catch(error){container.innerHTML=renderError(error.message);document.getElementById('client-email').textContent='';}

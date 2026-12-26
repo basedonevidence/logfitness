@@ -115,8 +115,8 @@ test('een training die gewijzigd is na een mislukte poging: eerst de poging afle
  assert.equal(bewaard.id,eerste.id);assert.deepEqual(bewaard.data.sets,[1,2,3]);
  assert.equal(srv.rijen.size,1,'één training, niet twee');
  const workout=lees('app/workout.html');
- assert.match(workout,/try \{ saved = await outbox\.submit\('workout_logs', rij, operationKey\); \}\n        catch \(fout\) \{\n          if \(fout\?\.code !== 'PENDING_WRITE'\) throw fout;/);
- assert.match(workout,/const eerste = await outbox\.retry\(sessie\.user\.id, outbox\.key\(sessie\.user\.id, operationKey\)\);\n          saved = await saveRecord\('workout_logs', \{ \.\.\.rij, id: eerste\.id \}\);/);
+ assert.match(workout,/try \{\n      saved = await outbox\.submit\('workout_logs', rij, operationKey\);\n    \} catch \(fout\) \{\n      if \(fout\?\.code !== 'PENDING_WRITE'\) throw fout;/);
+ assert.match(workout,/const eerste = await outbox\.retry\(sessie\.user\.id, outbox\.key\(sessie\.user\.id, operationKey\)\);\n      saved = await saveRecord\('workout_logs', \{ \.\.\.rij, id: eerste\.id \}\);/);
  // De training van de pagina zelf gaat bij het openen niet vanzelf mee; de andere wel.
  assert.match(workout,/await verstuurWachtende\(outbox, sessie\.user\.id, \{ tabel: 'workout_logs', zonder: \[dezeTraining\] \}\);/);
 });
@@ -171,22 +171,31 @@ test('K3: lukt de aanmelding niet, dan staat er een melding met een knop; de pag
 
 test('de pagina\'s gebruiken de eigen plaats in de wachtrij, het opnieuw versturen en de startmelding',()=>{
  const voeding=lees('app/voeding.html');
- assert.match(voeding,/const wachtSleutel = \(data\) => `nutrition-\$\{dag\}-\$\{outbox\.fingerprint\(data\)\}`;/);
- assert.equal(voeding.match(/const operationKey = wachtSleutel\(data\);/g).length,1,'een los product en een maaltijd in opbouw gaan sinds 09/12/2026 allebei door voegRijToe');
- assert.match(voeding,/const wacht = await voegRijToe\(data\);\n        opbouw = null;/);
+ // De dag komt sinds 22/12/2026 uit de registratie zelf: "Zet terug" kan ze op een andere dag terugzetten dan die openstaat.
+ assert.match(voeding,/const wachtSleutel = \(data\) => `nutrition-\$\{data\.datum\}-\$\{outbox\.fingerprint\(data\)\}`;/);
+ // Een tweede tik op + terwijl de eerste nog op verbinding wacht, is een tweede portie en krijgt haar eigen plaats; een
+ // poging die mislukte, hergebruikt de hare (de regel zelf staat in tests/terugzetten.test.mjs).
+ assert.match(voeding,/const operationKey = plaatsInWachtrij\(wachtSleutel\(data\), \{ bezet: \(plaats\) => Boolean\(inWachtrij\(plaats\)\), mislukt: misluktePlaatsen \}\);/);
+ assert.equal(voeding.split("outbox.submit('nutrition_logs'").length-1,1,'een los product, een maaltijd in opbouw en een bewaarde maaltijd gaan allemaal door voegRijToe');
+ // Zonder verbinding is een registratie in de wachtrij geen fout: ze telt als toegevoegd en vertrekt later vanzelf.
+ assert.match(voeding,/if \(await staatTeWachten\(operationKey\)\) \{[^\n]*return \{ wacht: true, toevoeging \}; \}/);
+ assert.match(voeding,/return Boolean\(entry && !entry\.invalid && !entry\.saved\) && await zonderVerbinding\(\);/);
+ assert.match(voeding,/await voegToeEnSluit\(rijVan\(dit\.items, dit\.maaltijd, [^\n]*\), dit\.bewaar\);\n        if \(opbouw === dit\) \{ opbouw = null; tekenOpbouw\(\); \}/);
  assert.doesNotMatch(voeding,/operationKey = `nutrition-\$\{dag\}`/,'geen gedeelde plaats per dag meer');
  assert.match(voeding,/<div class="melding melding--info" id="wachtrij" role="status" hidden><\/div>/);
  assert.match(voeding,/addEventListener\('online', \(\) => \{ if \(wachtenden\(outbox, sessie\.user\.id, \{ tabel: 'nutrition_logs' \}\)\.length\) werkWachtrijBij\(\{ stil: true \}\); \}\);/);
  assert.match(voeding,/const sessie = await startSessie\(vereisSessie, document\.getElementById\('maaltijden'\), \{/);
  assert.match(lees('assets/features/client/meals.js'),/operationKey=`personal-meal-\$\{row\.id\}-\$\{outbox\.fingerprint\(fixedPayload\.data\)\}`;/);
- assert.match(lees('app/workout.html'),/const sessie = await startSessie\(vereisSessie, document\.getElementById\('inhoud'\)\);/);
- assert.match(lees('app/workout.html'),/if \(\/niet gevonden\/\.test\(err\.message\)\) inhoud\.innerHTML = `<div class="kaart leeg">\$\{escapeHtml\(err\.message\)\}<\/div>`;\n        else toonStartFout\(inhoud, err\.message\);/);
- for(const [naam,formulier] of [['daglog','daglog-form'],['weeklog','formulier'],['metingen','formulier']]){
+ assert.match(lees('app/workout.html'),/const inhoud = document\.getElementById\('inhoud'\);\nconst sessie = await startSessie\(vereisSessie, inhoud\);/);
+ assert.match(lees('app/workout.html'),/if \(\/niet gevonden\/\.test\(err\.message\)\) inhoud\.innerHTML = `<p class="training-leeg">\$\{escapeHtml\(t\(err\.message\)\)\}<\/p><a class="knop" href="\/app\/programma\.html">\$\{t\('Naar je trainingen'\)\}<\/a>`;\n    else toonStartFout\(inhoud, err\.message\);/);
+ // Het Dagboek is sinds 22/12/2026 één kaart, geen formulier; de weekreflectie vraagt niets meer.
+ assert.match(lees('app/daglog.html'),/<div id="start-fout" hidden><\/div>\s*<div id="dagboek">/);assert.match(lees('assets/features/client/pagina-daglog.js'),/const sessie=await startSessie\(vereisSessie,\$\('start-fout'\),\{verberg:\[\$\('dagboek'\)\]\}\);/);
+ for(const [naam,formulier] of [['metingen','formulier']]){
   const pagina=lees(`app/${naam}.html`);
   assert.match(pagina,new RegExp(`<div id="start-fout" hidden></div>\\s*<form [^>]*id="${formulier}"`),`${naam}: het blok staat voor het formulier`);
   assert.ok(pagina.includes(`const sessie = await startSessie(vereisSessie, document.getElementById('start-fout'), { verberg: [document.getElementById('${formulier}')`),naam);
  }
- for(const naam of ['voeding','workout','daglog','weeklog','metingen'])assert.doesNotMatch(lees(`app/${naam}.html`),/const sessie = await vereisSessie\(\);/,`${naam}: geen kale aanmelding meer`);
+ for(const naam of ['voeding','workout','daglog','metingen'])assert.doesNotMatch(lees(`app/${naam}.html`),/const sessie ?= ?await vereisSessie\(\);/,`${naam}: geen kale aanmelding meer`);
  const vandaag=lees('assets/features/client/today.js');
  assert.match(vandaag,/const wacht=await verstuurWachtende\(outbox,gebruiker\)\.catch\(\(\)=>\(\{klaar:\[\],open:wachtenden\(outbox,gebruiker\)\}\)\);/);
  assert.match(vandaag,/if\(wacht\.open\.length\)\{const blok=document\.createElement\('div'\);blok\.className='melding melding--info';blok\.id='home-wachtrij';/);

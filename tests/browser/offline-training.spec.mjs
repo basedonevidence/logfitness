@@ -17,6 +17,8 @@ const settings=localSettings(),options={auth:{persistSession:false,autoRefreshTo
 const admin=createClient(settings.url,settings.serverKey,options),users=[];
 const check=r=>{if(r.error)throw Error(r.error.message);return r.data;};
 const eerder=today(new Date(Date.now()-3*24*3600*1000));
+// Zoals de app een dag schrijft: "19 december".
+const dagMaand=dag=>new Date(`${dag}T12:00:00`).toLocaleDateString('nl-BE',{day:'numeric',month:'long'});
 let server,origin,sam,nieuw;
 
 async function account(name,{schema=true}={}){
@@ -66,9 +68,10 @@ test.afterAll(async()=>{
 test('zonder verbinding: het schema en de workout komen uit de kopie, met een balk die zegt van wanneer',async({page})=>{
  test.setTimeout(60000);
  await login(page,sam);
- // Met verbinding: de klant opent zijn schema en zijn workout. Er staat geen balk.
+ // Met verbinding: de klant opent zijn training. Met één programma valt de lijst weg: hij ziet meteen zijn volgende
+ // training (22/12/2026). Er staat geen balk.
  await page.goto(`${origin}/app/programma.html`);
- await expect(page.getByText('Schema voor de kelderzaal')).toBeVisible();
+ await expect(page.locator('#volgende-naam')).toHaveText('Bovenlichaam');
  await page.goto(`${origin}${sam.workoutUrl}`);
  await expect(page.getByText('Bench Press (Barbell)').first()).toBeVisible();
  await expect(page.locator('.offline-balk')).toHaveCount(0);
@@ -76,24 +79,28 @@ test('zonder verbinding: het schema en de workout komen uit de kopie, met een ba
  // De verbinding valt weg.
  await verbindingWeg(page);
  await page.goto(`${origin}/app/programma.html`);
- await expect(page.getByText('Schema voor de kelderzaal')).toBeVisible({timeout:15000});
+ await expect(page.locator('#volgende-naam')).toHaveText('Bovenlichaam',{timeout:15000});
  await expect(page.locator('.offline-balk')).toContainText('Geen verbinding. Je ziet de stand van');
+ // De lijst met alle programma's komt ook uit de kopie, en een programma opent er.
+ await page.goto(`${origin}/app/programma.html?alle=1`);
+ await expect(page.getByText('Schema voor de kelderzaal')).toBeVisible({timeout:15000});
  await page.goto(`${origin}/app/programma.html?id=${sam.program.program_id}`);
- await expect(page.getByText('Bovenlichaam')).toBeVisible({timeout:15000});
+ await expect(page.locator('#volgende-naam')).toHaveText('Bovenlichaam',{timeout:15000});
  await page.goto(`${origin}${sam.workoutUrl}`);
  await expect(page.getByText('Bench Press (Barbell)').first()).toBeVisible({timeout:15000});
  await expect(page.locator('.offline-balk')).toContainText('Geen verbinding. Je ziet de stand van');
  // De workout toont hetzelfde als met verbinding, de vorige prestatie inbegrepen.
  expect(await page.locator('#inhoud').innerText()).toBe(metVerbinding);
  // De oefening open: de vorige prestatie (17,5 kg, drie dagen geleden) komt uit de kopie van de geschiedenis.
- await page.getByText('Bench Press (Barbell)').first().click();
- await expect(page.getByText(`${eerder} · 8 × 17.5 kg · RPE 7`)).toBeVisible();
+ await page.locator('[data-exercise-index="0"]').click();
+ await expect(page.locator('.vorige-wanneer')).toHaveText(`Vorige keer, ${dagMaand(eerder)}`);
+ await expect(page.locator('.vorige-sets')).toHaveText('17,5 kg × 8');
  await page.screenshot({path:'.local/ui-proof/offline-workout.png',fullPage:true});
  // Twee sets loggen en afronden, nog altijd zonder verbinding: de training blijft op het toestel wachten.
  await page.getByLabel('Set 1 herhalingen',{exact:true}).fill('8');await page.getByLabel('Set 1 gewicht in kilogram',{exact:true}).fill('20');
  await page.getByLabel('Set 2 herhalingen',{exact:true}).fill('7');await page.getByLabel('Set 2 gewicht in kilogram',{exact:true}).fill('20');
- await page.getByRole('button',{name:'Opslaan en sluiten',exact:true}).click();
- await expect(page.locator('#knop-afronden')).toHaveText('Workout afronden (2 sets)');
+ await page.getByRole('button',{name:'Terug naar het overzicht',exact:true}).click();
+ await expect(page.locator('#knop-afronden')).toHaveText('Training afronden (2 sets)');
  await page.locator('#knop-afronden').click();
  await expect(page.locator('#melding')).toHaveText('Geen verbinding. Je training staat op dit toestel en wordt verstuurd zodra je de app opent met verbinding.',{timeout:15000});
  await page.screenshot({path:'.local/ui-proof/offline-workout-afgerond.png',fullPage:true});
@@ -111,7 +118,7 @@ test('zonder verbinding: het schema en de workout komen uit de kopie, met een ba
  await expect.poll(async()=>(await opServer()).length,{timeout:15000}).toBe(1);
  expect((await opServer())[0].data.sets.map(set=>`${set.reps}x${set.weight_kg}`)).toEqual(['8x20','7x20']);
  await page.goto(`${origin}${sam.workoutUrl}`);
- await expect(page.locator('#knop-afronden')).toHaveText('Workout opgeslagen');
+ await expect(page.locator('#melding')).toHaveText('Deze training is bewaard.');
  expect(await opServer()).toHaveLength(1);
 });
 
@@ -124,7 +131,9 @@ test('zonder verbinding en zonder kopie: de pagina zegt dat het nog niet op dit 
  await page.waitForFunction(()=>Boolean(localStorage.getItem('mdk2-sessiekopie')));
  await verbindingWeg(page);
  await page.goto(`${origin}/app/programma.html`);
- await expect(page.locator('#melding')).toHaveText('Geen verbinding. Dit staat nog niet op dit toestel: open het een keer met verbinding.',{timeout:15000});
+ // De melding staat waar het programma zou staan, met een knop om het opnieuw te proberen (nr. 5).
+ await expect(page.locator('#inhoud')).toContainText('Geen verbinding. Dit staat nog niet op dit toestel: open het een keer met verbinding.',{timeout:15000});
+ await expect(page.locator('#inhoud').getByRole('button',{name:'Opnieuw proberen',exact:true})).toBeVisible();
 });
 
 test('uitloggen wist de kopie en de bewaarde aanmelding',async({page})=>{

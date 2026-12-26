@@ -2,10 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {ALLE_AI_JA} from './toestemming-hulp.mjs';
 import {Readable} from 'node:stream';
-import {ACTIE_HULPMIDDELEN,GRENZEN_ACTIES,ACTIE_ZIN,leesActieAanroepen,geldigeActie,actieRegel,beschikbareWorkouts,sorteerOpNaam,trainingSleutel,leesTrainingStaat,setsVoor,slotOefening,trainingRij,volumeTotNu} from '../assets/features/client/mdktje-actie.js';
+import {ACTIE_HULPMIDDELEN,GRENZEN_ACTIES,ACTIE_ZIN,leesActieAanroepen,geldigeActie,actieRegel,beschikbareWorkouts,sorteerOpNaam,trainingSleutel,leesTrainingStaat,setsVoor,slotOefening,slotVoor,oefeningenInTraining,trainingRij,volumeTotNu} from '../assets/features/client/mdktje-actie.js';
 import {volumeVan,workoutVolume,totaalVolume} from '../assets/features/client/volume-model.js';
 import {knipGesprek,leesBewaard,bewaarbaar,nieuwBijOpenen} from '../assets/features/client/vraag-model.js';
 import {validateWorkoutSet,validateCardioSet} from '../assets/features/client/workout-validation.js';
+import {doelZin,voorbeeldVoor} from '../assets/features/client/set-regels.js';
 import {klaarHtml} from '../assets/features/client/workout-klaar.js';
 import {createVraagHandler,zonderNagemaakteNotitie,NOTITIE_WEG} from '../lib/server/vraag-handler.mjs';
 import {systeemprompt} from '../lib/server/vraag-masterprompt.mjs';
@@ -66,7 +67,7 @@ test('het totale volume: gewicht maal herhalingen, zonder lichaamsgewicht en car
  assert.doesNotMatch(klaarHtml({naam:'Lopen',kaart:null,getraind:[],meeste:0,niveaus:{},oefeningen:1}),/klaar-volume/,'zonder volume geen regel');
  // Dezelfde som op de workoutpagina, het coachportaal, Progressie en in de chat.
  assert.match(lees('app/workout.html'),/volume: workoutVolume\(rij\)/);assert.match(lees('assets/features/coach/client.js'),/volume:workoutVolume\(saved\)/);
- assert.match(lees('assets/features/client/progress.js'),/totaalVolume\(recenteTrainingen\)/);assert.match(lees('assets/features/client/mdktje-training.js'),/volume:volumeVan\(rij\.data\?\.sets\)/);
+ assert.match(lees('assets/features/client/progressie-training.js'),/const dertig=totaalVolume\(trainingen\.filter\(r=>String\(r\.log_date\)>=dagTerug\(vandaag,29\)\)\)/);assert.match(lees('assets/features/client/mdktje-training.js'),/volume:volumeVan\(rij\.data\?\.sets\)/);
 });
 
 const oef=(id,naam,extra={})=>({exercise_id:id,exercise_name:naam,sets:3,reps_target:'8–12',weight_target_kg:null,notes:'',...extra});
@@ -107,7 +108,7 @@ test('de training uit de chat levert dezelfde rij op als de workoutpagina, met d
  assert.deepEqual([set.exercise_id,set.notes,set.original_exercise_id],['ex_009','[Gewisseld van: Bench Press] ging vlot','ex_001']);
  // Een set met een onmogelijk getal noemt de oefening en de set.
  sets[1].reps='acht';
- assert.throws(()=>trainingRij({gebruiker:'u1',datum:'2026-11-24',programId:'p1',workout,staat,opzoek,valideer:validateWorkoutSet,valideerCardio:validateCardioSet}),/^Error: Bench Press \(Barbell\), set 2: Herhalingen/);
+ assert.throws(()=>trainingRij({gebruiker:'u1',datum:'2026-11-24',programId:'p1',workout,staat,opzoek,valideer:validateWorkoutSet,valideerCardio:validateCardioSet}),/^Error: Bench Press \(Barbell\), set 2: Typ de herhalingen als een heel getal/);
 });
 
 // --- de serverroute ------------------------------------------------------------------------------------------------
@@ -160,13 +161,28 @@ test('de route: een training starten, de eigen zin van het model blijft staan, e
 test('het blad van Voeding beschrijven opent ook vanuit de chat: zonder knop, met een beschrijving die al gegeven is, en meldt wat er bewaard is',()=>{
  const blad=lees('assets/features/client/meal-text-flow.js');
  assert.match(blad,/export function createMealTextFlow\(\{session, trigger = null, /);
- assert.match(blad,/trigger\?\.addEventListener\('click', open\);/);assert.match(blad,/trigger\?\.focus\(\{preventScroll: true\}\); onClosed\(\);/);
- assert.match(blad,/function verwerkTekst\(nieuweTekst, \{maaltijd: voorkeur = null\} = \{\}\) \{/);
- assert.match(blad,/if \(opgeslagen\) \{ opgeslagen = false; await onSaved\(bewaard\); \}/);
+ assert.match(blad,/trigger\?\.addEventListener\('click', \(\) => open\(\)\);/);assert.match(blad,/trigger\?\.focus\(\{preventScroll: true\}\); onClosed\(\);/);
+ assert.match(blad,/function verwerkTekst\(nieuweTekst, \{maaltijd: voorkeur = null, bij: van = null\} = \{\}\) \{/);
+ assert.match(blad,/if \(maaltijd === dit\) \{ maaltijd = null; stap = 'tekst'; \}\n\s*if \(verwerkteTekst === dit\.beschrijving\) \{ verwerkteTekst = ''; aanvraagId = null; \}/,'na het bewaren is alles weg, ook het aanvraag-id');
+ assert.match(blad,/if \(tekst\.trim\(\) === dit\.beschrijving\) \{/,'wat de klant intussen nieuw typte, blijft staan');
+ // De chat krijgt terug bij welke kaart het blad hoorde: opent de klant intussen een andere, dan klopt het nog.
+ assert.match(blad,/const dit = maaltijd, van = bij;/);assert.match(blad,/await onSaved\(payload, uit, van\);\n/);
+ // "Klopt dit?" is een stap boven de beschrijving, ook in de chat (23/12/2026). Daar heeft de eerste stap geen knop terug.
+ assert.match(blad,/bevestigen \? terugKnop\(t\('Wat heb je gegeten\?'\), \{klasse, uit: bewaart\}\) : terugKnop\(naamVanVorig\(\), \{onder: vorig\?\.id, klasse\}\);/);
  // De chat: pas "Toevoegen aan dag" in dat blad zet iets in het logboek; de kaart toont daarna wat er bewaard is.
  const chat=lees('assets/features/client/vraag.js');
- assert.match(chat,/blad\?\?=createMealTextFlow\(\{session:sessieNu,onSaved:voedingGelogd\}\);/);
+ assert.match(chat,/blad\?\?=createMealTextFlow\(\{session:sessieNu,onSaved:\(bewaard,_,actie\)=>voedingGelogd\(bewaard,actie\),onFout:toonFout\}\);/);
  assert.match(chat,/if\(nieuweVoeding\)openVoeding\(nieuweVoeding\);/);
  assert.match(chat,/if\(doel\?\.closest\('dialog'\)\)return;/,'een blad boven de chat scrolt zelf');
  assert.match(lees('app/vraag.html'),/photo\.css"><link rel="stylesheet" href="\/assets\/features\/client\/spierkaart\.css"><link rel="stylesheet" href="\/assets\/features\/client\/workout-klaar\.css">/);
+});
+
+test('na een wissel vraagt het schema nog dezelfde sets en herhalingen, maar niet het gewicht van de andere oefening',()=>{
+ const workout={exercises:[{exercise_id:'ex_001',exercise_name:'Bench Press',sets:3,reps_target:'6-8',weight_target_kg:80}]};
+ const opzoek=id=>({id,name_nl:'Bench Press'}),gewoon={swaps:{}},gewisseld={swaps:{0:{exercise:{id:'ex_009',name_nl:'Push-up'},original_id:'ex_001',original_name:'Bench Press'}}};
+ const lees=staat=>{const [{slot}]=oefeningenInTraining(workout,{sets:{},...staat},opzoek);return [doelZin(slot),voorbeeldVoor(0,{slot})];};
+ assert.deepEqual(lees(gewoon),['3 sets van 6 tot 8, met 80 kg',{reps:'6',kg:'80'}]);
+ assert.deepEqual(lees(gewisseld),['3 sets van 6 tot 8',{reps:'6',kg:''}]);
+ // Het schema zelf verandert niet, en zonder wissel komt het letterlijk terug.
+ assert.equal(workout.exercises[0].weight_target_kg,80);assert.equal(slotVoor(workout,gewoon,0),workout.exercises[0]);
 });

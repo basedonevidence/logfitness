@@ -1,6 +1,7 @@
 // De iPhone-app van MDK Loggen. Een echte app, geen schil rond de website: de schermen zijn hier getekend,
 // de cijfers komen van dezelfde server als de web-app (/api/v2/log/...), zodat de regels op één plek staan.
 import SwiftUI
+import AVFoundation
 
 @main
 struct MDKLoggenApp: App {
@@ -9,6 +10,9 @@ struct MDKLoggenApp: App {
     init() {
         // Een knop "Klaar" boven elk cijferblok, ook in bladen (AfwerkingToetsenbord.swift).
         AfwerkingToetsenbord.installeer()
+        // De muziek van de klant (Spotify, Apple Music) speelt door. Zonder deze regel pauzeert iOS ze zodra een
+        // oefenvideo start, ook al hebben die video's geen geluid (melding van een klant, 21/12/2026).
+        try? AVAudioSession.sharedInstance().setCategory(.ambient, options: .mixWithOthers)
     }
 
     var body: some Scene {

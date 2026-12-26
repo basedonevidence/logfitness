@@ -16,7 +16,7 @@ function knop({disabled=false,ariaDisabled=null,inert=false,past=true}={}){
 }
 function omgeving(){
  let tijd=0,volgnummer=0;const timers=new Map(),luisteraars={},html=new Set(),venster={};
- const doc={addEventListener:(soort,fn,opties)=>{luisteraars[soort]={fn,opties};},documentElement:{classList:{add:k=>html.add(k)}},defaultView:{addEventListener:(soort,fn)=>{venster[soort]=fn;}},querySelectorAll:()=>doc.ingedrukt||[]};
+ const doc={addEventListener:(soort,fn,opties)=>{luisteraars[soort]={fn,opties};},documentElement:{classList:{add:k=>html.add(k),remove:k=>html.delete(k)}},defaultView:{addEventListener:(soort,fn)=>{venster[soort]=fn;}},querySelectorAll:()=>doc.ingedrukt||[]};
  const opties={nu:()=>tijd,straks:(fn,ms)=>{const id=++volgnummer;timers.set(id,{fn,op:tijd+ms});return id;},stop:id=>timers.delete(id)};
  function verder(ms){
   const einde=tijd+ms;
@@ -111,6 +111,18 @@ test('vangnetten: een gemist loslaten, een tweede indruk en terugkomen uit de ge
  o.venster.pageshow({persisted:true});assert.equal(blijver.klassen,'');
 });
 
+test('de gele rand is er voor het toetsenbord: na een tik of een veeg is hij weg, met Tab of een pijl komt hij terug',()=>{
+ const o=omgeving(),heeft=()=>o.html.has('met-vinger');
+ assert.equal(heeft(),false,'wie nog niets aanraakte, ziet de rand');
+ // Ook een veeg over een lege plek telt, en een tweede vinger.
+ o.stuur('pointerdown',{target:null,pointerType:'touch'});assert.equal(heeft(),true);
+ o.stuur('keydown',{key:'a'});o.stuur('keydown',{key:'Enter'});assert.equal(heeft(),true,'typen op het scherm is geen toetsenbord');
+ o.stuur('keydown',{key:'Tab'});assert.equal(heeft(),false);
+ o.stuur('pointerdown',{target:knop(),isPrimary:false});assert.equal(heeft(),true);
+ o.stuur('keydown',{key:'ArrowDown'});assert.equal(heeft(),false);
+ assert.match(lees('../assets/stijl.css'),/\n\.met-vinger \.mdk-shell--client :is\([^)]*\):focus-visible\{outline:0!important\}/);
+});
+
 // --- de stijl en de inhaakpunten ----------------------------------------------------------------------------
 test('de beweging staat alleen in de klant-scope en valt weg bij minder beweging',()=>{
  const css=lees('../assets/stijl.css'),start=css.indexOf('/* Beweging in de klant-app (11/11)');
@@ -124,7 +136,7 @@ test('de beweging staat alleen in de klant-scope en valt weg bij minder beweging
   if(regel.startsWith('@media')){assert.match(regel,/^@media \((prefers-reduced-motion:reduce|hover:hover|hover:none)\)\{/);
    for(const selector of regel.slice(regel.indexOf('{')+1).split('}').filter(s=>s.includes('{')).map(s=>s.slice(0,s.indexOf('{'))))assert.match(selector,/^\.mdk-shell--client /,selector);
    continue;}
-  for(const selector of regel.slice(0,regel.indexOf('{')).split(/,(?![^(]*\))/))assert.match(selector.trim(),/^((\.tik-aan )?\.mdk-shell--client |:root:has\(\.mdk-shell--client\)::view-transition-(old|new)\(root\)$)/,`buiten de klant-scope: ${selector}`);
+  for(const selector of regel.slice(0,regel.indexOf('{')).split(/,(?![^(]*\))/))assert.match(selector.trim(),/^((\.(tik-aan|met-vinger) )?\.mdk-shell--client |:root:has\(\.mdk-shell--client\)::view-transition-(old|new)\(root\)$)/,`buiten de klant-scope: ${selector}`);
  }
  assert.doesNotMatch(blok,/mdk-shell--coach|:root(?!:has\(\.mdk-shell--client\))|\bbody\b/);
  assert.match(blok,/\.mdk-shell--client \.tik\.tik\{scale:\.96;filter:brightness\(1\.12\)/);

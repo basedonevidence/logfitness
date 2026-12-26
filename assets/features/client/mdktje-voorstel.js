@@ -149,8 +149,8 @@ export function voorstelSchema(args,rijen,catalogus){
  if(String(rij.data?.source||'')!=='kompas')return fout('Dat schema komt van je coach. Een aanpassing daaraan bespreek je met Max.');
  const programma=structuredClone(rij.data),workouts=Array.isArray(programma.workouts)?programma.workouts:[];
  const gevonden=norm(args.workout)?zoek(workouts,args.workout,w=>w.workout_name).treffers:(workouts.length===1?workouts:[]);
- if(!gevonden.length)return fout('Die workout vind ik niet in dat schema.');
- if(gevonden.length>1)return fout('Die naam past bij meer dan één workout. Zeg welke je bedoelt.');
+ if(!gevonden.length)return fout('Die training vind ik niet in dat schema.');
+ if(gevonden.length>1)return fout('Die naam past bij meer dan één training. Zeg welke je bedoelt.');
  const workout=gevonden[0],oefeningen=Array.isArray(workout.exercises)?workout.exercises:[],regels=[];
  for(const w of args.wijzigingen){
   if(!w||typeof w!=='object')return fout('Het voorstel is niet leesbaar.');

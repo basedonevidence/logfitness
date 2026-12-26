@@ -78,5 +78,6 @@ test('rusthartslag en HRV uit Apple Gezondheid gaan niet mee naar de AI-dienst, 
  const dag=checkinDay({log_date:'2026-12-16',data:{gewicht:'80,8',slaap:'7u30',stappen:'7600',rhr:'54',hrv:'61'}});
  assert.equal(dag.stappen,7600);assert.equal(dag.slaap,'7u30');assert.ok(dag.gewicht_kg);
  assert.ok(!('rhr' in dag)&&!('hrv' in dag)&&!JSON.stringify(dag).includes('61'));
- assert.match(readFileSync(new URL('../privacy.html',import.meta.url),'utf8'),/<h2>Apple Gezondheid<\/h2>/);
+ assert.match(readFileSync(new URL('../privacy.html',import.meta.url),'utf8'),/<h2>Apple Gezondheid en Health Connect<\/h2>/);
+ assert.match(readFileSync(new URL('../privacy-en.html',import.meta.url),'utf8'),/<h2>Apple Health and Health Connect<\/h2>/);
 });

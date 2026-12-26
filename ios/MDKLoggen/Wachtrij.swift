@@ -9,10 +9,15 @@
 //     geeft bij een herhaalde aanvraag de eerst bewaarde rij terug. De plaats in de wachtrij is dat aanvraag-id.
 //   - daglog en meting zijn één rij per dag: de server overschrijft de rij van die dag. De plaats in de wachtrij is
 //     de dag, zodat een nieuwe versie van dezelfde dag de vorige vervangt die nog wacht.
+//   - het Dagboek (versie 1.1) bewaart per antwoord: `rij` is dan {log_date, velden} en gaat naar POST log/dagboek, dat
+//     enkel die velden zet. Per dag is er één plaats waarin nieuwe antwoorden bij de oude komen; na het versturen valt
+//     alleen weg wat intussen niet meer veranderde. Een volledige dag die versie 1.0 nog liet wachten (`daily_logs`),
+//     vertrekt zoals vroeger, en altijd voor de losse antwoorden van diezelfde dag.
 //   - een rij met `id` (een bestaande voeding of workout bijwerken) gaat niet in de wachtrij, zoals in de web-app.
 // Verstuurt de wachtrij een nieuwe voeding of workout, dan onthoudt ze welke rij de server maakte (het bewijs).
 // Bewaart een scherm daarna dezelfde registratie opnieuw (een workout die na het afronden nog wijzigde), dan wordt
-// dat een aanpassing van die rij in plaats van een herhaalde aanvraag die de wijziging zou negeren.
+// dat een aanpassing van die rij in plaats van een herhaalde aanvraag die de wijziging zou negeren. Hetzelfde als de
+// server al een oudere versie blijkt te hebben: het antwoord ging verloren en de klant wijzigde nadien nog iets.
 //
 // Alles staat per gebruiker in de eigen opslag van de app, met bestandsbescherming
 // `completeUntilFirstUserAuthentication`, buiten de reservekopie. `Wachtrij.wis(voor:)` wist het bij uitloggen.
@@ -37,6 +42,8 @@ struct WachtrijItem: Codable, Identifiable, Equatable {
     var sinds: Date
     /// De melding van de laatste mislukte poging die geen verbindingsfout was (bv. een weigering van de server).
     var laatsteFout: String?
+    /// Er vertrok al een oudere versie van deze registratie. Misschien kwam die aan zonder dat het antwoord terugkwam.
+    var gewijzigd: Bool?
 
     var dag: String { rij["log_date"].tekst ?? "" }
     var requestId: String? { rij["request_id"].tekst }
@@ -44,20 +51,22 @@ struct WachtrijItem: Codable, Identifiable, Equatable {
     /// De soort zoals de pagina Meer van de web-app ze noemt.
     var soort: String {
         switch tabel {
-        case "workout_logs": return "Workout"
-        case "body_metrics": return "Metingen"
-        case "daily_logs": return "Dagboek"
-        default: return "Voeding"
+        case "workout_logs": return t("Training")
+        case "body_metrics": return t("Metingen")
+        case "daily_logs", Wachtrij.dagboek: return t("Dagboek")
+        default: return t("Voeding")
         }
     }
 
-    /// De regel onder de soort, zoals op Meer: de naam van de workout, de namen van de producten, anders "Registratie".
+    /// De regel onder de soort, zoals op Meer: de naam van de training, de namen van de producten, anders wat het is.
     var detail: String {
+        if tabel == Wachtrij.dagboek || tabel == "daily_logs" { return t("Je antwoorden van die dag") }
+        if tabel == "body_metrics" { return t("Je meting van die dag") }
         let data = rij["data"]
         if let naam = data["workout_name"].tekst, !naam.isEmpty { return naam }
         let namen = data["items"].lijst.compactMap { $0["name"].tekst }.filter { !$0.isEmpty }
         if !namen.isEmpty { return namen.joined(separator: ", ") }
-        return "Registratie"
+        return t("Registratie")
     }
 }
 
@@ -78,17 +87,25 @@ final class Wachtrij: ObservableObject {
 
     /// De code van de `AppFout` die `API.bewaar` gooit wanneer de rij in de wachtrij staat.
     static let code = "IN_WACHTRIJ"
-    static let tabellen = ["nutrition_logs", "workout_logs", "daily_logs", "body_metrics"]
+    /// De losse antwoorden van het Dagboek (POST log/dagboek). Geen tabel van de databank: wel een eigen soort hier.
+    nonisolated static let dagboek = "dagboek"
+    static let tabellen = ["nutrition_logs", "workout_logs", "daily_logs", "body_metrics", dagboek]
     private static let aanvullen = ["nutrition_logs", "workout_logs"]
 
     /// Wat er voor de aangemelde gebruiker wacht, oudste eerst.
     @Published private(set) var items: [WachtrijItem] = []
     @Published private(set) var bezig = false
+    /// Dagen van het Dagboek die nu voor het eerst onderweg zijn: ze staan al op het toestel, maar er "wacht" nog niets.
+    @Published private(set) var onderweg: [String: Int] = [:]
+    /// Wat de klant te zien krijgt als wachtend (beginscherm en Meer): alles, behalve wat net vertrok.
+    var zichtbaar: [WachtrijItem] { items.filter { onderweg[$0.id] == nil } }
 
     private weak var sessie: Sessie?
     private var userId: String?
     private var bewijzen: [String: Bewijs] = [:]
     private var lopend: Task<Int, Never>?
+    /// Per dag van het Dagboek hoogstens één verzoek tegelijk: zo haalt een ouder antwoord een nieuwer nooit in.
+    private var dagenOnderweg: [String: Task<Void, Error>] = [:]
     private var luisteraars: [AnyCancellable] = []
 
     private struct Bewijs: Codable { let id: JSON; let op: Date }
@@ -124,8 +141,9 @@ final class Wachtrij: ObservableObject {
             defer { self.lopend = nil; self.bezig = false }
             self.bezig = true
             var verstuurd: [String] = []
-            for item in self.items {
-                guard self.items.contains(where: { $0.id == item.id }) else { continue }
+            for plaats in self.items.map(\.id) {
+                // De versie van nu: er kan intussen iets bijgekomen zijn.
+                guard let item = self.items.first(where: { $0.id == plaats }) else { continue }
                 do {
                     try await self.stuur(item)
                     verstuurd.append(item.tabel)
@@ -157,7 +175,11 @@ final class Wachtrij: ObservableObject {
         items.filter { $0.tabel == tabel && (dag == nil || $0.dag == dag) }
     }
 
+    /// Wacht deze registratie nog, of verstuurde de wachtrij ze al? Dan is ze afgerond, wat het scherm er ook van weet.
+    func kent(_ aanvraag: String) -> Bool { bewijzen[aanvraag] != nil || items.contains { $0.requestId == aanvraag } }
+
     private func stuur(_ item: WachtrijItem) async throws {
+        if item.tabel == Self.dagboek { try await stuurDagboek(item.id); return }
         guard let sessie else { throw AppFout("Log opnieuw in.", status: 401) }
         var rij = item.rij
         // Verstuurde de wachtrij deze registratie al eerder (een kopie die nog bleef staan), dan wordt het een aanpassing.
@@ -167,7 +189,13 @@ final class Wachtrij: ObservableObject {
             if let aanvraag = item.requestId, Self.aanvullen.contains(item.tabel), !bewaard["id"].isNull {
                 bewijzen[aanvraag] = Bewijs(id: bewaard["id"], op: Date())
             }
-            items.removeAll { $0.id == item.id }
+            // Enkel als de klant hier zelf iets wijzigde. Anders paste iemand de rij intussen elders aan, en dat blijft staan.
+            // Bewaarde hij intussen iets nieuwers, dan wacht deze versie niet meer en telt ze ook niet meer.
+            if item.gewijzigd == true, items.contains(where: { $0.id == item.id && $0.rij == item.rij }), let nieuwer = nieuwer(tabel: item.tabel, rij: rij, bewaard: bewaard) {
+                let _: JSON = try await API(sessie: sessie).post("log/save", ["table": .tekst(item.tabel), "row": nieuwer])
+            }
+            // Kwam er intussen een nieuwere versie op die plaats, dan blijft die wachten.
+            items.removeAll { $0.id == item.id && $0.rij == item.rij }
             schrijf()
         } catch {
             if !Self.isGeenVerbinding(error), let i = items.firstIndex(where: { $0.id == item.id }) {
@@ -180,7 +208,105 @@ final class Wachtrij: ObservableObject {
 
     private func meld(_ tabellen: [String]) {
         guard !tabellen.isEmpty else { return }
-        NotificationCenter.default.post(name: .wachtrijVerstuurd, object: nil, userInfo: ["tabellen": Array(Set(tabellen))])
+        // Een antwoord van het Dagboek komt in de check-in van die dag terecht: wie daarnaar luistert, moet het ook weten.
+        let alle = tabellen.contains(Self.dagboek) ? tabellen + ["daily_logs"] : tabellen
+        NotificationCenter.default.post(name: .wachtrijVerstuurd, object: nil, userInfo: ["tabellen": Array(Set(alle))])
+    }
+
+    // MARK: het Dagboek (losse antwoorden per dag)
+
+    /// Bewaart antwoorden van één dag: eerst op het toestel, dan meteen naar de server. `velden`: {veld: waarde}, waarbij
+    /// `null` het antwoord wist. Zonder verbinding blijft het staan (`.wacht`) en gaat het later vanzelf mee. Weigert de
+    /// server een antwoord, dan valt het weg en komt zijn melding terug als fout; bij een storing blijft het wachten.
+    func bewaarDagboek(dag: String, velden: [String: JSON], sessie: Sessie) async throws -> BewaarUitkomst {
+        koppel(sessie)
+        guard userId != nil else { throw AppFout(t("Log opnieuw in."), status: 401) }
+        let plaats = legDagboekKlaar(dag: dag, velden: velden)
+        onderweg[plaats, default: 0] += 1
+        defer { let rest = (onderweg[plaats] ?? 1) - 1; onderweg[plaats] = rest > 0 ? rest : nil }
+        do {
+            // Een volledige dag van versie 1.0 moet eerst weg: die vervangt de hele rij van die dag.
+            if items.contains(where: { $0.tabel == "daily_logs" && $0.dag == dag }) { await verstuurEnWacht() }
+            try await stuurDagboek(plaats)
+            return .bewaard(.null)
+        } catch {
+            if Self.isGeenVerbinding(error), let item = items.first(where: { $0.id == plaats }) { return .wacht(item) }
+            throw error
+        }
+    }
+
+    /// De antwoorden van een dag die nog op het toestel wachten. Geen verbinding nodig om ze te tonen.
+    func dagboekWacht(_ dag: String) -> [String: JSON] {
+        items.first { $0.tabel == Self.dagboek && $0.dag == dag }?.rij["velden"].object ?? [:]
+    }
+
+    /// Een scherm dat al dicht is, laat zo toch weten dat er iets nieuws bij de server staat.
+    func zegVerstuurd(_ tabel: String) { meld([tabel]) }
+
+    private func legDagboekKlaar(dag: String, velden: [String: JSON]) -> String {
+        let plaats = "\(Self.dagboek)|\(dag)"
+        if let i = items.firstIndex(where: { $0.id == plaats }) {
+            var rij = items[i].rij
+            rij["velden"] = .object((rij["velden"].object ?? [:]).merging(velden) { _, nieuw in nieuw })
+            items[i].rij = rij
+            items[i].laatsteFout = nil
+        } else {
+            items.append(WachtrijItem(id: plaats, tabel: Self.dagboek, rij: ["log_date": .tekst(dag), "velden": .object(velden)], sinds: Date(), laatsteFout: nil))
+        }
+        schrijf()
+        return plaats
+    }
+
+    /// Verstuurt wat er van een dag wacht, met de waarden van dit moment. Loopt er al een verzoek voor die dag, dan wacht
+    /// dit tot het klaar is en gaat daarna mee wat er nog overblijft.
+    private func stuurDagboek(_ plaats: String) async throws {
+        while let bezig = dagenOnderweg[plaats] { _ = await bezig.result }
+        guard let item = items.first(where: { $0.id == plaats }) else { return }
+        guard let sessie else { throw AppFout(t("Log opnieuw in."), status: 401) }
+        let velden = item.rij["velden"].object ?? [:]
+        let taak = Task { @MainActor () async throws -> Void in
+            defer { self.dagenOnderweg[plaats] = nil }
+            try await self.stuurVelden(plaats, item.dag, velden, sessie)
+        }
+        dagenOnderweg[plaats] = taak
+        try await taak.value
+    }
+
+    /// Eén verzoek met antwoorden van een dag. Weigert de server er een (een ongeldige waarde), dan gaan ze één voor één:
+    /// enkel het antwoord dat niet klopt, valt weg. Bij een storing of zonder verbinding blijft alles staan.
+    private func stuurVelden(_ plaats: String, _ dag: String, _ velden: [String: JSON], _ sessie: Sessie) async throws {
+        do {
+            let _: JSON = try await API(sessie: sessie).post("log/dagboek", ["log_date": .tekst(dag), "velden": .object(velden), "taal": .tekst(Taal.nu.code)])
+            laatVallen(plaats, velden)
+            DagboekKopie.werkBij(dag, velden, voor: userId)
+        } catch {
+            guard Self.isGeweigerd(error) else {
+                if !Self.isGeenVerbinding(error), let i = items.firstIndex(where: { $0.id == plaats }) {
+                    items[i].laatsteFout = error.localizedDescription
+                    schrijf()
+                }
+                throw error
+            }
+            guard velden.count > 1 else { laatVallen(plaats, velden); throw error }
+            var eerste: Error?
+            for (veld, waarde) in velden.sorted(by: { $0.key < $1.key }) {
+                do { try await stuurVelden(plaats, dag, [veld: waarde], sessie) }
+                catch { guard Self.isGeweigerd(error) else { throw error }; eerste = eerste ?? error }
+            }
+            if let eerste { throw eerste }
+        }
+    }
+
+    /// De server nam het niet aan (een ongeldige waarde, geen toegang): opnieuw proberen helpt dan niet.
+    nonisolated static func isGeweigerd(_ fout: Error) -> Bool { [400, 403, 422].contains((fout as? AppFout)?.status ?? 0) }
+
+    /// Haalt antwoorden uit de plaats van een dag, maar enkel als ze nog dezelfde waarde hebben: wat intussen nog
+    /// veranderde, blijft wachten. Is alles weg, dan is ook de plaats van die dag weg.
+    private func laatVallen(_ plaats: String, _ velden: [String: JSON]) {
+        guard let i = items.firstIndex(where: { $0.id == plaats }) else { return }
+        let rest = (items[i].rij["velden"].object ?? [:]).filter { velden[$0.key] != $0.value }
+        if rest.isEmpty { items.remove(at: i) } else { items[i].rij["velden"] = .object(rest); items[i].laatsteFout = nil }
+        schrijf()
     }
 
     private func startLuisteren() {
@@ -212,10 +338,27 @@ final class Wachtrij: ObservableObject {
         return uit
     }
 
-    /// De rij is bewaard: een oudere versie van dezelfde plaats die nog wachtte, is achterhaald.
-    func bevestigd(tabel: String, rij: JSON) {
-        guard let plaats = Self.plaats(tabel: tabel, rij: rij), items.contains(where: { $0.id == plaats }) else { return }
-        items.removeAll { $0.id == plaats }
+    /// Bij een aanvraag die hij al kent, geeft de server de versie terug die er het eerst was. Staat er nu iets anders, dan
+    /// is dit de aanpassing van die rij; nil als er niets bij te werken valt.
+    func nieuwer(tabel: String, rij: JSON, bewaard: JSON) -> JSON? {
+        guard Self.aanvullen.contains(tabel), rij["id"].isNull, let aanvraag = rij["request_id"].tekst, !bewaard["id"].isNull, bewaard["data"] != rij["data"] else { return nil }
+        bewijzen[aanvraag] = Bewijs(id: bewaard["id"], op: Date())
+        return bereid(tabel: tabel, rij: rij)
+    }
+
+    /// De rij is bewaard: een oudere versie die nog wachtte, is achterhaald. Ook als ze nu met haar nummer op de server
+    /// bewaard werd: anders ging die oudere versie er later nog overheen.
+    func bevestigd(tabel: String, rij: JSON, bewaard: JSON) {
+        haalUit([Self.plaats(tabel: tabel, rij: rij), Self.plaats(tabel: tabel, rij: ["request_id": bewaard["request_id"]])])
+    }
+
+    /// De klant verwijderde deze rij op de server: een kopie die nog wachtte, brengt ze niet terug.
+    func verwijderd(tabel: String, rij: JSON) { haalUit([Self.plaats(tabel: tabel, rij: ["request_id": rij["request_id"]])]) }
+
+    private func haalUit(_ plaatsen: [String?]) {
+        let weg = Set(plaatsen.compactMap { $0 })
+        guard items.contains(where: { weg.contains($0.id) }) else { return }
+        items.removeAll { weg.contains($0.id) }
         schrijf()
     }
 
@@ -224,7 +367,8 @@ final class Wachtrij: ObservableObject {
     func neemOp(tabel: String, rij: JSON, fout: Error) -> WachtrijItem? {
         guard Self.isGeenVerbinding(fout), let userId, let plaats = Self.plaats(tabel: tabel, rij: rij) else { return nil }
         if let voor = rij["user_id"].tekst, voor != userId { return nil }
-        let item = WachtrijItem(id: plaats, tabel: tabel, rij: rij, sinds: items.first(where: { $0.id == plaats })?.sinds ?? Date(), laatsteFout: nil)
+        let vorig = items.first { $0.id == plaats }
+        let item = WachtrijItem(id: plaats, tabel: tabel, rij: rij, sinds: vorig?.sinds ?? Date(), laatsteFout: nil, gewijzigd: vorig.map { $0.gewijzigd == true || $0.rij["data"] != rij["data"] })
         if let i = items.firstIndex(where: { $0.id == plaats }) { items[i] = item } else { items.append(item) }
         guard schrijf() else { items.removeAll { $0.id == plaats }; return nil }
         return item
@@ -252,15 +396,15 @@ final class Wachtrij: ObservableObject {
     /// De melding van een scherm wanneer zijn registratie in de wachtrij staat (letterlijk uit de web-app).
     static func wachtTekst(_ tabel: String) -> String {
         switch tabel {
-        case "workout_logs": return "Geen verbinding. Je training staat op dit toestel en wordt verstuurd zodra je de app opent met verbinding."
-        case "body_metrics": return "Geen verbinding. Je meting staat op dit toestel en wordt verstuurd zodra je weer verbinding hebt."
-        default: return "Geen verbinding. Dit staat op dit toestel en wordt verstuurd zodra je weer verbinding hebt."
+        case "workout_logs": return t("Geen verbinding. Je training staat op dit toestel en wordt verstuurd zodra je de app opent met verbinding.")
+        case "body_metrics": return t("Geen verbinding. Je meting staat op dit toestel en wordt verstuurd zodra je weer verbinding hebt.")
+        default: return t("Geen verbinding. Dit staat op dit toestel en wordt verstuurd zodra je weer verbinding hebt.")
         }
     }
 
     /// "1 registratie wacht op verbinding." of "{n} registraties wachten op verbinding." (wachtrij.js).
     static func aantalTekst(_ aantal: Int) -> String {
-        aantal == 1 ? "1 registratie wacht op verbinding." : "\(aantal) registraties wachten op verbinding."
+        meervoud(aantal, "1 registratie wacht op verbinding.", "{n} registraties wachten op verbinding.")
     }
 
     // MARK: wissen
@@ -272,6 +416,7 @@ final class Wachtrij: ObservableObject {
         try? FileManager.default.removeItem(at: map)
         if userId == nil || userId == gedeeld.userId {
             gedeeld.items = []
+            gedeeld.onderweg = [:]
             gedeeld.bewijzen = [:]
             gedeeld.userId = nil
         }

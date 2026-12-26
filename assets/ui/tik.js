@@ -28,7 +28,12 @@ export function startTik(doc=document,{nu=()=>performance.now(),straks=(fn,ms)=>
   const rest=geannuleerd?0:TIK_TIJDEN.zichtbaar-(nu()-a.sinds);
   if(rest>0)straks(()=>laat(a),rest);else laat(a);
  }
+ // De gele rand wijst de weg voor wie met het toetsenbord werkt. De app zet de aandacht soms zelf ergens op (na een stap terug
+ // op de rij waar de klant op tikte), en Safari tekent de rand dan ook na een tik of een veeg: die verdwijnt hier.
+ const html=doc.documentElement.classList;
+ doc.addEventListener('keydown',event=>{if(/^(Tab|Arrow)/.test(event.key))html.remove('met-vinger');},{passive:true,capture:true});
  doc.addEventListener('pointerdown',event=>{
+  html.add('met-vinger');
   if(event.button>0||event.isPrimary===false)return;
   const el=tikDoel(event.target);
   if(actief)einde(true);
@@ -41,5 +46,5 @@ export function startTik(doc=document,{nu=()=>performance.now(),straks=(fn,ms)=>
  doc.addEventListener('pointercancel',()=>einde(true),{passive:true,capture:true});
  // Terug uit de geschiedenis van de browser: een pagina mag niet met een ingedrukte knop terugkomen.
  doc.defaultView?.addEventListener('pageshow',event=>{if(event.persisted)doc.querySelectorAll('.tik,.tik-los').forEach(el=>el.classList.remove('tik','tik-los'));});
- doc.documentElement.classList.add('tik-aan');
+ html.add('tik-aan');
 }

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { nutritionTargets, previousPerformance, remainingRestSeconds, exerciseHistory, heaviestSet } from '../assets/features/client/training-helpers.js';
+import { nutritionTargets, previousPerformance, exerciseHistory, heaviestSet } from '../assets/features/client/training-helpers.js';
 
 test('missing or partial coach targets never invent nutrition advice',()=>{
  assert.deepEqual(nutritionTargets(null),{kcal:null,eiwit:null,kh:null,vet:null,vezels:null});
@@ -15,12 +15,6 @@ test('previous performance chooses the most recent actual exercise and excludes 
 });
 test('previous performance does not treat an original swapped exercise as performed',()=>{
  assert.equal(previousPerformance([{id:1,log_date:'2026-08-01',data:{sets:[{exercise_id:'leg-press',original_exercise_id:'squat'}]}}],'squat'),null);
-});
-test('rest timer uses the deadline across background pauses and never becomes negative',()=>{
- assert.equal(remainingRestSeconds(100000,1500),99);
- assert.equal(remainingRestSeconds(100000,99001),1);
- assert.equal(remainingRestSeconds(100000,150000),0);
- assert.equal(remainingRestSeconds(null,500),0);
 });
 
 const rij=(id,datum,sets,created='')=>({id,log_date:datum,created_at:created,data:{sets}});

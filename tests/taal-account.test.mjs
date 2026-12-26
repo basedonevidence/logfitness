@@ -12,10 +12,11 @@ import {CONSENT_SCOPES,AI_SCOPES,consentState,consentEvent,aiKeuze} from '../ass
 import {handoffMelding} from '../assets/features/client/kookboek-model.js';
 import {isLaadtekst} from '../assets/ui/vloei.js';
 import {VOORKEUREN} from '../assets/features/client/voorkeuren-model.js';
+import {wachtSleutelVoorDagboek} from '../assets/features/client/dagboek-wachtrij.js';
 
 // Taalkeuze, fase 3 (19/11/2026): de taalkeuze rechtsboven, de taal bij het account, en de accountpagina, de
-// metingen, de coachfeedback en de brug naar het kookboek in het Engels. De harde eis blijft: met Nederlands
-// verandert er niets, en het coachportaal krijgt geen taalkeuze.
+// coachfeedback en de brug naar het kookboek in het Engels. De harde eis blijft: met Nederlands verandert er niets, en
+// het coachportaal krijgt geen taalkeuze. De metingen staan sinds 22/12/2026 bij het Dagboek (taal-dagboek-progressie).
 const inEngels=async werk=>{await gebruikTaal('en');try{return await werk();}finally{await gebruikTaal('nl');}};
 // Een opslag zoals die van de browser, voor de duur van één test.
 async function metOpslag(werk,begin={}){
@@ -29,34 +30,32 @@ async function metOpslag(werk,begin={}){
 
 // --- Volledigheid van het woordenboek ----------------------------------------------------------------------------
 const SCRIPTS=['assets/ui/taalknop.js','assets/features/client/account.js','assets/features/client/feedback.js','assets/features/client/kookboek-handoff.js'];
-const PAGINAS=['app/metingen.html','app/feedback.html','app/kookboek.html'];
+const PAGINAS=['app/feedback.html','app/kookboek.html'];
+// De twee toestemmingsteksten van voor 22/12/2026: ze staan bij eerdere keuzes in de geschiedenis van de accountpagina.
+const OUDE_TEKSTEN=['Mijn coach mag mijn voedings-, trainings-, gewichts-, slaap- en welzijnsgegevens, waaronder gezondheidsgegevens, gebruiken voor mijn coaching. Hieronder valt computerondersteuning met AI voor samenvattingen en aandachtspunten. Mijn coach bepaalt de opvolging.','MDK Coaching BV mag een gepseudonimiseerde kopie van mijn logs gebruiken voor verbetering van het coachingsysteem en algemene statistieken. Deze kopie bevat geen naam, e-mailadres, telefoonnummer, foto’s of vrije tekst. Alleen mijn coach kan de code aan mij koppelen. Deze keuze staat los van mijn coaching.'];
 // Tekst die via een variabele door t() gaat, wordt hier uit haar bron gehaald: verandert de Nederlandse tekst, dan
 // faalt deze test tot het woordenboek volgt.
 function dynamischeSleutels(){
  const uit=[];
  // De accountpagina draagt geen data-t (tests/taal.test.mjs eist dat): haar vaste tekst wordt door het script vertaald.
  const accountPagina=lees('app/account.html');
- for(const stuk of ['<title>Account en gegevens — MDK</title>','<p class="eyebrow">Jouw account</p>','<h1>Jouw gegevens.</h1>','<p class="stil">Je instellingen laden…</p>']){assert.ok(accountPagina.includes(stuk),stuk);uit.push(stuk.replace(/<[^>]+>/g,''));}
+ for(const stuk of ['<title>Account en gegevens | MDK</title>','<a class="terug" href="/app/meer.html">Meer</a>','<h1>Account en gegevens</h1>','<p class="stil">Je instellingen laden…</p>']){assert.ok(accountPagina.includes(stuk),stuk);uit.push(stuk.replace(/<[^>]+>/g,''));}
  assert.doesNotMatch(accountPagina,/\sdata-t[\s>=-]/);
  const account=lees('assets/features/client/account.js');
  assert.match(account,/\nvertaalVasteTekst\(document,\[document\.querySelector\('main'\)\]\);\n/);
  // De twee onderwerpen, hun tekst en hun stand (consent-model.js): in het Nederlands in de code, vertaald bij het tonen.
  for(const scope of CONSENT_SCOPES)uit.push(scope.title,scope.text);
- for(const stuk of ['<legend>${t(scope.title)}</legend><p>${e(t(scope.text))}</p>',"t('Geregistreerd: {stand}',{stand:t(state[scope.key].label)})",'renderError(t(error.message))'])assert.ok(account.includes(stuk),stuk);
+ for(const stuk of ['<legend>${t(scope.title)}</legend><p>${e(t(scope.text))}</p>',"t('Nu: {stand}, sinds {datum}',{stand:t(label).toLowerCase(),datum:dagVan(row.created_at)}):t(label)",'renderError(t(error.message))'])assert.ok(account.includes(stuk),stuk);
  const standen=[consentState([]),consentState([{data:{consent_1:'ja',consent_2_export:'nee'}}]),consentState([{data:{consent_1:'nee'}},{data:{consent_1:'ja'}}])];
  for(const stand of standen)for(const {label} of Object.values(stand))uit.push(label);
  assert.throws(()=>consentEvent({consent_1:'ja'},consentState([]),'x'),fout=>{uit.push(fout.message);return true;});
- // De context en de vervangtekst van een eerdere registratie.
- uit.push(consentEvent({consent_1:'ja',consent_2_export:'nee'},consentState([]),'x').context,aiKeuze('ai_maaltijd',true,'x').context);
- for(const tekst of ['Deze eerdere registratie bevat geen contexttekst.','De exacte tekst is niet bij deze eerdere registratie opgeslagen.']){assert.ok(account.includes(`||'${tekst}'))`),tekst);uit.push(tekst);}
+ // Een eerdere registratie toont de tekst die er toen stond, vertaald als ze in het woordenboek staat. De tekst van
+ // voor 22/12/2026 blijft daarom staan.
+ assert.ok(account.includes('row.data?.scope_text?.[scope.key]?t(row.data.scope_text[scope.key]):'));
+ uit.push(...OUDE_TEKSTEN);
  // De regels van de AI-schakelaars staan al in het woordenboek van fase 1; de accountpagina toont ze in haar geschiedenis.
  for(const scope of AI_SCOPES)assert.ok(Object.hasOwn(basis,scope.title),scope.title);
  assert.ok(account.includes('e(t(row.data?.scope_text?.[scope.key]||scope.title))'));
- // De metingen: de namen van de velden in een melding.
- const metingen=lees('app/metingen.html');
- const velden=[...metingen.matchAll(/\{ id: '[a-z]+',\s*veld: '[a-z_]+',[^}]*label: '([^']+)' \}/g)].map(m=>m[1]);
- assert.equal(velden.length,8);assert.ok(metingen.includes('veld: t(v.label)'));
- uit.push(...velden);
  // De brug naar het kookboek: de meldingen uit kookboek-model.js.
  const brug=lees('assets/features/client/kookboek-handoff.js');
  assert.ok(brug.includes('kop.textContent=t(m.titel)')&&brug.includes('${e(t(m.uitleg))}'));
@@ -64,8 +63,8 @@ function dynamischeSleutels(){
  return uit;
 }
 
-test('volledigheid: elke tekst van de taalkeuze, de accountpagina, de metingen, de feedback en de kookboekbrug staat in het woordenboek, en het woordenboek bevat niets ongebruikts',()=>{
- const gebruikt=controleerDeel({naam:'en-account.js',woordenboek,scripts:SCRIPTS,paginas:PAGINAS,dynamisch:dynamischeSleutels(),minimum:110});
+test('volledigheid: elke tekst van de taalkeuze, de accountpagina, Van je coach en de kookboekbrug staat in het woordenboek, en het woordenboek bevat niets ongebruikts',()=>{
+ const gebruikt=controleerDeel({naam:'en-account.js',woordenboek,scripts:SCRIPTS,paginas:PAGINAS,dynamisch:dynamischeSleutels(),minimum:75});
  assert.equal(Object.keys(woordenboek).length,gebruikt.size);
  // Het inlogscherm gebruikt het woord "Taal" ook; dat staat (met dezelfde vertaling) in het woordenboek van fase 1.
  assert.equal(basis.Taal,woordenboek.Taal);
@@ -82,29 +81,27 @@ test('het woordenboek: zelfde plaatshouders en opmaak, geen emoji, geen gedachte
   // Een regel die in het Nederlands op een punt, vraagteken of beletselteken eindigt, doet dat in het Engels ook.
   assert.equal(/[.?…]$/.test(en),/[.?…]$/.test(nl),`slotteken: ${nl}`);
  }
- for(const nl of ['Je instellingen laden…','Feedback laden…','Laden…']){assert.equal(isLaadtekst({textContent:nl}),true,nl);assert.equal(isLaadtekst({textContent:woordenboek[nl]}),true,woordenboek[nl]);}
+ for(const nl of ['Je instellingen laden…','Berichten laden…']){assert.equal(isLaadtekst({textContent:nl}),true,nl);assert.equal(isLaadtekst({textContent:woordenboek[nl]}),true,woordenboek[nl]);}
 });
 
 test('Nederlands blijft exact wat het was; Engels komt uit het woordenboek',async()=>{
  // De modellen geven dezelfde Nederlandse tekst als voorheen: ze kennen de taal niet.
  assert.deepEqual(CONSENT_SCOPES.map(scope=>scope.title),['Gegevens voor je coaching','Gegevens voor systeemverbetering']);
- assert.equal(consentState([]).consent_1.label,'Nog geen keuze geregistreerd');
+ assert.equal(consentState([]).consent_1.label,'Je koos nog niet');
+ // Wat klanten goedkeuren, verandert enkel op het woord van Max: letterlijk de tekst van voor 22/12/2026.
+ assert.deepEqual(CONSENT_SCOPES.map(scope=>scope.text),OUDE_TEKSTEN);
  assert.deepEqual(handoffMelding('OFFLINE'),{titel:'Geen verbinding.',uitleg:'Controleer je internetverbinding en probeer opnieuw.'});
  for(const pad of ['assets/features/client/consent-model.js','assets/features/client/kookboek-model.js'])assert.doesNotMatch(lees(pad),/taal\.js|\bt\(/,`${pad} blijft zonder taal`);
  // In het Nederlands geeft t() elke sleutel van dit deel ongewijzigd terug, ook met waarden.
  assert.equal(taal(),'nl');
  for(const nl of Object.keys(woordenboek))assert.equal(t(nl),nl);
- assert.equal(t('{veld}: waarde buiten bereik ({min}–{max}).',{veld:t('Gewicht'),min:30,max:200}),'Gewicht: waarde buiten bereik (30–200).');
- assert.equal(t('Versie {versie} · {bron}',{versie:'2026-09-09-v2-draft',bron:'app-account'}),'Versie 2026-09-09-v2-draft · app-account');
- assert.equal(t('Meting van {datum} opgeslagen.',{datum:'wo 18 nov 2026'}),'Meting van wo 18 nov 2026 opgeslagen.');
- assert.equal(t('Vet {waarde}%',{waarde:'15,2'}),'Vet 15,2%');
+ assert.equal(t('Versie {versie}',{versie:'2026-09-09-v2-draft'}),'Versie 2026-09-09-v2-draft');
  // Wat bewaard wordt, blijft Nederlands, in elke taal.
  await inEngels(()=>{
   const registratie=consentEvent({consent_1:'ja',consent_2_export:'nee'},consentState([]),'x');
   assert.equal(registratie.scope_text.consent_1,CONSENT_SCOPES[0].text);assert.equal(registratie.context,'MDK Personal Coaching · accountinstellingen');
   assert.equal(t(CONSENT_SCOPES[0].title),'Data for your coaching');
-  assert.equal(t(consentState([]).consent_1.label),'No choice recorded yet');
-  assert.equal(t('{veld}: waarde buiten bereik ({min}–{max}).',{veld:t('Gewicht'),min:30,max:200}),'Weight: value out of range (30 to 200).');
+  assert.equal(t(consentState([]).consent_1.label),'You have not chosen yet');
   assert.equal(t(handoffMelding('OFFLINE').titel),'No connection.');
   // Een tekst uit een oudere registratie die niet in het woordenboek staat, blijft zoals ze bewaard is.
   assert.equal(t('Een oudere toestemmingstekst van 2025.'),'Een oudere toestemmingstekst van 2025.');
@@ -112,10 +109,6 @@ test('Nederlands blijft exact wat het was; Engels komt uit het woordenboek',asyn
   assert.equal(formatDate('2026-11-18'),'18 Nov 2026');
  });
  assert.equal(formatDate('2026-11-18'),'18 nov 2026');
- // De pagina's zelf: de Nederlandse tekst staat er nog letterlijk, met alleen een merkteken erbij.
- const metingen=lees('app/metingen.html');
- for(const stuk of ['<h1 data-t>Metingen</h1>','>Gewicht en Tanita-scan. Eén meting per dag — opnieuw opslaan overschrijft.</p>','<label for="gewicht" data-t>Gewicht (kg)</label>','placeholder="76,5"','<button class="knop" id="knop-opslaan" type="submit" data-t>Meting opslaan</button>',"replace('.', taal() === 'nl' ? ',' : '.')",'new Intl.DateTimeFormat(locale(),'])assert.ok(metingen.includes(stuk),stuk);
- assert.match(metingen,/\n    vertaalPagina\(document\);\n/);
  for(const pad of [...PAGINAS,'app/account.html'])assert.match(lees(pad),/<html lang="nl">/,pad);
  for(const pad of ['assets/features/client/feedback.js','assets/features/client/kookboek-handoff.js'])assert.match(lees(pad),/\nvertaalPagina\(document\);\n/,pad);
  // De tijd van een registratie op de accountpagina volgt de taal; in het Nederlands is dat nl-BE zoals voorheen.
@@ -278,7 +271,7 @@ test('de taalknop: twee korte knoppen met de gekozen taal aangeduid, toegankelij
  assert.doesNotMatch(brandbarHtml(false),/taalknop/);
  // De stijl: 44 px hoog, smaller op een smal scherm, en een plaatshouder tot de knoppen er staan.
  const css=lees('assets/stijl.css');
- assert.match(css,/\n\.mdk-shell--client \.taalknop button,\.mdk-shell--client \.brandbar-kant--rechts:not\(:has\(\.taalknop\)\)::before,\.mdk-shell--client \.brandbar-kant--rechts:not\(:has\(\.taalknop\)\)::after\{flex:0 1 auto;width:36px;min-width:26px;box-sizing:border-box;height:44px;min-height:44px;/);
+ assert.match(css,/\n\.mdk-shell--client \.taalknop button,\.mdk-shell--client \.brandbar-kant--rechts:not\(:has\(\.taalknop\)\)::before,\.mdk-shell--client \.brandbar-kant--rechts:not\(:has\(\.taalknop\)\)::after\{flex:0 1 auto;width:42px;min-width:28px;box-sizing:border-box;height:44px;min-height:44px;/);
  assert.match(css,/\n\.mdk-shell--client \.taalknop button\[aria-pressed="true"\]\{color:var\(--accent\)\}\n/);
  for(const regel of css.split('\n').filter(regel=>regel.includes('taalknop')&&!regel.startsWith('/*')&&!regel.startsWith(' ')))assert.match(regel,/^\.mdk-shell--client /,regel);
 });
@@ -295,8 +288,8 @@ test('de taalknop staat alleen in de klant-app: de schil laadt hem nooit aan de 
  assert.match(login,/async function volgTaalVanAccount\(\) \{\n  if \(coach\) return;\n/);
  assert.match(login,/await Promise\.race\(\[volgAccountTaal\(\{ magHerladen: false \}\), new Promise\(klaar => setTimeout\(klaar, 2000\)\)\]\);/);
  assert.match(login,/if \(!coach\) \{ await volgTaalVanAccount\(\); location\.href = /);
- // De keuze op Meer blijft staan en werkt via dezelfde zetTaal().
- assert.match(lees('assets/features/client/more.js'),/if\(zetTaal\(knop\.dataset\.taal\)\)location\.reload\(\);/);
+ // Sinds 22/12/2026 staat de keuze niet ook nog eens op Meer: bovenaan elk scherm is genoeg.
+ assert.doesNotMatch(lees('assets/features/client/more.js'),/zetTaal/);
 });
 
 // Nagebootste velden en knoppen: genoeg voor de logica van de taalknop.
@@ -336,12 +329,12 @@ test('niet-bewaarde invoer: alleen een veld dat de klant zelf aanraakte en dat a
  notitie.isConnected=false;assert.equal(invoer.nietBewaard(),false);
  luisteraars.change({target:{matches:()=>false}});luisteraars.input({target:null});luisteraars.change({});
  assert.equal(invoer.nietBewaard(),false);assert.equal(gevuld.value,'82,4');
- // Een formulier dat na het bewaren blijft staan (de metingen): de pagina meldt zelf dat alles bewaard is.
+ // Een formulier dat na het bewaren blijft staan (Over jou): de pagina meldt zelf dat alles bewaard is.
  const gewicht=veld({tagName:'INPUT',type:'text',value:'82,4',defaultValue:''});
  luisteraars.input({target:gewicht});assert.equal(invoer.nietBewaard(),true);
  assert.equal(BEWAARD_GEBEURTENIS,'mdk:bewaard');luisteraars[BEWAARD_GEBEURTENIS]();
  assert.equal(invoer.nietBewaard(),false);
- assert.ok(lees('app/metingen.html').includes("document.dispatchEvent(new CustomEvent('mdk:bewaard'));"));
+ assert.ok(lees('assets/features/client/more.js').includes("document.dispatchEvent(new CustomEvent('mdk:bewaard'));"));
  // Daarna opnieuw typen telt weer.
  luisteraars.input({target:gewicht});assert.equal(invoer.nietBewaard(),true);
 });
@@ -382,8 +375,9 @@ test('wisselen: de keuze bewaren en herladen; de gekozen taal aantikken doet nie
   typt.tik('en');
   assert.equal(herladen,2);assert.equal(uitgesteld.length,1);assert.equal(uitgesteld[0][1],CONCEPT_WACHT_MS-150);
   uitgesteld[0][0]();assert.equal(herladen,3);
-  assert.ok(CONCEPT_WACHT_MS>400,'langer dan de 400 ms waarna de check-in zijn concept bewaart');
-  assert.match(lees('app/daglog.html'),/bewaarTimer = setTimeout\(\(\) => \{ bewaarTimer = null; bewaarConcept\(d\); \}, 400\);/);
+  assert.ok(CONCEPT_WACHT_MS>400);
+  // Het Dagboek bewaart na een stilte, en wat er dan nog in een vak staat bij het verlaten van de pagina: ook bij herladen.
+  assert.match(lees('assets/features/client/pagina-daglog.js'),/addEventListener\('pagehide',\(\)=>bladen\.spoel\(\)\);/);
  });
  // De browser bewaart niets: een melding, geen herlading.
  const eerder=Object.getOwnPropertyDescriptor(globalThis,'localStorage');
@@ -395,11 +389,12 @@ test('wisselen: de keuze bewaren en herladen; de gekozen taal aantikken doet nie
  }finally{if(eerder)Object.defineProperty(globalThis,'localStorage',eerder);else delete globalThis.localStorage;}
 });
 
-test('de knoppen komen in het rechtervak van de balk; de check-in, de weeklog en de workout bewaren zelf een concept en wisselen zonder vraag',async()=>{
- assert.deepEqual([...CONCEPT_PAGINAS],['/app/daglog.html','/app/weeklog.html','/app/workout.html']);
- // Die drie pagina's bewaren hun invoer in de browser, per gebruiker.
- assert.match(lees('app/daglog.html'),/const PREFIX = `mdk2-daglog-concept-\$\{sessie\.user\.id\}-`;/);
- assert.match(lees('app/weeklog.html'),/const conceptSleutel = \(week\) => `mdk2-weeklog-concept-\$\{sessie\.user\.id\}-\$\{week\}`;/);
+test('de knoppen komen in het rechtervak van de balk; het Dagboek, een meting en de workout bewaren zelf wat je typt en wisselen zonder vraag',async()=>{
+ assert.deepEqual([...CONCEPT_PAGINAS],['/app/daglog.html','/app/metingen.html','/app/workout.html']);
+ // Die pagina's bewaren hun invoer in de browser, per gebruiker: het Dagboek in de wachtrij, een meting als concept, elk per dag.
+ assert.match(lees('assets/features/client/pagina-daglog.js'),/const bewaarder=maakDagboekbewaarder\(\{queue:outbox,userId,/);
+ assert.equal(wachtSleutelVoorDagboek('2026-12-22'),'dagboek-2026-12-22');
+ assert.match(lees('assets/features/client/pagina-metingen.js'),/const conceptKey=dag=>`mdk2:metingen:concept:\$\{userId\}:\$\{dag\}`;/);
  assert.match(lees('app/workout.html'),/const STATE_KEY = `mdk2-wo-\$\{sessie\.user\.id\}-\$\{programId\}-\$\{workoutId\}-\$\{datum\}`;/);
  function balk(){
   let inhoud='',knoppen=null;const luisteraars={};
@@ -409,17 +404,17 @@ test('de knoppen komen in het rechtervak van de balk; de check-in, de weeklog en
  }
  await metOpslag(async kluis=>{
   const notitie=veld({tagName:'TEXTAREA',type:'textarea',value:'Nog niet bewaard',defaultValue:''});
-  // Een gewone pagina (metingen): getypt en niet bewaard, dus eerst de vraag.
+  // Een gewone pagina (Meer, met Over jou): getypt en niet bewaard, dus eerst de vraag.
   let gevraagd=0,herladen=0;
   const gewoon=balk();
-  assert.ok(plaatsTaalknop(gewoon,{doc:gewoon.doc,pad:'/app/metingen.html',bevestig:()=>{gevraagd++;return false;},herlaad:()=>{herladen++;}}));
+  assert.ok(plaatsTaalknop(gewoon,{doc:gewoon.doc,pad:'/app/meer.html',bevestig:()=>{gevraagd++;return false;},herlaad:()=>{herladen++;}}));
   assert.equal(gewoon.inhoud,taalknopHtml());
   gewoon.knoppen.tik('en');assert.equal(gevraagd,0);assert.equal(herladen,1,'zonder invoer wisselt de taal meteen');
   kluis.clear();
-  const metInvoer=balk();plaatsTaalknop(metInvoer,{doc:metInvoer.doc,pad:'/app/metingen.html',bevestig:()=>{gevraagd++;return false;},herlaad:()=>{herladen++;},straks:fn=>fn()});
+  const metInvoer=balk();plaatsTaalknop(metInvoer,{doc:metInvoer.doc,pad:'/app/meer.html',bevestig:()=>{gevraagd++;return false;},herlaad:()=>{herladen++;},straks:fn=>fn()});
   metInvoer.luisteraars.input({target:notitie});
   metInvoer.knoppen.tik('en');assert.equal(gevraagd,1);assert.equal(herladen,1);assert.equal(kluis.size,0);
-  // De check-in bewaart zelf een concept: geen vraag, wel even wachten zodat het concept er staat.
+  // Het Dagboek bewaart zelf: geen vraag, wel even wachten zodat het antwoord op het toestel staat.
   const uitgesteld=[];
   const checkin=balk();plaatsTaalknop(checkin,{doc:checkin.doc,pad:'/app/daglog.html',bevestig:()=>{gevraagd++;return false;},herlaad:()=>{herladen++;},straks:(fn,ms)=>uitgesteld.push(ms)});
   checkin.luisteraars.input({target:notitie});

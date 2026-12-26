@@ -49,5 +49,9 @@ test('de metingenpagina: lijst via de datalaag met kopie, bewaren via de wachtri
   assert.doesNotMatch(pagina, /supabase\.from\('body_metrics'\)/);
   assert.match(pagina, /outbox\.submit\('body_metrics', rij, sleutel\)/);
   assert.match(pagina, /addEventListener\('online', \(\) => \{ if \(wachtend\(\)\.length\) werkWachtrijBij\(\); \}\);/);
-  assert.match(readFileSync(new URL('../app/metingen.html', import.meta.url), 'utf8'), /<div class="melding melding--info" id="wachtrij" role="status" hidden><\/div>/);
+  // Sinds 22/12/2026 geen apart blok met een knop meer: de regel onder "Bewaren" zegt dat de meting op het toestel staat en
+  // vanzelf vertrekt. Een storing bij de server proberen we zelf opnieuw.
+  assert.match(readFileSync(new URL('../app/metingen.html', import.meta.url), 'utf8'), /<p class="dk-stand" id="melding" role="status"><\/p>/);
+  assert.match(pagina, /toestel:\(\)=>t\('Bewaard op je toestel\. Vertrekt vanzelf als je weer verbinding hebt\.'\)/);
+  assert.match(pagina, /if\(!weg\)\{clearTimeout\(opnieuwTimer\);opnieuwTimer=setTimeout\(werkWachtrijBij,OPNIEUW_MS\);\}/);
 });

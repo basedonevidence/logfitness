@@ -1,20 +1,20 @@
-// Het dagboek: de eerdere check-ins, nieuwste dagen eerst, zoals app/dagboek.html (journal.js): een periode kiezen,
-// per dag een kort overzicht en de volledige check-in om uit te klappen, 50 dagen per pagina.
+// Eerdere dagen: wat je in je Dagboek invulde, nieuwste dagen eerst. Je kiest een periode, leest een dag in het kort of
+// klapt hem open, en past hem aan. 50 dagen per pagina, zoals app/dagboek.html.
 import SwiftUI
 
-/// Een dag waarvan de check-in geopend wordt vanuit het overzicht.
+/// Een dag die geopend wordt vanuit het overzicht.
 struct DagboekDag: Hashable { let iso: String }
 
 @MainActor
 final class DagboekOverzichtModel: ObservableObject {
     @Published var van: String
     @Published var tot: String
-    @Published var toegepast: (van: String, tot: String)
-    @Published var rijen: [JSON] = []
-    @Published var pagina = 0
-    @Published var heeftVolgende = false
-    @Published var bezig = true
-    @Published var fout: String?
+    @Published private(set) var rijen: [JSON] = []
+    @Published private(set) var pagina = 0
+    @Published private(set) var heeftVolgende = false
+    @Published private(set) var bezig = true
+    @Published private(set) var fout: String?
+    private var toegepast: (van: String, tot: String)
     private var beurt = 0
     static let perPagina = 50
 
@@ -26,7 +26,7 @@ final class DagboekOverzichtModel: ObservableObject {
     func toon(_ sessie: Sessie) async {
         guard !van.isEmpty, !tot.isEmpty, van <= tot else {
             rijen = []; heeftVolgende = false
-            fout = "Kies een geldige periode. De einddatum moet op of na de begindatum liggen."
+            fout = t("Kies twee datums, met de vroegste eerst.")
             return
         }
         toegepast = (van, tot)
@@ -51,7 +51,8 @@ final class DagboekOverzichtModel: ObservableObject {
         } catch let f as AppFout where f.status == 401 { return }
         catch {
             guard mijn == beurt else { return }
-            heeftVolgende = false; rijen = []; fout = error.localizedDescription
+            heeftVolgende = false; rijen = []
+            fout = Wachtrij.isGeenVerbinding(error) ? t("Geen verbinding. Je eerdere dagen laden zodra je weer verbinding hebt.") : t("Je eerdere dagen laden niet. Probeer opnieuw.")
         }
         bezig = false
     }
@@ -65,155 +66,142 @@ struct DagboekOverzichtScherm: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                DagboekKop(boven: "Eerdere check-ins", titel: "Jouw dagboek.", onder: "Nieuwste dagen eerst.")
-
-                HStack(alignment: .top, spacing: 12) {
-                    DagboekDatumVeld(label: "Van", iso: $model.van)
-                    DagboekDatumVeld(label: "Tot en met", iso: $model.tot)
+                PaginaKop(titel: t("Eerdere dagen"), terug: t("Dagboek"), maat: 52)
+                HStack(alignment: .top, spacing: 10) {
+                    DagboekDatumVeld(label: t("Van"), iso: $model.van)
+                    DagboekDatumVeld(label: t("Tot en met"), iso: $model.tot)
                 }
-                .padding(.top, 10)
-                Button("Toon periode") { Task { await model.toon(sessie) } }.buttonStyle(HoofdKnop()).disabled(model.bezig).padding(.top, 12)
-                Rectangle().fill(Kleur.lijn).frame(height: 1).padding(.top, 24)
-
-                Text("\(DagboekDatum.kort(model.toegepast.van)) tot en met \(DagboekDatum.kort(model.toegepast.tot)) · nieuwste dagen eerst · 50 per pagina")
-                    .font(.tekst(12)).foregroundStyle(Kleur.dim).padding(.vertical, 20)
+                .padding(.top, 10).padding(.bottom, 16)
+                .onChange(of: model.van) { Task { await model.toon(sessie) } }
+                .onChange(of: model.tot) { Task { await model.toon(sessie) } }
 
                 if let fout = model.fout {
-                    DagboekMelding(melding: .init(tekst: fout, soort: .fout))
+                    FoutRegel(tekst: fout)
                     if model.van <= model.tot {
-                        Button("Opnieuw proberen") { Task { await model.laad(model.pagina, sessie) } }.buttonStyle(DagboekStilleKnop()).padding(.top, 12)
+                        Button(t("Opnieuw proberen")) { Task { await model.laad(model.pagina, sessie) } }.buttonStyle(DagboekStilleKnop()).padding(.top, 12)
                     }
-                } else if model.bezig {
-                    Text("Je dagboek laden…").font(.tekst(14.5)).foregroundStyle(Kleur.dim)
+                } else if model.bezig && model.rijen.isEmpty {
+                    ProgressView().tint(Kleur.accent).frame(maxWidth: .infinity, minHeight: 120).accessibilityLabel(t("Laden…"))
                 } else if model.rijen.isEmpty {
-                    DagboekLeeg(titel: "Geen check-ins in deze periode.", uitleg: "Kies een andere periode of voeg een dagelijkse check-in toe.")
+                    DagboekLeeg(titel: t("In deze periode vulde je niets in."))
+                    Button(t("Open je Dagboek")) { naarVandaag() }.buttonStyle(DagboekStilleKnop())
                 } else {
-                    ForEach(Array(model.rijen.enumerated()), id: \.offset) { _, rij in DagboekDagKaart(rij: rij) }
+                    LazyVStack(spacing: 9) { ForEach(Array(model.rijen.enumerated()), id: \.offset) { _, rij in DagboekDagKaart(rij: rij) } }
+                        .opacity(model.bezig ? 0.5 : 1)
                 }
-
-                HStack(spacing: 8) {
-                    Button("Vorige pagina") { Task { await model.laad(model.pagina - 1, sessie) } }
-                        .buttonStyle(DagboekStilleKnop(maat: 17)).disabled(model.bezig || model.pagina == 0).opacity(model.bezig || model.pagina == 0 ? 0.45 : 1)
-                    Text(model.bezig || model.fout != nil ? "Pagina \(model.pagina + 1)" : "Pagina \(model.pagina + 1) · \(model.rijen.count) \(model.rijen.count == 1 ? "dag" : "dagen")")
-                        .font(.tekst(12)).foregroundStyle(Kleur.dim).multilineTextAlignment(.center).frame(maxWidth: .infinity)
-                    Button("Volgende pagina") { Task { await model.laad(model.pagina + 1, sessie) } }
-                        .buttonStyle(DagboekStilleKnop(maat: 17)).disabled(model.bezig || !model.heeftVolgende).opacity(model.bezig || !model.heeftVolgende ? 0.45 : 1)
-                }
-                .padding(.vertical, 24)
-
-                DagboekLink(tekst: "Nieuwe dagelijkse check-in") { navigatie.open(.checkIn) }
-                DagboekLink(tekst: "Weekreflectie") { navigatie.open(.weekreflectie) }
+                if model.pagina > 0 || model.heeftVolgende { bladeren.padding(.top, 16) }
             }
-            .padding(.horizontal, 20).padding(.top, 8).padding(.bottom, 40)
+            .padding(.horizontal, 16).padding(.top, 4).padding(.bottom, 40)
         }
         .pagina()
         .navigationDestination(for: DagboekDag.self) { DagboekScherm(datum: $0.iso) }
-        .task { await model.laad(0, sessie) }
+        // Ook na het aanpassen van een dag: het overzicht volgt.
+        .onAppear { Task { await model.laad(model.pagina, sessie) } }
+        .naVersturen(["daily_logs"]) { await model.laad(model.pagina, sessie) }
+    }
+
+    /// De kaart van vandaag staat onder dit overzicht, of wordt geopend.
+    private func naarVandaag() { navigatie.paden[navigatie.tab] = NavigationPath([Route.checkIn]) }
+
+    private var bladeren: some View {
+        HStack(spacing: 8) {
+            Button(t("Nieuwere dagen")) { Task { await model.laad(model.pagina - 1, sessie) } }.buttonStyle(DagboekStilleKnop(maat: 16)).disabled(model.bezig || model.pagina == 0).opacity(model.pagina == 0 ? 0.4 : 1)
+            Button(t("Oudere dagen")) { Task { await model.laad(model.pagina + 1, sessie) } }.buttonStyle(DagboekStilleKnop(maat: 16)).disabled(model.bezig || !model.heeftVolgende).opacity(model.heeftVolgende ? 1 : 0.4)
+        }
     }
 }
 
-/// Eén dag in het dagboek.
+/// Eén dag: wat ook op de kaart staat, en al de rest achter één tik. Alleen wat ingevuld is, komt in beeld. Een dag van
+/// vroeger houdt zijn oude velden: het eten en de helderheid vraagt het Dagboek niet meer, maar ze blijven hier te lezen.
 private struct DagboekDagKaart: View {
     let rij: JSON
     @State private var open = false
 
-    /// GROUPS in journal.js.
-    private static let groepen: [(titel: String, velden: [(String, String)])] = [
-        ("Lichaam en training", [("gewicht", "Ochtendgewicht (kg)"), ("slaap", "Slaap"), ("slaapScore", "Slaap-score"), ("stappen", "Stappen"), ("training", "Training"), ("trainingDetails", "Trainingsdetails")]),
-        ("Hoe je je voelde", [("energie", "Energie (1–10)"), ("stemming", "Stemming (1–10)"), ("stress", "Stress (1–10)")]),
-        ("Voeding", [("ontbijt", "Ontbijt"), ("lunch", "Lunch"), ("diner", "Diner"), ("tussendoor", "Tussendoortjes, snacks en dranken"), ("water", "Water (liter)"), ("honger", "Honger")]),
-        ("Slaap en herstel", [("spierherstel", "Spierherstel (1–10)"), ("hrv", "HRV (ms)"), ("rhr", "Rusthartslag (bpm)"), ("inslapen", "Inslapen"), ("doorslapen", "Doorslapen"), ("wakker", "Wakker worden"), ("helderheid", "Mentale helderheid (1–10)")]),
-        ("Extra signalen", [("bristol", "Stoelgang Bristol-type"), ("toiletFreq", "Toiletfrequentie"), ("morningWood", "Morning wood"), ("cyclus", "Cyclusfase"), ("notities", "Eigen notities")]),
-    ]
-    /// JOURNAL_HIDDEN_KEYS: wat het dagboek nooit toont, ook het merkteken van een toestel niet.
-    private static let verborgen: Set<String> = ["type", "datum", "_migration", "_gezondheid", "legacyPhotoUrl", "photoUrl", "remember", "timestamp", "email"]
-    private static let bekend = verborgen.union(groepen.flatMap { $0.velden.map(\.0) })
+    private typealias Veld = (veld: String, naam: String)
+    private static var kaart: [Veld] { [("energie", t("Gevoel")), ("slaap", t("Slaap")), ("stappen", t("Stappen")), ("gewicht", t("Gewicht"))] }
+    private static var groepen: [(titel: String, velden: [Veld])] {
+        [
+            (t("Hoofd"), [("stemming", t("Stemming")), ("stress", t("Stress")), ("helderheid", t("Helder denken"))]),
+            (t("Slaap"), [("slaapScore", t("Slaapscore")), ("inslapen", t("Inslapen")), ("doorslapen", t("Doorslapen")), ("wakker", t("Wakker worden"))]),
+            (t("Lichaam"), [("water", t("Water")), ("honger", t("Honger")), ("spierherstel", t("Spierherstel")), ("toiletFreq", t("Naar het toilet")), ("bristol", t("Stoelgang")), ("morningWood", t("Ochtenderectie")), ("cyclus", t("Cyclus"))]),
+            (t("Hartslag"), [("rhr", t("Hartslag in rust")), ("hrv", t("Hartslagvariatie"))]),
+            (t("Training"), [("training", t("Getraind")), ("trainingDetails", t("Wat je deed"))]),
+            (t("Eten"), [("ontbijt", t("Ontbijt")), ("lunch", t("Lunch")), ("diner", t("Diner")), ("tussendoor", t("Tussendoor"))]),
+        ]
+    }
 
-    private static func naam(_ sleutel: String) -> String {
-        var uit = ""
-        for (i, teken) in sleutel.enumerated() {
-            if i > 0, teken.isUppercase, let vorig = uit.last, vorig.isLowercase { uit.append(" ") }
-            uit.append(teken == "_" ? " " : teken)
-        }
+    private var iso: String { rij["log_date"].tekst ?? "" }
+    private func dag() -> [String: String] {
+        var uit: [String: String] = [:]
+        for (veld, waarde) in rij["data"].object ?? [:] where DagboekKaart.velden.contains(veld) { if let tekst = DagboekLees.tekst(waarde) { uit[veld] = tekst } }
         return uit
     }
-    private static func leesbaar(_ waarde: JSON) -> String {
-        switch waarde {
-        case .null: return ""
-        case .bool(let b): return b ? "Ja" : "Nee"
-        case .getal(let g): return g == g.rounded() && abs(g) < 1e15 ? String(Int64(g)) : String(g)
-        case .tekst(let t): return t
-        case .lijst(let l): return l.map(leesbaar).joined(separator: "; ")
-        case .object(let o): return o.keys.sorted().map { "\(naam($0)): \(leesbaar(o[$0] ?? .null))" }.joined(separator: "\n")
-        }
+    /// Het gevoel als woord, zoals op de kaart; al de rest met zijn eenheid.
+    private static func toon(_ veld: String, _ waarde: String) -> String {
+        if veld == "energie", let stand = DagboekStand.van(waarde), let naam = DagboekStand.alle.first(where: { $0.waarde == stand })?.naam { return naam }
+        if veld == "helderheid" { return DagboekLees.getal(waarde).map { t("{n} op 10", ["n": Opmaak.getal($0)]) } ?? waarde }
+        guard let soort = (DagboekVraag.vaste + DagboekVraag.extra).flatMap(\.velden).first(where: { $0.veld == veld }) else { return waarde }
+        return DagboekToon.veld(soort, waarde)
     }
-    private static func aanwezig(_ waarde: JSON) -> Bool { !waarde.isNull && !leesbaar(waarde).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
-
-    private var data: JSON { rij["data"] }
-    private var datum: String { DagboekDatum.kort(rij["log_date"].tekst ?? "") }
 
     var body: some View {
-        let groepen = Self.groepen.filter { $0.velden.contains { Self.aanwezig(data[$0.0]) } }
-        let extra = (data.object ?? [:]).keys.filter { !Self.bekend.contains($0) && Self.aanwezig(data[$0]) }.sorted().map { ($0, Self.naam($0)) }
+        let dag = self.dag()
+        let boven = Self.kaart.filter { !DagboekLees.leeg(dag[$0.veld]) }
+        let meer = Self.groepen.map { groep in (titel: groep.titel, velden: groep.velden.filter { !DagboekLees.leeg(dag[$0.veld]) }) }.filter { !$0.velden.isEmpty }
         VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(datum).font(.tekst(19, .bold)).foregroundStyle(Kleur.tekst).accessibilityAddTraits(.isHeader)
-                Spacer()
-                if let iso = rij["log_date"].tekst {
-                    NavigationLink(value: DagboekDag(iso: iso)) {
-                        Text("Aanpassen").font(.tekst(13)).underline().foregroundStyle(Kleur.accent).frame(minHeight: 44).contentShape(Rectangle())
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 10) { titel; Spacer(minLength: 0); aanpassen }
+                VStack(alignment: .leading, spacing: 0) { titel; aanpassen }
+            }
+            if boven.isEmpty && meer.isEmpty && DagboekLees.leeg(dag["notities"]) { Text(t("Hier vulde je niets in.")).font(.tekst(16)).foregroundStyle(DagboekStijl.dim).padding(.bottom, 4) }
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 14, alignment: .topLeading), GridItem(.flexible(), alignment: .topLeading)], alignment: .leading, spacing: 10) {
+                ForEach(boven, id: \.veld) { veld in
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(veld.naam).font(.tekst(14)).foregroundStyle(DagboekStijl.dim)
+                        Text(Self.toon(veld.veld, dag[veld.veld] ?? "")).font(.tekst(17, .semibold)).foregroundStyle(Kleur.tekst)
                     }
-                    .accessibilityLabel("Check-in van \(datum) aanpassen")
+                    .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading).accessibilityElement(children: .combine)
                 }
             }
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: 14, alignment: .topLeading), GridItem(.flexible(), alignment: .topLeading)], alignment: .leading, spacing: 14) {
-                kort("slaap", "Slaap", ""); kort("stappen", "Stappen", ""); kort("energie", "Energie", " / 10"); kort("gewicht", "Gewicht", " kg")
+            if let zin = dag["notities"], !DagboekLees.leeg(zin) {
+                Text(zin).font(.tekst(16)).lineSpacing(3).foregroundStyle(DagboekStijl.rij).fixedSize(horizontal: false, vertical: true).padding(.top, boven.isEmpty ? 0 : 10).padding(.bottom, 2)
             }
-            .padding(.vertical, 12)
-            if Self.aanwezig(data["notities"]) {
-                Text(Self.leesbaar(data["notities"])).font(.tekst(14)).lineSpacing(5).foregroundStyle(Kleur.tekst).padding(.vertical, 8)
-            }
-            if groepen.isEmpty && extra.isEmpty {
-                Text("Voor deze dag is alleen de datum opgeslagen.").font(.tekst(14.5)).foregroundStyle(Kleur.dim)
-            } else {
+            if !meer.isEmpty {
                 Button { withAnimation(.easeOut(duration: 0.18)) { open.toggle() } } label: {
-                    HStack(spacing: 6) {
-                        Image(systemName: "arrowtriangle.right.fill").font(.system(size: 8)).rotationEffect(.degrees(open ? 90 : 0))
-                        Text("Volledige check-in van \(datum)").font(.tekst(13))
-                        Spacer(minLength: 0)
+                    HStack(spacing: 7) {
+                        Text(t("Meer van deze dag")).font(.tekst(16, .semibold))
+                        Image(systemName: "chevron.down").font(.tekst(13, .semibold)).rotationEffect(.degrees(open ? 180 : 0)).accessibilityHidden(true)
                     }
                     .foregroundStyle(Kleur.accent).frame(minHeight: 44).contentShape(Rectangle())
                 }
-                .buttonStyle(.plain).accessibilityValue(open ? "open" : "dicht")
-                if open {
-                    ForEach(groepen, id: \.titel) { groep in deel(groep.titel, groep.velden) }
-                    if !extra.isEmpty { deel("Overige geregistreerde informatie", extra) }
-                }
+                .buttonStyle(.plain).accessibilityValue(open ? t("open") : "")
+                if open { ForEach(meer, id: \.titel) { groep in groepVak(groep, dag) } }
             }
         }
-        .padding(.vertical, 20)
-        .overlay(alignment: .bottom) { Rectangle().fill(Kleur.lijn).frame(height: 1) }
+        .padding(.horizontal, 16).padding(.top, 4).padding(.bottom, meer.isEmpty ? 14 : 4)
+        .frame(maxWidth: .infinity, alignment: .leading).kaart()
     }
 
-    private func kort(_ sleutel: String, _ label: String, _ eenheid: String) -> some View {
-        VStack(alignment: .leading, spacing: 5) {
-            Text(label).font(.tekst(11)).foregroundStyle(Kleur.dim)
-            Text(Self.aanwezig(data[sleutel]) ? Self.leesbaar(data[sleutel]) + eenheid : "Niet ingevuld").font(.tekst(15, .medium)).foregroundStyle(Kleur.tekst)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading).accessibilityElement(children: .combine)
-    }
-
-    private func deel(_ titel: String, _ velden: [(String, String)]) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(titel).font(.tekst(13, .bold)).foregroundStyle(Kleur.tekst).padding(.bottom, 6)
-            ForEach(velden.filter { Self.aanwezig(data[$0.0]) }, id: \.0) { veld in
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(veld.1).foregroundStyle(Kleur.dim)
-                    Text(Self.leesbaar(data[veld.0])).foregroundStyle(Kleur.tekst).padding(.bottom, 12)
+    private func groepVak(_ groep: (titel: String, velden: [Veld]), _ dag: [String: String]) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(groep.titel).font(.tekst(16, .semibold)).foregroundStyle(DagboekStijl.rij).padding(.top, 6).padding(.bottom, 2).accessibilityAddTraits(.isHeader)
+            ForEach(groep.velden, id: \.veld) { veld in
+                let waarde = Self.toon(veld.veld, dag[veld.veld] ?? "")
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .firstTextBaseline, spacing: 14) { Text(veld.naam).font(.tekst(14)).foregroundStyle(DagboekStijl.dim).fixedSize(); Spacer(minLength: 0); Text(waarde).font(.tekst(16)).foregroundStyle(DagboekStijl.rij).fixedSize() }
+                    VStack(alignment: .leading, spacing: 1) { Text(veld.naam).font(.tekst(14)).foregroundStyle(DagboekStijl.dim); Text(waarde).font(.tekst(16)).foregroundStyle(DagboekStijl.rij).fixedSize(horizontal: false, vertical: true) }.frame(maxWidth: .infinity, alignment: .leading)
                 }
-                .font(.tekst(13)).accessibilityElement(children: .combine)
+                .padding(.vertical, 8).accessibilityElement(children: .combine)
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 14)
+        .padding(.bottom, 8)
+    }
+
+    private var titel: some View { Text(DagboekDatum.voluit(iso)).font(.tekst(17, .semibold)).foregroundStyle(Kleur.tekst).fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader) }
+    private var aanpassen: some View {
+        NavigationLink(value: DagboekDag(iso: iso)) {
+            Text(t("Aanpassen")).font(.tekst(16, .semibold)).foregroundStyle(Kleur.accent).fixedSize().frame(minHeight: 44).contentShape(Rectangle())
+        }
+        .accessibilityLabel(t("{dag} aanpassen", ["dag": DagboekDatum.voluit(iso)]))
     }
 }

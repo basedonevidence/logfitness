@@ -28,6 +28,9 @@ test('plek: het pad zonder vraag of anker; een schema op de trainingspagina is e
  assert.equal(plek('/app/programma.html?x=1&id=p-1#top'),'/app/programma.html?id');
  assert.equal(plek('/app/programma.html?pid=p-1'),'/app/programma.html','alleen de vraag id telt');
  assert.equal(plek('/app/workout.html?program=p&workout=w&id=3'),'/app/workout.html');
+ // Een deel van Meer of Progressie (22/12/2026) is ook een pagina achter de tab.
+ assert.equal(plek('/app/meer.html?deel=hulp'),'/app/meer.html?deel');assert.equal(plek('/app/meer.html?x=1&deel=mdktje#a'),'/app/meer.html?deel');
+ assert.equal(plek('/app/progressie.html?deel=kracht'),'/app/progressie.html?deel');assert.equal(plek('/app/meer.html?onderdeel=hulp'),'/app/meer.html');
  assert.equal(plek(''),'');assert.equal(plek(null),'');assert.equal(plek(undefined),'');
 });
 
@@ -59,6 +62,15 @@ test('het schema: Training → schema → workout is twee keer vooruit, en dezel
  assert.equal(overgangSoort('/app/workout.html?program=p-1&workout=w-1','/app/programma.html?id=p-1'),'terug','ook via een link');
  assert.equal(overgangSoort('/app/programma.html?id=p-1','/app/programma.html'),'terug');
  assert.equal(overgangSoort('/app/programma.html?id=p-1','/app/programma.html?id=p-2'),'','van schema naar schema is dezelfde plek');
+});
+
+test('Meer → Hulp is een stap vooruit, en terug naar Meer een stap terug, ook met de terugknop van de telefoon',()=>{
+ for(const deel of ['hulp','over-jou','mdktje']){
+  assert.equal(overgangSoort('/app/meer.html',`/app/meer.html?deel=${deel}`),'vooruit',deel);
+  assert.equal(overgangSoort(`/app/meer.html?deel=${deel}`,'/app/meer.html'),'terug',deel);
+  assert.equal(overgangSoort(`/app/meer.html?deel=${deel}`,'/app/meer.html',true),'terug',deel);
+ }
+ assert.equal(overgangSoort('/app/vraag.html','/app/meer.html?deel=mdktje'),'vooruit');
 });
 
 test('tussen twee pagina\'s achter een tab beslist de diepte, en bij gelijke diepte de geschiedenis',()=>{
@@ -134,6 +146,11 @@ test('het kopscript: zonder overgang van de browser gebeurt er niets, en de pagi
  assert.doesNotThrow(()=>zonderSoorten.stuur('pagereveal',{viewTransition:{}}));
  assert.doesNotThrow(()=>zonderSoorten.stuur('pagereveal',{viewTransition:{types:{add(){throw new Error('kapot');}}}}));
  assert.doesNotMatch(kopScript(),/classList|geen-vt/,'het script zet geen klassen');
+});
+
+test('het kopscript zegt voor de eerste tekening dat een adres een deel van de pagina opent (22/12/2026)',()=>{
+ assert.equal(venster({pad:'/app/meer.html',vraag:'?deel=hulp'}).kenmerken['data-deel'],'');
+ for(const [pad,vraag] of [['/app/meer.html',''],['/app/meer.html','?onderdeel=hulp'],['/app/voeding.html','?dag=2026-11-12']])assert.equal('data-deel' in venster({pad,vraag}).kenmerken,false,pad+vraag);
 });
 
 test('het kopscript onthoudt bij het verlaten waar de klant was, met de vraag erbij',()=>{

@@ -1,9 +1,10 @@
 // Adherence describes recording frequency against the coach agreements.
 // It does not judge calories, macros, exercise technique or health outcomes.
+// In beeld heet dit gewoon "de score": het woord adherence staat enkel in de code (beslist op 22/12/2026).
 export const adherenceDomains = [
-  { key: 'workouts', field: 'workouts_per_week', label: 'Workouts', max: 21 },
-  { key: 'daily', field: 'checkins_per_week', label: 'Check-ins', max: 7 },
-  { key: 'nutrition', field: 'nutrition_days_per_week', label: 'Voedingsdagen', max: 7 },
+  { key: 'workouts', field: 'workouts_per_week', label: 'Training', eenheid: 'trainingen', max: 21 },
+  { key: 'daily', field: 'checkins_per_week', label: 'Dagboek', eenheid: 'dagen dagboek', max: 7 },
+  { key: 'nutrition', field: 'nutrition_days_per_week', label: 'Voeding', eenheid: 'dagen voeding', max: 7 },
 ];
 // Zonder vastgelegde afspraak rekent het dashboard met deze aanname: vijf dagen per week
 // een dagboek en een voedingsregistratie, en minstens twee trainingen. De aanname staat op
@@ -96,19 +97,19 @@ export function calculateAdherence({ client = {}, sources = {}, errors = {}, tru
   const completedDays = window.days.filter(date => date < today);
   const base = { score: null, state: 'unknown', label: 'Nog geen score', reason: '', from: null, to: completedDays.at(-1) || null, days: 0, components: [], assumed: [], coverage: { plannedDays: 0, assessedDays: 0, assumedDates: [] } };
   const missing = ['daily','weekly','nutrition','workouts','targets'].filter(key => errors[key] || truncated.includes(key) || !Array.isArray(sources[key]));
-  if (missing.length) return { ...base, reason: 'Niet alle check-ins, workouts, voedingsregistraties of afspraken zijn beschikbaar. Daarom is er geen score.', missingSources: missing };
+  if (missing.length) return { ...base, reason: 'Niet alles kon geladen worden. Daarom is er geen score.', missingSources: missing };
   const targets = sources.targets;
-  if (targets.some(row => !validCalendarDate(row.valid_from))) return { ...base, reason: 'Een ingangsdatum van de afspraken is ongeldig. Controleer de doelen.' };
+  if (targets.some(row => !validCalendarDate(row.valid_from))) return { ...base, reason: 'Een begindatum van de afspraken klopt niet. Kijk ze na bij Doelen en afspraken.' };
   // Alleen verstreken dagen sinds de start van de klant tellen mee: eerst de datum van
   // het account, en zonder bruikbare datum de eerste echte registratie.
   const joined = accountDate(client.created_at);
   const start = validCalendarDate(joined) && joined <= today ? joined : firstRecordingDate(sources);
-  if (!start) return { ...base, reason: 'Deze klant heeft nog geen startdatum en nog geen registratie. De score verschijnt zodra er iets gelogd is.' };
+  if (!start) return { ...base, reason: 'Deze klant heeft nog geen startdatum en logde nog niets. De score komt er zodra er iets gelogd is.' };
   const days = completedDays.filter(date => date >= start);
   base.from = days[0] || start;
   base.days = days.length;
   base.coverage.plannedDays = days.length;
-  if (!days.length) return { ...base, reason: 'Deze klant is net gestart. Vandaag is nog bezig; de eerste score verschijnt na een volledige dag.' };
+  if (!days.length) return { ...base, reason: 'Deze klant is net gestart. De eerste score komt er na een volle dag. Vandaag telt nog niet mee.' };
   // Een afspraak geldt ook voor de dagen ervoor: valid_from zegt wanneer de coach ze
   // opschreef, niet wanneer de verwachting begon. Anders zou een expliciete 0 op oudere
   // dagen alsnog door de aanname worden verwacht. De aanname is voor wie niets vastlegde.
@@ -116,22 +117,22 @@ export function calculateAdherence({ client = {}, sources = {}, errors = {}, tru
   const fallbackTarget = firstTargetDate ? effectiveTarget(targets, firstTargetDate) : null;
   const aanname = aangenomenAfspraak(trainingenPerWeek);
   const planned = days.map(date => ({ date, agreement: resolveAgreement((effectiveTarget(targets, date) || fallbackTarget)?.data, aanname) }));
-  if (planned.some(day => !day.agreement)) return { ...base, reason: 'Een afgesproken frequentie heeft een ongeldige waarde. Controleer de afspraken bij Doelen.' };
+  if (planned.some(day => !day.agreement)) return { ...base, reason: 'Een afspraak heeft een ongeldige waarde. Kijk ze na bij Doelen en afspraken.' };
   base.coverage.assumedDates = planned.filter(day => day.agreement.assumed.length).map(day => day.date);
   const recordings = recordingDays(sources);
-  const components = adherenceDomains.map(({ key, field, label }) => {
+  const components = adherenceDomains.map(({ key, field, label, eenheid }) => {
     const applicableDays = new Set(planned.filter(day => day.agreement.rates[field] > 0).map(day => day.date));
     const expected = planned.reduce((sum, day) => sum + day.agreement.rates[field] / 7, 0);
     const actual = recordings[key].filter(row => applicableDays.has(typeof row === 'string' ? row : row.log_date)).length;
     const raw = deelscore(actual, expected);
     const assumedDays = planned.filter(day => day.agreement.assumed.includes(field)).length;
-    return { key, field, label, actual, expected: Math.round(expected * 1000) / 1000, score: raw === null ? null : Math.round(raw), applicable: expected > 0, ratio: raw, assumed: assumedDays > 0, assumedDays, perWeek: planned.at(-1).agreement.rates[field], selfReported: key === 'workouts' ? recordings.selfReported.filter(row => applicableDays.has(row.log_date)).length : key === 'nutrition' ? new Set(recordings.typedNutrition.filter(row => applicableDays.has(row.log_date)).map(row => row.log_date)).size : 0 };
+    return { key, field, label, eenheid, actual, expected: Math.round(expected * 1000) / 1000, score: raw === null ? null : Math.round(raw), applicable: expected > 0, ratio: raw, assumed: assumedDays > 0, assumedDays, perWeek: planned.at(-1).agreement.rates[field], selfReported: key === 'workouts' ? recordings.selfReported.filter(row => applicableDays.has(row.log_date)).length : key === 'nutrition' ? new Set(recordings.typedNutrition.filter(row => applicableDays.has(row.log_date)).map(row => row.log_date)).size : 0 };
   });
-  const assumed = components.filter(component => component.assumed).map(({ key, field, label }) => ({ key, field, label, perWeek: aanname[field], uitProgramma: field === 'workouts_per_week' && aanname[field] > AANNAME[field] }));
+  const assumed = components.filter(component => component.assumed).map(({ key, field, label, eenheid }) => ({ key, field, label, eenheid, perWeek: aanname[field], uitProgramma: field === 'workouts_per_week' && aanname[field] > AANNAME[field] }));
   const strip = ({ ratio, ...component }) => component;
   const applicable = components.filter(component => component.applicable);
-  if (!applicable.length) return { ...base, components: components.map(strip), assumed, reason: 'Er zijn expliciet geen registraties afgesproken voor deze periode. Daarom is er geen score.' };
+  if (!applicable.length) return { ...base, components: components.map(strip), assumed, reason: 'Voor deze periode sprak je niets af. Daarom is er geen score.' };
   const score = Math.round(applicable.reduce((sum, component) => sum + component.ratio, 0) / applicable.length);
   const state = score >= 80 ? 'good' : score >= 50 ? 'attention' : 'low';
-  return { ...base, score, state, label: state === 'good' ? 'Op koers' : state === 'attention' ? 'Aandacht' : 'Bespreken', reason: 'Registratiefrequentie tegenover de afspraken, met elk verwacht onderdeel even zwaar. Vandaag telt nog niet mee; dit beoordeelt geen voedingskwaliteit of trainingsuitvoering.', components: components.map(strip), assumed, coverage: { ...base.coverage, assessedDays: days.length } };
+  return { ...base, score, state, label: state === 'good' ? 'Op koers' : state === 'attention' ? 'Wisselend' : 'Bespreken', reason: 'Hoe vaak de klant logde tegenover wat jullie afspraken. Elk onderdeel telt even zwaar.', components: components.map(strip), assumed, coverage: { ...base.coverage, assessedDays: days.length } };
 }

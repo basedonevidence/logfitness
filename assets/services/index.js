@@ -1,6 +1,6 @@
 import { supabase, huidigeSessie, vereisSessie, runtime, kopieOpslag, zonderVerbinding } from '../supabase.js';
 import { maakLeeslaag, sleutelVoorLijst, lijstBinnenGrenzen } from './kopie.js';
-import { createServices, today as vandaag } from './core.js';
+import { AppError, binnenTijd, createServices, today as vandaag } from './core.js';
 import { createLogApi } from './log-api.js';
 import { metVertaling, metVertalingAlle } from './taal-brug.js';
 export { today, AppError } from './core.js';
@@ -29,7 +29,13 @@ const services = metVertalingAlle(createServices({
   // Daglog, voeding, workout en meting schrijven via de server (10/12/2026): daar draait de inhoudscontrole.
   logApi,
 }));
-export const { listClients, listRecords, listClientRecords, listKompasAccess, listClientProgramRates, saveRecord, deleteRecord, saveProgram, listFeedback, saveFeedback, setKompasMode, saveKompasProgram, saveKompasTargets, saveKompasDoelen, saveCustomFood, saveCustomExercise, deleteCustomFood, deleteCustomExercise } = services;
+export const { listClients, listRecords, listClientRecords, listKompasAccess, listClientProgramRates, saveRecord, deleteRecord, saveProgram, listFeedback, saveFeedback, setKompasMode, saveCustomFood, saveCustomExercise, deleteCustomFood, deleteCustomExercise } = services;
+// Een schema en de doelen schrijft de app zelf in de databank. Komt er geen antwoord, dan geeft ze het na 20 seconden op,
+// net als bij alles wat via de server gaat (log-api.js): anders blijft het venster vaststaan op "Bewaren…". Daarna opnieuw
+// bewaren kan altijd: een schema houdt zijn nummer, en doelen zijn gewoon een nieuwe versie.
+export const { saveKompasProgram, saveKompasTargets, saveKompasDoelen } = metVertalingAlle(binnenTijd({
+  saveKompasProgram: services.saveKompasProgram, saveKompasTargets: services.saveKompasTargets, saveKompasDoelen: services.saveKompasDoelen,
+}));
 // De kopie op het toestel (08/12/2026, kopie.js): het schema, de eigen oefeningen en de trainingsgeschiedenis van
 // de klant zelf. Met verbinding komt alles van de server en wordt de kopie ververst; zonder verbinding toont de
 // app de kopie en zegt de balk bovenaan van wanneer ze is (assets/ui/offline-balk.js).
@@ -59,8 +65,25 @@ export const getKompasAccess = metVertaling(metKopie(services.getKompasAccess, (
 // Voeding (09/12/2026): de doelen en de eigen voedingsmiddelen. De dagen zelf bewaart de voedingspagina.
 export const getTargets = metVertaling(metKopie(services.getTargets, ([userId], sessie) => eigen(userId, sessie) ? 'targets' : null));
 export const listCustomFoods = metVertaling(metKopie(services.listCustomFoods, () => 'custom-foods'));
+// De uitgerekende kaarten van versie 1.1 (22/12/2026, kaarten.js en docs/api-app11.md): het Dagboek, Progressie, het
+// eerste bericht van het MDK’tje en wat je vaak eet. Pas geladen als een pagina ernaar vraagt.
+let kaarten = null;
+async function uitKaarten(naam, args) {
+  kaarten ??= import('./kaarten.js').then(module => module.maakKaarten({ logApi, metKopie })).catch(() => {
+    kaarten = null;
+    throw new AppError('De verbinding met de database is mislukt. Probeer opnieuw.', 'SERVICE_ERROR');
+  });
+  return (await kaarten)[naam](...args);
+}
+export const getDagboekKaart = metVertaling((...args) => uitKaarten('getDagboekKaart', args));
+export const bewaarDagboek = metVertaling((...args) => uitKaarten('bewaarDagboek', args));
+export const getProgressie = metVertaling((...args) => uitKaarten('getProgressie', args));
+export const getProgressieGewicht = metVertaling((...args) => uitKaarten('getProgressieGewicht', args));
+export const getProgressieKracht = metVertaling((...args) => uitKaarten('getProgressieKracht', args));
+export const getOpeningen = metVertaling((...args) => uitKaarten('getOpeningen', args));
+export const getEtenVaak = metVertaling((...args) => uitKaarten('getEtenVaak', args));
 // Uitloggen wist ook de kopie, voor de datalaag naar het beginscherm gaat.
 export const signOut = metVertaling(async (...args) => { await Promise.race([kopieOpslag.wisAlles(), new Promise(klaar => setTimeout(klaar, 800))]); return services.signOut(...args); });
 
 import { createOutbox } from './outbox.js';
-export const outbox = typeof window === 'undefined' ? null : metVertalingAlle(createOutbox({ storage: veiligeOpslag('localStorage') || geheugenOpslag(), saveRecord }));
+export const outbox = typeof window === 'undefined' ? null : metVertalingAlle(createOutbox({ storage: veiligeOpslag('localStorage') || geheugenOpslag(), saveRecord, saveDagboek: bewaarDagboek }));

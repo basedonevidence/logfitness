@@ -42,6 +42,8 @@ async function volgTaalVanAccount() {
 }
 // De taal laadt naast de rest; het scherm wacht er pas op vlak voor de eerste melding.
 const taalStart = startTaal();
+// Een veeg naar rechts gaat van de code of het wachtwoord terug naar het e-mailadres, zoals in de rest van de app.
+if (!coach) import('../../ui/terugveeg.js').then(({ startTerugveeg }) => startTerugveeg({ inlog: true })).catch(() => {});
 async function initialize() {
   // Finish the async runtime/Supabase module before evaluating its consumers.
   // Consumers must not read the client until runtime initialization finishes.
@@ -64,10 +66,12 @@ async function initialize() {
   function toonCodestap(email) {
     $('code-email').textContent = email;
     $('code').value = '';
+    // Op het inlogscherm van de klant zegt de stap zelf wat er gebeurt, zonder te verklappen of het adres bekend is.
+    if (!coach) $('inlog-intro').hidden = true;
     show('stap-code');
   }
   // Het wachtwoordpad (24/11/2026), alleen op het inlogscherm van de klant: aanmelden met een wachtwoord, en een
-  // eigen wachtwoord kiezen. Dat laatste is verplicht na een tijdelijk wachtwoord en vrijwillig via de pagina Meer
+  // eigen wachtwoord kiezen. Dat laatste is verplicht na een tijdelijk wachtwoord en vrijwillig via Account en gegevens
   // (?wachtwoord=kiezen). auth-core.js geeft de code van een fout; de melding staat hier letterlijk in t(...),
   // zodat het Engelse woordenboek ze kent.
   const WACHTWOORD_MELDING = {
@@ -115,7 +119,7 @@ async function initialize() {
       // Wie een code aanvroeg en ondertussen zijn mail opende, kan iOS een herstarte app teruggeven.
       // Dan blijft de codestap staan: een nieuwe code zou de vorige ongeldig maken.
       const wacht = leesWachtendeCode(opslag);
-      if (wacht && !wacht.terug) { toonCodestap(wacht.email); message(t('Vul de code uit je nieuwste mail hierboven in.')); return; }
+      if (wacht && !wacht.terug) { toonCodestap(wacht.email); message(coach ? 'Vul de code uit je nieuwste mail hierboven in.' : ''); return; }
       show('stap-email'); return;
     }
     $('knop-uitloggen').hidden = false;
@@ -139,13 +143,17 @@ async function initialize() {
     location.href = '/coach/' + na;
   }
 
+  // De knoppen die van de code of het wachtwoord terug naar het e-mailadres gaan (data-veeg: een veeg naar rechts drukt ze
+  // in). Terwijl er iets loopt, doen ze niets, en dan zijn ze ook uitgeschakeld.
+  const terugKnoppen = document.querySelectorAll('[data-veeg]');
   function action(id, fn) {
     $(id).addEventListener('click', async () => {
       if (busy) return;
       busy = true; $(id).disabled = true;
+      for (const knop of terugKnoppen) knop.disabled = true;
       try { await fn(); }
       catch (error) { message(error.message ? t(error.message) : t('Deze actie is mislukt. Probeer opnieuw.'), true); }
-      finally { busy = false; $(id).disabled = false; }
+      finally { busy = false; $(id).disabled = false; for (const knop of terugKnoppen) knop.disabled = false; }
     });
   }
   action('knop-code', async () => {
@@ -153,14 +161,18 @@ async function initialize() {
     try { await vraagCode(email); }
     catch (error) {
       // Te snel opnieuw gevraagd terwijl er al een code onderweg is: laat die dan gewoon intypen.
-      const wacht = error?.code === 'RATE_LIMIT' ? leesWachtendeCode(opslag) : null;
-      if (!wacht || wacht.email.toLowerCase() !== email.toLowerCase()) throw error;
-      bewaarWachtendeCode(opslag, wacht.email, wacht.op);
-      toonCodestap(wacht.email); message(t('Er is al een code onderweg. Vul de code uit je nieuwste mail hierboven in.')); $('code').focus(); return;
+      const bewaard = error?.code === 'RATE_LIMIT' ? leesWachtendeCode(opslag) : null;
+      const wacht = bewaard?.email.toLowerCase() === email.toLowerCase() ? bewaard : null;
+      // De klant leest hier precies hetzelfde als de eerste keer. Zowel "er is al een code onderweg" als "open eerst je
+      // uitnodiging" komt enkel voor een adres dat bekend is, en een andere melding zou dat verklappen.
+      const zwijg = !coach && (error?.onderweg === true || error?.code === 'INVITATION_REQUIRED');
+      if (!wacht && !zwijg) throw error;
+      bewaarWachtendeCode(opslag, wacht?.email || email, wacht?.op);
+      toonCodestap(wacht?.email || email); message(coach ? 'Er is al een code onderweg. Vul de code uit je nieuwste mail hierboven in.' : ''); $('code').focus(); return;
     }
     bewaarWachtendeCode(opslag, email);
     toonCodestap(email);
-    message(t('Als dit adres bekend is, ontvang je een code. Vul de code uit je nieuwste mail hierboven in.'));
+    message(coach ? 'Als dit adres bekend is, ontvang je een code. Vul de code uit je nieuwste mail hierboven in.' : '');
     $('code').focus();
   });
   action('knop-verifieer', async () => {
@@ -168,10 +180,17 @@ async function initialize() {
     $('code').value = ''; wisWachtendeCode(opslag);
     // Zonder werkende opslag zou de volgende pagina de sessie kwijt zijn en stil terugsturen.
     // De code is nu opgebruikt: terug naar het e-mailveld, zodat niemand dezelfde code opnieuw probeert.
-    if (!opslagOk) { show('stap-email'); message(t(MELDINGEN.opslag), true); return; }
+    if (!opslagOk) { $('inlog-intro').hidden = false; show('stap-email'); message(t(MELDINGEN.opslag), true); return; }
     await next({ naLogin: true });
   });
-  action('knop-terug', async () => { $('code').value = ''; markeerTerug(opslag); show('stap-email'); message(''); $('email').focus(); });
+  // Van de code of het wachtwoord terug naar het e-mailadres. Wat er al stond is weg, het adres blijft: ook als de app
+  // intussen opnieuw startte en het veld nog leeg is, staat het er weer.
+  function naarAdres(adres) {
+    for (const veld of ['code', 'wachtwoord']) if ($(veld)) $(veld).value = '';
+    if (!coach && !$('email').value) $('email').value = $(adres).textContent;
+    $('inlog-intro').hidden = false; show('stap-email'); message(''); $('email').focus();
+  }
+  action('knop-terug', async () => { markeerTerug(opslag); naarAdres('code-email'); });
   action('knop-uitloggen', async () => {
     // Account switching also clears all application data, via the central sign-out service.
     const { signOut } = await import('../../services/index.js');
@@ -187,7 +206,7 @@ async function initialize() {
       $('inlog-intro').hidden = true;
       show('stap-wachtwoord'); message(''); $('wachtwoord').focus();
     });
-    action('knop-naar-code', async () => { $('wachtwoord').value = ''; $('inlog-intro').hidden = false; show('stap-email'); message(''); $('email').focus(); });
+    action('knop-naar-code', async () => naarAdres('ww-email'));
     action('knop-wachtwoord', async () => {
       try { await logInMetWachtwoord($('ww-email').textContent, $('wachtwoord').value); }
       catch (error) { $('wachtwoord').value = ''; throw wachtwoordFout(error); }
@@ -206,7 +225,7 @@ async function initialize() {
       message(t('Je wachtwoord is bewaard.'));
       await next({ naLogin: versIngelogd });
     });
-    action('knop-niet-nu', async () => { location.href = '/app/meer.html'; });
+    action('knop-niet-nu', async () => { location.href = '/app/account.html'; });
     for (const [input, button] of [['wachtwoord', 'knop-wachtwoord'], ['nieuw-wachtwoord', 'knop-bewaar-wachtwoord'], ['herhaal-wachtwoord', 'knop-bewaar-wachtwoord']]) {
       $(input).addEventListener('keydown', event => { if (event.key === 'Enter') { event.preventDefault(); $(button).click(); } });
     }

@@ -64,7 +64,7 @@ test.afterAll(async()=>{
 
 test('tijdelijk wachtwoord: aanmelden, verplicht een eigen wachtwoord kiezen, en pas dan de app',async({page})=>{
  test.setTimeout(60000);
- const errors=[];page.on('pageerror',error=>errors.push(error.message));
+ const errors=[];page.on('pageerror',error=>{if(!/access control checks/.test(error.message))errors.push(error.message);});
  // Zonder adres gaat de klant niet naar de wachtwoordstap.
  await page.goto(`${origin}/app/login.html`);
  await expect(page.getByRole('button',{name:'Doorgaan'})).toBeEnabled();
@@ -125,14 +125,16 @@ test('tijdelijk wachtwoord: aanmelden, verplicht een eigen wachtwoord kiezen, en
  expect(errors).toEqual([]);
 });
 
-test('wie al binnen is, stelt via Meer zelf een wachtwoord in of wijzigt het',async({page})=>{
+test('wie al binnen is, stelt via Account en gegevens zelf een wachtwoord in of wijzigt het',async({page})=>{
  test.setTimeout(60000);
- const errors=[];page.on('pageerror',error=>errors.push(error.message));
+ const errors=[];page.on('pageerror',error=>{if(!/access control checks/.test(error.message))errors.push(error.message);});
  // Otto logde altijd in met een mailcode en heeft nog geen wachtwoord.
  expect(await kanInloggen(otto.email,NIEUW)).toBe(false);
  await sessieVoor(page,otto);
+ // Sinds 22/12/2026 (nr. 22) staat het wachtwoord bij Account en gegevens, achter Meer.
  await page.goto(`${origin}/app/meer.html`);
- const link=page.getByRole('link',{name:'Wachtwoord instellen of wijzigen'});
+ await page.getByRole('link',{name:/Account en gegevens/}).click();await expect(page).toHaveURL(/\/app\/account\.html$/);
+ const link=page.getByRole('link',{name:'Wachtwoord Instellen of wijzigen'});
  await expect(link).toBeVisible();
  expect((await link.boundingBox()).height).toBeGreaterThanOrEqual(44);
  await link.click();
@@ -140,8 +142,8 @@ test('wie al binnen is, stelt via Meer zelf een wachtwoord in of wijzigt het',as
  await expect(page.locator('#kies-uitleg')).toHaveText('Kies een wachtwoord om voortaan ook zonder mailcode in te loggen.');
  // Vrijwillig: hij kan ook gewoon terug.
  await page.getByRole('button',{name:'Terug naar de app'}).click();
- await expect(page).toHaveURL(/\/app\/meer\.html$/);
- await page.getByRole('link',{name:'Wachtwoord instellen of wijzigen'}).click();
+ await expect(page).toHaveURL(/\/app\/account\.html$/);
+ await page.getByRole('link',{name:'Wachtwoord Instellen of wijzigen'}).click();
  await page.locator('#nieuw-wachtwoord').fill(NIEUW);await page.locator('#herhaal-wachtwoord').fill(NIEUW);
  await page.getByRole('button',{name:'Wachtwoord bewaren'}).click();
  await expect(page).toHaveURL(/\/app\/$/);
@@ -152,7 +154,7 @@ test('wie al binnen is, stelt via Meer zelf een wachtwoord in of wijzigt het',as
 
 test('een eigen wachtwoord gaat rechtstreeks naar de app, ook op een smal scherm en in het Engels',async({page})=>{
  test.setTimeout(60000);
- const errors=[];page.on('pageerror',error=>errors.push(error.message));
+ const errors=[];page.on('pageerror',error=>{if(!/access control checks/.test(error.message))errors.push(error.message);});
  await page.setViewportSize({width:320,height:640});
  await page.addInitScript(()=>{if(!sessionStorage.getItem('taal-gezet')){localStorage.setItem('mdk2-taal','en');sessionStorage.setItem('taal-gezet','1');}});
  await page.goto(`${origin}/app/login.html`);

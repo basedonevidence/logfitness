@@ -206,7 +206,7 @@ test('de route: een onbekende taal of een onbekend veld wordt geweigerd voor er 
 
 test('de app stuurt haar taal alleen bij Engels mee, en de server kent geen andere bron voor de taal',()=>{
  const dienst=lees('assets/services/vraag.js');
- assert.match(dienst,/export const askQuestion=\(messages,\{foto=null\}=\{\}\)=>roep\('\/api\/v2\/vraag\/chat',\{body:\{messages,\.\.\.\(taal\(\)==='en'\?\{taal:'en'\}:\{\}\),\.\.\.\(foto\?\{foto\}:\{\}\)\},wachttijd:foto\?55000:35000\}\);/);
+ assert.match(dienst,/export const askQuestion=\(messages,\{foto=null,opening=null\}=\{\}\)=>roep\('\/api\/v2\/vraag\/chat',\{body:\{messages,\.\.\.\(taal\(\)==='en'\?\{taal:'en'\}:\{\}\),\.\.\.\(foto\?\{foto\}:\{\}\),\.\.\.\(opening\?\{opening\}:\{\}\)\},wachttijd:foto\?55000:35000\}\);/);
  assert.match(dienst,/import \{taal\} from '\.\.\/ui\/taal\.js';/);
  const route=lees('lib/server/vraag-handler.mjs');
  assert.match(route,/const taal=antwoordTaal\(berichten,input\.taal\);/);

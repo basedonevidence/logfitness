@@ -6,66 +6,67 @@ import {lees,sleutelsUitScript,sleutelsUitPagina,controleerDeel,controleerVertal
 import dagboek from '../assets/i18n/en-dagboek.js';
 import progressie from '../assets/i18n/en-progressie.js';
 import basis from '../assets/i18n/en.js';
-import {SOORT_LABEL,STATUS_LABEL,nl,setTekst,recordTekst} from '../assets/features/client/records-model.js';
+import {SOORT_LABEL,STATUS_LABEL,nl,setTekst,recordTekst,recordZin} from '../assets/features/client/records-model.js';
 import {SPIEREN,spierSets,kaartSvg,setsTekst,setsGetal} from '../assets/features/client/spieren-model.js';
 import {KAARTEN,periodeTekst,kaartGegevens,bestandsnaam} from '../assets/features/client/deelkaart-model.js';
 import {tekenDeelkaart} from '../assets/features/client/deelkaart.js';
 import {coachBlokHtml,laatsteFeedback} from '../assets/features/client/coach-blok.js';
 import {formatDate} from '../assets/ui/shell.js';
 import {isLaadtekst} from '../assets/ui/vloei.js';
+import {readFileSync} from 'node:fs';
+import {COACH_VRAAG,EXTRA_VRAGEN,GROEPEN,STANDEN,VASTE_VRAGEN,toonOud} from '../assets/features/client/dagboek-kaart-model.js';
+import {VELDEN as METING_VELDEN} from '../assets/features/client/metingen-model.js';
 
-// Taalkeuze Nederlands/Engels, fase 2, deel A (18/11/2026): het dagboek (dagboek, dagelijkse check-in, weeklog) en
-// de pagina Progressie (records, spieren, deelkaarten, het blok van de coach). De harde eis blijft: met Nederlands
-// verandert er niets. Wat de coach schrijft en wat de klant zelf schreef, wordt niet vertaald.
+// Taalkeuze Nederlands/Engels, fase 2, deel A (18/11/2026): het dagboek en de pagina Progressie (records, spieren,
+// deelkaarten, het blok van de coach). Sinds 22/12/2026 is het Dagboek één kaart per dag, met de teksten in
+// dagboek-kaart-model.js; de weeklog is een korte pagina geworden. Wat de coach schrijft en wat de klant zelf schreef,
+// wordt niet vertaald, en wat bewaard wordt blijft in beide talen Nederlands.
 const inEngels=async werk=>{await gebruikTaal('en');try{return await werk();}finally{await gebruikTaal('nl');}};
 
-const DAGBOEK_SCRIPTS=['assets/features/client/journal.js'];
-const DAGBOEK_PAGINAS=['app/dagboek.html','app/daglog.html','app/weeklog.html'];
-const PROGRESSIE_SCRIPTS=['assets/features/client/progress.js','assets/features/client/records-model.js','assets/features/client/deelkaart.js','assets/features/client/deelkaart-model.js','assets/features/client/coach-blok.js','assets/features/client/doelen-kaart.js'];
+const DAGBOEK_SCRIPTS=['assets/features/client/journal.js','assets/features/client/dagboek-kaart-model.js','assets/features/client/dagboek-blad.js','assets/features/client/dagboek-advies.js','assets/features/client/metingen-blad.js'];
+const DAGBOEK_PAGINAS=['app/dagboek.html','app/daglog.html','app/weeklog.html','app/metingen.html'];
+// Sinds 22/12/2026 (werklijst nr. 16) is Progressie een hoofdscherm met een pagina per onderwerp, elk in een eigen bestand.
+const PROGRESSIE_SCRIPTS=['progress','progressie-tekst','progressie-hoofd','progressie-onder','progressie-gewicht','progressie-kracht','progressie-spieren','progressie-training','progressie-voeding','progressie-doelen','progressie-delen','progressie-paneel','progressie-bron','records-model','deelkaart','deelkaart-model','coach-blok','doelen-kaart'].map(naam=>`assets/features/client/${naam}.js`);
 
 // --- Tekst die via een variabele door t() gaat: uit haar bron gehaald ------------------------------------------
-// Het dagboek: de titels van de groepen en de namen van de velden (GROUPS in journal.js).
+// Eerdere dagen: de titels van de groepen en de namen van de velden (KAART en GROUPS in journal.js).
 function groepenUitDagboek(){
- const bron=lees('assets/features/client/journal.js'),blok=bron.match(/const GROUPS=\[\n([\s\S]*?)\n\];\n/)[1];
- const titels=[...blok.matchAll(/^ \['([^']+)',\[\[/gm)].map(m=>m[1]),velden=[...blok.matchAll(/\['[A-Za-z]+','([^']+)'\]/g)].map(m=>m[1]);
- assert.equal(titels.length,5,'vijf groepen');assert.equal(velden.length,27,'zevenentwintig velden');
+ const bron=lees('assets/features/client/journal.js'),blok=bron.match(/const GROUPS=\[\n([\s\S]*?)\n\];\n/)[1],kaart=bron.match(/const KAART=(\[\[.*\]\]);/)[1];
+ const namen=tekst=>[...tekst.matchAll(/\['[A-Za-z]+','([^']+)'\]/g)].map(m=>m[1]),titels=[...blok.matchAll(/^ \['([^']+)',\[\[/gm)].map(m=>m[1]),velden=[...namen(kaart),...namen(blok)];
+ assert.equal(titels.length,6,'zes groepen');assert.equal(velden.length,26,'zesentwintig velden, en daarnaast wat je zelf schreef');
  // Ze gaan door t() waar ze getoond worden.
  assert.match(bron,/<h3>\$\{t\(title\)\}<\/h3>/);assert.match(bron,/<dt>\$\{e\(t\(label\)\)\}<\/dt>/);
  return [...titels,...velden];
 }
-// De vaste keuzes van de check-in: de knoppen van een keuzegroep en de regels van de keuzelijst. Het dagboek toont
-// de bewaarde waarde (data-waarde of value) door t(); die moet dus letterlijk de tekst van de knop zijn.
-function keuzesUitCheckin(){
- const pagina=lees('app/daglog.html'),uit=[];
- const knoppen=[...pagina.matchAll(/<button type="button" data-waarde="([^"]*)" data-t>([^<]*)<\/button>/g)],regels=[...pagina.matchAll(/<option value="([^"]+)" data-t>([^<]*)<\/option>/g)];
- assert.equal(knoppen.length,21,'de knoppen van training, inslapen, doorslapen, wakker en morning wood');assert.equal(regels.length,7,'de zeven Bristol-types');
- for(const [,waarde,tekst] of [...knoppen,...regels]){assert.equal(tekst,waarde,'de bewaarde waarde is de Nederlandse tekst van de keuze');uit.push(waarde);}
- return uit;
+// Het Dagboek: de vijf standen, de groepen en al wat een vraag aan tekst draagt, uit dagboek-kaart-model.js.
+function tekstenUitKaart(){
+ const vragen=[...VASTE_VRAGEN,COACH_VRAAG,...EXTRA_VRAGEN],uit=[...STANDEN.map(stand=>stand.naam),...GROEPEN];
+ for(const vraag of vragen){
+  uit.push(...['naam','rij','vraag','uitleg'].map(deel=>vraag[deel]));
+  for(const veld of vraag.velden)uit.push(...['kop','uitleg','label','voorbeeld','eenheid','fout','laag','hoog'].map(deel=>veld[deel]),...(veld.keuzes||[]));
+ }
+ return uit.filter(Boolean);
 }
-// Progressie: de soorten records, het verloop, de spieren, de deelkaarten en de keuzes bij de spierkaart.
+// Een meting: de naam van elk veld, het woord op de weegschaal zelf, het voorbeeld en wat er staat als het niet klopt.
+const tekstenUitMeting=()=>METING_VELDEN.flatMap(veld=>[veld.naam,veld.kort,veld.op,veld.voorbeeld,veld.fout,veld.eenheid==='%'?'':veld.eenheid]).filter(Boolean);
+// Progressie: de soorten records, het verloop, de spieren, de deelkaarten, de soorten doelen en de velden van hun formulier.
 function dynamischProgressie(){
- const bron=lees('assets/features/client/progress.js');
- const keuzes=[...bron.matchAll(/keuze\('(?:periode|lichaam|gewichtperiode|voedingperiode)',[^,]+,'([^']+)'/g)].map(m=>m[1]);
- assert.deepEqual(keuzes,['7 dagen','30 dagen','Man','Vrouw','30 dagen','90 dagen','14 dagen','30 dagen']);
+ const doelen=lees('assets/features/client/progressie-doelen.js'),kracht=lees('assets/features/client/progressie-kracht.js');
  // De namen van de velden in het formulier van de doelen (11/12/2026): een lijst die pas bij het tonen door t() gaat.
- const doelVelden=[...bron.match(/const DOEL_VELD_LABEL=\{([^}]+)\};/)[1].matchAll(/:'([^']+)'/g)].map(m=>m[1]);
- assert.equal(doelVelden.length,6);assert.match(bron,/\$\{e\(t\(DOEL_VELD_LABEL\[d\.sleutel\]\)\)\}/);
- // De knoppen die een lange lijst openklappen en de twee cijfers van de lichaamssamenstelling (24/11/2026).
- const meer=[...bron.matchAll(/meerKnop\('[a-z]+','([^']+)',/g)].map(m=>m[1]),delen=[...bron.matchAll(/samenstelling\([a-z]+,'([^']+)','[^']+'\)/g)].map(m=>m[1]);
- assert.deepEqual(meer,['Alle {n} spieren tonen','Alle {n} records tonen','Alle {n} metingen tonen','Alle {n} trainingen tonen']);
- assert.deepEqual(delen,['Vetpercentage','Spiermassa']);
- assert.match(bron,/data-meer="\$\{lijst\}">\$\{t\(tekst,\{n\}\)\}<\/button>`;/,'de tekst van zo een knop gaat door t()');
- assert.match(bron,/<span>\$\{t\(label\)\}<\/span>/,'de naam van een cijfer gaat door t()');
- assert.match(bron,/data-\$\{soort\}="\$\{waarde\}">\$\{t\(label\)\}<\/button>`;/,'het label van een keuze gaat door t()');
- return [...Object.values(SOORT_LABEL),...Object.values(STATUS_LABEL),...Object.values(SPIEREN),...Object.values(KAARTEN),...keuzes,...meer,...delen,...doelVelden,...Object.values(DOEL_LABEL)];
+ const doelVelden=[...doelen.match(/const DOEL_VELD_LABEL=\{([^}]+)\};/)[1].matchAll(/:'([^']+)'/g)].map(m=>m[1]);
+ assert.equal(doelVelden.length,6);assert.match(doelen,/\$\{e\(t\(DOEL_VELD_LABEL\[d\.sleutel\]\)\)\}/);
+ // De groep die de server aan een oefening geeft, leest hetzelfde als het verloop in haar venster.
+ assert.match(kracht,/const GROEP_TEKST=\{vooruit:STATUS_LABEL\.sterker,gelijk:STATUS_LABEL\.plateau,minder:STATUS_LABEL\.terugval\};/);
+ assert.match(kracht,/rechts:GROEP_TEKST\[o\.groep\]\?t\(GROEP_TEKST\[o\.groep\]\):''/);
+ return [...Object.values(SOORT_LABEL),...Object.values(STATUS_LABEL),...Object.values(SPIEREN),...Object.values(KAARTEN),...doelVelden,...Object.values(DOEL_LABEL)];
 }
 
-test('volledigheid dagboek: elke tekst van het dagboek, de check-in en de weeklog staat in en-dagboek.js, en daar staat niets ongebruikts',()=>{
- const gebruikt=controleerDeel({naam:'en-dagboek.js',woordenboek:dagboek,scripts:DAGBOEK_SCRIPTS,paginas:DAGBOEK_PAGINAS,dynamisch:[...groepenUitDagboek(),...keuzesUitCheckin()],minimum:200});
+test('volledigheid dagboek: elke tekst van de kaart, de bladen, Eerdere dagen, Weekreflectie en een meting staat in en-dagboek.js, en daar staat niets ongebruikts',()=>{
+ const gebruikt=controleerDeel({naam:'en-dagboek.js',woordenboek:dagboek,scripts:DAGBOEK_SCRIPTS,paginas:DAGBOEK_PAGINAS,dynamisch:[...groepenUitDagboek(),...tekstenUitKaart(),...tekstenUitMeting()],minimum:220});
  assert.equal(Object.keys(dagboek).length,gebruikt.size);
  // Elk script en elke pagina draagt zelf tekst bij; het menu en de balk horen bij de schil (en.js).
- assert.ok(sleutelsUitScript(lees('assets/features/client/journal.js')).length>=18);
- for(const [pad,minimum] of [['app/dagboek.html',12],['app/daglog.html',92],['app/weeklog.html',55]])assert.ok(sleutelsUitPagina(lees(pad)).length>=minimum,`${pad}: ${sleutelsUitPagina(lees(pad)).length} sleutels in de vaste tekst`);
+ for(const [pad,minimum] of [['journal.js',12],['pagina-daglog.js',16],['dagboek-blad.js',12],['dagboek-kaart-model.js',12],['dagboek-advies.js',9]])assert.ok(sleutelsUitScript(lees(`assets/features/client/${pad}`)).length>=minimum,`${pad}: ${sleutelsUitScript(lees(`assets/features/client/${pad}`)).length} sleutels`);
+ for(const [pad,minimum] of [['app/dagboek.html',10],['app/daglog.html',9],['app/weeklog.html',4],['app/metingen.html',12]])assert.ok(sleutelsUitPagina(lees(pad)).length>=minimum,`${pad}: ${sleutelsUitPagina(lees(pad)).length} sleutels in de vaste tekst`);
 });
 
 test('volledigheid Progressie: elke tekst van de pagina, de records, de spieren, de deelkaarten en het coachblok staat in en-progressie.js',()=>{
@@ -74,14 +75,16 @@ test('volledigheid Progressie: elke tekst van de pagina, de records, de spieren,
  // spieren-model.js maakt zelf geen vaste tekst: de namen van de spieren gaan er via een variabele door t().
  const spieren=lees('assets/features/client/spieren-model.js');
  assert.deepEqual(sleutelsUitScript(spieren),[]);assert.match(spieren,/<title>\$\{t\(SPIEREN\[spier\]\)\}<\/title>/);
- // progressie.html draagt geen data-t (tests/taal.test.mjs houdt dat zo): progress.js vertaalt de vaste tekst van
- // de pagina. Die tekst moet letterlijk in de pagina staan, anders vertaalt het script iets dat er niet meer is.
+ // progressie.html draagt geen data-t (tests/taal.test.mjs houdt dat zo): progress.js zet de titel, de terugknop en de
+ // vaste tekst van de pagina. De Nederlandse tekst staat in de pagina zelf, zodat ze er meteen staat.
  const pagina=lees('app/progressie.html'),script=lees('assets/features/client/progress.js');
  assert.doesNotMatch(pagina,/\sdata-t[\s>=-]/);
- assert.ok(pagina.includes('<title>Progressie — MDK</title>'));
- assert.ok(pagina.includes('<header class="page-heading"><p class="eyebrow">Jouw ontwikkeling</p><h1>Elke stap telt.</h1></header>'));
- assert.ok(pagina.includes('<div id="content" aria-live="polite"><p class="stil">Progressie laden…</p></div>'));
- assert.match(script,/\nif\(taal\(\)!=='nl'\)\{\n const zet=.*\n document\.title=t\('Progressie — MDK'\);\n zet\('\.page-heading \.eyebrow',t\('Jouw ontwikkeling'\)\);zet\('\.page-heading h1',t\('Elke stap telt\.'\)\);zet\('#content>\.stil',t\('Progressie laden…'\)\);\n for\(const el of \[document\.querySelector\('main'\),venster\]\)if\(el\)el\.lang=taal\(\);\n document\.documentElement\.lang=taal\(\);\n\}\n/);
+ assert.ok(pagina.includes('<title>Progressie | MDK</title>'));
+ assert.ok(pagina.includes('<header class="page-heading prog-kop"><a class="terug" href="/app/progressie.html" hidden>Progressie</a><div class="prog-titel"><h1 tabindex="-1">Progressie</h1><button type="button" class="prog-deel" aria-label="Delen" hidden>'));
+ assert.ok(pagina.includes('<div id="content"><p class="stil">Progressie laden…</p></div>'));
+ assert.match(script,/\nif\(taal\(\)!=='nl'\)\{\n deelKnop\.setAttribute\('aria-label',t\('Delen'\)\);\n const laden=root\.querySelector\(':scope>\.stil'\);if\(laden\)laden\.textContent=t\('Progressie laden…'\);\n for\(const el of \[document\.querySelector\('main'\),dialoog\]\)if\(el\)el\.lang=taal\(\);\n document\.documentElement\.lang=taal\(\);\n\}\n/);
+ // Elk deel heeft zijn eigen naam, en die komt in de kop, op de terugknop en in de titel van het tabblad.
+ assert.match(script,/ titel\.textContent=naam;.*\n.*\n document\.title=`\$\{naam\} \| MDK`;/);assert.match(script,/terug\.textContent=schermVan\(ouder\)\[1\];/);
 });
 
 test('de woordenboeken: gewone tekst, zelfde plaatshouders en opmaak, geen emoji en geen gedachtestreepjes, Brits Engels',()=>{
@@ -103,29 +106,26 @@ test('de woordenboeken: gewone tekst, zelfde plaatshouders en opmaak, geen emoji
  }
  // Wat in beide delen staat, is hetzelfde vertaald.
  const gedeeld=Object.keys(dagboek).filter(sleutel=>Object.prototype.hasOwnProperty.call(progressie,sleutel));
- assert.deepEqual(gedeeld.sort(),['Buik','Gewicht','Gewicht (kg)','Opnieuw proberen','Spiermassa (kg)','Stappen','Training']);
+ for(const sleutel of ['Gewicht','Opnieuw proberen','Spiermassa','Stappen','Training'])assert.ok(gedeeld.includes(sleutel),sleutel);
  for(const sleutel of gedeeld)assert.equal(dagboek[sleutel],progressie[sleutel],sleutel);
  // Laadteksten eindigen op "loading…", zodat de vloeiende overgang ze ook in het Engels als laadtekst herkent.
- for(const [boek,nlTekst] of [[dagboek,'Je dagboek laden…'],[dagboek,'Laden…'],[progressie,'Progressie laden…']]){assert.match(boek[nlTekst],/[Ll]oading…$/);assert.equal(isLaadtekst({textContent:boek[nlTekst]}),true,boek[nlTekst]);assert.equal(isLaadtekst({textContent:nlTekst}),true,nlTekst);}
- // De aanwijzing "optioneel" bij een inklapbaar blok houdt haar opmaak.
- const blokken=Object.keys(dagboek).filter(sleutel=>sleutel.includes('<span'));
- assert.equal(blokken.length,8);
- for(const sleutel of blokken){assert.match(sleutel,/ <span class="optional-hint">· optioneel<\/span>$/);assert.match(dagboek[sleutel],/ <span class="optional-hint">· optional<\/span>$/);}
+ for(const [boek,nlTekst] of [[dagboek,'Je dagboek laden…'],[progressie,'Progressie laden…']]){assert.match(boek[nlTekst],/[Ll]oading…$/);assert.equal(isLaadtekst({textContent:boek[nlTekst]}),true,boek[nlTekst]);assert.equal(isLaadtekst({textContent:nlTekst}),true,nlTekst);}
 });
 
 // --- Nederlands exact zoals het was, Engels na de keuze ---------------------------------------------------------
-// De oude regels, letterlijk overgenomen uit de code van voor de taalkeuze.
+// De oude regels, letterlijk overgenomen uit de code van voor de taalkeuze. Sinds 22/12/2026 (werklijst nr. 5) kent ook het
+// Nederlands "1 herhaling", en staan de datums op een deelkaart voluit.
 const oud={
  nl:n=>Number(n).toLocaleString('nl-BE',{maximumFractionDigits:2}),
- setTekst:({kg,reps})=>kg>0?`${oud.nl(kg)} kg × ${reps}`:`${reps} herhalingen`,
+ setTekst:({kg,reps})=>kg>0?`${oud.nl(kg)} kg × ${reps}`:`${reps} ${reps===1?'herhaling':'herhalingen'}`,
  recordTekst(soort,record){
   if(soort==='gewicht')return oud.setTekst({kg:record.kg,reps:record.reps});
   if(soort==='e1rm')return `${oud.nl(record.waarde)} kg`;
   if(soort==='volume')return `${oud.nl(Math.round(record.waarde))} kg`;
-  return `${record.waarde} herhalingen`;
+  return `${record.waarde} ${record.waarde===1?'herhaling':'herhalingen'}`;
  },
  setsTekst:sets=>`${String(sets).replace('.',',')} ${sets===1?'set':'sets'}`,
- kort:iso=>new Date(`${iso}T12:00:00Z`).toLocaleDateString('nl-BE',{day:'numeric',month:'short',timeZone:'Europe/Brussels'}),
+ dag:iso=>new Date(`${iso}T12:00:00Z`).toLocaleDateString('nl-BE',{day:'numeric',month:'long',timeZone:'Europe/Brussels'}),
 };
 const GETALLEN=[0,0.5,1,1.5,2,7.5,12,82.5,99.99,100,999.5,1000,1234.5,5363,12345.678,1500000];
 
@@ -137,10 +137,9 @@ test('records: getallen en sets in het Nederlands exact zoals ze waren, in het E
   for(const soort of ['e1rm','volume','reps'])assert.equal(recordTekst(soort,{waarde:n}),oud.recordTekst(soort,{waarde:n}),`${soort} ${n}`);
  }
  assert.equal(nl(1234.5),'1.234,5');assert.equal(setTekst({kg:82.5,reps:7}),'82,5 kg × 7');assert.equal(setTekst({kg:0,reps:14}),'14 herhalingen');
- // Het Nederlands kende hier geen enkelvoud; dat blijft zo.
- assert.equal(setTekst({kg:0,reps:1}),'1 herhalingen');assert.equal(recordTekst('reps',{waarde:1}),'1 herhalingen');
- assert.deepEqual({...SOORT_LABEL},{gewicht:'Zwaarste set',e1rm:'Geschatte 1RM',volume:'Meeste volume',reps:'Meeste herhalingen'});
- assert.deepEqual({...STATUS_LABEL},{sterker:'Sterker',plateau:'Plateau',terugval:'Terugval'});
+ assert.equal(setTekst({kg:0,reps:1}),'1 herhaling');assert.equal(recordTekst('reps',{waarde:1}),'1 herhaling');
+ assert.deepEqual({...SOORT_LABEL},{gewicht:'Zwaarste set',e1rm:'Geschat maximum',volume:'Meeste volume',reps:'Meeste herhalingen'});
+ assert.deepEqual({...STATUS_LABEL},{sterker:'Gaat vooruit',plateau:'Blijft gelijk',terugval:'Iets minder'});
  await inEngels(()=>{
   assert.equal(nl(1234.5),'1,234.5');assert.equal(nl(82.5),'82.5');assert.equal(nl(12345.678),'12,345.68');
   assert.equal(setTekst({kg:82.5,reps:7}),'82.5 kg × 7');
@@ -149,14 +148,17 @@ test('records: getallen en sets in het Nederlands exact zoals ze waren, in het E
   assert.equal(recordTekst('e1rm',{waarde:96.25}),'96.25 kg');assert.equal(recordTekst('volume',{waarde:5362.5}),'5,363 kg');
   assert.equal(recordTekst('reps',{waarde:14}),'14 reps');assert.equal(recordTekst('reps',{waarde:1}),'1 rep');
   // De constanten zelf wisselen niet van taal; wie ze toont, haalt ze door t().
-  assert.equal(SOORT_LABEL.gewicht,'Zwaarste set');assert.equal(STATUS_LABEL.sterker,'Sterker');
-  assert.deepEqual(Object.values(SOORT_LABEL).map(label=>t(label)),['Heaviest set','Estimated 1RM','Most volume','Most reps']);
-  assert.deepEqual(Object.values(STATUS_LABEL).map(label=>t(label)),['Stronger','Plateau','Decline']);
+  assert.equal(SOORT_LABEL.gewicht,'Zwaarste set');assert.equal(STATUS_LABEL.sterker,'Gaat vooruit');
+  assert.deepEqual(Object.values(SOORT_LABEL).map(label=>t(label)),['Heaviest set','Estimated max','Most volume','Most reps']);
+  // Dezelfde drie woorden als de server in zijn Engelse zinnen gebruikt (progressie-kaart.js).
+  assert.deepEqual(Object.values(STATUS_LABEL).map(label=>t(label)),['Improving','Holding steady','Slightly down']);
+  assert.equal(recordZin({soort:'gewicht',waarde:87.5,kg:87.5,reps:8,ervoor:{waarde:85,kg:85,reps:8}}),'87.5 kg, 8 times. Your previous record was 85 kg.');
+  assert.equal(recordZin({soort:'reps',waarde:1,ervoor:null}),'Once.');
  });
- assert.equal(setTekst({kg:0,reps:1}),'1 herhalingen','terug in het Nederlands');
- const progress=lees('assets/features/client/progress.js');
- assert.match(progress,/\$\{t\(STATUS_LABEL\[verloop\.status\]\)\}/);assert.match(progress,/\$\{e\(t\(SOORT_LABEL\[r\.soort\]\)\)\} · \$\{e\(recordTekst\(r\.soort,r\)\)\} · \$\{formatDate\(r\.datum\)\}/);
- assert.match(progress,/meervoud\(o\.aantal,'\{n\} sessie','\{n\} sessies'\)/);
+ assert.equal(setTekst({kg:0,reps:1}),'1 herhaling','terug in het Nederlands');
+ const kracht=lees('assets/features/client/progressie-kracht.js');
+ assert.match(kracht,/<b>\$\{e\(t\(STATUS_LABEL\[v\.status\]\)\)\}<\/b>/);assert.match(kracht,/<th scope="row">\$\{e\(t\(SOORT_LABEL\[soort\]\)\)\}<\/th>/);
+ assert.match(kracht,/<span class="prog-record-zin">\$\{e\(recordZin\(r\)\)\}<\/span>/,'een record is een gewone zin');
 });
 
 const LIJST=[{id:'ex_001',name_nl:'Bench Press',spieren:['borst'],hulpspieren:['triceps','schouders']},{id:'ex_025',name_nl:'Back Squat',spieren:['quadriceps'],hulpspieren:['billen']},{id:'ex_005',name_nl:'Push-up',spieren:['borst'],hulpspieren:['triceps']}];
@@ -183,12 +185,12 @@ test('spieren: het aantal sets en de tekening in het Nederlands exact zoals ze w
   assert.deepEqual(Object.values(SPIEREN).map(naam=>t(naam)),['Chest','Shoulders','Biceps','Triceps','Forearms','Abs','Obliques','Lats','Upper back','Trapezius','Lower back','Glutes','Quadriceps','Hamstrings','Adductors','Calves']);
  });
  assert.equal(stand.spieren[0].label,'Borst');
- const progress=lees('assets/features/client/progress.js');
- assert.match(progress,/<span class="row-title">\$\{e\(t\(s\.label\)\)\}<\/span>/);
+ const kracht=lees('assets/features/client/progressie-kracht.js'),figuur=lees('assets/features/client/progressie-spieren.js');
+ assert.match(figuur,/<span class="prog-rij-tekst"><b>\$\{e\(t\(s\.label\)\)\}<\/b><\/span>/);
  // De naam van een oefening komt uit de oefenlijst of uit de log en gaat nergens door t().
- assert.match(progress,/<th scope="row">\$\{e\(o\.naam\)\}<\/th>/);assert.match(progress,/<span class="row-title">\$\{e\(o\.naam\)\}<\/span>/);assert.match(progress,/<span class="row-title">\$\{e\(r\.naam\)\}<\/span>/);
- assert.doesNotMatch(progress,/t\([a-z]\.naam\)|t\(r\.data/);
- assert.match(progress,/\$\{e\(r\.data\?\.workout_name\|\|r\.data\?\.training\|\|t\('Training'\)\)\}/,'alleen de terugval voor een workout zonder naam is vaste tekst');
+ assert.match(figuur,/<th scope="row">\$\{e\(o\.naam\)\}<\/th>/);assert.match(kracht,/titel:o\.naam,onder:o\.tekst,/);assert.match(kracht,/<b>\$\{e\(r\.naam\)\}<\/b>/);
+ assert.doesNotMatch(kracht+figuur,/\bt\([a-z]\.naam|\bt\(r\.data|\bt\(trainingNaam/);
+ assert.match(kracht,/titel:trainingNaam\(training\)\|\|t\('Training'\)/,'alleen de terugval voor een training zonder naam is vaste tekst');assert.match(kracht,/titel:r\.naam\|\|t\('Training'\)/);
 });
 
 // Een nagebootst canvas: onthoudt alleen de tekst die erop gezet wordt.
@@ -199,32 +201,32 @@ function nepCanvas(){
 }
 test('deelkaarten: in het Nederlands exact zoals ze waren; in het Engels Engelse titels, eenheden en datums, met dezelfde bestandsnaam',async()=>{
  const invoer={rijen:RIJEN,catalogus:LIJST,vandaag:VANDAAG};
- assert.equal(periodeTekst('2026-10-13','2026-11-11'),`${oud.kort('2026-10-13')} – ${oud.kort('2026-11-11')} 2026`);
+ assert.equal(periodeTekst('2026-10-13','2026-11-11'),`${oud.dag('2026-10-13')} tot ${oud.dag('2026-11-11')} 2026`);assert.equal(periodeTekst('2026-10-13','2026-11-11'),'13 oktober tot 11 november 2026');
  const maand=kaartGegevens('maand',invoer),records=kaartGegevens('records',invoer),spieren=kaartGegevens('spieren',invoer);
  assert.equal(maand.titel,'Mijn maand');assert.deepEqual(maand.cijfers,[['4','trainingen'],['11','sets'],[(5113).toLocaleString('nl-BE'),'kg getild']]);assert.equal(maand.cijfers[2][0],'5.113');
  assert.deepEqual(kaartGegevens('maand',{rijen:[log(1,[bench(50,5)])],vandaag:VANDAAG}).cijfers,[['1','training'],['1','set'],['250','kg getild']]);
  assert.equal(records.titel,'Nieuwe records');
- assert.deepEqual(records.records,[{naam:'Bench Press',waarde:'82,5 kg × 7',label:'Zwaarste set',datum:oud.kort(dag(2))},{naam:'Push-up',waarde:'14 herhalingen',label:'Meeste herhalingen',datum:oud.kort(dag(2))}]);
+ assert.deepEqual(records.records,[{naam:'Bench Press',waarde:'82,5 kg × 7',label:'Zwaarste set',datum:oud.dag(dag(2))},{naam:'Push-up',waarde:'14 herhalingen',label:'Meeste herhalingen',datum:oud.dag(dag(2))}]);
  assert.equal(spieren.titel,'Mijn spieren');assert.deepEqual(spieren.top.map(s=>[s.naam,s.sets]),[['Borst',8],['Triceps',4],['Quadriceps',3],['Schouders',3]]);
  // Wat er op het canvas komt.
  const tekenNl=gegevens=>{const canvas=nepCanvas();tekenDeelkaart(canvas,gegevens);return canvas.teksten;};
  assert.deepEqual(tekenNl(maand),['PERSONAL','COACHING','MIJN MAAND',maand.periode,'4','trainingen','11','sets','5.113','kg getild','MEEST GETRAIND','6 sets','Bench Press','3 sets','Back Squat','2 sets','Push-up','2 NIEUWE RECORDS','Kleine stappen. Blijvend resultaat.']);
  assert.ok(tekenNl({...maand,records:1}).includes('1 NIEUW RECORD'));
- assert.deepEqual(tekenNl({...spieren,top:[{naam:'Borst',sets:7.5},{naam:'Triceps',sets:1}]}).slice(4),['7,5 sets','Borst','1 sets','Triceps','Kleine stappen. Blijvend resultaat.']);
+ assert.deepEqual(tekenNl({...spieren,top:[{naam:'Borst',sets:7.5},{naam:'Triceps',sets:1}]}).slice(4),['7,5 sets','Borst','1 set','Triceps','Kleine stappen. Blijvend resultaat.']);
  assert.deepEqual({...KAARTEN},{maand:'Mijn maand',records:'Records',spieren:'Spieren'});
  await inEngels(()=>{
-  assert.equal(periodeTekst('2026-10-13','2026-11-11'),'13 Oct – 11 Nov 2026');
+  assert.equal(periodeTekst('2026-10-13','2026-11-11'),'13 October to 11 November 2026');
   const maandEn=kaartGegevens('maand',invoer),recordsEn=kaartGegevens('records',invoer),spierenEn=kaartGegevens('spieren',invoer);
   assert.equal(maandEn.titel,'My month');assert.deepEqual(maandEn.cijfers,[['4','workouts'],['11','sets'],['5,113','kg lifted']]);
   assert.deepEqual(kaartGegevens('maand',{rijen:[log(1,[bench(50,5)])],vandaag:VANDAAG}).cijfers,[['1','workout'],['1','set'],['250','kg lifted']]);
   // De naam van een oefening blijft wat ze is.
   assert.deepEqual(maandEn.top,maand.top);
   assert.equal(recordsEn.titel,'New records');
-  assert.deepEqual(recordsEn.records,[{naam:'Bench Press',waarde:'82.5 kg × 7',label:'Heaviest set',datum:'9 Nov'},{naam:'Push-up',waarde:'14 reps',label:'Most reps',datum:'9 Nov'}]);
+  assert.deepEqual(recordsEn.records,[{naam:'Bench Press',waarde:'82.5 kg × 7',label:'Heaviest set',datum:'9 November'},{naam:'Push-up',waarde:'14 reps',label:'Most reps',datum:'9 November'}]);
   assert.equal(spierenEn.titel,'My muscles');assert.deepEqual(spierenEn.top.map(s=>[s.naam,s.sets]),[['Chest',8],['Triceps',4],['Quadriceps',3],['Shoulders',3]]);
   assert.deepEqual(spierenEn.niveaus,spieren.niveaus);
   const canvas=nepCanvas();tekenDeelkaart(canvas,maandEn);
-  assert.deepEqual(canvas.teksten,['PERSONAL','COACHING','MY MONTH','13 Oct – 11 Nov 2026','4','workouts','11','sets','5,113','kg lifted','MOST TRAINED','6 sets','Bench Press','3 sets','Back Squat','2 sets','Push-up','2 NEW RECORDS','Small steps. Lasting results.']);
+  assert.deepEqual(canvas.teksten,['PERSONAL','COACHING','MY MONTH','13 October to 11 November 2026','4','workouts','11','sets','5,113','kg lifted','MOST TRAINED','6 sets','Bench Press','3 sets','Back Squat','2 sets','Push-up','2 NEW RECORDS','Small steps. Lasting results.']);
   const een=nepCanvas();tekenDeelkaart(een,{...maandEn,records:1});assert.ok(een.teksten.includes('1 NEW RECORD'));
   const half=nepCanvas();tekenDeelkaart(half,{...spierenEn,top:[{naam:'Chest',sets:7.5}]});assert.ok(half.teksten.includes('7.5 sets'));
   // De knoppen op de pagina en de naam van het bestand: KAARTEN blijft Nederlands, de knop toont t().
@@ -233,10 +235,11 @@ test('deelkaarten: in het Nederlands exact zoals ze waren; in het Engels Engelse
   assert.equal(bestandsnaam('maand','2026-11-11'),'mdk-mijn-maand-2026-11-11.png');
  });
  assert.equal(kaartGegevens('maand',invoer).titel,'Mijn maand');
- const progress=lees('assets/features/client/progress.js');
- assert.match(progress,/data-deelkaart="\$\{soort\}">\$\{e\(t\(KAARTEN\[soort\]\)\)\}<\/button>/);
- // De twee knoppen van het venster staan letterlijk in de opmaak (tests/deelkaart.test.mjs) en worden erna vertaald.
- assert.match(progress,/if\(taal\(\)!=='nl'\)for\(const \[id,tekst\] of \[\['deel-knop',t\('Delen'\)\],\['bewaar-knop',t\('Bewaren'\)\]\]\)\{const knop=document\.getElementById\(id\);if\(knop\)knop\.textContent=tekst;\}/);
+ const delen=lees('assets/features/client/progressie-delen.js');
+ // De naam van een kaart staat in de taal van de klant: op haar keuze op het blad en onder de kleine kaart.
+ assert.match(delen,/keuzes\('deelkaart',t\('Welke kaart'\),\[\.\.\.gegevens\.keys\(\)\]\.map\(naam=>\[naam,t\(KAARTEN\[naam\]\)\]\),gekozen\)/);
+ assert.match(delen,/aria-label="\$\{e\(t\('\{kaart\} delen',\{kaart:t\(KAARTEN\[soort\]\)\}\)\)\}"><span>\$\{e\(t\(KAARTEN\[soort\]\)\)\}<\/span><\/button>/);
+ for(const knop of ['Delen','Bewaren','Bewaard'])assert.ok(delen.includes(`t('${knop}')`),knop);
 });
 
 test('het blok van de coach: Nederlands exact zoals het was; in het Engels alleen de vaste tekst, nooit wat de coach schreef',async()=>{
@@ -260,44 +263,37 @@ test('het blok van de coach: Nederlands exact zoals het was; in het Engels allee
 });
 function formatDateNl(iso){return new Date(`${iso}T12:00:00Z`).toLocaleDateString('nl-BE',{day:'numeric',month:'short',year:'numeric',timeZone:'Europe/Brussels'});}
 
-test('het dagboek en de check-in: wat bewaard wordt blijft Nederlands, en alleen vaste tekst en vaste keuzes worden vertaald',async()=>{
- const journal=lees('assets/features/client/journal.js'),daglog=lees('app/daglog.html'),weeklog=lees('app/weeklog.html'),dagboekPagina=lees('app/dagboek.html');
+test('het Dagboek en Eerdere dagen: wat bewaard wordt blijft Nederlands, en alleen vaste tekst en vaste antwoorden worden vertaald',async()=>{
+ const journal=lees('assets/features/client/journal.js'),kaart=lees('assets/features/client/pagina-daglog.js'),blad=lees('assets/features/client/dagboek-blad.js'),week=lees('assets/features/client/pagina-weeklog.js');
  // De pagina's vertalen hun vaste tekst na de schil; html[lang] staat in de HTML zelf nog altijd op nl.
- assert.match(journal,/\nawait mountShell\(\{active:'vandaag'\}\);\n\/\/[^\n]*\nvertaalPagina\(document\);\n/);
- for(const pagina of [daglog,weeklog]){assert.match(pagina,/\n    await mountShell\(\{active:'vandaag'\}\);\n(?:    \/\/[^\n]*\n)+    vertaalPagina\(document\);\n/);assert.match(pagina,/import \{ t, taal,(?: locale,)? vertaalPagina \} from '\/assets\/ui\/taal\.js';/);}
- for(const pagina of [dagboekPagina,daglog,weeklog])assert.match(pagina,/<html lang="nl">/);
- // De check-in bewaart de Nederlandse keuze: data-waarde en de waarden van de keuzelijst zijn niet aangeraakt.
- assert.deepEqual([...daglog.matchAll(/ data-waarde="([^"]*)"/g)].map(m=>m[1]),['Ja, krachttraining','Ja, cardio','Ja, andere sport','Nee, rustdag','Nee, geen tijd of energie','Minder dan 15 minuten','15 tot 30 minuten','Meer dan 30 minuten','Uren wakker gelegen','Niet wakker geworden','1x kort wakker','Meermaals wakker','Lang wakker gelegen','Energiek zonder alarm','Energiek met alarm','Suf','Meerdere alarms en koffie nodig','Ja','Nee','Soms','NVT']);
- assert.deepEqual([...daglog.matchAll(/<option value="([^"]*)"/g)].map(m=>m[1]),['','Type 1 - harde keuteltjes','Type 2 - knobbelige worst','Type 3 - worst met barsten','Type 4 - gladde slang (ideaal)','Type 5 - zachte stukjes','Type 6 - pluizig','Type 7 - waterig']);
- assert.deepEqual([...weeklog.matchAll(/ data-waarde="([^"]*)"/g)].map(m=>m[1]),['Ja, voor en achteraf','Ja, alleen voorkant','Nee']);
- assert.match(daglog,/\$\('training-details-blok'\)\.classList\.toggle\('zichtbaar', \$\('training'\)\.value\.startsWith\('Ja'\)\);/,'het detailveld hangt af van de bewaarde (Nederlandse) waarde');
- // De datum in de meldingen volgt de taal; in het Nederlands is dat nl-BE, zoals het was.
- assert.match(daglog,/const NL = new Intl\.DateTimeFormat\(locale\(\), \{ weekday: 'long', day: 'numeric', month: 'long' \}\);/);
+ for(const script of [journal,kaart,week])assert.match(script,/\nawait mountShell\(\{active:'vandaag'\}\);\n(?:\/\/[^\n]*\n)*vertaalPagina\(document\);\n/);
+ for(const pad of DAGBOEK_PAGINAS){const pagina=readFileSync(new URL(`../${pad}`,import.meta.url),'utf8');assert.match(pagina,/<html lang="nl">/);assert.doesNotMatch(pagina,/maximum-scale|user-scalable/,`${pad}: inzoomen mag`);}
+ // Een tik bewaart het antwoord zelf, niet de vertaling die op de knop staat.
+ assert.match(blad,/const el=knop\('',schaal\?keuze:toonKeuze\(keuze\)\);el\.dataset\.waarde=keuze;/);assert.match(blad,/bewaar\(\{\[veld\.veld\]:aan\?keuze:null\}\);/);
  assert.equal(locale(),'nl-BE');
- assert.doesNotMatch(daglog+weeklog+journal+lees('assets/features/client/progress.js'),/'nl-BE'/,'geen vaste locale meer in deze schermen');
- // De naam van een groep knoppen voor een schermlezer: in het Nederlands het veld zelf, zoals altijd.
- assert.match(daglog,/const groepNaam = \(groep\) => taal\(\) === 'nl' \? groep\.dataset\.doel : \(groep\.previousElementSibling\?\.textContent \|\| groep\.dataset\.doel\)\.trim\(\);/);
- assert.match(daglog,/groep\.setAttribute\('aria-label',taal\(\) === 'nl' \? groep\.dataset\.doel\.replaceAll\('-',' '\) : groepNaam\(groep\)\);/);
- assert.equal(t('{naam}: {n} van 10',{naam:'energie',n:7}),'energie: 7 van 10');
- // Elke groep knoppen staat net onder haar label: daar haalt het Engels de naam.
- for(const [pagina,kenmerk,aantal] of [[daglog,'data-doel',10],[weeklog,'data-naam',2]]){
-  const groepen=[...pagina.matchAll(new RegExp(`<label[^>]*>[^<]+</label>\\s*<div class="(?:schaal|keuze)" ${kenmerk}="[a-z-]+">`,'g'))];
-  assert.equal(groepen.length,aantal);assert.equal([...pagina.matchAll(new RegExp(` ${kenmerk}="[a-z-]+"`,'g'))].length,aantal);
- }
- // Het dagboek: alleen de velden met vaste keuzes gaan door t(); al de rest blijft wat de klant schreef.
- assert.match(journal,/const KEUZEVELDEN=new Set\(\['training','inslapen','doorslapen','wakker','bristol','morningWood'\]\);/);
- assert.match(journal,/<dd>\$\{e\(KEUZEVELDEN\.has\(key\)\?t\(readable\(data\[key\]\)\):readable\(data\[key\]\)\)\}<\/dd>/);
- assert.match(journal,/<dd>\$\{present\(data\[key\]\)\?e\(readable\(data\[key\]\)\)\+unit:t\('Niet ingevuld'\)\}<\/dd>/,'de cijfers bovenaan blijven zoals ze bewaard zijn');
+ assert.doesNotMatch(journal+kaart+blad+lees('assets/features/client/dagboek-kaart-model.js')+PROGRESSIE_SCRIPTS.map(lees).join('\n'),/'nl-BE'|toLocale(?:Date)?String/,'geen vaste locale in deze schermen');
+ // Eerdere dagen toont elk veld door dezelfde regels als de kaart (toonOud); een veld dat we niet kennen, blijft wat het is.
+ assert.match(journal,/return stand\?t\(stand\.naam\):toonOud\(key,value\);/);assert.match(journal,/<dd>\$\{e\(readable\(data\[key\]\)\)\}<\/dd>/);
  assert.match(journal,/<p class="journal-note">\$\{e\(readable\(data\.notities\)\)\}<\/p>/,'de notitie van de klant wordt niet vertaald');
+ // De weekreflectie is een korte pagina: geen formulier meer, wel een knop naar het Dagboek.
+ const weekPagina=lees('app/weeklog.html');
+ assert.doesNotMatch(weekPagina,/<form|<input|<textarea/);assert.match(weekPagina,/<a class="dk-knop" href="\/app\/daglog\.html" data-t>Open je Dagboek<\/a>/);
+ // Geen letter onder 13 px en geen invoer onder 16 px (nummer 11).
+ for(const naam of ['dagboek-kaart.css','journal.css']){
+  const css=readFileSync(new URL(`../assets/features/client/${naam}`,import.meta.url),'utf8');
+  for(const [,maat] of css.matchAll(/font-size:(\d+(?:\.\d+)?)px/g))assert.ok(Number(maat)>=13,`${naam}: ${maat} px`);
+  assert.doesNotMatch(css,/font-size:[\d.]+r?em/);assert.doesNotMatch(css,/(?:input|textarea|select|dk-tekst)[^{},]*\{[^}]*font-size:\s*1[0-5]px/);
+ }
+ // Nederlands.
+ assert.deepEqual([toonOud('gewicht','81.3'),toonOud('slaap','7u10'),toonOud('stappen','9000'),toonOud('helderheid','7'),toonOud('bristol','Type 4 - gladde slang (ideaal)'),toonOud('ontbijt',' Eieren ')],['81,3 kg','7 u 10','9.000','7 op 10','Type 4: gladde slang (ideaal)','Eieren']);
+ assert.equal(t('Pagina {pagina} · {n} dagen',{pagina:2,n:50}),'Pagina 2 · 50 dagen');
  await inEngels(()=>{
-  assert.equal(t('{naam}: {n} van 10',{naam:'Energy',n:7}),'Energy: 7 out of 10');
-  for(const [waarde,en] of [['Ja, krachttraining','Yes, strength training'],['Nee, rustdag','No, rest day'],['Suf','Groggy'],['Type 4 - gladde slang (ideaal)','Type 4 - smooth snake (ideal)'],['NVT','N/A']])assert.equal(t(waarde),en);
-  // Een waarde die geen bekende keuze is (een oude of ingevoerde tekst), blijft staan.
-  assert.equal(t('Ja, yoga met de buren'),'Ja, yoga met de buren');
+  assert.equal(t('{naam}: {n} van 10',{naam:'Stress',n:7}),'Stress: 7 out of 10');
+  for(const [waarde,en] of [['Ja, krachttraining','Yes, strength training'],['Nee, rustdag','No, rest day'],['Suf','Groggy'],['Type 4 - gladde slang (ideaal)','Type 4 - smooth snake (ideal)']])assert.equal(t(waarde),en);
+  assert.deepEqual([toonOud('gewicht','81.3'),toonOud('slaap','7u10'),toonOud('stappen','9000'),toonOud('helderheid','7'),toonOud('training','Ja, krachttraining'),toonOud('bristol','Type 4 - gladde slang (ideaal)')],['81.3 kg','7 h 10','9,000','7 out of 10','Yes, strength training','Type 4: smooth snake (ideal)']);
+  // Wat de klant zelf schreef, en een antwoord dat geen vaste keuze is, blijft staan.
+  assert.equal(toonOud('ontbijt','Goed'),'Goed');assert.equal(toonOud('honger','Vooral \'s avonds'),'Vooral \'s avonds');assert.equal(toonOud('training','Ja, yoga met de buren'),'Ja, yoga met de buren');
   assert.equal(t('Pagina {pagina} · {n} dag',{pagina:1,n:1}),'Page 1 · 1 day');assert.equal(t('Pagina {pagina} · {n} dagen',{pagina:2,n:50}),'Page 2 · 50 days');
   assert.equal(formatDate('2026-11-18'),'18 Nov 2026');
  });
- assert.equal(t('Pagina {pagina} · {n} dagen',{pagina:2,n:50}),'Pagina 2 · 50 dagen');
- // De invoer blijft minstens 16 px: de pagina's zetten zelf geen kleinere letter op een invoerveld.
- for(const pagina of [daglog,weeklog,dagboekPagina])assert.doesNotMatch(pagina,/(?:input|textarea|select)[^{}]*\{[^}]*font-size:\s*(?:0?\.\d+rem|1[0-5]px)/);
 });

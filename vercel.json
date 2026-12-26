@@ -71,7 +71,7 @@
         },
         {
           "key": "Content-Security-Policy-Report-Only",
-          "value": "script-src 'self' 'wasm-unsafe-eval' 'sha256-+H2YyTxF7u7pQ9rMsUCxAy0URVzqx8sWXUcdTG6Ns5M=' 'sha256-Ocqc/MXdo/q8sA8rXusnmN+VbFCRiX+0RWP239O4mmU='; report-uri /api/v2/csp-melding"
+          "value": "script-src 'self' 'wasm-unsafe-eval' 'sha256-FRdmrK0njSATN1CxzBrqgY74Bf+oI6iONNtqJfOqPAc=' 'sha256-Ocqc/MXdo/q8sA8rXusnmN+VbFCRiX+0RWP239O4mmU=' 'sha256-kh3TmyGuQPRZ8RzEwP09zLmyYmR4dvQTQuB5s8t7/M4='; report-uri /api/v2/csp-melding"
         },
         {
           "key": "Permissions-Policy",

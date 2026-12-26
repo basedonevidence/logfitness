@@ -132,8 +132,8 @@ test('de keuze komt uit de opslag onder mdk2-taal; al de rest geeft Nederlands',
 // Een klein nagebootst document: genoeg voor vertaalPagina, die alleen querySelectorAll en een paar eigenschappen gebruikt.
 function nepPagina(){
  const el=(soort,velden)=>({soort,attributen:{},getAttribute(naam){return naam in this.attributen?this.attributen[naam]:null;},setAttribute(naam,waarde){this.attributen[naam]=waarde;},...velden});
- const titel=el('tekst',{textContent:'Vandaag — MDK'}),kop=el('tekst',{textContent:'\n Welkom terug '}),vrij=el('tekst',{textContent:'Naam van de coach'});
- const uitleg=el('html',{innerHTML:'We stuurden een code naar <strong id="code-email"></strong>'});
+ const titel=el('tekst',{textContent:'Vandaag | MDK'}),kop=el('tekst',{textContent:'\n Welkom terug '}),vrij=el('tekst',{textContent:'Naam van de coach'});
+ const uitleg=el('html',{innerHTML:'Is <strong id="code-email"></strong> bekend bij MDK, dan krijg je nu een code per mail.'});
  const veld=el('attr',{});veld.attributen={'data-t-attr':'placeholder, aria-label,title',placeholder:'jouw@email.be','aria-label':'E-mailadres'};
  const html={lang:'nl'};
  return {titel,kop,vrij,uitleg,veld,html,documentElement:html,querySelectorAll(kiezer){return {'[data-t]':[titel,kop,vrij],'[data-t-html]':[uitleg],'[data-t-attr]':[veld]}[kiezer]||[];}};
@@ -141,15 +141,15 @@ function nepPagina(){
 test('vertaalPagina: bij Nederlands gebeurt er niets, bij Engels krijgen data-t, data-t-html en data-t-attr hun vertaling en wordt html[lang] en',async()=>{
  const nl=nepPagina();
  assert.equal(vertaalPagina(nl),false);
- assert.equal(nl.titel.textContent,'Vandaag — MDK');assert.equal(nl.kop.textContent,'\n Welkom terug ');assert.equal(nl.html.lang,'nl');assert.equal(nl.veld.attributen.placeholder,'jouw@email.be');
+ assert.equal(nl.titel.textContent,'Vandaag | MDK');assert.equal(nl.kop.textContent,'\n Welkom terug ');assert.equal(nl.html.lang,'nl');assert.equal(nl.veld.attributen.placeholder,'jouw@email.be');
  assert.equal(vertaalPagina(undefined),false,'zonder document (Node) doet ze niets');
  await inEngels(()=>{
   const en=nepPagina();
   assert.equal(vertaalPagina(en),true);
-  assert.equal(en.titel.textContent,'Today · MDK');
+  assert.equal(en.titel.textContent,'Today | MDK');
   assert.equal(en.kop.textContent,'Welcome back','witruimte rond de tekst telt niet mee voor de sleutel');
   assert.equal(en.vrij.textContent,'Naam van de coach','tekst zonder vertaling blijft staan');
-  assert.equal(en.uitleg.innerHTML,'We sent a code to <strong id="code-email"></strong>');
+  assert.equal(en.uitleg.innerHTML,'If <strong id="code-email"></strong> is known to MDK, you will now receive a code by email.');
   assert.deepEqual(en.veld.attributen,{'data-t-attr':'placeholder, aria-label,title',placeholder:'you@email.com','aria-label':'Email address'},'een attribuut dat ontbreekt, wordt niet toegevoegd');
   assert.equal(en.html.lang,'en');
   // Een tweede keer verandert niets meer.
@@ -161,9 +161,11 @@ test('vertaalPagina: bij Nederlands gebeurt er niets, bij Engels krijgen data-t,
 test('de schil, het beginscherm en de wachtrij: Nederlands zoals het was, Engels na de keuze, de coach-kant en de tekst van de coach altijd onvertaald',async()=>{
  const balk=brandbarHtml(false),menu=navigatieHtml(false,'vandaag'),coachBalk=brandbarHtml(true),coachMenu=navigatieHtml(true,'klanten');
  assert.match(menu,/<span>Vandaag<\/span>.*<span>Training<\/span>.*<span>Voeding<\/span>.*<span>Progressie<\/span>.*<span>Meer<\/span>/);
- const leeg=dagKaarten(stand()),vol=dagKaarten(stand({daily:[{log_date:'2026-11-18'}],workouts:[{log_date:'2026-11-18',data:{}}],nutrition:[{log_date:'2026-11-18',data:{items:[{kcal:1200.4}]}}],targets:{data:{target_kcal:1850}}}));
- assert.deepEqual([leeg.dagboek.detail,leeg.workouts.detail,leeg.voeding.detail],['Jouw dagelijkse check-in','Jouw trainingsprogramma’s','Jouw voeding, doelen & maaltijden']);
- assert.deepEqual([vol.dagboek.detail,vol.workouts.detail,vol.voeding.detail],['Vandaag ingevuld','Vandaag getraind','1.200 van 1.850 kcal']);
+ const leeg=dagKaarten(stand()),vol=dagKaarten(stand({daily:[{log_date:'2026-11-18',data:{energie:'8'}}],workouts:[{log_date:'2026-11-18',data:{}}],nutrition:[{log_date:'2026-11-18',data:{items:[{kcal:1200.4}]}}],targets:{data:{target_kcal:1850}}}));
+ assert.deepEqual([leeg.dagboek.detail,leeg.workouts.detail,leeg.voeding.detail],['Hoe voel je je vandaag?','Jouw programma’s','Wat heb je gegeten?']);
+ assert.deepEqual([vol.dagboek.detail,vol.workouts.detail,vol.voeding.detail],['Ingevuld','Vandaag getraind','1.200 van 1.850 kcal']);
+ const open={naam:'Voeding',gedaan:1,totaal:18,href:'/app/workout.html?program=p1&workout=w1'};
+ assert.equal(dagKaarten(standVanDeDag({},'2026-11-18',{open})).workouts.bezig,'Bezig, 1 van 18 sets');
  const programma={data:{status:'actief',program_id:'p1',workouts:[{workout_id:'w1',workout_name:'Voeding'}]}};
  assert.equal(dagKaarten(stand({programs:[programma]})).workouts.detail,'Voeding');
  await inEngels(()=>{
@@ -173,9 +175,11 @@ test('de schil, het beginscherm en de wachtrij: Nederlands zoals het was, Engels
   assert.equal(navigatieHtml(false,'vandaag').replace(/<span>[^<]*<\/span><\/a>/g,''),menu.replace(/<span>[^<]*<\/span><\/a>/g,''));
   assert.equal(brandbarHtml(true),coachBalk,'de balk van de coach blijft Nederlands');
   assert.equal(navigatieHtml(true,'klanten'),coachMenu,'het menu van de coach blijft Nederlands');
-  const leegEn=dagKaarten(stand()),volEn=dagKaarten(stand({daily:[{log_date:'2026-11-18'}],workouts:[{log_date:'2026-11-18',data:{}}],nutrition:[{log_date:'2026-11-18',data:{items:[{kcal:1200.4}]}}],targets:{data:{target_kcal:1850}}}));
-  assert.deepEqual([leegEn.dagboek.detail,leegEn.workouts.detail,leegEn.voeding.detail],['Your daily check-in','Your training programmes','Your nutrition, targets & meals']);
-  assert.deepEqual([volEn.dagboek.detail,volEn.workouts.detail,volEn.voeding.detail],['Checked in today','Trained today','1,200 of 1,850 kcal']);
+  const leegEn=dagKaarten(stand()),volEn=dagKaarten(stand({daily:[{log_date:'2026-11-18',data:{energie:'8'}}],workouts:[{log_date:'2026-11-18',data:{}}],nutrition:[{log_date:'2026-11-18',data:{items:[{kcal:1200.4}]}}],targets:{data:{target_kcal:1850}}}));
+  assert.deepEqual([leegEn.dagboek.detail,leegEn.workouts.detail,leegEn.voeding.detail],['How do you feel today?','Your programmes','What did you eat?']);
+  assert.deepEqual([volEn.dagboek.detail,volEn.workouts.detail,volEn.voeding.detail],['Filled in','Trained today','1,200 of 1,850 kcal']);
+  const bezig=dagKaarten(standVanDeDag({},'2026-11-18',{open})).workouts;
+  assert.deepEqual([bezig.detail,bezig.bezig],['Voeding','In progress, 1 of 18 sets'],'de naam van de training blijft zoals de coach ze schreef');
   assert.equal(dagKaarten(stand({nutrition:[{log_date:'2026-11-18',data:{items:[{kcal:2500}]}}]})).voeding.detail,'2,500 kcal today');
   // De naam van een workout is van de coach: ook als ze toevallig een woord uit het woordenboek is, blijft ze staan.
   assert.equal(dagKaarten(stand({programs:[programma]})).workouts.detail,'Voeding');
@@ -186,7 +190,7 @@ test('de schil, het beginscherm en de wachtrij: Nederlands zoals het was, Engels
  assert.equal(brandbarHtml(false),balk);assert.equal(navigatieHtml(false,'vandaag'),menu);
  // In het beginscherm gaan alleen de titels en de vaste ondertitels door t(); wat uit de stand komt, blijft staan.
  const vandaag=lees('assets/features/client/today.js');
- assert.match(vandaag,/<strong>\$\{e\(t\(titel\)\)\}<\/strong><small>\$\{e\(ondertitel\)\}<\/small>/,'de titel gaat door t(); de ondertitel komt al in de gekozen taal uit today-model.js of uit t()');
+ assert.match(vandaag,/<strong>\$\{e\(t\(titel\)\)\}<\/strong><small><span class="home-detail">\$\{e\(detail\)\}<\/span>/,'de titel gaat door t(); de regel eronder komt al in de gekozen taal uit today-model.js of uit t()');
  assert.match(vandaag,/aria-label="\$\{e\(t\('Skool community'\)\)\}"/);
  assert.match(vandaag,/\$\{e\(r\.naam\.slice\(0,80\)\)\} · \$\{e\(r\.tekst\.slice\(0,80\)\)\}/,'de records van de workout blijven zoals ze bewaard zijn');
  // De schil wacht alleen bij Engels op het woordenboek en vertaalt alleen de klant-schil.
@@ -199,7 +203,7 @@ test('de schil, het beginscherm en de wachtrij: Nederlands zoals het was, Engels
 // --- Volledigheid ---------------------------------------------------------------------------------------------
 // De omgezette bestanden van fase 1. Elke letterlijke t('...'), meervoud(n,'...','...') en data-t in deze bestanden
 // moet in het woordenboek staan, en het woordenboek mag niets bevatten dat hier niet voorkomt.
-const SCRIPTS=['assets/ui/shell.js','assets/ui/ai-keuze-eens.js','assets/features/client/today.js','assets/features/client/today-model.js','assets/features/client/wachtrij.js','assets/features/client/more.js','assets/features/auth/login.js'];
+const SCRIPTS=['assets/ui/shell.js','assets/ui/ai-keuze-eens.js','assets/features/client/today.js','assets/features/client/home-doelkaart.js','assets/features/client/today-model.js','assets/features/client/wachtrij.js','assets/features/client/more.js','assets/features/client/meer-model.js','assets/ui/datum.js','assets/features/auth/login.js'];
 const PAGINAS=['app/index.html','app/meer.html','app/login.html'];
 const ontsnap=tekst=>tekst.replace(/\\(['"\\])/g,'$1');
 function sleutelsUitScript(bron){
@@ -229,11 +233,11 @@ function dynamischeSleutels(){
  const menu=lees('assets/ui/shell.js').match(/const CLIENT_NAV=(\[\[.*?\]\]);/)[1];
  const tabs=[...menu.matchAll(/\['[a-z]+','([^']+)'/g)].map(m=>m[1]);
  assert.equal(tabs.length,5);uit.push(...tabs);
- // Het beginscherm: de titels van de tegels (sinds 18/11/2026: Workouts, Dagboek, Voeding en Jouw MDK’tje). De teksten van de Skool-knop en de ondertitel van het MDK’tje staan letterlijk in t(...) en komen via de gewone weg mee.
+ // Het beginscherm: de titels van de tegels (sinds 22/12/2026: Training, Dagboek, Voeding en Jouw MDK’tje). De teksten van de Skool-knop en de ondertitel van het MDK’tje staan letterlijk in t(...) en komen via de gewone weg mee.
  const vandaag=lees('assets/features/client/today.js');
  const tegels=vandaag.match(/const tegels=(\[\[.*?\]\]);/)[1];
  const titels=[...tegels.matchAll(/\['[a-z]+','([^']+)'/g)].map(m=>m[1]);
- assert.deepEqual(titels,['Workouts','Dagboek','Voeding','Jouw MDK’tje']);
+ assert.deepEqual(titels,['Training','Dagboek','Voeding','Jouw MDK’tje']);
  uit.push(...titels);
  // De pagina Meer: de regels naast de schakelaars, de keuzes bij Geslacht en de meldingen van het formulier.
  uit.push(...AI_SCOPES.map(scope=>scope.title),
@@ -292,13 +296,11 @@ test('het woordenboek: gewone tekst, zelfde plaatshouders en opmaak, geen emoji 
  assert.equal(isLaadtekst({textContent:'Welcome back'}),false);
 });
 
-test('de taalkeuze staat op Meer en op het inlogscherm van de klant, niet aan de coach-kant',()=>{
+test('de taalkeuze staat bovenaan elk scherm en op het inlogscherm van de klant, niet aan de coach-kant',()=>{
+ // Sinds 22/12/2026 (nr. 22 van de werklijst) staat ze niet ook nog eens op Meer: NL en EN staan bovenaan elk scherm.
  const meer=lees('assets/features/client/more.js');
- assert.match(meer,/function taalBlok\(\)\{\n\s+return `<section class="meer-taal" aria-label="\$\{t\('Taal'\)\}"><p class="eyebrow">\$\{t\('Taal'\)\}<\/p><div class="taal-keuze">\$\{TALEN\.map\(code=>`<button type="button" class="knop knop--stil taal-knop" data-taal="\$\{code\}" lang="\$\{code\}" aria-pressed="\$\{code===taal\(\)\}">\$\{TAALNAMEN\[code\]\}<\/button>`\)\.join\(''\)\}<\/div><\/section>`;/);
- assert.match(meer,/\+toestemmingen\(\)\+overJou\(\)\+taalBlok\(\)\+`<section class="account-actions">/,'het blok staat onder de toestemmingen en boven Account');
- assert.match(meer,/if\(zetTaal\(knop\.dataset\.taal\)\)location\.reload\(\);else toast\(t\('Je keuze kon niet worden bewaard\.'\),\{error:true\}\);/);
- const css=lees('assets/features/client/meer.css');
- assert.match(css,/\.mdk-shell--client \.taal-knop\{[^}]*min-height:48px/,'minstens 44 px hoog');
+ assert.doesNotMatch(meer,/taalBlok|zetTaal|TAALNAMEN|taal-knop|data-taal=/);
+ assert.doesNotMatch(lees('assets/features/client/meer.css'),/taal-knop|taal-keuze/);
  // Het inlogscherm: sinds 19/11/2026 staat de taalkeuze rechtsboven, met dezelfde twee knoppen (NL en EN) als in de
  // balk van de app (tests/taal-account.test.mjs); het script koppelt ze alleen aan de klantkant.
  const login=lees('app/login.html');

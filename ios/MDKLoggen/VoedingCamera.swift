@@ -43,10 +43,10 @@ struct VoedingScanScherm: View {
             Color.black.ignoresSafeArea()
             if geweigerd {
                 VStack(spacing: 14) {
-                    Text("De app mag de camera niet gebruiken. Geef toegang in Instellingen, of typ de cijfers onder de streepjes over.")
+                    Text(t("De app mag de camera niet gebruiken. Geef toegang in Instellingen, of typ de cijfers onder de streepjes over."))
                         .font(.tekst(16)).foregroundStyle(.white).multilineTextAlignment(.center)
                     if let url = URL(string: UIApplication.openSettingsURLString) {
-                        Button("Open Instellingen") { UIApplication.shared.open(url) }.buttonStyle(HoofdKnop())
+                        Button(t("Open Instellingen")) { UIApplication.shared.open(url) }.buttonStyle(HoofdKnop())
                     }
                 }
                 .padding(28)
@@ -55,7 +55,7 @@ struct VoedingScanScherm: View {
                 VStack {
                     Spacer()
                     RoundedRectangle(cornerRadius: 14).stroke(Kleur.accent, lineWidth: 2).frame(height: 150).padding(.horizontal, 36)
-                    Text("Hou de streepjescode in het kader.").font(.tekst(15, .medium)).foregroundStyle(.white).padding(.top, 14)
+                    Text(t("Hou de streepjescode in het kader.")).font(.tekst(17, .medium)).foregroundStyle(.white).padding(.top, 14)
                     Spacer()
                 }
             }
@@ -65,7 +65,7 @@ struct VoedingScanScherm: View {
                     Button { klaar(nil) } label: {
                         Image(systemName: "xmark").font(.system(size: 17, weight: .semibold)).foregroundStyle(.white).frame(width: 44, height: 44).background(Color.black.opacity(0.55)).clipShape(Circle())
                     }
-                    .accessibilityLabel("Sluiten")
+                    .accessibilityLabel(t("Sluiten"))
                 }
                 Spacer()
             }
@@ -123,6 +123,14 @@ private struct VoedingScanBeeld: UIViewControllerRepresentable {
         }
 
         override func viewDidLayoutSubviews() { super.viewDidLayoutSubviews(); laag?.frame = view.bounds }
+
+        /// Veegde de klant half terug en liet hij los, dan staat dit scherm er weer: de camera ook.
+        override func viewWillAppear(_ animated: Bool) {
+            super.viewWillAppear(animated)
+            guard laag != nil, !klaar else { return }
+            let s = sessie
+            rij.async { if !s.isRunning { s.startRunning() } }
+        }
 
         override func viewWillDisappear(_ animated: Bool) {
             super.viewWillDisappear(animated)

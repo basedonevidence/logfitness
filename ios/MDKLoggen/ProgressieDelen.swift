@@ -1,22 +1,33 @@
-// De deelkaarten van Progressie (sectie "Delen"), zoals assets/features/client/deelkaart-model.js (wat erop staat)
-// en deelkaart.js (hoe ze getekend wordt): een afbeelding van 1080 × 1350 in de stijl van de app, te delen via het
-// deelblad van iOS (daar staat ook "Bewaar afbeelding"). Zelfde maten, posities, kleuren en teksten als het canvas
-// van de web-app; een tekst staat op zijn basislijn, zoals ctx.fillText.
+// De deelkaarten van Progressie: deelkaart-model.js (wat erop staat) en deelkaart.js (hoe ze getekend wordt). Een
+// afbeelding van 1080 × 1350 in de stijl van de app, met een knop voor Instagram, TikTok, je foto's en het deelblad van iOS
+// (ProgressieDeelWegen.swift). Zelfde maten, posities, kleuren en teksten als het canvas van de web-app; een tekst staat op
+// zijn basislijn, zoals ctx.fillText.
 import SwiftUI
 import UIKit
 
 enum ProgressieDeelSoort: String, CaseIterable, Identifiable {
     case maand, records, spieren
     var id: String { rawValue }
-    /// KAARTEN in deelkaart-model.js: de naam op de knop en bovenaan het venster.
-    var knop: String {
+    /// KAARTEN in deelkaart-model.js: de naam in de keuze, en in het Nederlands ook in de bestandsnaam.
+    private var naam: String {
         switch self { case .maand: return "Mijn maand"; case .records: return "Records"; case .spieren: return "Spieren" }
     }
+    var knop: String { t(naam) }
     /// "mdk-mijn-maand-2026-11-11.png"
     func bestandsnaam(_ vandaag: String) -> String {
-        let deel = knop.lowercased().replacingOccurrences(of: "[^a-z0-9]+", with: "-", options: .regularExpression)
+        let deel = naam.lowercased().replacingOccurrences(of: "[^a-z0-9]+", with: "-", options: .regularExpression)
         return "mdk-\(deel)-\(vandaag).png"
     }
+}
+
+/// Waaruit de kaarten gemaakt worden.
+struct ProgressieDeelBron {
+    let vandaag: String
+    let trainingen: [JSON]
+    var catalogus: [String: POefenInfo] = [:]
+    var kaart: ProgressieKaart?
+    /// Je records van de laatste 30 dagen, dezelfde periode als de rest van de kaart.
+    let records: [PRecord]
 }
 
 /// Wat er op een kaart staat (kaartGegevens in deelkaart-model.js).
@@ -44,7 +55,7 @@ struct ProgressieDeelGegevens {
         for rij in rijen {
             let datum = PRekenen.datumVan(rij)
             guard PDag.geldig(datum), datum >= van, datum <= vandaag else { continue }
-            var geteld = 0
+            var geteld = 0, getild = 0.0
             for set in PRekenen.setsVan(rij) {
                 let reps = eerste(set["reps"], set["reps_done"]).getal
                 let kg = eerste(set["weight_kg"], set["kg"]).getal ?? 0
@@ -52,52 +63,52 @@ struct ProgressieDeelGegevens {
                 let cardio = (set["duration_min"].getal ?? 0) > 0
                 if !cardio && (reps == nil || reps! <= 0 || kg < 0) { continue }
                 geteld += 1
-                if !cardio { volume += PRekenen.setVolume(set) }
+                if !cardio { getild += PRekenen.setVolume(set) }
                 let naamWaarde = set["exercise_name"].tekst.flatMap { $0.isEmpty ? nil : $0 } ?? set["exercise_id"].idTekst ?? ""
                 let naam = naamWaarde.trimmingCharacters(in: .whitespacesAndNewlines)
                 if !naam.isEmpty { perOefening[naam, default: 0] += 1 }
             }
-            if geteld > 0 { trainingen += 1; sets += geteld }
+            // Per training afgerond, zoals op de pagina Training: anders staat er op de kaart net een ander getal.
+            if geteld > 0 { trainingen += 1; sets += geteld; volume += getild.rounded() }
         }
         let paren: [(naam: String, sets: Int)] = perOefening.map { (naam: $0.key, sets: $0.value) }
         let top = paren.sorted { (a: (naam: String, sets: Int), b: (naam: String, sets: Int)) -> Bool in
             if a.sets != b.sets { return a.sets > b.sets }
             return a.naam.localizedCompare(b.naam) == .orderedAscending
         }
-        return Maand(van: van, tot: vandaag, trainingen: trainingen, sets: sets, volume: volume.rounded(), top: Array(top.prefix(3)))
+        return Maand(van: van, tot: vandaag, trainingen: trainingen, sets: sets, volume: volume, top: Array(top.prefix(3)))
     }
 
     /// Alles wat één kaart nodig heeft; nil als er voor die kaart niets te tonen is.
-    @MainActor static func maak(_ soort: ProgressieDeelSoort, model: ProgressieModel) -> ProgressieDeelGegevens? {
-        let vandaag = model.vandaag
-        let m = maand(model.alleTrainingen, vandaag: vandaag)
+    static func maak(_ soort: ProgressieDeelSoort, _ bron: ProgressieDeelBron) -> ProgressieDeelGegevens? {
+        let vandaag = bron.vandaag
+        let m = maand(bron.trainingen, vandaag: vandaag)
         guard m.trainingen > 0 else { return nil }
-        let periode = "\(PDag.kort(m.van)) – \(PDag.kort(m.tot)) \(m.tot.prefix(4))"
+        let periode = t("{van} tot {tot} {jaar}", ["van": DagboekDatum.datum(m.van), "tot": DagboekDatum.datum(m.tot), "jaar": String(m.tot.prefix(4))])
         switch soort {
         case .maand:
-            var g = ProgressieDeelGegevens(soort: soort, titel: "Mijn maand", periode: periode)
-            g.cijfers = [(String(m.trainingen), m.trainingen == 1 ? "training" : "trainingen"),
-                         (String(m.sets), m.sets == 1 ? "set" : "sets"),
-                         (Opmaak.getal(m.volume, decimalen: 0), "kg getild")]
-            g.top = m.top.map { Rij(naam: $0.naam, rechts: "\($0.sets) \($0.sets == 1 ? "set" : "sets")") }
-            g.nieuweRecords = model.records.count
+            var g = ProgressieDeelGegevens(soort: soort, titel: t("Mijn maand"), periode: periode)
+            g.cijfers = [(String(m.trainingen), m.trainingen == 1 ? t("training") : t("trainingen")),
+                         (String(m.sets), m.sets == 1 ? t("set") : t("sets")),
+                         (Opmaak.getal(m.volume, decimalen: 0), t("kg getild"))]
+            g.top = m.top.map { Rij(naam: $0.naam, rechts: PRekenen.setsTekst(Double($0.sets))) }
+            g.nieuweRecords = bron.records.count
             return g
         case .records:
-            guard !model.records.isEmpty else { return nil }
-            var g = ProgressieDeelGegevens(soort: soort, titel: "Nieuwe records", periode: periode)
-            g.records = model.records.prefix(4).map {
-                Record(naam: $0.naam, waarde: PRekenen.recordTekst($0.soort, $0.waarde), label: PRekenen.soortLabel[$0.soort] ?? "", datum: PDag.kort($0.datum))
+            guard !bron.records.isEmpty else { return nil }
+            var g = ProgressieDeelGegevens(soort: soort, titel: t("Nieuwe records"), periode: periode)
+            g.records = bron.records.prefix(4).map {
+                Record(naam: $0.naam, waarde: PRekenen.recordTekst($0.soort, $0.waarde), label: PRekenen.soortLabel($0.soort), datum: DagboekDatum.datum($0.datum))
             }
             return g
         case .spieren:
-            guard !model.catalogus.isEmpty, model.kaarten[model.lichaam] != nil else { return nil }
-            let stand = PRekenen.spierSets(model.alleTrainingen, catalogus: model.catalogus, vanaf: m.van, tot: vandaag)
+            guard !bron.catalogus.isEmpty, bron.kaart != nil else { return nil }
+            let stand = PRekenen.spierSets(bron.trainingen, catalogus: bron.catalogus, vanaf: m.van, tot: vandaag)
             let getraind = stand.filter { $0.sets > 0 }
             guard !getraind.isEmpty else { return nil }
-            var g = ProgressieDeelGegevens(soort: soort, titel: "Mijn spieren", periode: periode)
+            var g = ProgressieDeelGegevens(soort: soort, titel: t("Mijn spieren"), periode: periode)
             g.niveaus = Dictionary(uniqueKeysWithValues: stand.map { ($0.spier, PRekenen.niveau($0.sets, dagen: dagen)) })
-            // setsGetal: "12,5 sets", ook bij 1 ("1 sets"), zoals de web-app.
-            g.top = getraind.prefix(4).map { Rij(naam: $0.label, rechts: "\(Opmaak.getal($0.sets, decimalen: 1)) sets") }
+            g.top = getraind.prefix(4).map { Rij(naam: $0.label, rechts: PRekenen.setsTekst($0.sets)) }
             return g
         }
     }
@@ -171,7 +182,7 @@ enum ProgressieDeelTekening {
 
     private static func voet(_ c: CGContext) {
         c.setFillColor(lijn.cgColor); c.fill(CGRect(x: rand, y: hoogte - 128, width: breedte - 2 * rand, height: 2))
-        schrijf("Kleine stappen. Blijvend resultaat.", gewoon(28), dim, x: rand, y: hoogte - 70)
+        schrijf(t("Kleine stappen. Blijvend resultaat."), gewoon(28), dim, x: rand, y: hoogte - 70)
     }
 
     @discardableResult
@@ -197,10 +208,10 @@ enum ProgressieDeelTekening {
             schrijf(label, gewoon(30), dim, x: x, y: 740)
         }
         c.setFillColor(lijn.cgColor); c.fill(CGRect(x: rand, y: 800, width: breedte - 2 * rand, height: 2))
-        rijen(g.top, y: 880, stap: 84, kopje: "Meest getraind")
+        rijen(g.top, y: 880, stap: 84, kopje: t("Meest getraind"))
         // Het aantal nieuwe records als gele pil, rechts op de regel van het kopje.
         if g.nieuweRecords > 0 {
-            let tekstPil = g.nieuweRecords == 1 ? "1 NIEUW RECORD" : "\(g.nieuweRecords) NIEUWE RECORDS"
+            let tekstPil = meervoud(g.nieuweRecords, "1 nieuw record", "{n} nieuwe records").uppercased()
             let font = groot(40), h: CGFloat = 58, w = breedte(tekstPil, font) + 44, x = breedte - rand - w, top: CGFloat = 838
             c.setFillColor(accent.cgColor)
             c.addPath(UIBezierPath(roundedRect: CGRect(x: x, y: top, width: w, height: h), cornerRadius: h / 2).cgPath); c.fillPath()
@@ -209,13 +220,15 @@ enum ProgressieDeelTekening {
     }
 
     private static func records(_ g: ProgressieDeelGegevens) {
-        // Vier records passen met een kleinere stap; bij minder krijgt elk record meer ruimte.
-        var y: CGFloat = 585
-        let stap: CGFloat = g.records.count >= 4 ? 158 : 190
+        // Bij vier records is elk cijfer iets kleiner: zo hoort het duidelijk bij de naam erboven en plakt het niet aan
+        // de volgende. Bij minder krijgt elk record meer ruimte.
+        let vol = g.records.count >= 4
+        var y: CGFloat = vol ? 572 : 585
+        let stap: CGFloat = vol ? 166 : 190, maat: CGFloat = vol ? 82 : 96, zak: CGFloat = vol ? 82 : 96
         for r in g.records {
             schrijf(r.naam, passend(r.naam, breedte - 2 * rand, 44, { gewoon($0, .semibold) }, minimum: 0.6), tekst, x: rand, y: y)
-            schrijf(r.waarde, passend(r.waarde, breedte - 2 * rand - 330, 96, groot), accent, x: rand, y: y + 96)
-            schrijf("\(r.label) · \(r.datum)", gewoon(28), dim, x: breedte - rand, y: y + 90, rechts: true)
+            schrijf(r.waarde, passend(r.waarde, breedte - 2 * rand - 330, maat, groot), accent, x: rand, y: y + zak)
+            schrijf("\(r.label), \(r.datum)", gewoon(28), dim, x: breedte - rand, y: y + zak - 6, rechts: true)
             y += stap
         }
     }
@@ -246,89 +259,122 @@ enum ProgressieDeelTekening {
     }
 }
 
-// MARK: - De sectie en het venster
+// MARK: - Het blad
 
-/// De sectie "Delen" onderaan Progressie: alleen de kaarten waar iets op te zetten valt.
-struct ProgressieDelen: View {
-    @ObservedObject var model: ProgressieModel
-    @State private var open: ProgressieDeelSoort?
-
-    var body: some View {
-        let beschikbaar = ProgressieDeelSoort.allCases.filter { ProgressieDeelGegevens.maak($0, model: model) != nil }
-        if !beschikbaar.isEmpty {
-            ProgressieSectieKop(titel: "Delen")
-            HStack(spacing: 8) {
-                ForEach(beschikbaar) { soort in
-                    Button { open = soort } label: {
-                        Text(soort.knop).font(.tekst(13)).foregroundStyle(Kleur.dim).lineLimit(1)
-                            .padding(.horizontal, 14).frame(minHeight: 44)
-                            .overlay(Capsule().stroke(Kleur.lijn, lineWidth: 1))
-                            .contentShape(Capsule())
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-            .padding(.top, 4)
-            .sheet(item: $open) { soort in ProgressieDeelBlad(soort: soort, model: model) }
-        }
-    }
-}
-
-/// Het venster met de kaart en de knop "Delen" (het deelblad van iOS bewaart ook in Foto's of Bestanden).
+/// Het blad achter een deelkaart: kies je kaart, bekijk ze en breng ze naar Instagram, TikTok, je foto's of iets anders.
 struct ProgressieDeelBlad: View {
+    @EnvironmentObject private var navigatie: Navigatie
     @Environment(\.dismiss) private var sluit
-    let soort: ProgressieDeelSoort
-    @ObservedObject var model: ProgressieModel
-    @State private var beeld: UIImage?
-    @State private var bestand: URL?
-    @State private var titel = ""
+    @ObservedObject var bron: ProgressieBron
+    @State var soort: ProgressieDeelSoort
+    @State private var gegevens: ProgressieDeelBron?
+    @State private var soorten: [ProgressieDeelSoort] = []
+    @State private var kaart: Kaart?
+    @State private var fout: String?
+    /// Per kaart de foto die er al van bewaard is: twee keer delen geeft geen twee foto's.
+    @State private var bewaard: [ProgressieDeelSoort: String] = [:]
+    @State private var bezig: String?
+    @State private var tiktok = false
+    @State private var deelFout: String?
+
+    private struct Kaart { let beeld: UIImage; let bestand: URL?; let titel: String }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                HStack(alignment: .top) {
-                    Text(soort.knop).font(.kop(30)).foregroundStyle(Kleur.tekst).frame(maxWidth: .infinity, alignment: .leading).padding(.top, 8)
-                    Button { sluit() } label: { Image(systemName: "xmark").font(.system(size: 17, weight: .medium)).foregroundStyle(Kleur.dim).frame(width: 44, height: 44) }
-                        .accessibilityLabel("Sluiten")
+                HStack(alignment: .center) {
+                    Text(t("Delen").uppercased()).font(.kop(34)).foregroundStyle(Kleur.tekst).accessibilityLabel(t("Delen")).accessibilityAddTraits(.isHeader).frame(maxWidth: .infinity, alignment: .leading)
+                    Button { sluit() } label: { Image(systemName: "xmark").font(.system(size: 17, weight: .medium)).foregroundStyle(DagboekStijl.dim).frame(width: 44, height: 44).contentShape(Rectangle()) }
+                        .buttonStyle(.plain).accessibilityLabel(t("Sluiten"))
                 }
-                Group {
-                    if let beeld {
-                        Image(uiImage: beeld).resizable().aspectRatio(ProgressieDeelTekening.breedte / ProgressieDeelTekening.hoogte, contentMode: .fit)
-                            .accessibilityLabel(titel)
-                    } else {
-                        Color(hex: 0x0f0f0f).aspectRatio(ProgressieDeelTekening.breedte / ProgressieDeelTekening.hoogte, contentMode: .fit)
-                            .overlay(ProgressView().tint(Kleur.accent))
-                    }
-                }
-                .frame(maxWidth: .infinity)
-                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(Kleur.lijn, lineWidth: 1))
-                .padding(.top, 16)
-
-                if let bestand, let beeld {
-                    ShareLink(item: bestand, preview: SharePreview(titel, image: Image(uiImage: beeld))) { Text("DELEN") }
-                        .buttonStyle(HoofdKnop()).padding(.top, 16)
+                if let fout { ProgressieFout(tekst: fout) { self.fout = nil; Task { await laad() } } }
+                else if gegevens != nil && soorten.isEmpty {
+                    ProgressieLeeg(zin: t("Train een keer, dan kan je hier een kaart delen met je maand in cijfers."), knop: t("Naar je training")) { sluit(); navigatie.ga(.training) }
                 } else {
-                    Button {} label: { Text("DELEN") }.buttonStyle(HoofdKnop()).disabled(true).opacity(0.5).padding(.top, 16)
+                    if soorten.count > 1 { ProgressieKeuzes(opties: soorten.map { ($0, $0.knop) }, keuze: soort, label: t("Welke kaart")) { soort = $0; deelFout = nil; maak() }.padding(.top, 8) }
+                    beeld.padding(.top, 14)
+                    if let kaart { knoppen(kaart).padding(.top, 18) }
+                    if let deelFout { FoutRegel(tekst: deelFout).padding(.top, 12) }
                 }
             }
-            .padding(.horizontal, 24).padding(.top, 14).padding(.bottom, 24)
+            .padding(.horizontal, 20).padding(.top, 18).padding(.bottom, 24)
         }
-        .background(Kleur.kaart.ignoresSafeArea())
-        .presentationDetents([.large]).presentationDragIndicator(.visible).presentationCornerRadius(24)
+        .background(DagboekStijl.blad.ignoresSafeArea())
+        .presentationDetents([.large]).presentationDragIndicator(.visible).presentationCornerRadius(22).presentationBackground(DagboekStijl.blad)
         .preferredColorScheme(.dark)
-        .task { maak() }
+        .task { await laad() }
+        .alert(t("Je kaart staat in je foto’s"), isPresented: $tiktok) {
+            Button(t("Open TikTok")) { if let foto = bewaard[soort] { Task { _ = await DeelWeg.tiktok.open(foto: foto) } } }
+            Button(t("Sluiten"), role: .cancel) {}
+        } message: { Text(t("Tik in TikTok op het plusje en kies ze daar.")) }
+    }
+
+    private var beeld: some View {
+        let verhouding = ProgressieDeelTekening.breedte / ProgressieDeelTekening.hoogte
+        return Group {
+            if let kaart { Image(uiImage: kaart.beeld).resizable().aspectRatio(verhouding, contentMode: .fit).accessibilityLabel(kaart.titel) }
+            else { Color(hex: 0x0f0f0f).aspectRatio(verhouding, contentMode: .fit).overlay(ProgressView().tint(Kleur.accent)).accessibilityLabel(t("Laden")) }
+        }
+        .frame(maxWidth: .infinity).clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(DagboekStijl.lijn, lineWidth: 1))
+    }
+
+    // MARK: waarheen
+
+    private func knoppen(_ kaart: Kaart) -> some View {
+        HStack(alignment: .top, spacing: 4) {
+            ForEach(DeelWeg.opToestel) { weg in
+                Button { stuur(kaart, weg.id) { if weg == .tiktok { tiktok = true } else if !(await weg.open(foto: $0)) { deelFout = t("{app} ging niet open. Je kaart staat in je foto’s.", ["app": weg.naam]) } } } label: {
+                    DeelKnopVorm(naam: weg.naam, bezig: bezig == weg.id) { DeelMerk(weg: weg) }
+                }
+                .buttonStyle(.plain)
+            }
+            let klaar = bewaard[soort] != nil
+            Button { stuur(kaart, "foto") { _ in } } label: {
+                DeelKnopVorm(naam: klaar ? t("Bewaard") : t("Bewaren"), bezig: bezig == "foto") { Image(systemName: klaar ? "checkmark" : "arrow.down.to.line").font(.system(size: 22, weight: .medium)).foregroundStyle(klaar ? Kleur.accent : Kleur.tekst) }
+            }
+            .buttonStyle(.plain).accessibilityHint(t("In je foto’s"))
+            if let bestand = kaart.bestand {
+                ShareLink(item: bestand, preview: SharePreview(kaart.titel, image: Image(uiImage: kaart.beeld))) {
+                    DeelKnopVorm(naam: t("Meer")) { Image(systemName: "square.and.arrow.up").font(.system(size: 22, weight: .medium)).foregroundStyle(Kleur.tekst) }
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .disabled(bezig != nil)
+    }
+    /// Eerst in Foto's, dan verder met die foto.
+    private func stuur(_ kaart: Kaart, _ knop: String, _ verder: @escaping @MainActor (String) async -> Void) {
+        let deze = soort
+        bezig = knop; deelFout = nil
+        Task {
+            do {
+                let foto: String
+                if let al = bewaard[deze] { foto = al } else { foto = try await DeelWeg.bewaar(kaart.beeld); bewaard[deze] = foto }
+                await verder(foto)
+            } catch { deelFout = error.localizedDescription }
+            bezig = nil
+        }
+    }
+
+    private func laad() async {
+        do {
+            let nieuw = try await bron.deelBron()
+            gegevens = nieuw
+            soorten = ProgressieDeelSoort.allCases.filter { ProgressieDeelGegevens.maak($0, nieuw) != nil }
+            if !soorten.contains(soort), let eerste = soorten.first { soort = eerste }
+            maak()
+        } catch { if !Task.isCancelled { fout = error.localizedDescription } }
     }
 
     private func maak() {
-        guard beeld == nil, let gegevens = ProgressieDeelGegevens.maak(soort, model: model) else { return }
-        titel = "\(gegevens.titel), \(gegevens.periode)"
-        let afbeelding = ProgressieDeelTekening.teken(gegevens, kaart: model.kaarten[model.lichaam])
-        beeld = afbeelding
+        guard let gegevens, let inhoud = ProgressieDeelGegevens.maak(soort, gegevens) else { return }
+        let afbeelding = ProgressieDeelTekening.teken(inhoud, kaart: gegevens.kaart)
         // Als bestand met de naam van de web-app, zodat het deelblad die naam gebruikt. Weg bij uitloggen (Sessie).
         let map = FileManager.default.temporaryDirectory.appendingPathComponent("mdk-deelkaart", isDirectory: true)
         try? FileManager.default.createDirectory(at: map, withIntermediateDirectories: true)
-        let url = map.appendingPathComponent(soort.bestandsnaam(model.vandaag))
-        if let data = afbeelding.pngData(), (try? data.write(to: url, options: [.atomic, .completeFileProtection])) != nil { bestand = url }
+        let url = map.appendingPathComponent(soort.bestandsnaam(gegevens.vandaag))
+        let gelukt = afbeelding.pngData().map { (try? $0.write(to: url, options: [.atomic, .completeFileProtection])) != nil } ?? false
+        kaart = Kaart(beeld: afbeelding, bestand: gelukt ? url : nil, titel: "\(inhoud.titel), \(inhoud.periode)")
     }
 }

@@ -72,33 +72,31 @@ test('sets na het afronden komen in dezelfde training',async({page})=>{
  await login(page,sam);
  const opServer=async()=>check(await admin.from('workout_logs').select('id,data').eq('user_id',sam.user.id).eq('log_date',today()));
  await page.goto(`${origin}${sam.workoutUrl}`);
- await page.getByText('Bench Press (Barbell)').first().click();
+ await page.locator('[data-exercise-index="0"]').click();
  await page.getByLabel('Set 1 herhalingen',{exact:true}).fill('3');await page.getByLabel('Set 1 gewicht in kilogram',{exact:true}).fill('90');
- await page.getByRole('button',{name:'Opslaan en sluiten',exact:true}).click();
+ await page.getByRole('button',{name:'Terug naar het overzicht',exact:true}).click();
  // Afronden na één set, zoals de klant deed.
- await expect(page.locator('#knop-afronden')).toHaveText('Afronden met 1 sets (niet alles voltooid)');
+ await expect(page.locator('#knop-afronden')).toHaveText('Training afronden (1 set)');
  await page.locator('#knop-afronden').click();
- await expect(page.locator('#melding')).toHaveText('Workout opgeslagen: 1 sets.',{timeout:15000});
+ await expect(page.locator('#melding')).toHaveText('Training opgeslagen: 1 set.',{timeout:15000});
  expect(await opServer()).toHaveLength(1);
- // Opnieuw openen: de training staat als opgeslagen.
- await page.goto(`${origin}${sam.workoutUrl}`);
- await expect(page.locator('#knop-afronden')).toHaveText('Workout opgeslagen');
+ // Opnieuw openen: de training staat als bewaard, met een knop voor nog een sessie.
+ const bewaard=async(tekst='Deze training is bewaard.')=>{await expect(page.locator('#melding')).toHaveText(tekst,{timeout:15000});await expect(page.locator('#new-workout-session')).toHaveText('Nog een sessie registreren');await expect(page.locator('#knop-afronden')).toBeHidden();await expect(page.locator('#knop-verder')).toBeHidden();};
+ await page.goto(`${origin}${sam.workoutUrl}`);await bewaard();
  // Verder loggen: set 2 erbij.
- await page.getByText('Bench Press (Barbell)').first().click();
+ await page.locator('[data-exercise-index="0"]').click();
  await page.getByLabel('Set 2 herhalingen',{exact:true}).fill('3');await page.getByLabel('Set 2 gewicht in kilogram',{exact:true}).fill('92.5');
- await page.getByRole('button',{name:'Opslaan en sluiten',exact:true}).click();
+ await page.getByRole('button',{name:'Terug naar het overzicht',exact:true}).click();
  await expect(page.locator('#knop-afronden')).toHaveText('Wijzigingen bewaren (2 sets)');
  await expect(page.locator('#knop-afronden')).toBeEnabled();
  await page.screenshot({path:'.local/ui-proof/workout-wijzigingen-bewaren.png',fullPage:true});
  await page.locator('#knop-afronden').click();
- await expect(page.locator('#melding')).toHaveText('Workout bijgewerkt: 2 sets.',{timeout:15000});
- await expect(page.locator('#knop-afronden')).toHaveText('Workout opgeslagen');
+ await bewaard('Training bijgewerkt: 2 sets.');
  const rijen=await opServer();
  expect(rijen).toHaveLength(1);
  expect(rijen[0].data.sets.map(set=>`${set.reps}x${set.weight_kg}`)).toEqual(['3x90','3x92.5']);
- // Na herladen blijft het "opgeslagen": niets meer te bewaren.
- await page.reload();
- await expect(page.locator('#knop-afronden')).toHaveText('Workout opgeslagen');
+ // Na herladen blijft het bewaard: niets meer te bewaren.
+ await page.reload();await bewaard();
 });
 
 test('een staat van voor de herstelling: de sets die op het toestel bleven, gaan alsnog mee',async({page})=>{
@@ -113,8 +111,29 @@ test('een staat van voor de herstelling: de sets die op het toestel bleven, gaan
  await page.goto(`${origin}${sam.workoutUrl}`);
  await expect(page.locator('#knop-afronden')).toHaveText('Wijzigingen bewaren (3 sets)');
  await page.locator('#knop-afronden').click();
- await expect(page.locator('#melding')).toHaveText('Workout bijgewerkt: 3 sets.',{timeout:15000});
+ await expect(page.locator('#melding')).toHaveText('Training bijgewerkt: 3 sets.',{timeout:15000});
  const rijen=check(await admin.from('workout_logs').select('id,data').eq('user_id',sam.user.id).eq('log_date',datum));
  expect(rijen).toHaveLength(1);
  expect(rijen[0].data.sets.map(set=>`${set.reps}x${set.weight_kg}`)).toEqual(['3x90','3x90','2x90']);
+});
+
+// Een blad wegvegen of sluiten mag niets kosten (23/12/2026): de set blijft zoals ze was, en een getal dat al in het vak
+// stond, gaat mee. Er is dan niets afgerond.
+test('de vraag bij een onvolledige set sluiten rondt niets af en houdt wat er al getypt was',async({page})=>{
+ test.setTimeout(60000);
+ await login(page,sam);check(await admin.from('workout_logs').delete().eq('user_id',sam.user.id).eq('log_date',today()));
+ const opServer=async()=>check(await admin.from('workout_logs').select('data').eq('user_id',sam.user.id).eq('log_date',today()));
+ const vraag=page.locator('dialog.set-vraag'),kaart=page.locator('[data-exercise-index="0"]'),kg=page.getByLabel('Set 1 gewicht in kilogram',{exact:true}),afronden=page.locator('#knop-afronden');
+ const terug=()=>page.getByRole('button',{name:'Terug naar het overzicht',exact:true}).click();
+ await page.goto(`${origin}${sam.workoutUrl}`);await kaart.click();await page.getByLabel('Set 1 herhalingen',{exact:true}).fill('3');await terug();
+ // Leeg of met iets wat geen gewicht is: de set staat er nog zoals ze was.
+ for(const tekst of ['','veel']){
+  await afronden.click();await expect(vraag.locator('h2')).toHaveText('Set 1 heeft nog geen gewicht');await vraag.locator('input').fill(tekst);
+  await vraag.locator('[data-sluit]').evaluate(knop=>knop.click());await expect(vraag).toHaveCount(0);
+  await kaart.click();await expect(kg).toHaveValue('');await expect(page.getByLabel('Set 1 herhalingen',{exact:true})).toHaveValue('3');await terug();
+ }
+ await afronden.click();await vraag.locator('input').fill('62,5');await page.keyboard.press('Escape');await expect(vraag).toHaveCount(0);
+ await kaart.click();await expect(kg).toHaveValue('62,5');await terug();expect(await opServer()).toHaveLength(0);
+ // De set is nu volledig: afronden vraagt niets meer.
+ await afronden.click();await expect.poll(async()=>(await opServer()).flatMap(rij=>rij.data.sets.map(set=>`${set.reps}x${set.weight_kg}`)),{timeout:15000}).toEqual(['3x62.5']);await expect(vraag).toHaveCount(0);
 });

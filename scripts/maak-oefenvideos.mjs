@@ -65,6 +65,20 @@ export function maakIndex({lijst,teksten,bestaandeIds,metUitleg,vertaling={}}){
  return {index:{versie:1,oefeningen,videos},overgeslagen};
 }
 
+// De oefeningen van Workout Guide zonder video (nr. 32, 22/12/2026): draagt er een video exact hun naam, dan hoort die
+// erbij. Die drie niet: de video doet ze met een elastiek of met dumbbells, de oefening in de app is op een toestel.
+const ANDER_MATERIAAL=new Set(['ex_169','ex_173','ex_184']);
+const naamSleutel=naam=>String(naam||'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+export function koppelOpNaam(index,oefeningen){
+ const opNaam=new Map(Object.entries(index.videos).filter(([,v])=>v.tekst?.naam).map(([video,v])=>[naamSleutel(v.tekst.naam),video])),erbij=[];
+ for(const o of oefeningen){
+  if(o.source!=='workout-guide'||Object.hasOwn(index.oefeningen,o.id)||ANDER_MATERIAAL.has(o.id))continue;
+  const video=opNaam.get(naamSleutel(o.name_nl));
+  if(video){index.oefeningen[o.id]=video;erbij.push(o.id);}
+ }
+ return erbij;
+}
+
 function ffmpeg(args){
  const r=spawnSync(FFMPEG,['-nostdin','-hide_banner',...args],{maxBuffer:256*1024*1024});
  if(r.error)throw r.error;
@@ -127,9 +141,10 @@ function main(){
  }
  if(!o.lijst||!o.tekst||!o.ruw)throw new Error('gebruik: --lijst <app-lijst.json> --tekst <copy.json> --ruw <map> [--uitleg <map>]');
  const lijst=JSON.parse(readFileSync(o.lijst,'utf8')),teksten=JSON.parse(readFileSync(o.tekst,'utf8'));
- const bestaandeIds=new Set(JSON.parse(readFileSync(join(ROOT,'data','exercises.json'),'utf8')).exercises.map(x=>x.id));
+ const appOefeningen=JSON.parse(readFileSync(join(ROOT,'data','exercises.json'),'utf8')).exercises,bestaandeIds=new Set(appOefeningen.map(x=>x.id));
  const vertaling=JSON.parse(readFileSync(join(ROOT,'scripts','open-oefenlijst-in-app.json'),'utf8')).zelfde;
  const {index,overgeslagen}=maakIndex({lijst,teksten,bestaandeIds,metUitleg:Boolean(o.uitleg),vertaling});
+ koppelOpNaam(index,appOefeningen);
  mkdirSync(join(VIDEO_MAP,'uitleg'),{recursive:true});
  const namen=Object.keys(index.videos);
  let n=0;

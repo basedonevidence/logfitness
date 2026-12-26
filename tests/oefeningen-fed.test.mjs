@@ -116,10 +116,12 @@ test('de AI kiest nog altijd alleen uit de 163 eigen oefeningen',()=>{
  assert.equal(toegelaten.length,163);assert.equal(toegelaten.some(id=>fed.some(o=>o.id===id)||tekening.some(o=>o.id===id)),false);
 });
 
-test('de workoutpagina toont een oefening zonder tekening met haar vervangblok, en verbergt alleen wat onafgewerkt is',()=>{
+test('de trainingspagina toont een oefening zonder video met een halter, zonder knop Uitleg, en laat kiezen uit de lijst met video',()=>{
  const html=lees('app/workout.html');
- // Zonder art en zonder image_url staat het vervangblok (teken van de spiergroep en het materiaal) er meteen.
- assert.ok(html.includes("<div class=\"demo-terugval\" ${ex.art || ex.image_url ? 'style=\"display:none;\"' : ''}>"));
- assert.ok(html.includes(".filter((e) => !e.needs_media)"));
+ // Sinds 22/12/2026 staat naast elke oefening een beeld uit haar video (oefening-beeldje.js); zonder video een halter in
+ // lijnen. De knop Uitleg staat er alleen als er iets te tonen valt.
+ assert.ok(html.includes('beeldjeHtml(videoIndex, rij.oefening.id)'));
+ assert.ok(html.includes('if (beeldAdres(videoIndex, ex.id) || ex.art) return `<button type="button" class="oefenblad-uitleg" id="knop-oefenbeeld"'));
+ assert.ok(html.includes("bibliotheek = teKiezen(alleOefeningen, index)"),'kiezen uit de publieke lijst met video');
  assert.equal(fed.some(o=>o.needs_media),false);
 });

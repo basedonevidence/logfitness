@@ -3,6 +3,16 @@ import { controleerDoelen, DoelFout } from './doelen-rekenen.js';
 export class AppError extends Error {
   constructor(message, code = 'APP_ERROR', options) { super(message, options); this.name = 'AppError'; this.code = code; }
 }
+// Geeft elke functie hoogstens `ms` om te antwoorden, en meldt daarna dat er geen verbinding is. Voor wat de app zelf in de
+// databank schrijft (index.js): wat via de server gaat, heeft al een eigen grens.
+export function binnenTijd(diensten, ms = 20000) {
+  const metGrens = werk => (...args) => {
+    let klok;
+    const op = new Promise((_, mis) => { klok = setTimeout(() => mis(new AppError('De verbinding met de database is mislukt. Probeer opnieuw.', 'SERVICE_ERROR')), ms); });
+    return Promise.race([werk(...args), op]).finally(() => clearTimeout(klok));
+  };
+  return Object.fromEntries(Object.entries(diensten).map(([naam, werk]) => [naam, metGrens(werk)]));
+}
 export function resultData(result, message = 'De actie is mislukt. Probeer opnieuw.') {
   if (result?.error) {
     const code = String(result.error.code || 'SERVICE_ERROR');

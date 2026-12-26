@@ -4,49 +4,53 @@
 import {requireSession} from '../../services/index.js';
 import {mountShell,escapeHtml as e,renderError,renderEmpty,toast} from '../../ui/shell.js';
 import {laadOverzicht,laadKlanten,wijsKlantenToe} from '../../services/beheer.js';
-import {filterKlanten,zaakVanSelectie,coachOpties,bouwToewijzing,heeftWijziging,beschrijfToewijzing} from './klanten-model.js';
+import {filterKlanten,zaakVanSelectie,coachOpties,bouwToewijzing,heeftWijziging,beschrijfToewijzing,dubbeleNamen,klantRegels,wieTekst,aantalKlanten} from './klanten-model.js';
 
 const $=id=>document.getElementById(id);
 const MAX_SELECTIE=200;
-let beheer=null,klanten=[],gekozen=new Set(),bezig=false;
+let beheer=null,klanten=[],dubbel=new Set(),gekozen=new Set(),bezig=false;
 const zaakNaam=id=>beheer?.zaken.find(z=>z.id===id)?.naam||'';
 const coachVan=id=>beheer?.coaches.find(c=>c.id===id);
 const coachNaam=id=>{const c=coachVan(id);return c?(c.voornaam||c.email):'';};
 const filter=()=>({zoek:$('klanten-zoek').value,zaakId:$('klanten-zaak').value,coach:$('klanten-coach').value});
 const zichtbaar=()=>filterKlanten(klanten,filter());
+const meerZaken=()=>beheer.jij.platform&&beheer.zaken.length>1;
 const selectie=()=>klanten.filter(k=>gekozen.has(k.id));
 const status=(tekst,fout=false)=>{$('toewijs-status').textContent=tekst;if(fout)$('toewijs-status').dataset.error='true';else delete $('toewijs-status').dataset.error;};
 
+// Eén klant is één rij van twee regels: de naam en de coach. De zaak staat er enkel bij als er meer dan één is, het
+// e-mailadres enkel bij twee klanten met dezelfde naam (nr. 28 van de werklijst, 22/12/2026).
 function toonLijst(){
- const lijst=zichtbaar(),platform=beheer.jij.platform;
+ const lijst=zichtbaar(),zaken=meerZaken();
  $('klanten-lijst').innerHTML=lijst.length?lijst.map(k=>{
-  const extra=k.extraCoachIds.map(coachNaam).filter(Boolean);
-  return `<label class="klant-rij" data-gekozen="${gekozen.has(k.id)}"><span class="klant-vak"><input type="checkbox" data-klant="${e(k.id)}" ${gekozen.has(k.id)?'checked':''} aria-label="${e(k.voornaam||k.email)} aanvinken"></span>`
-   +`<div><p>${e(k.voornaam||k.email)}</p><small>${e(k.email)}</small></div>`
-   +`<div>${platform?`<small>Zaak</small><p>${e(zaakNaam(k.zaakId)||'Onbekend')}</p>`:''}</div>`
-   +`<div><small>Eigen coach</small><p>${e(coachNaam(k.coachId)||'Geen coach')}</p>${extra.length?`<small>Ook bij ${e(extra.join(', '))}</small>`:''}</div></label>`;
- }).join(''):renderEmpty('Geen klanten gevonden.','Pas het filter aan.');
+  const {naam,email,coach}=klantRegels(k,{coachNaam,dubbel}),aan=gekozen.has(k.id);
+  return `<label class="klant-rij" data-gekozen="${aan}"><span class="klant-vak"><input type="checkbox" data-klant="${e(k.id)}"${aan?' checked':''}></span>`
+   +`<span class="klant-tekst"><strong>${e(naam)}</strong>${email?` <span class="klant-email">${e(email)}</span>`:''}</span><span class="klant-tekst klant-coach">${e(coach)}${zaken?`, ${e(zaakNaam(k.zaakId)||'zaak onbekend')}`:''}</span></label>`;
+ }).join(''):klanten.length?renderEmpty('Geen klant gevonden.'):renderEmpty('Nog geen klanten.');
  $('klanten-lijst').setAttribute('aria-busy','false');
  toonTelling();
 }
+// De knop verschijnt pas als er iemand aangevinkt is, met het aantal erbij. Wie door een filter niet meer in beeld
+// staat, blijft aangevinkt en telt dus mee.
 function toonTelling(){
- const lijst=zichtbaar(),n=gekozen.size;
- $('klanten-telling').textContent=`${lijst.length} ${lijst.length===1?'klant':'klanten'}${n?` · ${n} aangevinkt`:''}`;
- $('klanten-toewijzen').disabled=!n||bezig;
- $('klanten-alles').checked=lijst.length>0&&lijst.every(k=>gekozen.has(k.id));
+ const lijst=zichtbaar(),n=gekozen.size,aan=lijst.filter(k=>gekozen.has(k.id)).length;
+ $('klanten-telling').textContent=aantalKlanten(lijst.length);
+ $('klanten-toewijzen').textContent=`${aantalKlanten(n)} toewijzen`;$('klanten-toewijzen').disabled=bezig;$('klanten-actie').hidden=!n;
+ $('klanten-alles').checked=lijst.length>0&&aan===lijst.length;$('klanten-alles').indeterminate=aan>0&&aan<lijst.length;
  $('klanten-alles').disabled=!lijst.length;
 }
 function vulFilters(){
  const zaak=$('klanten-zaak').value,coach=$('klanten-coach').value;
- $('klanten-zaak').innerHTML='<option value="">Alle zaken</option>'+beheer.zaken.map(z=>`<option value="${e(z.id)}">${e(z.naam)}</option>`).join('');
+ $('klanten-zaak').innerHTML='<option value="">Alle</option>'+beheer.zaken.map(z=>`<option value="${e(z.id)}">${e(z.naam)}</option>`).join('');
  $('klanten-zaak').value=beheer.zaken.some(z=>z.id===zaak)?zaak:'';
- $('klanten-zaak-label').hidden=!beheer.jij.platform||beheer.zaken.length<2;
+ $('klanten-zaak-label').hidden=!meerZaken();
  const coaches=beheer.coaches.filter(c=>c.role==='coach'&&(!$('klanten-zaak').value||c.zaakId===$('klanten-zaak').value));
- $('klanten-coach').innerHTML='<option value="">Alle coaches</option><option value="geen">Zonder eigen coach</option>'+coaches.map(c=>`<option value="${e(c.id)}">${e(c.voornaam||c.email)}</option>`).join('');
+ $('klanten-coach').innerHTML='<option value="">Alle</option><option value="geen">Geen eigen coach</option>'+coaches.map(c=>`<option value="${e(c.id)}">${e(c.voornaam||c.email)}</option>`).join('');
  $('klanten-coach').value=coach==='geen'||coaches.some(c=>c.id===coach)?coach:'';
 }
 async function laad(){
  [beheer,{klanten}]=await Promise.all([laadOverzicht(),laadKlanten()]);
+ dubbel=dubbeleNamen(klanten);
  gekozen=new Set([...gekozen].filter(id=>klanten.some(k=>k.id===id)));
  vulFilters();toonLijst();
 }
@@ -66,11 +70,11 @@ function toonCoachkeuzes(){
  const enige=sel.length===1?sel[0]:null;
  $('toewijs-extra').hidden=!opties.length;
  $('toewijs-extra-lijst').innerHTML=opties.map(c=>{
-  const allen=sel.every(k=>k.extraCoachIds.includes(c.id)),sommigen=sel.some(k=>k.extraCoachIds.includes(c.id));
-  const nu=allen?'Is nu extra coach':sommigen?'Bij een deel van de selectie':enige&&enige.coachId===c.id?'Is de eigen coach':'';
-  return `<label class="toewijs-extra-rij"><span>${e(c.voornaam||c.email)}${nu?`<small class="coach-help"> · ${e(nu)}</small>`:''}</span><select data-coach="${e(c.id)}" aria-label="${e(c.voornaam||c.email)} als extra coach"><option value="laten">Laten zoals het is</option><option value="erbij">Erbij als extra coach</option><option value="eraf">Niet meer als extra coach</option></select></label>`;
+  const al=sel.filter(k=>k.extraCoachIds.includes(c.id)).length;
+  const nu=al===sel.length?'nu al extra coach':al?`nu al bij ${al} van de ${sel.length}`:enige&&enige.coachId===c.id?'nu de eigen coach':'';
+  return `<label class="toewijs-extra-rij"><span>${e(c.voornaam||c.email)}${nu?`<small class="coach-help">, ${e(nu)}</small>`:''}</span><select data-coach="${e(c.id)}" aria-label="${e(c.voornaam||c.email)} als extra coach"><option value="laten">Laten zoals het is</option><option value="erbij">Erbij als extra coach</option><option value="eraf">Niet meer als extra coach</option></select></label>`;
  }).join('');
- $('toewijs-hulp').textContent=doelzaak()?'':'Je selectie bevat klanten van meerdere zaken. Kies een zaak, of vink klanten van één zaak aan om coaches te kiezen.';
+ $('toewijs-hulp').textContent=doelzaak()?'':'Deze klanten horen bij meer dan één zaak. Kies een zaak, of vink klanten van één zaak aan.';
  toonBeschrijving();
 }
 function toonBeschrijving(){
@@ -81,10 +85,10 @@ function toonBeschrijving(){
 function openVenster(){
  const sel=selectie();if(!sel.length)return;
  if(sel.length>MAX_SELECTIE){toast(`Wijs hoogstens ${MAX_SELECTIE} klanten tegelijk toe.`,{error:true});return;}
- $('toewijs-wie').textContent=sel.length===1?`${sel[0].voornaam||sel[0].email} · ${sel[0].email}`:`${sel.length} klanten aangevinkt`;
+ $('toewijs-wie').textContent=wieTekst(sel,dubbel);
  $('toewijs-zaak').innerHTML='<option value="">Laten zoals het is</option>'+beheer.zaken.map(z=>`<option value="${e(z.id)}">${e(z.naam)}</option>`).join('');
  $('toewijs-zaak').value='';
- $('toewijs-zaak-label').hidden=!beheer.jij.platform||beheer.zaken.length<2;
+ $('toewijs-zaak-label').hidden=!meerZaken();
  $('toewijs-hoofdcoach').innerHTML='';status('');
  toonCoachkeuzes();
  $('toewijs-venster').showModal();
@@ -112,11 +116,11 @@ $('toewijs-venster').addEventListener('cancel',event=>{if(bezig)event.preventDef
 $('toewijs-form').addEventListener('submit',async event=>{
  event.preventDefault();if(bezig)return;
  const verzoek=keuze();if(!heeftWijziging(verzoek))return;
- bezig=true;$('toewijs-bewaar').disabled=true;status('Toewijzing bewaren…');
+ bezig=true;$('toewijs-bewaar').disabled=true;status('Bewaren…');
  try{
   const uit=await wijsKlantenToe(verzoek);
   $('toewijs-venster').close();gekozen=new Set();
-  toast(`${uit.gewijzigd} ${uit.gewijzigd===1?'klant':'klanten'} toegewezen.`);
+  toast(`${aantalKlanten(uit.gewijzigd)} toegewezen.`);
   bezig=false;await laad();
  }catch(error){status(error.message,true);}
  finally{bezig=false;toonTelling();if($('toewijs-venster').open)toonBeschrijving();}

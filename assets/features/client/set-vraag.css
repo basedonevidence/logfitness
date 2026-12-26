@@ -1,0 +1,38 @@
+/* De vraag bij het afronden: een set zonder gewicht of herhalingen (set-vraag.js, 22/12/2026). Een laag blad onderaan,
+   in de klant-app en in het coachportaal. De kleuren staan voluit, want de coach-kant heeft andere merkkleuren. */
+dialog.set-vraag { position: fixed; inset: auto 0 0; width: 100%; max-width: 480px; max-height: 92dvh; margin: 0 auto; padding: 0; border: 0; border-radius: 22px 22px 0 0; background: #171717; color: #fff; overflow-y: auto; overscroll-behavior: contain; }
+dialog.set-vraag::backdrop { background: rgba(0, 0, 0, .75); }
+.set-vraag-blad { padding: 12px 18px calc(18px + env(safe-area-inset-bottom)); text-align: center; }
+.set-vraag-blad::before { content: ''; display: block; width: 40px; height: 4px; margin: 0 auto 10px; border-radius: 4px; background: #444; }
+.set-vraag-blad .set-vraag-figuur { display: block; margin: 0 auto 4px; }
+.set-vraag-blad h2 { margin: 0; font-family: 'Hanken Grotesk', system-ui, sans-serif; font-size: 25px; font-weight: 700; line-height: 1.2; letter-spacing: 0; text-transform: none; overflow-wrap: anywhere; text-wrap: balance; }
+.set-vraag-regel { margin: 8px 6px 20px; font-size: 16px; line-height: 1.4; color: #b0b0b0; overflow-wrap: anywhere; text-wrap: balance; }
+.set-vraag-vak { display: flex; align-items: center; justify-content: center; gap: 8px; height: 74px; margin: 0; padding: 0 18px; border: 2px solid #f9d441; border-radius: 16px; background: #242424; cursor: text; }
+.set-vraag-vak input { flex: 0 1 auto; width: 4.2em; min-width: 0; height: 100%; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; color: #fff; font-family: inherit; font-size: 28px !important; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
+.set-vraag-vak input:focus { outline: 0; box-shadow: none; }
+.set-vraag-vak:focus-within { box-shadow: 0 0 0 3px #f9d44133; }
+.set-vraag-vak span { flex: 1 0 auto; max-width: 8em; font-size: 19px; font-weight: 500; text-align: left; color: #b0b0b0; }
+.set-vraag-fout { margin: 0; font-size: 15px; line-height: 1.4; color: #ffada6; text-wrap: balance; }
+.set-vraag-fout:not(:empty) { margin-top: 10px; }
+.set-vraag-blad .knop { width: 100%; min-height: 56px; margin-top: 14px; border: 1px solid transparent; border-radius: 14px; background: #f9d441; color: #131313; font-family: 'Hanken Grotesk', system-ui, sans-serif; font-size: 18px; font-weight: 700; letter-spacing: 0; text-transform: none; cursor: pointer; }
+.set-vraag-weg { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; margin-top: 4px; padding: 0 16px; border: 0; background: none; color: #cfcfcf; font: inherit; font-size: 16px; font-weight: 600; cursor: pointer; }
+.set-vraag :is(.knop, .set-vraag-weg, .set-vraag-sluit):focus-visible { outline: 2px solid #f9d441; outline-offset: 3px; }
+/* "Sluiten", voor een schermlezer en voor een veeg naar rechts. Ze komt enkel in beeld als het toetsenbord erop staat. */
+.set-vraag-sluit { position: absolute; z-index: 1; top: 14px; right: 14px; min-width: 44px; min-height: 44px; padding: 0 14px; border: 1px solid #383838; border-radius: 12px; background: #242424; color: #fff; font: inherit; font-size: 16px; cursor: pointer; }
+.set-vraag-sluit:not(:focus-visible) { clip-path: inset(50%); }
+@media (min-width: 640px) { dialog.set-vraag { inset: 0; margin: auto; height: fit-content; border-radius: 22px; } .set-vraag-blad::before { display: none; } }
+/* Weinig hoogte (kleine telefoon, of het toetsenbord staat open): het figuurtje wijkt voor het vak en de knoppen. */
+.set-vraag.krap .set-vraag-figuur { display: none; }
+.set-vraag.krap .set-vraag-regel { margin-bottom: 14px; }
+
+/* Een begonnen set waar nog iets ontbreekt, in de kaart van Jouw MDK'tje: een gele rand, en "vul in" als er geen cijfer van
+   vorige keer is. In de klant-app gaat dat zoals op de trainingspagina (24/12/2026): het voorbeeld is duidelijk zachter dan wat
+   je typt, en zolang je in een set typt, is er maar één vak geel. Het coachportaal houdt zijn kaart zoals ze was. */
+.vraag-set-veld::placeholder { color: #9a9a9a; opacity: 1; }
+.vraag-set-veld:focus::placeholder { opacity: .5; }
+.mdk-shell--client .vraag-set-veld::placeholder { color: #757575; }
+.mdk-shell--client .vraag-set-veld:focus::placeholder { opacity: 1; }
+.vraag-set-veld.ontbreekt { border-color: #f9d441; }
+.vraag-set-veld.vul-in::placeholder { color: #f9d441; opacity: 1; font-size: 15px; font-weight: 500; }
+.mdk-shell--client .vraag-set:has(input:focus) .vraag-set-veld.ontbreekt:not(:focus) { border-color: var(--line); }
+.mdk-shell--client .vraag-set:has(input:focus) .vraag-set-veld.vul-in::placeholder { color: #757575; }

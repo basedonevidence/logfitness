@@ -5,6 +5,7 @@ import {MD_PATH,JSON_PATH,EN_JSON_PATH,parseVoedingsmiddelen,parseEngels,seriali
 import {normaliseer,bereidVoor,zoekVoeding} from '../assets/features/client/food-search.js';
 import {ENGELSE_LIJST,leesEngelseLijst,gebruikEngelseLijst,laadEngelseLijst,metEngels,toonNaam,lijstNaam,gelogdeNaam,maaltijdNaam,engelseNamen} from '../assets/features/client/voedingslijst-taal.js';
 import {leesMaaltijden,zoekMaaltijden,maaltijdItems} from '../assets/features/client/mijn-maaltijden-model.js';
+import {basisVanItem,basisVanProduct,itemMet,nieuwItem} from '../assets/features/client/voeding-portie-model.js';
 import {gebruikTaal,taal} from '../assets/ui/taal.js';
 import {PUBLIC_ASSETS,canCacheRequest} from '../assets/ui/pwa-policy.js';
 import {metScript} from './helpers/pagina-met-script.mjs';
@@ -231,26 +232,35 @@ test('snelheid en cache: het Engelse bestand is klein, alleen de taalmodule van 
 
 test('de pagina\'s: de Engelse naam komt alleen op het scherm, en wat bewaard wordt draagt de Nederlandse naam',()=>{
  const voeding=lees('app/voeding.html'),script=voeding.slice(voeding.indexOf('<script type="module">'));
- // Bewaard: de naam van het item uit de lijst zelf.
- assert.match(script,/const bewerk = \{\n        name: item\.name,/);
- assert.match(script,/const leesPortieItem = \(\) => \(\{\n        name: bewerk\.name,/);
+ // Bewaard: de naam van het item uit de lijst zelf. Sinds 22/12/2026 maakt voeding-portie-model.js wat er bewaard wordt;
+ // de pagina geeft het product mee zoals het in de lijst staat, met zijn Engelse naam ernaast.
+ const banaan={name:'Banaan',en:{name:'Banana',aliases:['bananas']},source:'mdk',portie:{grams:120,unit:'g'},macros:{kcal:107,eiwit:1.3,vet:0.4,kh:24,vezels:3}};
+ for(const bewaard of [nieuwItem(basisVanProduct(banaan),120),nieuwItem(basisVanProduct(banaan),60),itemMet(basisVanItem(nieuwItem(basisVanProduct(banaan),120)),150)]){
+  assert.equal(bewaard.name,'Banaan');assert.doesNotMatch(JSON.stringify(bewaard),/Banana|"en"/);
+ }
+ assert.match(script,/const basis = product\.gelogd \? basisVanItem\(product\.gelogd\) : basisVanProduct\(product\);/);
+ assert.match(script,/const itemBij = \(hoeveel\) => product\.gelogd \? itemMet\(basis, hoeveel\) : nieuwItem\(basis, hoeveel\);/,'het portieblad');
+ assert.match(script,/const item = nieuwItem\(\{ \.\.\.basisVanProduct\(product\), start: gram \}, gram\);/,'de plus bij een zoekresultaat');
+ assert.match(script,/\|\| dit\.items\.map\(\(it\) => it\.name\)\.join\(', '\)\.slice\(0, 200\);/,'een maaltijd in opbouw zonder naam');
  assert.doesNotMatch(script,/name:\s*(?:toonNaam|gelogdeNaam|lijstNaam|maaltijdNaam)\(/,'geen Engelse naam in een object dat bewaard wordt');
  assert.doesNotMatch(script,/\.en\.name/,'de pagina toont de Engelse naam via toonNaam()');
  // De lijst komt erbij voor de zoekfunctie, en de dag tekent opnieuw zodra ze er is. Alleen bij Engels.
  assert.match(script,/const lijstInEngels = taal\(\) !== 'nl';\n    laadEngelseLijst\(\);/);
  assert.match(script,/j\.items = metEngels\(j\.items\);\n            db = bereidVoor\(/);
  assert.match(script,/if \(lijstInEngels\) laadEngelseLijst\(\)\.then\(\(lijst\) => \{ if \(lijst\) render\(\); \}\);/);
- // Zoekresultaat, portievenster, daglijst en het mandje van een maaltijd in opbouw.
- assert.match(script,/if \(item\.en\) rij\.querySelector\('\.zoek-naam'\)\.textContent = toonNaam\(item\);/);
- assert.match(script,/if \(item\.en\) inhoud\.querySelector\('\.portie-kop h2'\)\.textContent = toonNaam\(item\);/);
- assert.match(script,/if \(lijstInEngels && it\.name && gelogdeNaam\(it\) !== it\.name\) \{\n            rij\.querySelector\('\.item-naam'\)\.textContent = gelogdeNaam\(it\);/);
- assert.match(script,/if \(lijstInEngels && mItems\.length\) sectie\.querySelector\('\.maaltijd-items'\)\.textContent = mItems\.map\(\(it\) => gelogdeNaam\(it\) \|\| '\?'\)\.join\(' · '\);/);
- assert.match(script,/if \(lijstInEngels\) el\.querySelectorAll\('\.opbouw-item'\)\.forEach\(/);
- // Het pictogram volgt de Nederlandse naam (de regels van icoonVoor zijn Nederlands).
- assert.match(script,/<div class="item-icoon">\$\{icoonVoor\(item\.name\)\}<\/div>/);assert.match(script,/<div class="item-icoon">\$\{icoonVoor\(it\.name\)\}<\/div>/);
+ // Zoekresultaat, portieblad, daglijst en het mandje van een maaltijd in opbouw. De maat ("1 stuk") hangt aan de
+ // Nederlandse naam; een pictogram staat er sinds 22/12/2026 niet meer bij (nr. 5).
+ assert.match(script,/return etenRij\(\{ naam: naamZonderMaat\(toonNaam\(product\), maat\), onder:/);
+ assert.match(script,/const naam = product\.gelogd \? schermNaam\(product\.gelogd\) : naamZonderMaat\(toonNaam\(product\), maat\);/);
+ assert.match(script,/const schermNaam = \(item\) => naamZonderMaat\(portiesUitNaam\(gelogdeNaam\(item\) \|\| '\?'\)\.naam, maatVan\(item\)\);/);
+ assert.match(script,/const maatVan = \(item\) => gewoneMaat\(maten, item\.name\);/);
+ assert.match(script,/opsomming\(mItems\.map\(\(it\) => \(\{ naam: gelogdeNaam\(it\) \|\| '\?', bron: it\.source \}\)\)\)/);
+ assert.match(script,/<div class="opbouw-item"><span>\$\{escapeHtml\(schermNaam\(it\)\)\}<\/span>/);
+ assert.doesNotMatch(script,/icoonVoor|item-icoon/);
  // Mijn maaltijden (het venster op de voedingspagina en de eigen pagina): tonen via de hulpfuncties, bewaren met de naam zoals ze is.
  const flow=lees('assets/features/client/mijn-maaltijden-flow.js'),meals=lees('assets/features/client/meals.js');
- assert.match(flow,/await voegToe\(\{naam:gekozen\.naam,items:maaltijdItems\(gekozen,porties\)\},moment\);/);
+ assert.match(flow,/const alsRegistratie=\(gekozen,porties\)=>\(\{naam:gekozen\.naam,items:maaltijdItems\(gekozen,porties\)\}\);/);
+ assert.match(flow,/opPlus:\(\)=>meteen\(alsRegistratie\(m,1\)\)/);assert.match(flow,/await voegToe\(alsRegistratie\(dit,kiezer\.hoeveel\)\);/);
  assert.match(flow,/lijst=leesMaaltijden\(rijen,engelseNamen\);/);
  assert.match(meals,/return \{name:it\.name,grams,kcal:/,'een samengestelde maaltijd bewaart de Nederlandse naam van elk ingrediënt');
  assert.match(meals,/data:\{datum:fields\.get\('date'\),maaltijd:fields\.get\('meal'\),name:meal\.name,items,remember:false\}/);

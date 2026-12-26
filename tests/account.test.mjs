@@ -68,6 +68,7 @@ test('de route: aanmelden verplicht, alleen POST, alleen de twee acties; de app,
  assert.match(lees('api/v2/account/[action].js'),/accountRoute\(vercelRequest\(req\),res\)/);
  assert.match(lees('vercel.json'),/"api\/v2\/account\/\*\.js"/);
  assert.ok(lees('assets/features/client/account.js').includes('verwijderMijnAccount(\'VERWIJDER\')'));
- assert.ok(lees('assets/features/client/account.js').includes('href="/privacy.html"'));
+ // Het privacybeleid heeft sinds 22/12/2026 een eigen rij op Meer, naast Account en gegevens.
+ assert.ok(lees('assets/features/client/meer-model.js').includes("adres:privacyAdres()"));
  const functies=lees('vercel.json').match(/"api\/v2\/[^"]+\.js"/g)||[];assert.ok(functies.length<=12,'binnen het maximum van Vercel');
 });

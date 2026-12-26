@@ -14,7 +14,8 @@ export function wachtenden(queue,userId,{tabel=null,zonder=[]}={}){
 }
 // Verstuurt wat wacht, één voor één. Geeft terug wat gelukt is (klaar) en wat nog wacht (open). Een bewaarde
 // voedingsregistratie of meting gaat uit de wachtrij; van een workout blijft het bewijs staan, want de workoutpagina leest
-// daaruit dat de training van die dag al bewaard is.
+// daaruit dat de training van die dag al bewaard is. Een dag van het Dagboek (22/12/2026) ruimt de wachtrij zelf op,
+// want er kan tijdens het versturen iets bijgekomen zijn.
 export async function verstuurWachtende(queue,userId,opties={}){
  const klaar=[],open=[];
  for(const entry of wachtenden(queue,userId,opties)){

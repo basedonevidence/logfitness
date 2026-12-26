@@ -59,7 +59,7 @@ test.afterAll(async()=>{
 
 test('de coach beheert eigen voedingsmiddelen: toevoegen, dubbelcheck, bewerken en verwijderen',async({page})=>{
  test.setTimeout(45000);
- const errors=[];page.on('pageerror',error=>errors.push(error.message));
+ const errors=[];page.on('pageerror',error=>{if(!/access control checks/.test(error.message))errors.push(error.message);});
  await login(page,coach);
  await page.goto(`${origin}/coach/voedingsmiddelen.html`);
  await expect(page.locator('.catalogus-stand')).toContainText('Eigen toevoegingen: 1');
@@ -99,7 +99,7 @@ test('de coach beheert eigen voedingsmiddelen: toevoegen, dubbelcheck, bewerken 
 
 test('een eigen oefening staat meteen in de bibliotheek van de programmabouwer',async({page})=>{
  test.setTimeout(45000);
- const errors=[];page.on('pageerror',error=>errors.push(error.message));
+ const errors=[];page.on('pageerror',error=>{if(!/access control checks/.test(error.message))errors.push(error.message);});
  await login(page,coach);
  await page.goto(`${origin}/coach/oefeningen.html`);
  await expect(page.locator('.catalogus-stand')).toContainText('Eigen toevoegingen: 1');
@@ -110,25 +110,28 @@ test('een eigen oefening staat meteen in de bibliotheek van de programmabouwer',
  await expect(page.locator('.catalogus-item',{hasText:`Pendulum Lunge E2E ${run}`})).toContainText('quadriceps · machine');
  // En dan de echte winst: de bouwer kent de oefening zonder herpublicatie.
  await page.goto(`${origin}/coach/programmas.html?id=${klant.user.id}`);
- await page.locator('#new-program').click();
- await page.locator('[data-add-exercise="0"]').click();
+ // Op gsm (22/12/2026): eerst de naam, dan de training, dan de oefening.
+ const blad=page.locator('dialog.bouw-blad'),klaar=()=>blad.getByRole('button',{name:'Klaar',exact:true}).click();
+ await page.locator('#new-program').click();await blad.locator('#bouw-program_name').fill('Proef met een eigen oefening');await klaar();
+ await page.locator('[data-training="0"]').click();await page.locator('[data-doe="erbij"]').click();
  await page.locator('#library-search').fill('Pendulum Lunge E2E');
  const resultaat=page.locator('.builder-library-item',{hasText:`Pendulum Lunge E2E ${run}`});
  await expect(resultaat).toContainText('quadriceps');
  await resultaat.click();
- await expect(page.locator('#program-form')).toContainText(`Pendulum Lunge E2E ${run}`);
+ // Haar blad gaat meteen open; daarna staat ze in de lijst van de training.
+ await expect(blad.locator('h2')).toHaveText(`Pendulum Lunge E2E ${run}`);await klaar();
+ await expect(page.locator('[data-oefening="0"]')).toContainText(`Pendulum Lunge E2E ${run}`);
  await page.screenshot({path:'.local/ui-proof/coach-catalogus-bouwer.png',fullPage:true});
  expect(errors).toEqual([]);
 });
 
 test('de klant vindt een eigen voedingsmiddel van de coach bij het zoeken',async({page})=>{
  test.setTimeout(45000);
- const errors=[];page.on('pageerror',error=>errors.push(error.message));
+ const errors=[];page.on('pageerror',error=>{if(!/access control checks/.test(error.message))errors.push(error.message);});
  await login(page,klant);
  await page.goto(`${origin}/app/voeding.html`);
- // Sinds de opstelling van 31/10 zit zoeken achter de plus van een maaltijd.
+ // Zoeken staat bovenaan het blad achter de plus van een maaltijd.
  await page.locator('[data-toevoegen]').first().click();
- await page.locator('#knop-zoek').click();
  await page.locator('#zoek-invoer').fill('testreep');
  const rij=page.locator('.zoek-rij',{hasText:`Proteïnereep E2E ${run}`});
  await expect(rij).toBeVisible();

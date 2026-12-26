@@ -1,27 +1,46 @@
-/* Klantenpagina van het beheer (27/11/2026): aanvinken en in één keer toewijzen. */
+/* Klantenpagina van het beheer (27/11/2026): aanvinken en in één keer toewijzen. Sinds 22/12/2026 twee regels per klant
+   op een gsm en één rij op een computer, en een knop die pas verschijnt als er iemand aangevinkt is (nr. 28). */
 #klanten-werkblad[hidden],#klanten-zaak-label[hidden],#toewijs-zaak-label[hidden],#toewijs-extra[hidden]{display:none}
-.klanten-balk{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin:24px 0 8px;position:sticky;top:0;z-index:2;background:var(--bg);padding:12px 0;border-bottom:1px solid var(--line)}
-.klanten-balk p{margin:0;flex:1 1 160px;color:var(--text-dim);font-size:.9rem}
-.klanten-balk .knop{width:auto;flex:0 0 auto;margin-top:0;min-height:44px}
-.klanten-vink{display:flex;align-items:center;gap:12px;min-height:44px;cursor:pointer}
-.klanten-vink input[type=checkbox],.klant-rij input[type=checkbox]{width:22px;height:22px;min-height:0;flex:0 0 22px;margin:0;padding:0;border:0;box-shadow:none;background:none;appearance:auto;-webkit-appearance:checkbox;accent-color:var(--accent)}
-.klant-rij{display:grid;grid-template-columns:44px minmax(0,2fr) minmax(0,1.2fr) minmax(0,1.4fr);gap:12px;padding:12px 0;border-top:1px solid var(--line);align-items:center;cursor:pointer}
-.klant-rij:first-child{border-top:0}
-.klant-rij p{margin:2px 0;overflow-wrap:anywhere}
-.klant-rij small{display:block;color:var(--text-dim);overflow-wrap:anywhere}
-.klant-rij .klant-vak{display:flex;align-items:center;justify-content:center;min-height:44px}
-.klant-rij[data-gekozen=true]{background:color-mix(in srgb,var(--accent) 8%,transparent)}
+.klanten-filter{display:grid;grid-template-columns:minmax(0,2fr) repeat(auto-fit,minmax(0,1fr));gap:14px;align-items:end}
+.klanten-filter label{margin:0;font-size:14px;color:var(--text-dim)}
+.klanten-filter :is(input,select){display:block;width:100%;height:50px;margin:6px 0 0}
+.klanten-balk{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:12px 0 0;position:sticky;top:0;z-index:2;background:color-mix(in srgb,var(--bg) 72%,transparent);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);padding:6px 0;border-bottom:1px solid var(--line)}
+.klanten-balk p{margin:0;color:var(--text-dim);font-size:15px}
+.klanten-vink{display:flex;align-items:center;gap:12px;min-height:44px;margin:0;font-size:15px;color:var(--text);cursor:pointer}
+/* Een eigen vakje: honderd witte vakjes van de telefoon trekken meer aandacht dan de namen ernaast. */
+.klanten-vink input[type=checkbox],.klant-rij input[type=checkbox]{-webkit-appearance:none;appearance:none;display:grid;place-items:center;width:24px;height:24px;min-height:0;flex:0 0 24px;margin:0;padding:0;border:2px solid #7d7d7d;border-radius:7px;background:transparent;box-shadow:none;cursor:pointer}
+.klanten-vink input[type=checkbox]::before,.klant-rij input[type=checkbox]::before{content:"";width:14px;height:14px;background:#131313;clip-path:polygon(14% 46%,3% 59%,39% 92%,98% 20%,85% 9%,37% 66%);opacity:0}
+.klanten-vink input[type=checkbox]:is(:checked,:indeterminate),.klant-rij input[type=checkbox]:checked{border-color:var(--accent);background:var(--accent)}
+.klanten-vink input[type=checkbox]:is(:checked,:indeterminate)::before,.klant-rij input[type=checkbox]:checked::before{opacity:1}
+.klanten-vink input[type=checkbox]:indeterminate::before{clip-path:inset(42% 6%)}
+.klant-rij{display:grid;grid-template-columns:24px minmax(0,1fr) minmax(0,1fr);gap:2px 14px;min-height:52px;margin:0;padding:8px 0;border-bottom:1px solid var(--line);align-items:center;font-size:15px;cursor:pointer}
+.klant-vak{display:flex}
+.klant-tekst{min-width:0;overflow-wrap:anywhere;line-height:1.4}
+.klant-tekst strong{font-size:16px;font-weight:600;color:var(--text)}
+.klant-email,.klant-coach{color:var(--text-dim);font-size:14px}
+.klant-rij[data-gekozen=true]{background:linear-gradient(90deg,color-mix(in srgb,var(--accent) 11%,transparent),transparent 85%)}
+.klant-rij[data-gekozen=true] strong{color:var(--accent)}
+/* De knop blijft onderaan in beeld zolang de lijst doorloopt, boven het menu van de telefoon. */
+.klanten-actie{position:sticky;bottom:calc(var(--beheer-menu) + 12px);z-index:3;margin-top:16px;pointer-events:none}
+.klanten-actie .knop{width:min(100%,360px);min-height:56px;margin:0;border-color:transparent;border-radius:14px;background:var(--accent);color:#131313;font-size:18px;font-weight:700;letter-spacing:0;text-transform:none;box-shadow:0 10px 34px #000c;pointer-events:auto}
+.klanten-actie .knop:hover:not(:disabled){background:var(--accent);filter:brightness(1.06)}
 .toewijs-extra{border:1px solid var(--line);border-radius:12px;padding:16px;display:grid;gap:12px;min-width:0}
-.toewijs-extra legend{padding:0 6px}
+.toewijs-extra legend{padding:0 6px;font-size:15px}
 .toewijs-extra-rij{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;align-items:center}
 .toewijs-extra-rij span{overflow-wrap:anywhere}
-.toewijs-extra-rij select{font-size:16px;min-height:44px;width:100%;box-sizing:border-box}
+.toewijs-extra-rij select{width:100%;box-sizing:border-box}
 #toewijs-beschrijving{color:var(--text)}
+#toewijs-form :is(#toewijs-hulp,#toewijs-beschrijving,#toewijs-status):empty{display:none}
+/* Bewaren blijft onderaan in beeld als het venster hoger is dan het scherm. */
+#toewijs-form .coach-actions{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;position:sticky;bottom:0;padding:14px 0 28px;background:var(--card)}
+#toewijs-venster{padding-bottom:0}
+#toewijs-form .coach-actions .knop{width:100%;margin:0;padding-inline:10px}
 @media(max-width:700px){
- .klanten-balk{gap:8px 12px;margin-top:16px;padding:8px 0}
- .klanten-balk p{flex:1 1 90px;text-align:right}
- .klanten-balk .knop{flex:1 1 100%}
- .klant-rij{grid-template-columns:44px minmax(0,1fr);gap:4px 12px}
- .klant-rij>div:nth-child(n+3){grid-column:2}
+ .klanten-filter{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:12px}
+ .klanten-filter:has(#klanten-zaak-label:not([hidden])) .klanten-zoekvak{grid-column:1/-1}
+ .klant-rij{grid-template-columns:24px minmax(0,1fr);gap:0 16px;min-height:62px}
+ .klant-vak{grid-row:1/3}.klant-rij .klant-tekst:not(.klant-coach){align-self:end}.klant-coach{align-self:start}
+ .klanten-actie .knop{width:100%}
  .toewijs-extra-rij{grid-template-columns:1fr;gap:6px}
+ #toewijs-form .coach-actions{padding-bottom:20px}
 }

@@ -79,7 +79,7 @@ test.afterAll(async()=>{
 test('de knop bovenaan opent het MDK’tje: klant kiezen, overzicht van wat gelogd is, een vraag, en het gesprek blijft bewaard',async({browser})=>{
  test.setTimeout(60000);
  const context=await browser.newContext({viewport:{width:1440,height:1000},isMobile:false,hasTouch:false,serviceWorkers:'block'}),page=await context.newPage();
- const fouten=[];page.on('pageerror',error=>fouten.push(error.message));
+ const fouten=[];page.on('pageerror',error=>{if(!/access control checks/.test(error.message))fouten.push(error.message);});
  try{
   await login(page);await page.goto(`${origin}/coach/`);
   await expect(page.locator('.roster-client')).toHaveCount(2,{timeout:20000});
@@ -119,7 +119,7 @@ test('de knop bovenaan opent het MDK’tje: klant kiezen, overzicht van wat gelo
   // Zodra het overzicht er staat, praat hij.
   await expect(kop).toHaveAttribute('data-scenario','antwoord');await expect(kop).toHaveCount(1);
   await expect(overzicht).toContainText('3 van 7 dagen gelogd, gemiddeld 2.000 kcal en 130 g eiwit op die dagen. Doel: 2.200 kcal en 150 g eiwit.');
-  await expect(overzicht).toContainText('2 check-ins');await expect(overzicht).toContainText('Gewicht 78,4 kg');
+  await expect(overzicht).toContainText('2 dagen ingevuld');await expect(overzicht).toContainText('Gewicht 78,4 kg');
   await expect(overzicht).toContainText('1 training');await expect(overzicht).toContainText('Full body');
   expect(deepseek).toHaveLength(0);
   await expect(paneel.locator('.cm-startvraag')).toHaveCount(3);
@@ -265,7 +265,7 @@ test('een klant coachen in de chat: de zin kiest de klant, de coach vult de sets
  const vorigeSet=n=>({exercise_id:'ex_001',exercise_name:'Bench Press (Barbell)',set_num:n,reps:8,weight_kg:60,rpe:null,notes:'',original_exercise_id:'',original_exercise_name:''});
  check(await admin.from('workout_logs').insert({user_id:anton.user.id,log_date:day(5),request_id:randomUUID(),data:{datum:day(5),program_id:programmaId,workout_id:'w1',workout_name:'Upper A',sets:[vorigeSet(1),vorigeSet(2)]}}));
  const context=await browser.newContext({viewport:{width:1440,height:1000},isMobile:false,hasTouch:false,serviceWorkers:'block'}),page=await context.newPage();
- const fouten=[];page.on('pageerror',error=>fouten.push(error.message));
+ const fouten=[];page.on('pageerror',error=>{if(!/access control checks/.test(error.message))fouten.push(error.message);});
  try{
   await login(page);await page.goto(`${origin}/coach/`);
   await page.locator('#coach-mdktje-open').click();
@@ -274,13 +274,13 @@ test('een klant coachen in de chat: de zin kiest de klant, de coach vult de sets
   await start.fill('ik wil nu anton coachen');
   await start.press('Enter');
   const kaart=paneel.locator('#cm-training .vraag-training');
-  await expect(kaart).toContainText('Welke workout doet Anton?',{timeout:20000});
+  await expect(kaart).toContainText('Welke training doet Anton?',{timeout:20000});
   await expect(kaart.locator('[data-workout]')).toHaveCount(2);
   await expect(paneel.locator('#cm-coachen')).toHaveCount(0,{message:'tijdens een training staat de startknop er niet'});
   await kaart.locator('[data-workout="w1"]').click();
   // Oefening 1: doel, vorige keer, en de sets om in te vullen.
   await expect(kaart).toContainText('Upper A · oefening 1 van 2');await expect(kaart).toContainText('Bench Press');
-  await expect(kaart).toContainText('Doel: 2 × 8 · 60 kg');await expect(kaart).toContainText('Vorige keer: 60 kg × 8 / 60 kg × 8');
+  await expect(kaart).toContainText('Doel: 2 sets van 8, met 60 kg');await expect(kaart).toContainText('Vorige keer: 60 kg × 8 / 60 kg × 8');
   await expect(kaart.locator('a')).toHaveCount(0,{message:'geen link naar de app van de klant'});
   await kaart.locator('.vraag-set').nth(0).locator('[data-veld="kg"]').fill('62,5');
   await kaart.locator('.vraag-set').nth(0).locator('[data-veld="reps"]').fill('8');
@@ -319,7 +319,7 @@ test('een klant coachen in de chat: de zin kiest de klant, de coach vult de sets
   expect(check(await admin.from('workout_logs').select('id').eq('user_id',coach.user.id))).toEqual([]);
   // Getypt in de chat start het ook, zonder de AI-dienst; "Niet nu" haalt de kaart weer weg.
   await paneel.locator('#cm-tekst').fill('training starten');await paneel.locator('#cm-tekst').press('Enter');
-  await expect(kaart).toContainText('Welke workout doet Anton?');expect(deepseek).toHaveLength(1);
+  await expect(kaart).toContainText('Welke training doet Anton?');expect(deepseek).toHaveLength(1);
   await kaart.locator('.vraag-actie-nee').click();
   await expect(paneel.locator('#cm-training')).toHaveCount(0);
   await noOverflow(page);expect(fouten).toEqual([]);

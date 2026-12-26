@@ -58,7 +58,7 @@ function tekst(waarde, { label, max, veld }) {
 }
 
 // --- daglog ---------------------------------------------------------------------------------------
-const DAGLOG_GETALLEN = {
+export const DAGLOG_GETALLEN = {
   gewicht: { label: 'Gewicht', min: 20, max: 400 },
   stappen: { label: 'Stappen', min: 0, max: 200_000 },
   slaapScore: { label: 'Slaapscore', min: 0, max: 100 },
@@ -89,6 +89,7 @@ const METING_GETALLEN = {
   bmr: { label: 'BMR', min: 300, max: 10_000 },
   metabolic_age: { label: 'Metabolische leeftijd', min: 5, max: 120 },
   bone_mass: { label: 'Botmassa', min: 0.5, max: 10 },
+  waist_cm: { label: 'Taille', min: 30, max: 250 },
   fat_free_mass_kg: { label: 'Vetvrije massa', min: 10, max: 250 },
   biceps_mm: { label: 'Huidplooi biceps', min: 0, max: 100 },
   triceps_mm: { label: 'Huidplooi triceps', min: 0, max: 100 },

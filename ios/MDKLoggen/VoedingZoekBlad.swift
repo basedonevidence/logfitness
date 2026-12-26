@@ -1,7 +1,7 @@
-// Alles achter de plus van een maaltijd, zoals de vensters van app/voeding.html: de vier manieren om toe te voegen,
-// zoeken (eigen lijst, eigen items van de coach, recepten, merkproducten op vraag), de portie kiezen, een recept
-// loggen, een eigen maaltijd invullen, een streepjescode opzoeken en een bewaarde maaltijd kiezen.
-// Eén blad wisselt van inhoud (VoedingFlow.stap), net zoals de web-app het ene venster door het andere vervangt.
+// Alles achter de plus van een maaltijd. Het eerste blad (VoedingEtenBlad.swift) toont zoeken en de vier manieren. Wat je
+// daar kiest, schuift er als een stap bovenop (VoedingFlow.pad): de portie, een recept, een eigen maaltijd, een
+// streepjescode, een bewaarde maaltijd of beschrijven in woorden (VoedingAIBlad.swift). Naar rechts vegen, of de knop
+// bovenaan, gaat één stap terug, dus altijd weer naar de vier keuzes (Max, 23/12/2026).
 import SwiftUI
 import PhotosUI
 
@@ -9,6 +9,9 @@ import PhotosUI
 struct VoedingNakijk {
     enum Bron { case tekst, foto }
     var bron: Bron
+    /// De beschrijving waar deze lijst uit kwam: dezelfde woorden opnieuw verwerken toont ze gewoon weer, met de porties
+    /// die de klant al aanpaste.
+    var beschrijving = ""
     var naam: String
     var items: [JSON]
     var note = ""
@@ -20,393 +23,168 @@ struct VoedingNakijk {
 
 @MainActor
 final class VoedingFlow: ObservableObject {
-    enum Stap { case acties, zoek, portie, recept, eigen, streepjescode, maaltijden, tekst }
+    enum Stap: Hashable { case eten, portie, recept, eigen, streepjescode, scanner, maaltijden, tekst, klopt }
+    /// Een stap bovenop het eerste blad, met de naam van het scherm waar ze vandaan komt ("‹ Lunch").
+    struct Plek: Hashable { let stap: Stap; let van: String }
     struct Opbouw { var items: [JSON]; var naam = ""; var bewaren = true }
+    /// Merkproducten: pas na een tik gezocht, en onthouden zolang het blad open is.
+    enum Merk { case bezig, fout(String), klaar([Voedingsmiddel], String) }
 
     @Published var open = false
-    @Published var stap = Stap.acties
+    /// De stappen bovenop het eerste blad. Leeg: zoeken en de vier manieren.
+    @Published var pad: [Plek] = [] {
+        // Terug naar de lijst die de klant nakeek, zonder een ingrediënt te kiezen.
+        didSet { if voorLijst, !pad.contains(where: { $0.stap == .eten }) { voorLijst = false; vraag = "" } }
+    }
+    private var stap: Stap { pad.last?.stap ?? .eten }
     @Published var maaltijd = Maaltijd.nu
+    /// Wat de klant zocht, blijft staan als hij een portie kiest en terugkomt.
+    @Published var vraag = ""
+    @Published var merk: [String: Merk] = [:]
     /// "Maak een maaltijd": de items verzamelen zich hier tot de klant ze als één registratie bewaart.
     @Published var opbouw: Opbouw?
-    @Published var item: Voedingsmiddel?
+    /// Wat de klant aantikte om de portie te kiezen, en het blad waar hij vandaan kwam.
+    @Published private(set) var keuze: VoedingKeuze?
+    @Published private(set) var recept: VoedingRecept?
+    /// De portie van dit recept van vorige keer ("large").
+    private(set) var receptPortie: String?
+    private(set) var vanuit = Stap.eten
     @Published var nakijk: VoedingNakijk?
     /// De klant zoekt een ingrediënt voor de lijst die hij nakijkt: het gaat naar die lijst, niet naar de dag.
     @Published var voorLijst = false
     /// De beschrijving in woorden blijft staan tot ze bewaard is.
     @Published var beschrijving = ""
-    /// De klant koos "Foto toevoegen": het blad sluit en de pagina start de gedeelde fotostroom.
+    /// Wat er met die beschrijving loopt. Gaat de klant terug en komt hij weer binnen, dan loopt het gewoon door: er
+    /// vertrekt geen tweede aanvraag, en een laat antwoord overschrijft niets.
+    struct Verwerking { var bezig = false; var vraag = ""; var fout: String?; var aanvraag: String?; var tekst = "" }
+    @Published var verwerking = Verwerking()
+    /// Wat de klant bij "Eigen maaltijd" invulde, blijft ook staan.
+    struct Eigen: Equatable { var naam = "", gram = "", kcal = "", eiwit = "", kh = "", vet = "", vezels = "" }
+    @Published var eigen = Eigen()
+    /// Zo staat ze al in Mijn maaltijden: wie van de portie terugkomt en niets wijzigt, bewaart geen tweede.
+    var eigenBewaard: Eigen?
+    /// De klant koos "Foto": de gedeelde fotostroom opent bovenop dit blad, zodat annuleren hier terugkomt.
     @Published var fotoVraag = 0
+    /// De code die de camera las, voor het blad Streepjescode.
+    @Published var gescand: String?
     var nieuwInLijst: Int?
-    var eigenVanuit = Stap.zoek
+    /// "Toegevoegd · Zet terug": hoort bij het blad en bij de pagina eronder.
+    let terug = VoedingTerug()
+
+    /// Iets losses toevoegen aan de dag; niet aan een maaltijd in opbouw of aan de lijst die de klant nakijkt.
+    var los: Bool { opbouw == nil && !voorLijst }
+    /// Hoe vaak het blad openging. Liep er nog iets toen de klant het sloot, dan raakt dat het volgende niet.
+    private(set) var beurt = 0
 
     func start(_ maaltijd: Maaltijd) {
-        self.maaltijd = maaltijd; stap = .acties; voorLijst = false; open = true
+        beurt += 1
+        if !verwerking.bezig { verwerking.vraag = ""; verwerking.fout = nil }
+        self.maaltijd = maaltijd; voorLijst = false; pad = []; vraag = ""; gescand = nil; open = true
     }
-    func naar(_ nieuw: Stap) { stap = nieuw }
+    /// Een stap verder. Ligt die al onderaan de stapel (of is het het eerste blad), dan ga je ernaar terug.
+    func naar(_ nieuw: Stap) {
+        if nieuw == .eten, !voorLijst { pad = []; return }
+        if nieuw == .eigen, eigen == eigenBewaard { eigen = Eigen(); eigenBewaard = nil }
+        if let plek = pad.lastIndex(where: { $0.stap == nieuw }) { pad = Array(pad[...plek]) } else { pad.append(Plek(stap: nieuw, van: naamNu)) }
+    }
+    func stapTerug() { if !pad.isEmpty { pad.removeLast() } }
     func sluit() { open = false; voorLijst = false }
+    /// Staat de klant nog op deze stap van hetzelfde blad?
+    func staatOp(_ stap: Stap, _ deze: Int) -> Bool { open && deze == beurt && self.stap == stap }
+    /// Iets staat in de dag: het blad gaat dicht, als het nog hetzelfde is.
+    func klaar(_ deze: Int) { if deze == beurt { sluit() } }
+    /// Bewaren lukte niet. Sloot de klant het blad al, dan leest hij het onderaan de pagina.
+    func mislukt(_ zin: String, _ deze: Int) { if !open || deze != beurt { terug.toon(zin) } }
+    /// De beschreven maaltijd staat in de dag. De lijst blijft in beeld tot het blad dicht is. Sloot de klant het al, of
+    /// beschreef hij intussen iets anders, dan gaat enkel weg wat bewaard is.
+    func klaarMetLijst(_ lijst: VoedingNakijk) {
+        guard nakijk?.bewaarId == lijst.bewaarId else { return }
+        if open, stap == .klopt { wisNaSluiten = true; sluit() } else { wisLijst() }
+    }
+    func naSluiten() { if wisNaSluiten { wisNaSluiten = false; pad = []; wisLijst() } }
+    private var wisNaSluiten = false
+    private func wisLijst() {
+        if nakijk?.beschrijving == beschrijving.trimmingCharacters(in: .whitespacesAndNewlines) { beschrijving = ""; verwerking = Verwerking() }
+        nakijk = nil
+    }
+    /// Het kruisje: wie een ingrediënt zocht voor zijn lijst, komt terug bij die lijst.
+    func kruis() { if voorLijst { naarLijst(nil) } else { sluit() } }
+
+    /// Hoe het bovenste scherm heet, voor de terugknop van wat erop komt.
+    private var naamNu: String {
+        switch stap {
+        case .eten: return voorLijst ? t("Ingrediënt toevoegen") : opbouw != nil ? t("Maaltijd samenstellen") : maaltijd.label
+        case .maaltijden: return t("Mijn maaltijden")
+        case .streepjescode: return t("Streepjescode")
+        case .eigen: return t("Eigen maaltijd")
+        case .tekst: return t("Wat heb je gegeten?")
+        case .klopt: return t("Klopt dit?")
+        case .portie, .recept, .scanner: return t("Terug")
+        }
+    }
+
+    /// Een product uit de lijst; `vorige` is wat de klant er de laatste keer van logde.
+    func kies(_ product: Voedingsmiddel, vorige: JSON? = nil) {
+        guard let recept = product.recept else { kies(VoedingKeuze(product: product, vorige: vorige)); return }
+        // De portie van een recept staat in de code van het item: "<recept>:large".
+        receptPortie = vorige?["sourceId"].tekst?.split(separator: ":").last.map(String.init)
+        self.recept = recept; naar(.recept)
+    }
+    func kies(_ keuze: VoedingKeuze, vanuit: Stap = .eten) { self.keuze = keuze; self.vanuit = vanuit; naar(.portie) }
 
     /// Het gekozen ingrediënt gaat naar de lijst die de klant nakijkt; het blad van die lijst komt terug.
     func naarLijst(_ item: JSON?) {
-        voorLijst = false
+        voorLijst = false; vraag = ""
         if var gekozen = item, var lijst = nakijk, lijst.items.count < 30 {
             gekozen["toegevoegd"] = true
             lijst.items.append(gekozen); nakijk = lijst; nieuwInLijst = lijst.items.count - 1
         }
-        stap = .tekst
+        naar(.klopt)
     }
 }
 
 struct VoedingFlowBlad: View {
-    @ObservedObject var model: VoedingModel
-    @ObservedObject var flow: VoedingFlow
-    var fotoWacht = false
-
-    var body: some View {
-        Group {
-            switch flow.stap {
-            case .acties: VoedingActies(flow: flow, fotoWacht: fotoWacht)
-            case .zoek: VoedingZoek(model: model, flow: flow)
-            case .portie: if let item = flow.item { VoedingPortie(model: model, flow: flow, item: item).id(item.id) }
-            case .recept: if let recept = flow.item?.recept { VoedingReceptPortie(model: model, flow: flow, recept: recept) }
-            case .eigen: VoedingEigenMaaltijd(model: model, flow: flow)
-            case .streepjescode: VoedingStreepjescode(flow: flow)
-            case .maaltijden: VoedingMaaltijdKies(model: model, flow: flow)
-            case .tekst: VoedingTekstBlad(model: model, flow: flow)
-            }
-        }
-        .presentationDetents(flow.stap == .acties ? [.height(300), .large] : [.large])
-        .presentationDragIndicator(.visible)
-        .presentationBackground(Kleur.kaart)
-    }
-}
-
-// MARK: de vier manieren
-
-struct VoedingActies: View {
-    @ObservedObject var flow: VoedingFlow
-    var fotoWacht = false
-
-    var body: some View {
-        VoedingBlad(kicker: "Toevoegen aan \(flow.maaltijd.label.lowercased())", sluit: { flow.sluit() }) {
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible())], spacing: 12) {
-                Button { flow.sluit(); flow.fotoVraag += 1 } label: { actie("camera", fotoWacht ? "Foto (1)" : "Foto toevoegen") }.buttonStyle(HoofdKnop())
-                    .accessibilityLabel(fotoWacht ? "Foto (1), onafgewerkte foto" : "Foto toevoegen")
-                Button { flow.voorLijst = false; flow.naar(.zoek) } label: { actie("magnifyingglass", "Zoeken") }.buttonStyle(VoedingStilKnop())
-                Button { flow.naar(.tekst) } label: { actie("pencil", "Beschrijf je voeding") }.buttonStyle(VoedingStilKnop())
-                Button { flow.naar(.maaltijden) } label: { actie("rectangle.grid.1x2", "Mijn maaltijden") }.buttonStyle(VoedingStilKnop())
-            }
-            .padding(.top, 4)
-            if fotoWacht { VoedingStil(tekst: "Je foto staat klaar. Tik op Foto (1) om verder te werken.") }
-        }
-    }
-
-    private func actie(_ teken: String, _ tekst: String) -> some View {
-        HStack(spacing: 8) { Image(systemName: teken).font(.system(size: 16)); Text(tekst).lineLimit(2).minimumScaleFactor(0.75) }.padding(.horizontal, 6).frame(minHeight: 56)
-    }
-}
-
-// MARK: zoeken
-
-struct VoedingZoek: View {
     @EnvironmentObject private var sessie: Sessie
     @ObservedObject var model: VoedingModel
     @ObservedObject var flow: VoedingFlow
-
-    enum Merk { case bezig, fout(String), klaar([Voedingsmiddel], String) }
-
-    @State private var vraag = ""
-    @State private var lijst: [Voedingsmiddel]?
-    @State private var laadFout: String?
-    @State private var merk: [String: Merk] = [:]
-    @State private var bezig = false
-    @State private var fout: String?
-    @State private var aanvraag = UUID().uuidString.lowercased()
-    @FocusState private var focus: Bool
-
-    private var q: String { vraag.trimmingCharacters(in: .whitespaces) }
-    private var treffers: [Voedingsmiddel] { Zoeken.zoek(lijst ?? [], q) }
-    private static let druk = "Merkproducten zoeken lukt nu niet. Probeer het zo opnieuw of vul het etiket zelf in."
+    @ObservedObject var foto: FotoModel
+    @State private var fotoKiezen = false
 
     var body: some View {
-        VoedingBlad(kicker: "Zoek voeding", sluit: { if flow.voorLijst { flow.naarLijst(nil) } else { flow.sluit() } }) {
-            VoedingLabel(tekst: "Voedingsmiddel of recept zoeken")
-            TextField("Bv. kipfilet, banaan, kip wrap…", text: $vraag).autocorrectionDisabled().textInputAutocapitalization(.never).submitLabel(.search)
-                .focused($focus).voedingVeld().accessibilityLabel("Voedingsmiddel of recept zoeken")
-                .onSubmit { if let eerste = treffers.first { kies(eerste) } else if q.count >= 2, merk[q.lowercased()] == nil { Task { await zoekMerk(q) } } }
-            // Tijdens het typen staan de resultaten meteen onder het zoekvak, niet onder de knoppen.
-            if q.count >= 2 { resultaten }
-            if flow.opbouw == nil && !flow.voorLijst {
-                Button("+ Eigen maaltijd toevoegen") { flow.eigenVanuit = .zoek; flow.naar(.eigen) }.buttonStyle(VoedingGrijsKnop())
-            }
-            Button("Streepjescode scannen of intypen") { flow.naar(.streepjescode) }.buttonStyle(VoedingGrijsKnop())
-            if flow.opbouw != nil && !flow.voorLijst { opbouwBanner }
-        }
-        .task {
-            focus = flow.opbouw == nil || flow.voorLijst
-            do { lijst = try await Voedingslijst.haalAlles(sessie); laadFout = nil } catch { laadFout = error.localizedDescription }
-        }
-    }
-
-    @ViewBuilder private var resultaten: some View {
-        let stand = merk[q.lowercased()]
-        VStack(alignment: .leading, spacing: 0) {
-            if lijst == nil {
-                leeg(laadFout.map { "Zoeken mislukt: \($0)" } ?? "Database laden…")
-            } else {
-                let gevonden = treffers
-                if !gevonden.isEmpty {
-                    if stand != nil { tussenkop("MDK-voedingsdatabank") }
-                    ForEach(gevonden) { rij($0) }
-                } else if stand == nil { leeg("Geen resultaten in de MDK-voedingsdatabank.") }
-                switch stand {
-                case .none:
-                    Button("Zoek \"\(q)\" bij merkproducten") { Task { await zoekMerk(q) } }.buttonStyle(VoedingRandKnop()).padding(.top, 12)
-                case .bezig?:
-                    tussenkop("Merkproducten")
-                    merkMelding("Merkproducten zoeken…")
-                case .fout(let tekst)?:
-                    tussenkop("Merkproducten")
-                    merkMelding(tekst)
-                    Button("Opnieuw proberen") { Task { await zoekMerk(q) } }.buttonStyle(VoedingRandKnop()).padding(.top, 12)
-                case .klaar(let items, let status)?:
-                    tussenkop("Merkproducten")
-                    if status == "busy" || status == "down" {
-                        merkMelding(Self.druk)
-                        Button("Opnieuw proberen") { Task { await zoekMerk(q) } }.buttonStyle(VoedingRandKnop()).padding(.top, 12)
-                    } else if items.isEmpty {
-                        merkMelding("Geen merkproduct gevonden voor \"\(q)\". Probeer de streepjescode, of vul het etiket zelf in.")
-                    } else {
-                        ForEach(items) { rij($0) }
-                        Text("Uit Open Food Facts (ODbL), ingevuld door gebruikers. Kijk de waarden na op het etiket.").font(.tekst(12)).foregroundStyle(VoedingKleur.dimmer)
-                            .lineSpacing(3).padding(.horizontal, 8).padding(.top, 8)
-                    }
+        NavigationStack(path: $flow.pad) {
+            VoedingEten(model: model, flow: flow, fotoWacht: foto.concept.wacht).stapInBlad()
+                .navigationDestination(for: VoedingFlow.Plek.self) { plek in
+                    inhoud(plek.stap).environment(\.stapTerug, StapTerug(naam: plek.van) { flow.stapTerug() }).stapInBlad()
                 }
-            }
         }
+        // De foto opent bovenop dit blad: wie annuleert of ze sluit, staat weer bij de vier keuzes.
+        .onChange(of: flow.fotoVraag) { if foto.tik() { fotoKiezen = true } }
+        .modifier(FotoKiezer(open: $fotoKiezen, model: foto))
+        .sheet(isPresented: $foto.bladOpen) { FotoBlad(model: foto).environmentObject(sessie) }
+        .overlay(alignment: .bottom) { VoedingTerugBalk(terug: flow.terug) }
+        .presentationDetents([.large]).presentationDragIndicator(.visible)
+        .presentationBackground(VoedingKleur.blad).presentationCornerRadius(22)
     }
 
-    private func tussenkop(_ tekst: String) -> some View {
-        Text(tekst.uppercased()).font(.tekst(12)).tracking(1).foregroundStyle(Kleur.dim).padding(.horizontal, 8).padding(.top, 16).padding(.bottom, 4)
-    }
-    private func leeg(_ tekst: String) -> some View {
-        Text(tekst).font(.tekst(14)).foregroundStyle(VoedingKleur.dimmer).multilineTextAlignment(.center).frame(maxWidth: .infinity).padding(.vertical, 24)
-    }
-    private func merkMelding(_ tekst: String) -> some View {
-        Text(tekst).font(.tekst(14)).foregroundStyle(Kleur.dim).multilineTextAlignment(.center).frame(maxWidth: .infinity).padding(.horizontal, 8).padding(.top, 16)
-    }
-
-    private func rij(_ item: Voedingsmiddel) -> some View {
-        let recept = item.recept != nil
-        let kcal = VoedingTekst.rond(item.portie.kcal)
-        return Button { kies(item) } label: {
-            HStack(spacing: 12) {
-                VoedingIcoon(naam: item.naam)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(item.naam).font(.tekst(14.5, .medium)).foregroundStyle(Kleur.tekst).multilineTextAlignment(.leading)
-                    Text("\(item.portieTekst) · \(kcal) kcal · \(VoedingTekst.rond1(item.portie.eiwit))g E").font(.tekst(12)).foregroundStyle(Kleur.dim)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                VoedingBronMerk(tekst: item.isMerk ? "off" : recept ? "kookboek" : "mdk", geel: !item.isMerk)
-            }
-            .padding(.horizontal, 8).padding(.vertical, 10).frame(minHeight: 44).contentShape(Rectangle())
+    @ViewBuilder private func inhoud(_ stap: VoedingFlow.Stap) -> some View {
+        switch stap {
+        case .eten: VoedingEten(model: model, flow: flow)
+        case .portie: if let keuze = flow.keuze { VoedingPortie(model: model, flow: flow, keuze: keuze) }
+        case .recept: if let recept = flow.recept { VoedingReceptPortie(model: model, flow: flow, recept: recept, portie: flow.receptPortie) }
+        case .eigen: VoedingEigenMaaltijd(model: model, flow: flow)
+        case .streepjescode: VoedingStreepjescode(flow: flow)
+        case .scanner: VoedingScanScherm { gelezen in flow.gescand = gelezen; flow.naar(.streepjescode) }
+        case .maaltijden: VoedingMaaltijdKies(model: model, flow: flow)
+        case .tekst: VoedingTekstBlad(flow: flow)
+        case .klopt: VoedingKloptBlad(model: model, flow: flow)
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel(item.isMerk ? "\(item.naam), \(kcal) kcal, uit Open Food Facts, portie kiezen" : recept ? "\(item.naam), \(kcal) kcal, recept uit het MDK-kookboek, portie kiezen" : "\(item.naam), \(kcal) kcal, portie kiezen")
-    }
-
-    private func kies(_ item: Voedingsmiddel) {
-        flow.item = item
-        flow.naar(item.recept != nil ? .recept : .portie)
-    }
-
-    /// Merkproducten: Open Food Facts via de eigen server, pas na een tik (nooit tijdens het typen).
-    private func zoekMerk(_ term: String) async {
-        let sleutel = term.lowercased()
-        if case .bezig? = merk[sleutel] { return }
-        merk[sleutel] = .bezig
-        struct Antwoord: Decodable { let items: [JSON]; let status: String }
-        do {
-            let uit: Antwoord = try await API(sessie: sessie).get("food/search", ["q": String(term.prefix(80))], wacht: 15)
-            merk[sleutel] = .klaar(uit.items.enumerated().compactMap { Voedingsmiddel($0.element, bron: "off", volgnummer: $0.offset) }, uit.status)
-        } catch { merk[sleutel] = .fout(error.localizedDescription) }
-    }
-
-    // MARK: maaltijd in opbouw
-
-    @ViewBuilder private var opbouwBanner: some View {
-        if let opbouw = flow.opbouw {
-            let kcal = opbouw.items.reduce(0.0) { $0 + ($1["kcal"].getal ?? 0) }
-            VStack(alignment: .leading, spacing: 0) {
-                Text("Maaltijd in opbouw · \(opbouw.items.count) \(opbouw.items.count == 1 ? "item" : "items") · \(VoedingTekst.rond(kcal)) kcal").font(.tekst(14.5, .semibold)).foregroundStyle(Kleur.accent)
-                VStack(spacing: 0) {
-                    ForEach(Array(opbouw.items.enumerated()), id: \.offset) { plek, item in
-                        if plek > 0 { Rectangle().fill(Kleur.accent.opacity(0.18)).frame(height: 1) }
-                        HStack(alignment: .firstTextBaseline, spacing: 12) {
-                            Text(item["name"].tekst ?? "?").font(.tekst(13.5)).foregroundStyle(Kleur.tekst).frame(maxWidth: .infinity, alignment: .leading)
-                            Text("\(item["grams"].getal.map { "\(VoedingTekst.js($0)) g" } ?? "1 portie") · \(VoedingTekst.rond(item["kcal"].getal ?? 0)) kcal").font(.tekst(13.5)).foregroundStyle(Kleur.dim).fixedSize()
-                        }
-                        .padding(.vertical, 5)
-                    }
-                }
-                .padding(.top, 8)
-                VoedingLabel(tekst: "Naam van je maaltijd").padding(.top, 12).padding(.bottom, 6)
-                TextField("Bv. ontbijtbowl", text: Binding(get: { flow.opbouw?.naam ?? "" }, set: { flow.opbouw?.naam = String($0.prefix(200)) })).voedingVeld()
-                    .accessibilityLabel("Naam van je maaltijd")
-                Toggle(isOn: Binding(get: { flow.opbouw?.bewaren ?? true }, set: { flow.opbouw?.bewaren = $0 })) {
-                    Text("Bewaar ook in Mijn maaltijden").font(.tekst(14)).foregroundStyle(Kleur.tekst)
-                }
-                .tint(Kleur.accent).frame(minHeight: 44).padding(.top, 8)
-                VoedingMeldingRegel(tekst: fout).padding(.top, 4)
-                Button(bezig ? "Bezig…" : "Maaltijd toevoegen aan dag") { Task { await bewaarOpbouw() } }.buttonStyle(HoofdKnop()).disabled(bezig).padding(.top, 12)
-                Button("Maaltijd annuleren") { flow.opbouw = nil }.buttonStyle(VoedingStilKnop()).disabled(bezig).padding(.top, 12)
-            }
-            .padding(.horizontal, 16).padding(.vertical, 14)
-            .background(LinearGradient(colors: [Kleur.accent.opacity(0.05), .clear], startPoint: .leading, endPoint: .trailing))
-            .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 13, style: .continuous).stroke(Kleur.accent.opacity(0.6), lineWidth: 1))
-            .padding(.top, 4)
-        }
-    }
-
-    private func bewaarOpbouw() async {
-        guard let opbouw = flow.opbouw, !opbouw.items.isEmpty, !bezig else { return }
-        bezig = true; fout = nil
-        defer { bezig = false }
-        let getypt = opbouw.naam.trimmingCharacters(in: .whitespacesAndNewlines)
-        let naam = getypt.isEmpty ? String(opbouw.items.map { $0["name"].tekst ?? "" }.joined(separator: ", ").prefix(200)) : getypt
-        do {
-            try await model.voegToe(opbouw.items, maaltijd: flow.maaltijd, naam: naam, bewaarOok: opbouw.bewaren, aanvraag: aanvraag, sessie)
-            flow.opbouw = nil; flow.sluit()
-            model.meld("Maaltijd opgeslagen.", .ok)
-        } catch { fout = "Opslaan mislukt: \(error.localizedDescription)" }
     }
 }
 
-// MARK: portie van een voedingsmiddel
-
-struct VoedingPortie: View {
-    @EnvironmentObject private var sessie: Sessie
-    @ObservedObject var model: VoedingModel
-    @ObservedObject var flow: VoedingFlow
-    let item: Voedingsmiddel
-
-    @State private var gram = 100
-    @State private var bezig = false
-    @State private var fout: String?
-    @State private var aanvraag = UUID().uuidString.lowercased()
-
-    private var waarden: Macro { gram == item.portieGram ? item.portie : Portie.van(item.per100, gram: gram) }
-    private var inMaaltijd: Bool { flow.opbouw != nil || flow.voorLijst }
-
-    var body: some View {
-        VoedingBlad(kicker: "\(item.portieTekst) = \(VoedingTekst.rond(item.portie.kcal)) kcal", sluit: { if flow.voorLijst { flow.naarLijst(nil) } else { flow.sluit() } }) {
-            VoedingPortieKop(naam: item.naam, kcal: VoedingTekst.rond(waarden.kcal))
-            VoedingStil(tekst: "\(VoedingTekst.rond1(waarden.eiwit))g eiwit · \(VoedingTekst.rond1(waarden.kh))g KH · \(VoedingTekst.rond1(waarden.vet))g vet · \(VoedingTekst.rond1(waarden.vezels))g vezels")
-            if item.isMerk { Text("Uit Open Food Facts. Kijk de waarden na op het etiket.").font(.tekst(12)).foregroundStyle(VoedingKleur.dimmer) }
-            HStack(spacing: 12) {
-                Slider(value: Binding(get: { Double(min(500, max(10, gram))) }, set: { gram = Portie.gram(($0 / 5).rounded() * 5) }), in: 10...500).tint(Kleur.accent)
-                    .accessibilityLabel("Portiegrootte in gram")
-                VoedingGetalVeld(waarde: Double(gram), label: "Exact gewicht in gram", decimaal: false, breedte: 84) { if let n = $0, n >= 1 { gram = Portie.gram(n) } }
-                Text(item.eenheid).font(.tekst(14)).foregroundStyle(Kleur.dim)
-            }
-            .padding(.top, 4)
-            if !flow.voorLijst {
-                VoedingLabel(tekst: "Maaltijd").padding(.top, 2)
-                VoedingPillen(maaltijd: $flow.maaltijd)
-            }
-            VoedingMeldingRegel(tekst: fout)
-            if inMaaltijd {
-                Button("Toevoegen aan maaltijd") { naarMaaltijd() }.buttonStyle(HoofdKnop()).padding(.top, 4)
-            } else {
-                Button(bezig ? "Bezig…" : "Toevoegen aan dag") { Task { await bewaar() } }.buttonStyle(HoofdKnop()).disabled(bezig).padding(.top, 4)
-                Button("Maak een maaltijd") { flow.opbouw = .init(items: [item.item(gram: gram)]); flow.naar(.zoek) }.buttonStyle(VoedingStilKnop()).disabled(bezig)
-            }
-            Button("Terug naar zoeken") { flow.naar(.zoek) }.font(.tekst(13)).foregroundStyle(Kleur.dim).frame(maxWidth: .infinity, minHeight: 44)
-        }
-        .onAppear { gram = item.portieGram }
-    }
-
-    private func naarMaaltijd() {
-        let gekozen = item.item(gram: gram)
-        if flow.voorLijst { flow.naarLijst(gekozen); return }
-        flow.opbouw?.items.append(gekozen)
-        flow.naar(.zoek)
-    }
-
-    private func bewaar() async {
-        bezig = true; fout = nil
-        defer { bezig = false }
-        // Losse items niet in Mijn maaltijden; alleen "Maak een maaltijd" bewaart daar.
-        do {
-            try await model.voegToe([item.item(gram: gram)], maaltijd: flow.maaltijd, aanvraag: aanvraag, sessie)
-            flow.sluit(); model.meld("Opgeslagen.", .ok)
-        } catch { fout = "Opslaan mislukt: \(error.localizedDescription)" }
-    }
-}
-
-// MARK: portie van een recept uit het kookboek
-
-struct VoedingReceptPortie: View {
-    @EnvironmentObject private var sessie: Sessie
-    @ObservedObject var model: VoedingModel
-    @ObservedObject var flow: VoedingFlow
-    let recept: VoedingRecept
-
-    @State private var portie = "medium"
-    @State private var bezig = false
-    @State private var fout: String?
-    @State private var bewaard: String?
-    @State private var aanvraag = UUID().uuidString.lowercased()
-
-    private var inMaaltijd: Bool { flow.opbouw != nil || flow.voorLijst }
-
-    var body: some View {
-        let p = recept.porties[portie] ?? Macro()
-        VoedingBlad(kicker: "MDK-kookboek", sluit: { if flow.voorLijst { flow.naarLijst(nil) } else { flow.sluit() } }) {
-            VoedingPortieKop(naam: recept.titel, kcal: "\(VoedingTekst.rond(p.kcal)) kcal")
-            VoedingStil(tekst: "\(VoedingTekst.komma(p.eiwit))g eiwit · \(VoedingTekst.komma(p.kh))g KH · \(VoedingTekst.komma(p.vet))g vet")
-            VoedingLabel(tekst: "Portie").padding(.top, 2)
-            VoedingPillen(keuzes: recept.namen.map { ($0, VoedingRecept.label($0)) }, gekozen: $portie, naam: "Portie")
-            if !flow.voorLijst {
-                VoedingLabel(tekst: "Maaltijd").padding(.top, 2)
-                VoedingPillen(maaltijd: $flow.maaltijd)
-            }
-            VoedingMeldingRegel(tekst: fout)
-            Button(bezig ? "Bezig…" : inMaaltijd ? "Toevoegen aan maaltijd" : "Toevoegen aan dag") { Task { await voegToe() } }.buttonStyle(HoofdKnop()).disabled(bezig).padding(.top, 4)
-            // Bewaren kan alleen buiten een maaltijd in opbouw: die bewaart zichzelf als geheel.
-            if !inMaaltijd {
-                Button(bewaard == portie ? "Bewaard in Mijn maaltijden" : "Bewaar in Mijn maaltijden") { Task { await bewaar() } }
-                    .buttonStyle(VoedingStilKnop()).disabled(bezig || bewaard == portie).opacity(bewaard == portie ? 0.6 : 1)
-            }
-            Button("Terug naar zoeken") { flow.naar(.zoek) }.font(.tekst(13)).foregroundStyle(Kleur.dim).frame(maxWidth: .infinity, minHeight: 44)
-        }
-        .onAppear { portie = recept.standaard }
-        .onChange(of: portie) { fout = nil }
-    }
-
-    private func voegToe() async {
-        guard !bezig else { return }
-        bezig = true; fout = nil
-        defer { bezig = false }
-        do {
-            let item = try recept.item(portie)
-            if flow.voorLijst { flow.naarLijst(item); return }
-            if flow.opbouw != nil { flow.opbouw?.items.append(item); flow.naar(.zoek); return }
-            try await model.voegToe([item], maaltijd: flow.maaltijd, aanvraag: aanvraag, sessie)
-            flow.sluit(); model.meld("Opgeslagen.", .ok)
-        } catch { fout = "Opslaan mislukt: \(error.localizedDescription)" }
-    }
-
-    private func bewaar() async {
-        guard !bezig, bewaard != portie else { return }
-        bezig = true; fout = nil
-        defer { bezig = false }
-        let deze = portie
-        do {
-            let maaltijd = try recept.maaltijd(deze)
-            try await VoedingNet.bewaarMaaltijd(naam: maaltijd["name"].tekst, items: maaltijd["items"].lijst, sessie)
-            bewaard = deze
-        } catch { fout = error.localizedDescription }
+extension View {
+    /// Een stap in een blad: geen titelbalk van iOS, en vegen naar rechts gaat terug, behalve terwijl ze iets bewaart.
+    func stapInBlad(_ kleur: Color = VoedingKleur.blad, bezig: Bool = false) -> some View {
+        background(kleur.ignoresSafeArea()).terugVegen(eerst: bezig ? { false } : nil).toolbar(.hidden, for: .navigationBar)
     }
 }
 
@@ -415,43 +193,39 @@ struct VoedingReceptPortie: View {
 /// Staat los van de zoekdatabank: dit blijft in de persoonlijke bibliotheek van deze klant.
 struct VoedingEigenMaaltijd: View {
     @EnvironmentObject private var sessie: Sessie
+    @Environment(\.dynamicTypeSize) private var letters
     @ObservedObject var model: VoedingModel
     @ObservedObject var flow: VoedingFlow
 
-    @State private var naam = ""
-    @State private var gram = ""
-    @State private var kcal = ""
-    @State private var eiwit = ""
-    @State private var kh = ""
-    @State private var vet = ""
-    @State private var vezels = ""
     @State private var bezig = false
     @State private var melding: VoedingMelding?
     @FocusState private var focus: Bool
 
     var body: some View {
-        VoedingBlad(kicker: "Eigen maaltijd", sluit: { flow.sluit() }) {
-            VoedingLabel(tekst: "Naam")
-            TextField("Bv. mama's lasagne", text: $naam).focused($focus).voedingVeld().accessibilityLabel("Naam")
-                .onChange(of: naam) { if naam.count > 200 { naam = String(naam.prefix(200)) }; wisFout() }
-            VoedingStil(tekst: "Vul in wat voor één portie geldt. Staat het op de verpakking per 100 gram, neem dan 100 als portie. Staan er geen vezels op, laat het veld leeg; we rekenen dan met 0.").padding(.top, 2)
-            Grid(horizontalSpacing: 12, verticalSpacing: 10) {
-                GridRow { veld("Portie (g)", $gram, "100", heel: true); veld("Kcal", $kcal, "0", heel: true) }
-                GridRow { veld("Eiwit (g)", $eiwit, "0"); veld("Koolhydraten (g)", $kh, "0") }
-                GridRow { veld("Vet (g)", $vet, "0"); veld("Vezels (g)", $vezels, "") }
+        VoedingVenster(titel: t("Eigen maaltijd"), bezig: bezig, sluit: { flow.sluit() }) {
+            VoedingLabel(tekst: t("Naam")).padding(.top, 14).padding(.bottom, 6)
+            TextField(t("Bv. mama's lasagne"), text: $flow.eigen.naam).focused($focus).voedingVeld().accessibilityLabel(t("Naam"))
+                .onChange(of: flow.eigen.naam) { if flow.eigen.naam.count > 200 { flow.eigen.naam = String(flow.eigen.naam.prefix(200)) }; wisFout() }
+            VoedingStil(tekst: t("Vul in wat voor één portie geldt. Staat het op de verpakking per 100 gram, neem dan 100 als portie. Staan er geen vezels op, laat het veld leeg; we rekenen dan met 0.")).padding(.top, 14)
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: letters.isAccessibilitySize ? 1 : 2), spacing: 12) {
+                veld(t("Portie (g)"), $flow.eigen.gram, t("bv. {getal}", ["getal": "350"]), heel: true); veld(t("Kcal"), $flow.eigen.kcal, t("bv. {getal}", ["getal": "520"]), heel: true)
+                veld(t("Eiwit (g)"), $flow.eigen.eiwit, t("bv. {getal}", ["getal": VoedingTekst.komma(32.5)])); veld(t("Koolhydraten (g)"), $flow.eigen.kh, t("bv. {getal}", ["getal": "45"]))
+                veld(t("Vet (g)"), $flow.eigen.vet, t("bv. {getal}", ["getal": "18"])); veld(t("Vezels (g)"), $flow.eigen.vezels, t("bv. {getal}", ["getal": "6"]))
             }
-            VoedingMeldingRegel(tekst: melding?.tekst, soort: melding?.soort ?? .fout)
-            Button("Bewaren en loggen") { Task { await bewaar(daarnaLoggen: true) } }.buttonStyle(HoofdKnop()).disabled(bezig).padding(.top, 4)
-            Button("Alleen bewaren in Mijn maaltijden") { Task { await bewaar(daarnaLoggen: false) } }.buttonStyle(VoedingStilKnop()).disabled(bezig)
+            .padding(.top, 14)
+            if let melding { VoedingMeldingRegel(tekst: melding.tekst, soort: melding.soort).padding(.top, 14) }
+            Button(t("Bewaren en loggen")) { Task { await bewaar(daarnaLoggen: true) } }.buttonStyle(HoofdKnop()).disabled(bezig).padding(.top, 20)
+            Button(t("Alleen bewaren in Mijn maaltijden")) { Task { await bewaar(daarnaLoggen: false) } }.buttonStyle(VoedingLinkKnop()).disabled(bezig).padding(.top, 4)
         }
-        .onAppear { focus = true }
+        // Wie terugkomt van de portie, krijgt niet meteen het toetsenbord voor zijn neus.
+        .onAppear { if flow.eigen == VoedingFlow.Eigen() { focus = true } }
     }
 
     private func wisFout() { if melding?.soort == .fout { melding = nil } }
 
     private func veld(_ label: String, _ tekst: Binding<String>, _ voorbeeld: String, heel: Bool = false) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(label.uppercased()).font(.tekst(11)).tracking(0.9).foregroundStyle(Kleur.dim).lineLimit(1).minimumScaleFactor(0.8)
+            VoedingLabel(tekst: label)
             TextField(voorbeeld, text: tekst).keyboardType(heel ? .numberPad : .decimalPad).voedingVeld().accessibilityLabel(label)
                 .onChange(of: tekst.wrappedValue) { wisFout() }
         }
@@ -459,36 +233,40 @@ struct VoedingEigenMaaltijd: View {
 
     /// Leest het formulier uit. Geeft een tekst terug bij een fout, anders het maaltijditem.
     private func lees() -> Result<JSON, AppFout> {
-        let schoon = naam.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !schoon.isEmpty else { return .failure(AppFout("Geef je maaltijd een naam.")) }
+        let van = flow.eigen, schoon = van.naam.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !schoon.isEmpty else { return .failure(AppFout(t("Geef je maaltijd een naam."))) }
         func getal(_ tekst: String, verplicht: Bool) -> Double {
             let rauw = tekst.trimmingCharacters(in: .whitespaces)
             if rauw.isEmpty { return verplicht ? .nan : 0 }
             guard let n = Getal.lees(rauw), n >= 0, n <= 50_000 else { return .nan }
             return n
         }
-        let waarden = [getal(gram, verplicht: true), getal(kcal, verplicht: true), getal(eiwit, verplicht: true), getal(kh, verplicht: true), getal(vet, verplicht: true), getal(vezels, verplicht: false)]
-        guard !waarden.contains(where: { $0.isNaN }) else { return .failure(AppFout("Vul portie, kcal, eiwit, koolhydraten en vet in met een getal van 0 of meer.")) }
-        guard waarden[0] > 0 else { return .failure(AppFout("De portie moet groter zijn dan 0 gram.")) }
+        let waarden = [getal(van.gram, verplicht: true), getal(van.kcal, verplicht: true), getal(van.eiwit, verplicht: true), getal(van.kh, verplicht: true), getal(van.vet, verplicht: true), getal(van.vezels, verplicht: false)]
+        guard !waarden.contains(where: { $0.isNaN }) else { return .failure(AppFout(t("Vul portie, kcal, eiwit, koolhydraten en vet in met een getal van 0 of meer."))) }
+        guard waarden[0] > 0 else { return .failure(AppFout(t("De portie moet groter zijn dan 0 gram."))) }
         return .success(["name": .tekst(schoon), "grams": .getal(waarden[0]), "kcal": .getal(waarden[1]), "eiwit": .getal(waarden[2]), "kh": .getal(waarden[3]), "vet": .getal(waarden[4]), "vezels": .getal(waarden[5])])
     }
 
     private func bewaar(daarnaLoggen: Bool) async {
         let item: JSON
         switch lees() { case .failure(let f): melding = .init(tekst: f.tekst, soort: .fout); return; case .success(let i): item = i }
-        bezig = true; melding = .init(tekst: "Bewaren…", soort: .info)
-        defer { bezig = false }
-        do {
-            try await VoedingNet.bewaarMaaltijd(naam: item["name"].tekst, items: [item], sessie)
-            let gramTekst = VoedingTekst.js(item["grams"].getal ?? 100)
-            let alsProduct: JSON = ["name": item["name"], "portie": ["grams": item["grams"], "unit": "g", "display": .tekst("\(gramTekst) g")],
-                                    "macros": ["kcal": item["kcal"], "eiwit": item["eiwit"], "vet": item["vet"], "kh": item["kh"], "vezels": item["vezels"]]]
-            if daarnaLoggen, let product = Voedingsmiddel(alsProduct, bron: "mdk", volgnummer: Int.random(in: 100_000...999_999)) {
-                flow.item = product; flow.naar(.portie)
-            } else {
-                flow.sluit(); model.meld("\(item["name"].tekst ?? "") staat nu in Mijn maaltijden.", .ok)
-            }
-        } catch { melding = .init(tekst: error.localizedDescription, soort: .fout) }
+        let invoer = flow.eigen, beurt = flow.beurt
+        // Terug van de portie en niets gewijzigd: ze staat al in Mijn maaltijden.
+        if flow.eigenBewaard != invoer {
+            bezig = true; melding = .init(tekst: t("Bewaren…"), soort: .info)
+            defer { bezig = false }
+            do { try await VoedingNet.bewaarMaaltijd(naam: item["name"].tekst, items: [item], sessie); flow.eigenBewaard = invoer }
+            catch { melding = .init(tekst: error.localizedDescription, soort: .fout); flow.mislukt(error.localizedDescription, beurt); return }
+        }
+        melding = nil
+        let alsProduct: JSON = ["name": item["name"], "portie": ["grams": item["grams"], "unit": "g"],
+                                "macros": ["kcal": item["kcal"], "eiwit": item["eiwit"], "vet": item["vet"], "kh": item["kh"], "vezels": item["vezels"]]]
+        if daarnaLoggen, flow.staatOp(.eigen, beurt), let product = Voedingsmiddel(alsProduct, bron: "mdk", volgnummer: Int.random(in: 100_000...999_999)) {
+            flow.kies(product)
+        } else {
+            if flow.eigen == invoer { flow.eigen = .init(); flow.eigenBewaard = nil }
+            flow.klaar(beurt); flow.terug.toon(t("{naam} staat nu in Mijn maaltijden.", ["naam": VoedingTaal.toon(item["name"].tekst ?? "")]))
+        }
     }
 }
 
@@ -515,37 +293,32 @@ struct VoedingStreepjescode: View {
     @State private var bezig = false
     @State private var melding: VoedingMelding?
     @State private var eigen = false
-    @State private var scanner = false
     @State private var kiezer = false
     @State private var gekozen: PhotosPickerItem?
 
-    private static let druk = "Merkproducten zoeken lukt nu niet. Probeer het zo opnieuw of vul het etiket zelf in."
+    private static var druk: String { t("Merkproducten zoeken lukt nu niet. Probeer het zo opnieuw of vul het etiket zelf in.") }
 
     var body: some View {
-        VoedingBlad(kicker: "Streepjescode", sluit: { if flow.voorLijst { flow.naarLijst(nil) } else { flow.sluit() } }) {
-            VoedingStil(tekst: VoedingCamera.beschikbaar ? "Richt de camera op de streepjes, of typ de cijfers eronder over." : "Neem een scherpe foto van de streepjes, of typ de cijfers eronder over.")
-            Button { if VoedingCamera.beschikbaar { scanner = true } else { kiezer = true } } label: {
-                HStack(spacing: 8) { Image(systemName: "camera").font(.system(size: 16)); Text(VoedingCamera.beschikbaar ? "Streepjescode scannen" : "Foto van de streepjescode") }
-            }
-            .buttonStyle(HoofdKnop()).disabled(bezig)
+        VoedingVenster(titel: t("Streepjescode"), sluit: { flow.kruis() }) {
+            VoedingStil(tekst: VoedingCamera.beschikbaar ? t("Richt de camera op de streepjes, of typ de cijfers eronder over.") : t("Neem een scherpe foto van de streepjes, of typ de cijfers eronder over.")).padding(.top, 8)
+            Button(VoedingCamera.beschikbaar ? t("Streepjescode scannen") : t("Foto van de streepjescode")) { if VoedingCamera.beschikbaar { flow.naar(.scanner) } else { kiezer = true } }
+                .buttonStyle(HoofdKnop()).disabled(bezig).padding(.top, 16)
             if VoedingCamera.beschikbaar {
-                Button("Foto van de streepjescode kiezen") { kiezer = true }.buttonStyle(VoedingGrijsKnop()).disabled(bezig)
+                Button(t("Foto van de streepjescode kiezen")) { kiezer = true }.buttonStyle(VoedingLinkKnop()).disabled(bezig).padding(.top, 4)
             }
-            VoedingLabel(tekst: "Cijfers onder de streepjes").padding(.top, 2)
-            TextField("Bv. 5410000000000", text: $code).keyboardType(.numberPad).voedingVeld().accessibilityLabel("Cijfers onder de streepjes")
+            VoedingLabel(tekst: t("Cijfers onder de streepjes")).padding(.top, 16).padding(.bottom, 6)
+            TextField(t("Bv. 5410000000000"), text: $code).keyboardType(.numberPad).voedingVeld().accessibilityLabel(t("Cijfers onder de streepjes"))
                 .onChange(of: code) { if code.count > 20 { code = String(code.prefix(20)) }; if melding?.soort == .fout { melding = nil; eigen = false } }
-            Button("Product zoeken") { Task { await zoek(code) } }.buttonStyle(VoedingStilKnop()).disabled(bezig)
-            VoedingMeldingRegel(tekst: melding?.tekst, soort: melding?.soort ?? .info)
-            if eigen && !flow.voorLijst && flow.opbouw == nil {
-                Button("+ Etiket zelf invullen") { flow.eigenVanuit = .streepjescode; flow.naar(.eigen) }.buttonStyle(VoedingGrijsKnop())
+            Button(t("Product zoeken")) { Task { await zoek(code) } }.buttonStyle(VoedingStilKnop()).disabled(bezig).padding(.top, 10)
+            if let melding { VoedingMeldingRegel(tekst: melding.tekst, soort: melding.soort).padding(.top, 12) }
+            if eigen && flow.los {
+                Button(t("Etiket zelf invullen")) { flow.naar(.eigen) }.buttonStyle(VoedingRandKnop()).padding(.top, 10)
             }
-            Button("Terug naar zoeken") { flow.naar(.zoek) }.font(.tekst(13)).foregroundStyle(Kleur.dim).frame(maxWidth: .infinity, minHeight: 44)
         }
-        .fullScreenCover(isPresented: $scanner) {
-            VoedingScanScherm { gelezen in
-                scanner = false
-                if let gelezen { code = gelezen; Task { await zoek(gelezen) } }
-            }
+        .onChange(of: flow.gescand) {
+            guard let gelezen = flow.gescand else { return }
+            flow.gescand = nil; code = gelezen
+            Task { await zoek(gelezen) }
         }
         .photosPicker(isPresented: $kiezer, selection: $gekozen, matching: .images)
         .onChange(of: gekozen) {
@@ -557,12 +330,12 @@ struct VoedingStreepjescode: View {
 
     private func leesFoto(_ keuze: PhotosPickerItem) async {
         guard !bezig else { return }
-        melding = .init(tekst: "Streepjescode lezen…", soort: .info); eigen = false
+        melding = .init(tekst: t("Streepjescode lezen…"), soort: .info); eigen = false
         guard let data = try? await keuze.loadTransferable(type: Data.self), let beeld = UIImage(data: data) else {
-            melding = .init(tekst: "De foto kon niet gelezen worden. Typ de cijfers onder de streepjes over.", soort: .fout); return
+            melding = .init(tekst: t("De foto kon niet gelezen worden. Typ de cijfers onder de streepjes over."), soort: .fout); return
         }
         guard let gelezen = await VoedingCamera.streepjescode(in: beeld) else {
-            melding = .init(tekst: "Geen streepjescode gevonden op de foto. Neem de foto dichterbij en scherp, of typ de cijfers over.", soort: .fout); return
+            melding = .init(tekst: t("Geen streepjescode gevonden op de foto. Neem de foto dichterbij en scherp, of typ de cijfers over."), soort: .fout); return
         }
         code = gelezen
         await zoek(gelezen)
@@ -571,17 +344,21 @@ struct VoedingStreepjescode: View {
     private func zoek(_ invoer: String) async {
         guard !bezig else { return }
         let schoon = VoedingStreepcode.schoon(invoer)
-        guard VoedingStreepcode.geldig(schoon) else { melding = .init(tekst: "Deze streepjescode klopt niet. Kijk de cijfers na.", soort: .fout); eigen = false; return }
-        bezig = true; melding = .init(tekst: "Product opzoeken…", soort: .info); eigen = false
+        guard VoedingStreepcode.geldig(schoon) else { melding = .init(tekst: t("Deze streepjescode klopt niet. Kijk de cijfers na."), soort: .fout); eigen = false; return }
+        let beurt = flow.beurt
+        bezig = true; melding = .init(tekst: t("Product opzoeken…"), soort: .info); eigen = false
         defer { bezig = false }
         do {
             let uit: JSON = try await API(sessie: sessie).get("food/product", ["code": schoon], wacht: 15)
             if uit["status"].tekst == "ok", let product = Voedingsmiddel(uit["item"], bron: "off", volgnummer: 0) {
-                flow.item = product; flow.naar(.portie); return
+                melding = nil
+                // Ging de klant intussen terug, dan blijft hij waar hij is.
+                if flow.staatOp(.streepjescode, beurt) { flow.kies(product) }
+                return
             }
             switch uit["status"].tekst {
-            case "not_found": melding = .init(tekst: "Dit product staat niet in Open Food Facts. Vul het etiket zelf in.", soort: .info)
-            case "incomplete": melding = .init(tekst: "Dit product staat in Open Food Facts zonder bruikbare voedingswaarden. Vul het etiket zelf in.", soort: .info)
+            case "not_found": melding = .init(tekst: t("Dit product staat niet in Open Food Facts. Vul het etiket zelf in."), soort: .info)
+            case "incomplete": melding = .init(tekst: t("Dit product staat in Open Food Facts zonder bruikbare voedingswaarden. Vul het etiket zelf in."), soort: .info)
             default: melding = .init(tekst: Self.druk, soort: .fout)
             }
             eigen = true
@@ -591,81 +368,51 @@ struct VoedingStreepjescode: View {
 
 // MARK: een bewaarde maaltijd kiezen
 
+/// "Mijn maaltijden" in het blad: per maaltijd een plusje dat meteen één portie toevoegt; een tik op de naam kiest het
+/// aantal porties. Delen en verwijderen staan op de eigen pagina (MaaltijdenScherm.swift).
 struct VoedingMaaltijdKies: View {
     @EnvironmentObject private var sessie: Sessie
+    @EnvironmentObject private var navigatie: Navigatie
     @ObservedObject var model: VoedingModel
     @ObservedObject var flow: VoedingFlow
 
     @State private var lijst: [MaaltijdenBewaard]?
     @State private var laadFout: String?
     @State private var tekst = ""
-    @State private var gekozen: MaaltijdenBewaard?
-    @State private var porties: Double? = 1
-    @State private var bezig = false
-    @State private var fout: String?
-    @State private var aanvraag = UUID().uuidString.lowercased()
-
-    private var geldig: Bool { MaaltijdenBewaard.geldigePorties(porties) }
+    @State private var bezig: Set<String> = []
+    @State private var klaar: Set<String> = []
 
     var body: some View {
-        VoedingBlad(kicker: "Mijn maaltijden", sluit: { flow.sluit() }) {
-            if let gekozen { portieKeuze(gekozen) } else { keuzeLijst }
+        VoedingVenster(titel: t("Mijn maaltijden"), sluit: { flow.sluit() }) {
+            // Pas vanaf zes maaltijden staat er een zoekveld: een korte lijst overzie je zo.
+            if (lijst?.count ?? 0) >= 6 {
+                TextField(t("Zoek in je maaltijden"), text: $tekst).autocorrectionDisabled().voedingVeld().accessibilityLabel(t("Zoek in je maaltijden")).padding(.top, 12)
+            }
+            inhoud.padding(.top, 6)
+            if lijst?.isEmpty == false {
+                Button(t("Maaltijden beheren of delen")) { flow.sluit(); navigatie.open(.maaltijden) }.buttonStyle(VoedingLinkKnop(kleur: Kleur.accent)).padding(.top, 14)
+            }
+            Button(t("Zelf een maaltijd invoeren")) { flow.naar(.eigen) }.buttonStyle(VoedingLinkKnop()).padding(.top, 4)
         }
         .task { await laad() }
     }
 
-    @ViewBuilder private var keuzeLijst: some View {
-        // Pas vanaf zes maaltijden staat er een zoekveld: een korte lijst overzie je zo.
-        if (lijst?.count ?? 0) >= 6 {
-            VoedingLabel(tekst: "Zoek in je maaltijden")
-            TextField("Bv. havermout", text: $tekst).autocorrectionDisabled().voedingVeld().accessibilityLabel("Zoek in je maaltijden")
-        }
+    @ViewBuilder private var inhoud: some View {
         if let lijst {
             let zichtbaar = MaaltijdenBewaard.zoek(lijst, tekst)
-            if lijst.isEmpty { leeg("Nog geen maaltijden bewaard.") }
-            else if zichtbaar.isEmpty { leeg("Geen maaltijd gevonden.") }
-            else {
-                VStack(spacing: 0) {
-                    ForEach(zichtbaar) { maaltijd in
-                        let totalen = maaltijd.totalen(1)
-                        Button { gekozen = maaltijd; porties = 1; fout = nil } label: {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(maaltijd.naam).font(.tekst(14.5, .medium)).foregroundStyle(Kleur.tekst).multilineTextAlignment(.leading)
-                                Text("\(VoedingTekst.rond(totalen.kcal)) kcal · \(VoedingTekst.komma(totalen.eiwit))g E").font(.tekst(12)).foregroundStyle(Kleur.dim)
-                            }
-                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).padding(.horizontal, 8).padding(.vertical, 10).contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain).accessibilityLabel("\(maaltijd.naam), \(VoedingTekst.rond(totalen.kcal)) kcal, porties kiezen")
-                    }
+            if lijst.isEmpty { VoedingStil(tekst: t("Nog geen maaltijden bewaard.")).padding(.vertical, 14) }
+            else if zichtbaar.isEmpty { VoedingStil(tekst: t("Geen maaltijd gevonden.")).padding(.vertical, 14) }
+            ForEach(Array(zichtbaar.enumerated()), id: \.element.id) { plek, maaltijd in
+                let kcal = VoedingTekst.kcal(maaltijd.totalen(1).kcal)
+                VoedingEtenRij(naam: maaltijd.opScherm, onder: kcal, lijn: plek > 0,
+                               plus: VoedingPlus(naam: t("{naam} toevoegen, {onder}", ["naam": maaltijd.opScherm, "onder": kcal]), bezig: bezig.contains(maaltijd.id), klaar: klaar.contains(maaltijd.id)) { voegToe(maaltijd) }) {
+                    flow.kies(VoedingKeuze(bewaard: maaltijd), vanuit: .maaltijden)
                 }
             }
         } else if let laadFout {
-            leeg(laadFout)
-            Button("Opnieuw proberen") { self.laadFout = nil; Task { await laad() } }.buttonStyle(VoedingRandKnop())
-        } else { leeg("Je maaltijden laden…") }
-        Button("+ Eigen maaltijd toevoegen") { flow.eigenVanuit = .maaltijden; flow.naar(.eigen) }.buttonStyle(VoedingGrijsKnop())
-    }
-
-    private func leeg(_ tekst: String) -> some View {
-        Text(tekst).font(.tekst(14)).foregroundStyle(VoedingKleur.dimmer).multilineTextAlignment(.center).frame(maxWidth: .infinity).padding(.vertical, 24)
-    }
-
-    @ViewBuilder private func portieKeuze(_ maaltijd: MaaltijdenBewaard) -> some View {
-        let totalen = maaltijd.totalen(geldig ? (porties ?? 0) : 0)
-        VoedingPortieKop(naam: maaltijd.naam, kcal: "\(VoedingTekst.rond(totalen.kcal)) kcal")
-        VoedingStil(tekst: "\(VoedingTekst.komma(totalen.eiwit))g eiwit · \(VoedingTekst.komma(totalen.kh))g KH · \(VoedingTekst.komma(totalen.vet))g vet")
-        if maaltijd.items.count > 1 { VoedingStil(tekst: maaltijd.items.map { $0["name"].tekst ?? "" }.joined(separator: " · ")) }
-        VoedingLabel(tekst: "Aantal porties").padding(.top, 2)
-        HStack(spacing: 12) {
-            Slider(value: Binding(get: { min(4, max(0.25, porties ?? 1)) }, set: { porties = ($0 / 0.25).rounded() * 0.25 }), in: 0.25...4).tint(Kleur.accent)
-                .accessibilityLabel("Aantal porties kiezen met de schuif")
-            VoedingGetalVeld(waarde: porties, label: "Aantal porties", breedte: 84) { porties = $0 }
-        }
-        VoedingLabel(tekst: "Maaltijd").padding(.top, 2)
-        VoedingPillen(maaltijd: $flow.maaltijd)
-        VoedingMeldingRegel(tekst: fout)
-        Button(bezig ? "Bezig…" : "Toevoegen aan dag") { Task { await bewaar(maaltijd) } }.buttonStyle(HoofdKnop()).disabled(bezig || !geldig).opacity(geldig ? 1 : 0.5).padding(.top, 4)
-        Button("Andere maaltijd kiezen") { if !bezig { gekozen = nil } }.buttonStyle(VoedingStilKnop())
+            VoedingStil(tekst: laadFout).padding(.vertical, 14)
+            Button(t("Opnieuw proberen")) { self.laadFout = nil; Task { await laad() } }.buttonStyle(VoedingRandKnop())
+        } else { VoedingStil(tekst: t("Je maaltijden laden…")).padding(.vertical, 14) }
     }
 
     private func laad() async {
@@ -673,14 +420,16 @@ struct VoedingMaaltijdKies: View {
         catch { if lijst == nil { laadFout = error.localizedDescription } }
     }
 
-    private func bewaar(_ maaltijd: MaaltijdenBewaard) async {
-        guard !bezig, geldig, let aantal = porties else { return }
-        bezig = true; fout = nil
-        defer { bezig = false }
+    private func voegToe(_ maaltijd: MaaltijdenBewaard) {
+        guard !bezig.contains(maaltijd.id) else { return }
+        bezig.insert(maaltijd.id)
         // De maaltijd staat al in de bibliotheek, dus ze wordt niet opnieuw bewaard.
-        do {
-            try await model.voegToe(maaltijd.itemsVoorDag(aantal), maaltijd: flow.maaltijd, naam: maaltijd.naam, aanvraag: aanvraag, sessie)
-            flow.sluit(); model.meld("Opgeslagen.", .ok)
-        } catch { fout = "Opslaan mislukt: \(error.localizedDescription)" }
+        let data: JSON = ["datum": .tekst(model.iso), "maaltijd": .tekst(flow.maaltijd.rawValue), "items": .lijst(maaltijd.itemsVoorDag(1)), "photoUrl": nil, "remember": false, "name": .tekst(maaltijd.naam)]
+        Task {
+            defer { bezig.remove(maaltijd.id) }
+            guard await flow.voegToe([data], model, sessie) else { return }
+            klaar.insert(maaltijd.id)
+            Task { try? await Task.sleep(nanoseconds: 1_600_000_000); klaar.remove(maaltijd.id) }
+        }
     }
 }

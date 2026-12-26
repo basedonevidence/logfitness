@@ -44,11 +44,11 @@ test('roster card shows the Kompas badge only for Kompas mode and distinguishes 
  assert.match(renderRosterCard({...base,kompas:{mode:'kompas',enabled:true}}),/href="\/coach\/kompas\.html\?id=client-a"/);
 });
 
-test('de klantkaart draagt een haltertknop die rechtstreeks naar het workoutformulier gaat',()=>{
+test('de klantkaart draagt een halterknop die rechtstreeks naar het trainingsformulier gaat',()=>{
  const entry=summarizeRosterClient(client,{},{},today);
  const html=renderRosterCard(entry);
  assert.match(html,/class="roster-log-workout" href="\/coach\/klant\.html\?id=client-a&amp;log=workout#training"/);
- assert.match(html,/aria-label="Workout loggen voor Alex"/);
+ assert.match(html,/aria-label="Training loggen voor Alex"/);
  // Het pictogram is een halter en geen emoji (merkregel), en is verborgen voor schermlezers.
  assert.match(html,/<svg class="roster-icon"[^>]*aria-hidden="true"/);
  // De knop staat naast Overzicht en is dus niet enkel zichtbaar in de uitgeklapte kaart.
@@ -56,6 +56,6 @@ test('de klantkaart draagt een haltertknop die rechtstreeks naar het workoutform
  assert.equal(html.indexOf('roster-log-workout')>html.indexOf('Overzicht'),true);
  // Zonder voornaam blijft het label leesbaar.
  const zonderNaam=renderRosterCard(summarizeRosterClient({id:'client-b',email:'b@example.test'},{},{},today));
- assert.match(zonderNaam,/aria-label="Workout loggen voor deze klant"/);
+ assert.match(zonderNaam,/aria-label="Training loggen voor deze klant"/);
 });
 

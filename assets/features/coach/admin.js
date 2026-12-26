@@ -2,7 +2,7 @@ import {requireSession} from '../../services/index.js';
 import {listAdminProfiles,listEligibleCoaches,assignCoach,changeProfileRole} from '../../services/admin.js';
 import {mountShell,escapeHtml as e,renderError,renderEmpty,toast} from '../../ui/shell.js';
 import {laadOverzicht,nieuweZaak,nieuweCoach,wijzigCoach,wisCode,korteLink} from '../../services/beheer.js';
-const $=id=>document.getElementById(id),roles={client:'Cliënt',coach:'Coach',admin:'Beheerder'};
+const $=id=>document.getElementById(id),roles={client:'Klant',coach:'Coach',admin:'Beheerder'};
 let session,coaches=[],items=[],total=0,offset=0,filter={query:'',role:null},loading=false,sequence=0,edit=null;
 const size=50;
 function controls(){ $('admin-prev').disabled=loading||offset===0;$('admin-next').disabled=loading||offset+size>=total;$('admin-filter').querySelector('button').disabled=loading; }
@@ -10,17 +10,17 @@ async function load(nextOffset=0){
  const ticket=++sequence;offset=nextOffset;loading=true;controls();$('admin-results').setAttribute('aria-busy','true');$('admin-results').innerHTML='<p>Accounts laden…</p>';$('admin-count').textContent='';
  try{const result=await listAdminProfiles({...filter,offset,limit:size});if(ticket!==sequence)return;items=result.items;total=result.total;
   $('admin-count').textContent=`${total} ${total===1?'account':'accounts'} gevonden`;$('admin-page').textContent=`Pagina ${Math.floor(offset/size)+1}`;
-  $('admin-results').innerHTML=items.length?items.map(row=>`<article class="admin-row"><div><h2>${e(row.voornaam||row.email)}</h2><p>${e(row.email)}</p><small>${e(roles[row.role]||row.role)}${row.id===session.user.id?' · Jouw account':''}</small></div><div>${row.role==='client'?`<small>Toegewezen coach</small><p>${e(row.coach_voornaam||row.coach_email||coaches.find(c=>c.id===row.coach_id)?.voornaam||(row.coach_id?'Coach niet beschikbaar':'Geen coach'))}</p>`:''}</div><div class="coach-actions">${row.role==='client'?`<button class="knop knop--stil" data-edit="assignment" data-user="${e(row.id)}">Coach wijzigen</button>`:''}${row.role!=='admin'&&row.id!==session.user.id?`<button class="knop knop--stil" data-edit="role" data-user="${e(row.id)}">Rol wijzigen</button>`:'<small>Beheerdersrol beschermd</small>'}</div></article>`).join(''):renderEmpty('Geen accounts gevonden.','Pas je zoekterm of rolfilter aan.');
+  $('admin-results').innerHTML=items.length?items.map(row=>`<article class="admin-row"><div><h2>${e(row.voornaam||row.email)}</h2><p>${e(row.email)}</p><small>${e(roles[row.role]||row.role)}${row.id===session.user.id?', jouw account':''}</small></div><div>${row.role==='client'?`<small>Toegewezen coach</small><p>${e(row.coach_voornaam||row.coach_email||coaches.find(c=>c.id===row.coach_id)?.voornaam||(row.coach_id?'Coach niet beschikbaar':'Geen coach'))}</p>`:''}</div><div class="coach-actions">${row.role==='client'?`<button class="knop knop--stil" data-edit="assignment" data-user="${e(row.id)}">Coach wijzigen</button>`:''}${row.role!=='admin'&&row.id!==session.user.id?`<button class="knop knop--stil" data-edit="role" data-user="${e(row.id)}">Rol wijzigen</button>`:''}</div></article>`).join(''):renderEmpty('Geen account gevonden.');
  }catch(error){if(ticket!==sequence)return;total=0;$('admin-results').innerHTML=renderError(error.message)+'<button id="admin-retry" class="knop knop--stil">Opnieuw proberen</button>';$('admin-retry').onclick=()=>load(offset);$('admin-page').textContent='';}
  finally{if(ticket===sequence){loading=false;controls();$('admin-results').setAttribute('aria-busy','false');}}
 }
 function status(message,error=false){$('admin-edit-status').textContent=message;$('admin-edit-status').dataset.error=String(error);}
 function preview(){if(!edit)return;const name=edit.row.voornaam||edit.row.email;const value=edit.action==='assignment'?$('admin-coach').value:$('admin-new-role').value;
- $('admin-change-description').textContent=edit.action==='assignment'?`${name} krijgt ${coaches.find(c=>c.id===value)?.voornaam||coaches.find(c=>c.id===value)?.email||'geen coach'} toegewezen. De vorige coach verliest daarmee toegang tot deze cliënt.`:`${name} krijgt de rol ${roles[value].toLowerCase()}. Een coach met toegewezen cliënten kan pas cliënt worden nadat die cliënten zijn overgedragen.`;
+ $('admin-change-description').textContent=edit.action==='assignment'?`${name} krijgt ${coaches.find(c=>c.id===value)?.voornaam||coaches.find(c=>c.id===value)?.email||'geen coach'} toegewezen. De vorige coach ziet deze klant dan niet meer.`:`${name} krijgt de rol ${roles[value].toLowerCase()}. Een coach met klanten kan pas klant worden als die klanten een andere coach hebben.`;
 }
 async function openEditor(row,action){
- edit={row,action,requestId:null,payload:null,busy:false};$('admin-editor-title').textContent=action==='assignment'?'Coachtoewijzing wijzigen':'Accountrol wijzigen';$('admin-editor-context').textContent=`${row.voornaam||row.email} · ${row.email}`;$('admin-coach-label').hidden=action!=='assignment';$('admin-new-role-label').hidden=action!=='role';$('admin-new-role').value=row.role==='coach'?'client':'coach';status('');$('admin-save').disabled=true;$('admin-editor').showModal();
- try{if(action==='assignment'){coaches=await listEligibleCoaches();$('admin-coach').innerHTML='<option value="">Geen coach</option>'+coaches.map(c=>`<option value="${e(c.id)}">${e(c.voornaam||c.email)} · ${e(c.email)}</option>`).join('');$('admin-coach').value=row.coach_id||'';}if(!edit||edit.row.id!==row.id)return;preview();$('admin-save').disabled=false;(action==='assignment'?$('admin-coach'):$('admin-new-role')).focus();}
+ edit={row,action,requestId:null,payload:null,busy:false};$('admin-editor-title').textContent=action==='assignment'?'Coach wijzigen':'Rol wijzigen';$('admin-editor-context').textContent=[row.voornaam,row.email].filter(Boolean).join(', ');$('admin-coach-label').hidden=action!=='assignment';$('admin-new-role-label').hidden=action!=='role';$('admin-new-role').value=row.role==='coach'?'client':'coach';status('');$('admin-save').disabled=true;$('admin-editor').showModal();
+ try{if(action==='assignment'){coaches=await listEligibleCoaches();$('admin-coach').innerHTML='<option value="">Geen coach</option>'+coaches.map(c=>`<option value="${e(c.id)}">${e([c.voornaam,c.email].filter(Boolean).join(', '))}</option>`).join('');$('admin-coach').value=row.coach_id||'';}if(!edit||edit.row.id!==row.id)return;preview();$('admin-save').disabled=false;(action==='assignment'?$('admin-coach'):$('admin-new-role')).focus();}
  catch(error){status(error.message,true);}
 }
 $('admin-results').addEventListener('click',event=>{const button=event.target.closest('[data-edit]');if(!button)return;const row=items.find(r=>r.id===button.dataset.user);if(row)openEditor(row,button.dataset.edit);});
@@ -45,7 +45,7 @@ const vensterStatus=(id,tekst,fout=false)=>{$(id).textContent=tekst;if(fout)$(id
 const codeTekst=c=>c.code===true?'Code ingesteld':c.code===false?'Nog geen code':'Onbekend';
 function toonZaken(){
  $('zaken-lijst').innerHTML=beheer.zaken.length?beheer.zaken.map(z=>{const n=beheer.coaches.filter(c=>c.zaakId===z.id);
-  return `<article class="beheer-rij"><div><p>${e(z.naam)}</p><small>/aanmelden/${e(z.slug)}</small></div><p>${n.length} ${n.length===1?'coach':'coaches'} · ${n.reduce((t,c)=>t+c.klanten,0)} klanten</p><div></div></article>`;}).join(''):renderEmpty('Nog geen zaken.','');
+  const m=n.reduce((t,c)=>t+c.klanten,0);return `<article class="beheer-rij"><div><p>${e(z.naam)}</p><small>/aanmelden/${e(z.slug)}</small></div><p>${n.length} ${n.length===1?'coach':'coaches'}, ${m} ${m===1?'klant':'klanten'}</p><div></div></article>`;}).join(''):renderEmpty('Nog geen zaken.','');
  $('zaken-lijst').setAttribute('aria-busy','false');
 }
 function toonCoaches(){
@@ -53,7 +53,7 @@ function toonCoaches(){
  const lijst=beheer.coaches.filter(c=>!filter||c.zaakId===filter);
  $('coaches-lijst').innerHTML=lijst.length?lijst.map(c=>{
   const rollen=[c.platformbeheerder?'Platformbeheerder':'',c.zaakbeheerder?'Zaakbeheerder':'',c.neemtKlantenAan?'':'Neemt geen klanten aan'].filter(Boolean);
-  return `<article class="beheer-rij"><div><p>${e(c.voornaam||c.email)}${c.jij?' · Jij':''}</p><small>${e(c.email)}${beheer.jij.platform?` · ${e(zaakNaam(c.zaakId))}`:''}</small>${c.titel?`<small>${e(c.titel)}</small>`:''}${rollen.length?`<small>${e(rollen.join(' · '))}</small>`:''}</div>`
+  return `<article class="beheer-rij"><div><p>${e(c.voornaam||c.email)}${c.jij?', jij':''}</p><small>${e(c.email)}${beheer.jij.platform?`, ${e(zaakNaam(c.zaakId))}`:''}</small>${c.titel?`<small>${e(c.titel)}</small>`:''}${rollen.length?`<small>${e(rollen.join(', '))}</small>`:''}</div>`
    +`<div><p>${c.klanten} ${c.klanten===1?'klant':'klanten'}</p><p class="code-stand" data-stand="${c.code===true?'ja':c.code===false?'nee':'onbekend'}">${codeTekst(c)}</p></div>`
    +`<div class="coach-actions"><button class="knop knop--stil" type="button" data-wijzig="${e(c.id)}">Wijzigen</button>${!c.jij&&c.code===true&&(beheer.jij.platform||!c.platformbeheerder)?`<button class="knop knop--stil" type="button" data-wis="${e(c.id)}">Code wissen</button>`:''}</div></article>`;
  }).join(''):renderEmpty('Geen coaches gevonden.','');
@@ -90,7 +90,7 @@ $('coaches-lijst').addEventListener('click',event=>{
  if(wis){wisDoel=beheer.coaches.find(c=>c.id===wis.dataset.wis);if(!wisDoel)return;
   $('code-wissen-wie').textContent=`${wisDoel.voornaam||wisDoel.email} scant bij de volgende aanmelding een nieuwe QR-code.`;vensterStatus('code-wissen-status','');$('code-wissen-ja').disabled=false;$('code-wissen').showModal();}
  if(wijzig){wijzigDoel=beheer.coaches.find(c=>c.id===wijzig.dataset.wijzig);if(!wijzigDoel)return;
-  $('wijzig-wie').textContent=`${wijzigDoel.email}${beheer.jij.platform?` · ${zaakNaam(wijzigDoel.zaakId)}`:''}`;
+  $('wijzig-wie').textContent=`${wijzigDoel.email}${beheer.jij.platform?`, ${zaakNaam(wijzigDoel.zaakId)}`:''}`;
   $('wijzig-voornaam').value=wijzigDoel.voornaam||'';$('wijzig-titel').value=wijzigDoel.titel||'';$('wijzig-klanten').checked=wijzigDoel.neemtKlantenAan;
   $('wijzig-zaakbeheerder').checked=wijzigDoel.zaakbeheerder;$('wijzig-zaakbeheerder-label').hidden=wijzigDoel.role!=='coach';
   $('wijzig-platform').checked=wijzigDoel.platformbeheerder;$('wijzig-platform-label').hidden=!beheer.jij.platform||wijzigDoel.role!=='coach';

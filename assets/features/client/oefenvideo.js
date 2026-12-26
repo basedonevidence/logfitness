@@ -1,39 +1,22 @@
-// Video en uitleg achter de knop "Uitvoering" (wens Maxime, 14/12/2026). Voor de oefeningen in
+// Video en uitleg achter de knop "Uitleg" (wens Maxime, 14/12/2026). Voor de oefeningen in
 // data/exercise-video/index.json (gemaakt door scripts/maak-oefenvideos.mjs): de gemonteerde uitlegvideo als die er
 // is, anders de korte video van de beweging in een lus, met daaronder de tekst. Eigen werk van MDK (met Grok gemaakt
 // en nagekeken): er hoort geen bronvermelding bij.
 //
-// De index wordt pas opgehaald als de klant "Uitvoering" opent, en één keer per pagina. Staat de oefening er niet in,
+// De index wordt één keer per pagina opgehaald (oefening-met-video.js). Staat de oefening er niet in,
 // of laadt de index niet, dan geeft toonOefenvideo false terug en blijft alles zoals het was (animatie of tekening).
-import {t} from '../../ui/taal.js';
+import {t,taal} from '../../ui/taal.js';
+import {INDEX_URL,geldigeIndex,laadIndex,vergeetIndex,videoNaam} from '../oefening-met-video.js';
+export {INDEX_URL,geldigeIndex,laadIndex,vergeetIndex};
 
-const SLUG=/^[a-z0-9]+(?:-[a-z0-9]+)*$/;
-export const INDEX_URL='/data/exercise-video/index.json';
 export const korteVideoUrl=video=>`/data/exercise-video/${video}.mp4`;
 export const uitlegVideoUrl=video=>`/data/exercise-video/uitleg/${video}.mp4`;
 
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
-export function geldigeIndex(d){
- return Boolean(d)&&typeof d.oefeningen==='object'&&d.oefeningen!==null&&typeof d.videos==='object'&&d.videos!==null;
-}
-
-let index=null;
-// Eén keer ophalen; een mislukte poging wordt niet onthouden, zodat een volgende keer opnieuw probeert.
-export function laadIndex(fetchImpl=(...args)=>fetch(...args)){
- index??=(async()=>{
-  try{const antwoord=await fetchImpl(INDEX_URL);if(!antwoord.ok)return null;const d=await antwoord.json();return geldigeIndex(d)?d:null;}
-  catch{return null;}
- })().then(d=>{if(!d)index=null;return d;});
- return index;
-}
-export const vergeetIndex=()=>{index=null;};
-
 // Welke video bij deze oefening hoort, of null.
 export function videoVoor(d,oefeningId){
- if(!geldigeIndex(d)||typeof oefeningId!=='string'||!Object.hasOwn(d.oefeningen,oefeningId))return null;
- const video=d.oefeningen[oefeningId];
- if(typeof video!=='string'||!SLUG.test(video)||!Object.hasOwn(d.videos,video))return null;
+ const video=videoNaam(d,oefeningId);if(video===null)return null;
  const v=d.videos[video]||{};
  return {video,uitleg:v.uitleg===true,tekst:v.tekst&&typeof v.tekst==='object'?v.tekst:null};
 }
@@ -50,6 +33,22 @@ export function videoHtml({video,uitleg},{rustig=minderBeweging()}={}){
   :`<span class="oefenbeeld-groot oefenvideo-kader"><video class="oefenvideo" src="${korteVideoUrl(video)}" muted loop playsinline ${rustig?'controls preload="metadata"':'autoplay preload="auto" aria-hidden="true"'}></video></span>`;
 }
 
+// De korte video in het vakje van het oefenblad (23/12/2026): ze speelt vanzelf, in een lus en zonder geluid. Tot ze
+// geladen is, en zonder verbinding, staat het eerste beeld (`poster`) er stil. Vraagt het toestel om minder beweging, dan
+// blijft dat beeld staan en wordt de video niet opgehaald.
+export function kleineVideoHtml(video,{poster='',rustig=minderBeweging()}={}){
+ const beeld=poster?` poster="${esc(poster)}"`:'';
+ return `<video class="oefenvideo oefenvideo--klein" src="${korteVideoUrl(video)}"${beeld} muted loop playsinline disablepictureinpicture ${rustig?'preload="none"':'autoplay preload="auto"'} aria-hidden="true" tabindex="-1"></video>`;
+}
+// Zet die video in het element; geeft false als de oefening er geen heeft (dan volgt de tekening, oefenanimatie.js).
+export async function toonKleineVideo(element,oefeningId,{poster='',fetchImpl,rustig}={}){
+ if(typeof oefeningId!=='string'||!oefeningId)return false;
+ const gevonden=videoVoor(await laadIndex(fetchImpl),oefeningId);
+ if(!gevonden||!element?.isConnected)return false;
+ element.innerHTML=kleineVideoHtml(gevonden.video,{poster,rustig});
+ return true;
+}
+
 // De tekst onder de video: intro, spieren, helpen mee, materiaal, de uitvoering in stappen en waar je op let.
 // De naam alleen als die anders is dan de titel die er al boven staat.
 export function uitlegHtml(tekst,titel=''){
@@ -62,28 +61,30 @@ export function uitlegHtml(tekst,titel=''){
   ${naam?`<h3 class="oefenuitleg-naam">${esc(naam)}</h3>`:''}
   ${typeof tekst.intro==='string'&&tekst.intro?`<p class="oefenuitleg-intro">${esc(tekst.intro)}</p>`:''}
   ${feiten.length?`<dl class="oefenuitleg-feiten">${feiten.map(([lbl,waarde])=>`<div><dt class="lbl">${esc(lbl)}</dt><dd>${esc(waarde)}</dd></div>`).join('')}</dl>`:''}
-  ${cues.length?`<p class="lbl">${esc(t('Uitvoering'))}</p><ol class="oefenuitleg-stappen">${cues.map(c=>`<li>${esc(c)}</li>`).join('')}</ol>`:''}
+  ${cues.length?`<p class="lbl">${esc(t('Zo doe je het'))}</p><ol class="oefenuitleg-stappen">${cues.map(c=>`<li>${esc(c)}</li>`).join('')}</ol>`:''}
   ${fouten.length?`<p class="lbl">${esc(t('Let op'))}</p><ul class="oefenuitleg-fouten">${fouten.map(f=>`<li>${esc(f)}</li>`).join('')}</ul>`:''}
  </div>`;
+}
+
+// De Engelse tekst bij een video (22/12/2026, nr. 24 van de werklijst), in dezelfde vorm als de Nederlandse. Enkel wie
+// Engels koos, haalt dat bestand op. Is het er niet of staat de video er niet in, dan blijft de Nederlandse tekst staan.
+export const TEKST_EN_URL='/data/exercise-video/tekst-en.json';
+let engels=null;
+export const vergeetEngels=()=>{engels=null;};
+async function engelseTekst(video,fetchImpl=(...args)=>fetch(...args)){
+ engels??=(async()=>{try{const antwoord=await fetchImpl(TEKST_EN_URL);return antwoord.ok?(await antwoord.json())?.videos??null:null;}catch{return null;}})();
+ const videos=await engels;
+ if(!videos){engels=null;return null;}
+ const tekst=Object.hasOwn(videos,video)?videos[video]:null;
+ return tekst&&typeof tekst==='object'?tekst:null;
 }
 
 // Zet video en tekst in het element. Geeft 'uitlegvideo', 'video' of false (geen video voor deze oefening) terug.
 export async function toonOefenvideo(element,oefeningId,{titel='',fetchImpl}={}){
  if(typeof oefeningId!=='string'||!oefeningId)return false;
  const gevonden=videoVoor(await laadIndex(fetchImpl),oefeningId);
+ const tekst=gevonden?.tekst&&taal()==='en'?await engelseTekst(gevonden.video,fetchImpl)||gevonden.tekst:gevonden?.tekst;
  if(!gevonden||!element?.isConnected)return false;
- element.innerHTML=videoHtml(gevonden)+uitlegHtml(gevonden.tekst,titel);
+ element.innerHTML=videoHtml(gevonden)+uitlegHtml(tekst,titel);
  return gevonden.uitleg?'uitlegvideo':'video';
-}
-
-// Het kleine beeld op het oefenblad (wens Maxime 16/12/2026): heeft de oefening een eigen video, dan de korte video
-// in een lus, zonder geluid, in plaats van de oude animatie. Bij minder beweging blijft het eerste beeld staan.
-// Geeft true terug als de video er staat, anders false (dan toont de pagina de animatie zoals vroeger).
-export async function toonKleineVideo(element,oefeningId,{fetchImpl,rustig=minderBeweging()}={}){
- if(typeof oefeningId!=='string'||!oefeningId)return false;
- const gevonden=videoVoor(await laadIndex(fetchImpl),oefeningId);
- if(!gevonden||!element?.isConnected)return false;
- element.innerHTML=`<video class="oefenvideo oefenvideo--klein" src="${korteVideoUrl(gevonden.video)}#t=0.1" muted loop playsinline ${rustig?'preload="metadata"':'autoplay preload="auto"'} aria-hidden="true" tabindex="-1"></video>`;
- element.classList.add('oefenbeeld--video');
- return true;
 }

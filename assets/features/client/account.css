@@ -1,8 +1,44 @@
-.account-intro{font-size:14px;line-height:1.7;color:var(--text-dim)}.account-draft{font-size:12px;line-height:1.6;padding:14px 0;border-bottom:1px solid var(--line);color:var(--text-dim);margin:14px 0}.consent-scope{border:0;border-bottom:1px solid var(--line);padding:22px 0;margin:0}.consent-scope legend{padding-top:22px;font-size:17px;font-weight:600}.consent-scope>p{font-size:13px;line-height:1.7;margin:8px 0}.consent-state{color:var(--accent);font-size:12px!important}.consent-choices{display:flex;gap:16px;flex-wrap:wrap}.consent-choices label{display:flex;align-items:center;gap:10px;min-height:48px;cursor:pointer;color:var(--text);font-size:13px}.consent-choices input{width:20px;height:20px;accent-color:var(--accent)}.consent-history{margin-top:36px}.consent-history>h2{font-size:17px;margin-bottom:16px}.consent-event{padding:18px 0;border-top:1px solid var(--line);font-size:13px;line-height:1.6}.consent-event h3{font-size:14px;margin-bottom:7px}.consent-event p{margin:6px 0}.consent-event summary{color:var(--text-dim);cursor:pointer;min-height:44px;padding-top:10px}.consent-event .scope-text{white-space:pre-wrap;overflow-wrap:anywhere}.consent-save-message{margin-top:16px}.account-link{display:inline-block;color:var(--accent);padding:16px 0;font-size:13px;text-underline-offset:4px}.consent-meta{font-size:11px;color:var(--text-dim)}
-
-/* Je gegevens (26/11/2026): privacybeleid, downloaden, account verwijderen. */
-.account-gegevens{display:flex;flex-direction:column;gap:10px;margin-top:28px}
-.account-gegevens #account-weg-stap{display:flex;flex-direction:column;gap:8px}
-.account-gegevens #account-weg-stap[hidden]{display:none}
-.account-gegevens input{font:inherit;padding:10px 12px;border-radius:10px;border:1px solid var(--lijn,rgba(255,255,255,.2));background:transparent;color:inherit}
-.account-gegevens .knop.knop--gevaar{color:#ff6b6b;border-color:rgba(255,107,107,.45)}
+/* Account en gegevens (nr. 22 van de werklijst, 22/12/2026). De kaart, de rijen en "Lees meer" komen uit meer.css. */
+.mdk-shell--client #account-identity{margin:4px 0 0;font-size:15px;color:#b0b0b0;overflow-wrap:anywhere}
+/* Een rij die iets doet in plaats van te openen, is een knop met hetzelfde gezicht. */
+.mdk-shell--client .account-gegevens button.meer-rij{width:100%;margin:0;border:0;border-radius:0;background:none;font:inherit;text-align:left;cursor:pointer}
+.mdk-shell--client .account-gegevens button.meer-rij:disabled{opacity:.5}
+.mdk-shell--client .account-gegevens>button.meer-rij{border-top:1px solid #2a2a2a}
+/* Verwijderen: eerst lezen, dan het woord typen. */
+.mdk-shell--client .account-gegevens [aria-expanded="true"] .meer-pijl{rotate:90deg}
+.mdk-shell--client #account-weg-stap{padding:0 0 16px}
+.mdk-shell--client #account-weg-stap p{margin:0 0 12px;font-size:15px;line-height:1.5;color:#cfcfcf}
+.mdk-shell--client #account-weg-stap label{display:block;margin:0 0 6px;font-size:15px}
+.mdk-shell--client #account-weg-stap input{width:100%;min-height:48px;margin:0;font-size:16px}
+.mdk-shell--client #account-weg-stap .knop{margin-top:12px}
+.mdk-shell--client .knop.knop--gevaar{color:#ff8f86;border-color:rgba(255,107,107,.5)}
+.mdk-shell--client .account-melding:not(:empty){margin-top:12px}
+/* De twee keuzes over je gegevens. */
+.mdk-shell--client .account-keuzes{margin-top:32px}
+.mdk-shell--client .account-keuzes h2,.mdk-shell--client .consent-history h2{margin:0;font-family:var(--font-body);font-size:18px;font-weight:600;line-height:1.35;letter-spacing:0;text-transform:none}
+.mdk-shell--client .account-keuzes .meer-uitleg{margin-top:4px}
+.mdk-shell--client .consent-scope{min-width:0;margin:12px 0 0;padding:16px;border:1px solid #2e2e2e;border-radius:16px;background:#181818}
+/* Een legend staat anders op de rand van het kader. */
+.mdk-shell--client .consent-scope legend{float:left;width:100%;margin:0;padding:0;font-size:16px;font-weight:600;line-height:1.35}
+.mdk-shell--client .consent-scope legend+*{clear:both}
+.mdk-shell--client .consent-scope>p{margin:0;padding-top:6px;font-size:15px;line-height:1.5;color:#cfcfcf}
+.mdk-shell--client .consent-scope>.consent-state{font-size:14px;color:#b0b0b0}
+.mdk-shell--client .consent-choices{display:flex;flex-wrap:wrap;gap:0 20px;margin-top:6px}
+.mdk-shell--client .consent-choices label{display:flex;align-items:center;gap:10px;min-height:48px;margin:0;font-size:16px;color:var(--text);cursor:pointer}
+/* Eigen vorm: Safari tekent een lege keuze anders als een volle witte bol, en die lijkt dan gekozen. */
+.mdk-shell--client .consent-choices input{-webkit-appearance:none;appearance:none;flex:none;width:24px;height:24px;min-height:24px;margin:0;padding:0;border:2px solid #8d8d8d;border-radius:50%;background:none;cursor:pointer}
+.mdk-shell--client .consent-choices input:checked{border-color:var(--accent);background:radial-gradient(circle,var(--accent) 0 6px,transparent 6.5px)}
+.mdk-shell--client .consent-choices input:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.mdk-shell--client #consent-form>.knop{margin-top:16px}
+.mdk-shell--client .consent-save-message{margin-top:12px;font-size:15px;line-height:1.5}
+/* Je eerdere keuzes, achter een tik. */
+.mdk-shell--client .consent-history{margin-top:24px;border-top:1px solid #2a2a2a}
+.mdk-shell--client .consent-history>summary{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:56px;cursor:pointer;list-style:none;-webkit-tap-highlight-color:transparent}
+.mdk-shell--client .consent-history>summary::-webkit-details-marker{display:none}
+.mdk-shell--client .consent-history>summary h2{font-size:16px}
+.mdk-shell--client .consent-history[open]>summary .meer-pijl{rotate:90deg}
+.mdk-shell--client .consent-event{padding:14px 0 4px;border-top:1px solid #2a2a2a}
+.mdk-shell--client .consent-event h3{margin:0 0 4px;font-family:var(--font-body);font-size:15px;font-weight:600;letter-spacing:0;text-transform:none}
+.mdk-shell--client .consent-event p{margin:0 0 4px;font-size:15px;line-height:1.5;color:#cfcfcf;overflow-wrap:anywhere}
+.mdk-shell--client .consent-event .scope-text{white-space:pre-wrap}
+.mdk-shell--client .consent-event .consent-meta{font-size:14px;color:#b0b0b0}

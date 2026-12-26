@@ -7,7 +7,7 @@
 import Foundation
 
 enum Statisch {
-    private static let vers: TimeInterval = 12 * 3600
+    static let vers: TimeInterval = 12 * 3600
 
     private static func bestand(_ pad: String) -> URL? {
         guard let basis = try? FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true) else { return nil }
@@ -19,8 +19,9 @@ enum Statisch {
     }
 
     /// De inhoud van een vast bestand van de server, bv. "data/voedingsmiddelen.json". Geeft niets terug als het
-    /// bestand er niet is en er ook geen kopie van bestaat.
-    static func haal(_ pad: String, wacht: TimeInterval = 20) async -> Data? {
+    /// bestand er niet is en er ook geen kopie van bestaat. `vers`: hoe oud de kopie mag zijn om zonder te vragen
+    /// gebruikt te worden; een beeld dat nooit verandert, mag veel ouder zijn dan een lijst.
+    static func haal(_ pad: String, wacht: TimeInterval = 20, vers: TimeInterval = Statisch.vers) async -> Data? {
         let kopie = bestand(pad)
         if let kopie, let gewijzigd = (try? kopie.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate,
            Date().timeIntervalSince(gewijzigd) < vers, let data = try? Data(contentsOf: kopie), !data.isEmpty { return data }
@@ -46,6 +47,6 @@ enum Statisch {
 
     /// Bij het openen van de app: de lijsten die zoeken en trainen nodig hebben alvast op het toestel zetten.
     static func verwarm() async {
-        for pad in ["data/voedingsmiddelen.json", "data/exercises.json", "data/spierkaart/man.json", "data/spierkaart/vrouw.json"] { _ = await haal(pad, wacht: 30) }
+        for pad in ["data/voedingsmiddelen.json", "data/exercises.json", "data/oefening-extra.json", "data/spierkaart/man.json", "data/spierkaart/vrouw.json"] { _ = await haal(pad, wacht: 30) }
     }
 }

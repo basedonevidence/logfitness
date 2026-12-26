@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {niveauBinnen,geldigeKaart} from '../assets/features/client/spieren-model.js';
-import {spierenVanWorkout,klaarHtml,KLAAR_RIJEN,recordsVanWorkout,oefeningenVanWorkout,KLAAR_RECORDS,PR_LABEL} from '../assets/features/client/workout-klaar.js';
+import {spierenVanWorkout,klaarHtml,KLAAR_RIJEN,recordsVanWorkout,oefeningenVanWorkout,KLAAR_RECORDS} from '../assets/features/client/workout-klaar.js';
 import {metScript} from './helpers/pagina-met-script.mjs';
 
 const lees=pad=>metScript(readFileSync(new URL(`../${pad}`,import.meta.url),'utf8'));
@@ -50,7 +50,7 @@ test('het blad: de naam, de figuur van voren en van achteren, de spieren en éé
  assert.equal(geldigeKaart(kaart),true);
  const stand=spierenVanWorkout(workout([set('ex_001',8),set('ex_001',8),set('ex_005',12),set('ex_025',5)]),OEFENINGEN);
  const html=klaarHtml({naam:'Bovenlichaam <b>',kaart,...stand});
- assert.match(html,/^<p class="eyebrow">Workout afgerond<\/p><h2 class="titel" id="klaar-titel">Bovenlichaam &lt;b&gt;<\/h2>/);
+ assert.match(html,/^<p class="eyebrow">Training afgerond<\/p><h2 class="titel" id="klaar-titel">Bovenlichaam &lt;b&gt;<\/h2>/);
  assert.equal(html.match(/<svg class="spierkaart-svg"/g).length,2);
  assert.match(html,/aria-label="Voorkant van het lichaam"/);assert.match(html,/aria-label="Achterkant van het lichaam"/);
  // De borst is het meest getraind en kleurt vol; de quadriceps licht; een spier die niet getraind is, blijft grijs.
@@ -66,20 +66,20 @@ test('het blad: de naam, de figuur van voren en van achteren, de spieren en éé
  assert.match(html,/<div class="klaar-rijen">.*<\/div>\n  <div class="klaar-voet"><button type="button" class="knop" data-sluit id="klaar-knop">Klaar<\/button><\/div>$/);
  assert.equal(html.match(/class="klaar-voet"/g).length,1);
  assert.equal(html.match(/<button/g).length,1);
- assert.deepEqual([...html.matchAll(/<p [^>]*>([^<]*)<\/p>/g)].map(m=>m[1]),['Workout afgerond']);
+ assert.deepEqual([...html.matchAll(/<p [^>]*>([^<]*)<\/p>/g)].map(m=>m[1]),['Training afgerond']);
  // Veel spieren: hoogstens zes rijen onder de figuur; de figuur zelf kleurt ze allemaal.
  const veel=Array.from({length:9},(_,i)=>({spier:'borst',label:`Spier ${i}`,sets:9-i}));
  assert.equal(klaarHtml({naam:'',kaart,getraind:veel,meeste:9,niveaus:{}}).match(/class="klaar-rij"/g).length,KLAAR_RIJEN);
- assert.match(klaarHtml({naam:'',kaart,getraind:veel,meeste:9,niveaus:{}}),/id="klaar-titel">Workout<\/h2>/,'zonder naam');
+ assert.match(klaarHtml({naam:'',kaart,getraind:veel,meeste:9,niveaus:{}}),/id="klaar-titel">Training<\/h2>/,'zonder naam');
 });
 
 test('de workoutpagina toont het blad na het afronden en gaat bij het sluiten naar het beginscherm',()=>{
  const pagina=lees('app/workout.html');
  assert.match(pagina,/<div class="modal-achtergrond" id="modal-klaar" aria-hidden="true">\n    <div class="modal klaar-blad">\n      <button class="modal-sluit" data-sluit aria-label="Sluiten">×<\/button>\n      <div id="klaar-body"><\/div>/);
- assert.match(pagina,/'modal-klaar': 'Workout afgerond'\};/);
+ assert.match(pagina,/'modal-klaar': 'Training afgerond'\};/);
  assert.match(pagina,/<link rel="stylesheet" href="\/assets\/features\/client\/spierkaart\.css">/);
  // Na het bewaren: eerst het blad; valt er niets te tonen, dan meteen naar het beginscherm, zoals voorheen.
- assert.match(pagina,/meldOk\(meervoud\(saved\.data\.sets\.length, 'Workout opgeslagen: 1 set\.', 'Workout opgeslagen: \{n\} sets\.'\)\);\n        if \(!\(await toonKlaar\(saved\)\)\) naarBeginscherm\(\);/);
+ assert.match(pagina,/meldOk\(meervoud\(saved\.data\.sets\.length, 'Training opgeslagen: 1 set\.', 'Training opgeslagen: \{n\} sets\.'\)\);\n(?:    \/\/[^\n]*\n)?    if \(!\(await toonKlaar\(saved\)\)\) naarBeginscherm\(\);/);
  assert.match(pagina,/const naarBeginscherm = \(\) => location\.replace\('\/app\/\?workout=opgeslagen'\);/);
  assert.equal(pagina.match(/location\.replace\('\/app\/\?workout=opgeslagen'\)/g).length,1,'één weg naar het beginscherm');
  // Elke manier van sluiten gaat langs sluitModal: de knop, het kruisje, ernaast tikken en Escape.
@@ -95,7 +95,7 @@ test('de workoutpagina toont het blad na het afronden en gaat bij het sluiten na
  assert.match(stijl,/\.klaar-blad :is\(\.spier--1, \.spier--2, \.spier--3\) \{ animation: klaar-licht \.5s ease-out \.28s both; \}/);
  assert.doesNotMatch(pagina,/\.klaar-rij \{/,'de opmaak van het blad staat op één plek');
  // De records van deze workout gaan mee naar het blad, gemeten tegen de historie van de klant.
- assert.match(pagina,/try \{ records = recordsVanWorkout\(historie, rij\); \} catch \{ records = \[\]; \}/);
+ assert.match(pagina,/try \{ records = recordsVanWorkout\(metBekendeIds\(historie, zoeker\), rij\); \} catch \{ records = \[\]; \}/);
  assert.match(pagina,/klaarHtml\(\{ naam: rij\.data\?\.workout_name, kaart, \.\.\.stand, records, oefeningen: oefeningenVanWorkout\(rij\), lichaam, volume: workoutVolume\(rij\) \}\)/);
 });
 
@@ -109,14 +109,13 @@ test('de records van één workout: gewicht en volume per oefening, gemeten tege
  const nu=op(3,'2026-11-16',[kg('ex_001',8,65),kg('ex_001',8,65),kg('ex_001',6,65),kg('ex_025',3,100)]);
  const records=recordsVanWorkout(eerder,nu);
  assert.deepEqual(records,[{sleutel:'ex_001',naam:'Bench Press (Barbell)',regels:[
-  {soort:'gewicht',label:'Gewicht',tekst:'65 kg × 8',was:'62,5 kg'},
-  {soort:'volume',label:'Volume',tekst:'1.430 kg',was:'960 kg'},
+  {soort:'gewicht',tekst:'Zwaarste set: 65 kg × 8. Je vorige record was 62,5 kg.'},
+  {soort:'volume',tekst:'Meeste volume: 1.430 kg. Je vorige record was 960 kg.'},
  ]}]);
- assert.deepEqual({...PR_LABEL},{gewicht:'Gewicht',volume:'Volume',reps:'Herhalingen'});
  // Alleen volume: zelfde gewicht, meer sets.
  assert.deepEqual(recordsVanWorkout(eerder,op(3,'2026-11-16',[kg('ex_001',8,62.5),kg('ex_001',8,62.5),kg('ex_001',8,62.5)])).map(r=>r.regels.map(x=>x.soort)),[['volume']]);
  // Zelfde gewicht met meer herhalingen is een gewichtsrecord (regel van records-model).
- assert.deepEqual(recordsVanWorkout([op(1,'2026-11-02',[kg('ex_001',5,60)])],op(2,'2026-11-09',[kg('ex_001',6,60)]))[0].regels[0],{soort:'gewicht',label:'Gewicht',tekst:'60 kg × 6',was:'60 kg'});
+ assert.deepEqual(recordsVanWorkout([op(1,'2026-11-02',[kg('ex_001',5,60)])],op(2,'2026-11-09',[kg('ex_001',6,60)]))[0].regels[0],{soort:'gewicht',tekst:'Zwaarste set: 60 kg × 6. Je vorige record was 60 kg × 5.'});
  // De geschatte 1RM staat niet op het blad: alleen gewicht, volume en herhalingen.
  assert.ok(recordsVanWorkout(eerder,nu).every(r=>r.regels.every(x=>['gewicht','volume','reps'].includes(x.soort))));
 });
@@ -141,7 +140,7 @@ test('op lichaamsgewicht telt het aantal herhalingen, en de volgorde is die van 
  const nu=op(2,'2026-11-16',[set('ex_005',14,{weight_kg:null}),kg('ex_001',8,62.5)]);
  const records=recordsVanWorkout(eerder,nu);
  assert.deepEqual(records.map(r=>r.naam),['Push-up','Bench Press (Barbell)']);
- assert.deepEqual(records[0].regels,[{soort:'reps',label:'Herhalingen',tekst:'14 herhalingen',was:'10'}]);
+ assert.deepEqual(records[0].regels,[{soort:'reps',tekst:'Meeste herhalingen: 14. Je vorige record was 10.'}]);
  assert.equal(oefeningenVanWorkout(nu),2);
  assert.equal(oefeningenVanWorkout(op(3,'2026-11-16',[kg('ex_001',8,60),kg('ex_001',8,60),{exercise_id:'cardio_1',exercise_name:'Lopen',duration_min:20}])),2,'cardio telt mee als oefening');
  assert.equal(oefeningenVanWorkout(null),0);
@@ -149,21 +148,22 @@ test('op lichaamsgewicht telt het aantal herhalingen, en de volgorde is die van 
 
 test('het blad met records: het aantal oefeningen, de figuur, dan de records met confetti, dan pas de sets',()=>{
  const rij=workout([set('ex_001',8),set('ex_001',8),set('ex_025',5)]),stand=spierenVanWorkout(rij,OEFENINGEN);
- const records=[{sleutel:'ex_001',naam:'Bench <i>',regels:[{soort:'gewicht',label:'Gewicht',tekst:'65 kg × 8',was:'62,5 kg'},{soort:'volume',label:'Volume',tekst:'1.430 kg',was:'960 kg'}]}];
- const html=klaarHtml({naam:'Bovenlichaam',kaart,...stand,records,oefeningen:2});
+ const records=[{sleutel:'ex_001',naam:'Bench <i>',regels:[{soort:'gewicht',tekst:'Zwaarste set: 65 kg × 8. Je vorige record was 62,5 kg.'},{soort:'volume',tekst:'Meeste volume: 1.430 kg. Je vorige record was <960> kg.'}]}];
+ // Een getal en zijn eenheid staan met een vaste spatie bij elkaar; hier lezen ze als een gewone.
+ const html=klaarHtml({naam:'Bovenlichaam',kaart,...stand,records,oefeningen:2}).replaceAll('\u00a0',' ');
  assert.match(html,/<p class="klaar-aantal">2 oefeningen gedaan<\/p>/);
  assert.match(klaarHtml({naam:'x',kaart,...stand,oefeningen:1}),/<p class="klaar-aantal">1 oefening gedaan<\/p>/);
  // Volgorde: figuur, records, sets per spier, knop.
  const plek=tekst=>html.indexOf(tekst);
  assert.ok(plek('class="spierkaart"')>0&&plek('class="spierkaart"')<plek('class="klaar-records"')&&plek('class="klaar-records"')<plek('class="klaar-rijen"')&&plek('class="klaar-rijen"')<plek('id="klaar-knop"'));
- assert.match(html,/<section class="klaar-records" aria-label="Nieuw record"><span class="klaar-confetti" aria-hidden="true">(?:<i><\/i>){14}<\/span><p class="klaar-records-kop">Nieuw record<\/p><div class="klaar-record"><strong>Bench &lt;i&gt;<\/strong><span class="klaar-record-regel" data-soort="gewicht"><b>Gewicht<\/b> 65 kg × 8 <small>was 62,5 kg<\/small><\/span><span class="klaar-record-regel" data-soort="volume"><b>Volume<\/b> 1\.430 kg <small>was 960 kg<\/small><\/span><\/div><\/section>/);
+ assert.match(html,/<section class="klaar-records" aria-label="Nieuw record"><span class="klaar-confetti" aria-hidden="true">(?:<i><\/i>){14}<\/span><p class="klaar-records-kop">Nieuw record<\/p><div class="klaar-record"><strong>Bench &lt;i&gt;<\/strong><span class="klaar-record-regel" data-soort="gewicht">Zwaarste set: 65 kg × 8\. Je vorige record was 62,5 kg\.<\/span><span class="klaar-record-regel" data-soort="volume">Meeste volume: 1\.430 kg\. Je vorige record was &lt;960&gt; kg\.<\/span><\/div><\/section>/);
  // Zonder records geen blok en geen confetti; zonder figuur (coachportaal) blijft de rest staan.
  const zonder=klaarHtml({naam:'x',kaart,...stand});
  assert.doesNotMatch(zonder,/klaar-records|klaar-confetti|klaar-aantal/);
  const geenFiguur=klaarHtml({naam:'x',kaart:null,...stand,records});
  assert.doesNotMatch(geenFiguur,/class="spierkaart"/);assert.match(geenFiguur,/klaar-records/);assert.match(geenFiguur,/class="klaar-rij"/);
  // Veel records: hoogstens zes oefeningen, de rest in één regel.
- const veel=Array.from({length:KLAAR_RECORDS+2},(_,i)=>({sleutel:`o${i}`,naam:`Oefening ${i}`,regels:[{soort:'gewicht',label:'Gewicht',tekst:'10 kg × 5',was:'9 kg'}]}));
+ const veel=Array.from({length:KLAAR_RECORDS+2},(_,i)=>({sleutel:`o${i}`,naam:`Oefening ${i}`,regels:[{soort:'gewicht',tekst:'Zwaarste set: 10 kg × 5. Je vorige record was 9 kg.'}]}));
  const lang=klaarHtml({naam:'x',kaart,...stand,records:veel});
  assert.equal(lang.match(/class="klaar-record"/g).length,KLAAR_RECORDS);
  assert.match(lang,/<p class="klaar-records-kop">8 nieuwe records<\/p>/);assert.match(lang,/<p class="klaar-records-meer">en nog 2 oefeningen met een record<\/p>/);
@@ -193,9 +193,9 @@ test('het coachportaal toont hetzelfde blad na het opslaan van een workout',()=>
 test('de knop Klaar staat in een voet die onderaan het blad blijft staan: bij de klant, in de chat en bij de coach',()=>{
  const stijl=lees('assets/features/client/workout-klaar.css');
  // De voet kleeft onderaan het schuivende blad en is dicht, zodat de rijen eronder door schuiven.
- assert.match(stijl,/\n\.klaar-voet \{ position: sticky; bottom: 0; z-index: 1; padding-top: 18px; background: linear-gradient\(180deg, transparent 0, var\(--card\) 10px\); \}/);
+ assert.match(stijl,/\n\.klaar-voet \{ position: sticky; bottom: 0; z-index: 1; padding-top: 12px; background: linear-gradient\(180deg, transparent 0, var\(--card\) 10px\); \}/);
  // Het blad zelf blijft het schuivende vak: daar kleeft de voet aan.
- assert.match(lees('app/workout.html'),/\.modal \{\n\s+width: 100%; max-width: 480px; max-height: 92vh; overflow-y: auto; position: relative;/);
+ assert.match(lees('assets/features/client/training.css'),/\n\.modal \{ position: relative; width: 100%; max-width: 480px; max-height: 92vh; overflow-y: auto;/);
  assert.match(stijl,/\ndialog\.klaar-venster \{[^}]*max-height: calc\(100dvh - 48px\); overflow-y: auto;[^}]*\}/);
  // De ruimte onder de knop zit in de voet en niet meer in het blad; anders schuift er inhoud onder de knop door.
  assert.match(stijl,/\n\.modal\.klaar-blad \{ padding-bottom: 0; \}/);
@@ -210,7 +210,7 @@ test('de knop Klaar staat in een voet die onderaan het blad blijft staan: bij de
  for(const pad of ['assets/features/client/pagina-workout.js','assets/features/client/mdktje-training.js','assets/features/coach/client.js'])assert.match(readFileSync(new URL(`../${pad}`,import.meta.url),'utf8'),/klaarHtml\(\{/,pad);
  // De voet is er altijd en altijd als laatste: met en zonder figuur, records, keuze van het lichaam of volume.
  const stand=spierenVanWorkout(workout([set('ex_001',8),set('ex_005',12)]),OEFENINGEN);
- const record=[{sleutel:'ex_001',naam:'Bench Press (Barbell)',regels:[{soort:'gewicht',label:'Gewicht',tekst:'50 kg × 8',was:'45 kg'}]}];
+ const record=[{sleutel:'ex_001',naam:'Bench Press (Barbell)',regels:[{soort:'gewicht',tekst:'Zwaarste set: 50 kg × 8. Je vorige record was 45 kg.'}]}];
  for(const extra of [{},{kaart:null},{records:record},{lichaam:'vrouw'},{volume:400,oefeningen:2,records:record,lichaam:'man'}]){
   const html=klaarHtml({naam:'Bovenlichaam',kaart,...stand,...extra});
   assert.match(html,/<\/div>\n  <div class="klaar-voet"><button type="button" class="knop" data-sluit id="klaar-knop">Klaar<\/button><\/div>$/,JSON.stringify(Object.keys(extra)));

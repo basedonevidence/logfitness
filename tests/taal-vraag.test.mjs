@@ -215,7 +215,7 @@ test('het eerste bericht, de teller en de lijst van gesprekken: Nederlands exact
   assert.equal(restTekst(0,{vertaal:t}),'You have used your questions for today. You can continue tomorrow.');assert.equal(restTekst(6,{vertaal:t}),'');
   assert.equal(gesprekDatum('2026-11-19T13:05:00Z',nu,{vertaal:t,locale:locale()}),'today 14:05','het uur blijft dat van België');
   assert.equal(gesprekDatum('2026-11-18T10:00:00Z',nu,{vertaal:t,locale:locale()}),'yesterday');
-  assert.equal(gesprekDatum('2026-11-12T10:00:00Z',nu,{vertaal:t,locale:locale()}),'12 Nov');
+  assert.equal(gesprekDatum('2026-11-12T10:00:00Z',nu,{vertaal:t,locale:locale()}),'12 November');
   assert.equal(t(leesVraag('').fout),'Type your question first.');
   assert.equal(t(leesVraag('a'.repeat(1201)).fout),'Your question is too long. Keep it under 1200 characters.');
   assert.equal(t(INGEKORT_NOTITIE),'(The answer was shortened. Feel free to ask more.)');

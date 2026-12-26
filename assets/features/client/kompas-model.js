@@ -29,11 +29,18 @@ export function latestKompasPrograms(rows){
  }
  return [...seen.values()].filter(isKompasProgram);
 }
+// Het nummer waaronder een schema bewaard wordt. Hetzelfde schema nog eens versturen na een fout houdt zijn nummer: kwam het
+// toch aan, dan komt er geen tweede versie bij. Paste de klant intussen iets aan, dan krijgt het een nieuw nummer, want bij
+// een nummer dat de databank al kent, blijft de eerste versie staan. `vorige` is wat deze functie de vorige keer gaf.
+export function bewaarPoging(vorige,schema,nummer=()=>crypto.randomUUID()){
+ const inhoud=JSON.stringify(schema);
+ return vorige?.inhoud===inhoud?vorige:{inhoud,nummer:nummer()};
+}
 export function versionCount(rows,programId){return rows.filter(row=>row.data?.program_id===programId).length;}
 export function programSummary(program){
  const workouts=program?.workouts||[];
  const exercises=workouts.reduce((sum,w)=>sum+(w.exercises?.length||0),0);
- return `${workouts.length} ${workouts.length===1?'workout':'workouts'} · ${exercises} ${exercises===1?'oefening':'oefeningen'}`;
+ return `${workouts.length} ${workouts.length===1?'training':'trainingen'}, ${exercises} ${exercises===1?'oefening':'oefeningen'}`;
 }
 export function statusLabel(status){return ({concept:'Concept',actief:'Actief',pauze:'Gepauzeerd',afgerond:'Afgerond',vorig:'Vorig'})[status]||status||'Onbekend';}
 export function executable(status){return ['actief','pauze','afgerond','vorig'].includes(String(status||''));}

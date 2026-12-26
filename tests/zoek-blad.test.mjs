@@ -86,7 +86,12 @@ test('de drie zoekvensters zijn als zoekvenster opgebouwd: zoekvak vast, al de r
  assert.match(workout,/id="modal-wissel"[^>]*>\s*<div class="modal zoek-blad">/);
  assert.match(workout,/<div id="wissel-body" class="zoek-blad-kolom">/);
  assert.match(workout,/<input type="text" class="wissel-zoek" id="wissel-zoek"[^>]*>\s*<div class="wissel-lijst zoek-blad-lijst" id="wissel-lijst">/);
- assert.match(workout,/<h2 class="titel zoek-blad-kop">Kies alternatief<\/h2>\s*<p class="sub zoek-blad-bij">/);
+ // De titel, de regel eronder en "Lijkt hierop" (22/12/2026, nr. 23) staan boven het zoekvak; tijdens het typen maken de
+ // regel en "Lijkt hierop" plaats voor de lijst (zoek-blad-bij).
+ assert.match(workout,/<h2 class="titel zoek-blad-kop">\$\{huidig \? t\('Wissel oefening'\) : t\('Oefening toevoegen'\)\}<\/h2>\s*\$\{huidig \? `<p class="sub zoek-blad-bij">/);
+ assert.match(workout,/<section class="lijkt-hierop zoek-blad-bij" aria-labelledby="lijkt-kop">/);
+ // Het zoekvak heeft een naam voor wie de telefoon laat voorlezen.
+ assert.match(workout,/id="wissel-zoek"[^>]*aria-label="\$\{t\('Zoek een oefening op naam, spier of materiaal'\)\}"/);
  assert.match(workout,/volgZoekBladen\(\[document\.getElementById\('modal-wissel'\)\]\)/);
  // Een andere zoekterm begint bovenaan de lijst.
  assert.match(workout,/lijstEl\.scrollTop = 0;/);

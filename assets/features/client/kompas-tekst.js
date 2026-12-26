@@ -5,18 +5,18 @@
 // daarom Nederlands en laden taal.js niet. Dit bestand hoort alleen bij de klant-app: het maakt van hun lijsten en
 // meldingen de tekst die de klant leest. In het Nederlands geeft elke functie exact terug wat het model gaf.
 //
-// Niet vertaald: de naam van een schema, een workout en een oefening, en wat de klant zelf typte.
+// Niet vertaald: de naam van een schema, een training en een oefening, en wat de klant zelf typte.
 import {t,taal,meervoud,heeftVertaling} from '../../ui/taal.js';
 import {GOALS,EXPERIENCE,EQUIPMENT,statusLabel} from './kompas-model.js';
 import {KOMPAS_TARGET_FIELDS} from './kompas-targets-model.js';
 
 const naam=(lijst,sleutel)=>lijst.find(([k])=>k===sleutel)?.[1]||sleutel;
 
-// "2 workouts · 3 oefeningen" onder de naam van een schema (programSummary in kompas-model.js).
+// "2 trainingen, 3 oefeningen" onder de naam van een schema (programSummary in kompas-model.js).
 export function schemaSamenvatting(program){
- const workouts=program?.workouts||[];
- const oefeningen=workouts.reduce((som,w)=>som+(w.exercises?.length||0),0);
- return `${meervoud(workouts.length,'{n} workout','{n} workouts')} · ${meervoud(oefeningen,'{n} oefening','{n} oefeningen')}`;
+ const trainingen=program?.workouts||[];
+ const oefeningen=trainingen.reduce((som,w)=>som+(w.exercises?.length||0),0);
+ return `${meervoud(trainingen.length,'{n} training','{n} trainingen')}, ${meervoud(oefeningen,'{n} oefening','{n} oefeningen')}`;
 }
 // De regel boven de bouwer: doel, dagen, ervaring en materiaal (intakeSummary in kompas-model.js).
 export function intakeTekst(intake){
@@ -34,7 +34,7 @@ export const statusTekst=status=>t(statusLabel(status));
 // --- Meldingen -----------------------------------------------------------------------------------------------
 // De controles gooien hun melding in het Nederlands. Hier krijgt de klant ze in zijn taal. Een melding die hier
 // niet herkend wordt (van de server of van de datalaag), blijft staan zoals ze is.
-const veldTekst=veld=>{const m=veld.match(/^Workout (\d+): naam$/);return m?t('Workout {n}: naam',{n:m[1]}):t(veld);};
+const veldTekst=veld=>{const m=veld.match(/^Training (\d+): naam$/);return m?t('Training {n}: naam',{n:m[1]}):t(veld);};
 const GETAL='(-?\\d+(?:\\.\\d+)?)';
 // De vormen van validateProgramDraft (program-domain.js): `${veld}: …`, met het veld en de grenzen ingevuld.
 const SCHEMA_VORMEN=[
@@ -43,7 +43,7 @@ const SCHEMA_VORMEN=[
  [/^(.+): vul een getal in\.$/,m=>t('{veld}: vul een getal in.',{veld:veldTekst(m[1])})],
  [new RegExp(`^(.+): gebruik een geheel getal tussen ${GETAL} en ${GETAL}\\.$`),m=>t('{veld}: gebruik een geheel getal tussen {min} en {max}.',{veld:veldTekst(m[1]),min:m[2],max:m[3]})],
  [new RegExp(`^(.+): gebruik een getal tussen ${GETAL} en ${GETAL}\\.$`),m=>t('{veld}: gebruik een getal tussen {min} en {max}.',{veld:veldTekst(m[1]),min:m[2],max:m[3]})],
- // Vooraan staat de naam die de klant aan de workout gaf: die blijft zoals ze is.
+ // Vooraan staat de naam die de klant aan de training gaf: die blijft zoals ze is.
  [/^(.*): kies 1 tot 50 oefeningen\.$/,m=>t('{naam}: kies 1 tot 50 oefeningen.',{naam:m[1]})],
 ];
 // Een melding van de schemabouwer of van de intake (validateProgramDraft, validateIntake).

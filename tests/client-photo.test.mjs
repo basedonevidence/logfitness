@@ -75,7 +75,7 @@ test('camera button carries an unfinished photo as Foto (1) and returns to Foto 
 });
 
 // --- de app op een iPhone ------------------------------------------------------------------
-test('elke klantpagina staat vast op ware grootte, zodat er niet per ongeluk ingezoomd wordt',async()=>{
+test('op elke klantpagina mag je inzoomen, en ze vult de inkeping van de telefoon',async()=>{
  const {readdir,readFile}=await import('node:fs/promises');
  const {fileURLToPath}=await import('node:url');
  const wortel=fileURLToPath(new URL('../',import.meta.url));
@@ -85,11 +85,9 @@ test('elke klantpagina staat vast op ware grootte, zodat er niet per ongeluk ing
   const html=await readFile(`${wortel}${naam}`,'utf8');
   const meta=html.match(/<meta name="viewport" content="([^"]+)"/);
   assert.ok(meta,`${naam} heeft een viewport-meta`);
-  // In de geinstalleerde app houdt iOS zich hieraan: geen dubbeltik-zoom en geen sprong
-  // wanneer je een invoerveld aanraakt. In een gewoon Safari-tabblad laat Apple knijpen
-  // altijd toe, en dat is hun keuze, niet de onze.
-  assert.match(meta[1],/maximum-scale=1/,`${naam} legt de schaal vast`);
-  assert.match(meta[1],/user-scalable=no/,`${naam} staat geen zoomen toe`);
+  // Sinds 22/12/2026 (nr. 11) mag de klant op elke pagina inzoomen; tot dan lag de schaal vast. Een sprong bij het
+  // aanraken van een invoerveld komt er niet door terug: elk veld heeft letters van minstens 16 px.
+  assert.doesNotMatch(meta[1],/maximum-scale|minimum-scale|user-scalable/,`${naam} laat inzoomen toe`);
   assert.match(meta[1],/viewport-fit=cover/,`${naam} vult de inkeping van de telefoon`);
  }
 });

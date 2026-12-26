@@ -1,125 +1,172 @@
-// Progressie, zoals app/progressie.html in de web-app: de feedback van de coach, de cijfers van de laatste 30 dagen,
-// je doelen, je gewicht, je trainingen en volume, je voeding, de spierkaart, je records, je oefeningen en de deelkaarten.
-// De gegevens komen uit dezelfde tabellen als in de web-app; de rekenregels staan in ProgressieRekenen.swift.
+// Progressie (nr. 16, schets progressie-a): de laatste regel van je coach, één zin over jou en vier kaarten met elk één
+// getal, één korte zin en een kleine lijn, altijd over 90 dagen. Een tik op een kaart opent de rest. Wat op de kaarten staat,
+// rekent de server uit; de detailpagina's staan in ProgressieGewicht, -Kracht, -Training, -Voeding en -DoelenScherm.
+// Eronder: je lijn van begin tot nu, je spieren en je deelkaarten (ProgressieOnder).
 import SwiftUI
 
-@MainActor
-final class ProgressieModel: ObservableObject {
-    @Published var geladen = false
-    @Published var fout: String?
-    @Published var alleTrainingen: [JSON] = []
-    @Published var recenteTrainingen: [JSON] = []
-    @Published var ingecheckt = 0
-    @Published var records: [PRecord] = []
-    @Published var oefeningen: [POverzicht] = []
-    @Published var doelen: DoelenStand?
-    @Published var doelData: JSON = .null
-    @Published var lid = false
-    @Published var gewicht: [PPunt] = []
-    @Published var vet: [PPunt] = []
-    @Published var spier: [PPunt] = []
-    @Published var voeding: [JSON] = []
-    @Published var catalogus: [String: POefenInfo] = [:]
-    @Published var kaarten: [String: ProgressieKaart] = [:]
-    @Published var lichaam = ProgressieLichaam.lokaal()
-    var vandaag = Opmaak.iso(Date())
+/// Waar je vanaf Progressie heen kan. Alles is hoogstens twee tikken ver.
+enum ProgressiePagina: Hashable {
+    case gewicht, kracht, training, voeding, dagboek, doelen
+    case oefeningen, records, spieren(terug: String), trainingen, eenTraining(String)
+}
 
-    private static var vasteLijst: [POefenInfo]?
+struct ProgressieScherm: View {
+    @EnvironmentObject private var sessie: Sessie
+    @EnvironmentObject private var navigatie: Navigatie
+    @Environment(\.inBeeld) private var inBeeld
+    @ObservedObject var bron: ProgressieBron
+    @State private var delen: ProgressieDeelSoort?
+    @State private var fout: String?
 
-    var afspraakWorkouts: Int? {
-        guard let n = doelData["adherence"]["workouts_per_week"].getal, n == n.rounded(), n > 0 else { return nil }
-        return Int(n)
-    }
-    var doelGewicht: Double? { doelData["doel_gewicht_kg"].getal.flatMap { $0 >= 20 && $0 <= 400 ? $0 : nil } }
-    var onderhoudKcal: Double? { doelData["onderhoud_kcal"].getal.flatMap { $0 > 0 && $0 <= 15_000 ? $0.rounded() : nil } }
-    var kcalDoel: Double? { doelData["target_kcal"].getal.flatMap { $0 > 0 ? $0 : nil } }
-    var eiwitDoel: Double? { (doelData["target_eiwit_g"].getal ?? doelData["target_eiwit"].getal).flatMap { $0 > 0 ? $0 : nil } }
-
-    func laad(_ sessie: Sessie) async {
-        guard let wie = sessie.tokens?.userId else { return }
-        vandaag = Opmaak.iso(Date())
-        let rest = Rest(sessie: sessie), nu = vandaag
-        let vanaf30 = PDag.terug(nu, 29), vanaf90 = PDag.terug(nu, 89)
-        @Sendable @MainActor func alles(_ tabel: String, _ vraag: [String: String]) async throws -> [JSON] {
-            var uit: [JSON] = [], offset = 0
-            while true {
-                var v = vraag; v["user_id"] = "eq.\(wie)"; v["limit"] = "500"; v["offset"] = String(offset)
-                let pagina = try await rest.lees(tabel, v)
-                uit += pagina
-                if pagina.count < 500 { return uit }
-                offset += 500
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                PaginaKop(titel: t("Progressie"), terug: nil) { if let stand = bron.stand, !stand.nieuw { deelKnop } }
+                AansluitenStand(standVan: bron.standVan).padding(.top, 6)
+                if let stand = bron.stand { if stand.nieuw { nieuw } else { inhoud(stand) } }
+                else if let fout = bron.fout { ProgressieFout(tekst: fout) { Task { await bron.laad(sessie) } } }
+                else { ProgressieLadend() }
             }
+            .padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 40)
         }
-        @Sendable func bereik(_ van: String) -> [String: String] { ["select": "*", "and": "(log_date.gte.\(van),log_date.lte.\(nu))", "order": "log_date.desc,id.desc"] }
-        do {
-            // De trainingen, het dagboek en de metingen zijn nodig; de rest is extra en mag ontbreken.
-            async let dagboekT = alles("daily_logs", bereik(vanaf90))
-            async let trainingenT = alles("workout_logs", ["select": "*", "log_date": "lte.\(nu)", "order": "log_date.desc,id.desc"])
-            async let metingenT = alles("body_metrics", bereik(vanaf90))
-            async let doelRijT = try? rest.lees("targets", ["select": "id,valid_from,data", "user_id": "eq.\(wie)", "valid_from": "lte.\(nu)", "order": "valid_from.desc,id.desc", "limit": "1"])
-            async let kompasT = try? rest.roep("kompas_access_state", ["p_user_id": .tekst(wie)])
-            async let etenT = try? alles("nutrition_logs", bereik(vanaf30))
-            async let standT: DoelenStand? = try? LogAPI(sessie: sessie).lees("doelen", ["vandaag": nu])
-            async let lichaamT = ProgressieLichaam.lees(sessie)
-            let dagboek = try await dagboekT, trainingen = try await trainingenT, metingen = try await metingenT
+        .refreshable { await bron.ververs(sessie) }
+        .pagina()
+        .task(id: Taal.nu.code) { await bron.laad(sessie) }
+        .onChange(of: inBeeld) { if inBeeld { Task { await bron.terugInBeeld(sessie) } } }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)) { _ in if inBeeld { Task { await bron.terugInBeeld(sessie) } } }
+        .onReceive(NotificationCenter.default.publisher(for: .verbindingVerversen)) { _ in Task { await bron.ververs(sessie) } }
+        .naVersturen(["body_metrics", Wachtrij.dagboek, "daily_logs", "workout_logs", "nutrition_logs"]) { await bron.ververs(sessie) }
+        .sheet(item: $delen) { ProgressieDeelBlad(bron: bron, soort: $0).environmentObject(navigatie) }
+    }
 
-            doelData = (await doelRijT)?.first?["data"] ?? .null
-            lid = (await kompasT)?["enabled"].bool == true
-            voeding = await etenT ?? []
-            doelen = await standT
-            lichaam = await lichaamT
+    private var deelKnop: some View {
+        Button { delen = .maand } label: {
+            Image(systemName: "square.and.arrow.up").font(.system(size: 21, weight: .regular)).foregroundStyle(DagboekStijl.dim).frame(width: 44, height: 44).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).accessibilityLabel(t("Delen"))
+    }
 
-            alleTrainingen = trainingen
-            recenteTrainingen = trainingen.filter { PRekenen.datumVan($0) >= vanaf30 }
-                .sorted { a, b in
-                    let da = PRekenen.datumVan(a), db = PRekenen.datumVan(b)
-                    return da != db ? da > db : (a["created_at"].tekst ?? "") > (b["created_at"].tekst ?? "")
+    // MARK: de kaarten
+
+    @ViewBuilder private func inhoud(_ stand: ProgressieStand) -> some View {
+        if let coach = stand.coach { coachRij(coach).padding(.top, 8) }
+        if !stand.zin.isEmpty {
+            Text(stand.zin).font(.tekst(21, .semibold)).foregroundStyle(Kleur.tekst).lineSpacing(3).fixedSize(horizontal: false, vertical: true)
+                .padding(.top, 14).padding(.bottom, 4).padding(.horizontal, 2)
+        }
+        VStack(spacing: 8) {
+            if !bron.verborgen { kaart(t("Gewicht"), stand.gewicht, .gewicht) }
+            kaart(t("Kracht"), stand.kracht, .kracht)
+            kaart(t("Training"), stand.training, .training)
+            kaart(t("Voeding"), stand.voeding, .voeding)
+        }
+        .padding(.top, 8)
+        ProgressieVanBegin(bron: bron)
+        ProgressieSpierDeel(bron: bron)
+        ProgressieDeelKaarten(bron: bron) { delen = $0 }
+        // Wat maar enkelen nodig hebben, staat klein onderaan en blijft zo één tik ver.
+        DagboekVloei(tussen: 20, regel: 0) {
+            if stand.gewicht == nil, !bron.verborgen { kleineRij(t("Vul je gewicht in")) { navigatie.toon(MetingenPagina.dag(bron.vandaag, van: .progressie)) } }
+            if bron.lid || bron.heeftDoelen { kleineRij(t("Jouw doelen")) { navigatie.toon(ProgressiePagina.doelen) } }
+            if bron.lid { kleineRij(t("Mijn dagboek-data")) { navigatie.toon(ProgressiePagina.dagboek) } }
+            // Wie de kaart Gewicht verbergt, moet nog altijd iets kunnen invullen, bijvoorbeeld zijn taille.
+            if bron.verborgen { kleineRij(t("Metingen")) { navigatie.toon(MetingenPagina.dag(bron.vandaag, van: .progressie)) } }
+            if bron.verborgen { kleineRij(t("Kaart Gewicht terugzetten")) { zetTerug() } }
+        }
+        .padding(.top, 14).padding(.horizontal, 2)
+        if let fout { FoutRegel(tekst: fout).padding(.top, 6) }
+    }
+
+    private func coachRij(_ coach: ProgressieStand.Coach) -> some View {
+        Button { navigatie.open(.feedback) } label: {
+            HStack(spacing: 8) {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(coach.datum.isEmpty ? t("Van je coach") : "\(t("Van je coach")), \(ProgressieTekst.datum(coach.datum))").font(.tekst(14)).foregroundStyle(DagboekStijl.dim)
+                    Text(coach.regel).font(.tekst(16)).foregroundStyle(Kleur.tekst).lineLimit(2)
                 }
-            let perOefening = PRekenen.sessiesPerOefening(trainingen)
-            oefeningen = PRekenen.overzicht(perOefening, vandaag: nu)
-            records = PRekenen.nieuweRecords(perOefening, vandaag: nu)
-            gewicht = PRekenen.reeks("gewicht", metingen: metingen, dagboek: dagboek, vandaag: nu)
-            vet = PRekenen.reeks("vet", metingen: metingen, dagboek: dagboek, vandaag: nu)
-            spier = PRekenen.reeks("spier", metingen: metingen, dagboek: dagboek, vandaag: nu)
-            ingecheckt = Set(dagboek.compactMap { $0["log_date"].tekst }.filter { $0 >= vanaf30 }).count
-            fout = nil
-            geladen = true
-            // De spierkaart is extra: lukt de oefenlijst of de tekening niet, dan staat de rest van de pagina er gewoon.
-            if !trainingen.isEmpty {
-                async let lijstT = Self.laadLijst()
-                async let eigenT = try? rest.lees("custom_exercises", ["select": "id,data", "order": "id.asc"])
-                await laadKaart(lichaam)
-                var op: [String: POefenInfo] = [:]
-                if let lijst = await lijstT {
-                    for o in lijst where !o.id.isEmpty { op[o.id] = o }
-                    for rij in await eigenT ?? [] {
-                        if let data = try? JSONEncoder().encode(rij["data"]), let o = try? JSONDecoder().decode(POefenInfo.self, from: data), !o.id.isEmpty { op[o.id] = o }
+                .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
+                pijl
+            }
+            .padding(.horizontal, 16).padding(.vertical, 11).frame(minHeight: 44).contentShape(Rectangle()).kaart()
+            .accessibilityElement(children: .combine)
+        }
+        .buttonStyle(.plain)
+    }
+
+    /// Een kaart zonder gegevens komt er niet: een leeg vak zegt niets.
+    @ViewBuilder private func kaart(_ naam: String, _ k: ProgressieStand.Kaart?, _ pagina: ProgressiePagina) -> some View {
+        if let k {
+            Button { navigatie.toon(pagina) } label: {
+                HStack(spacing: 8) {
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(naam).font(.tekst(14)).foregroundStyle(DagboekStijl.dim)
+                        Text(k.getal).font(.tekst(23, .bold)).foregroundStyle(Kleur.tekst)
+                        if !k.zin.isEmpty { Text(k.zin).font(.tekst(14)).foregroundStyle(DagboekStijl.dim) }
                     }
+                    .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+                    if let grafiek = k.grafiek, ProgressieMini.kan(grafiek) { ProgressieMini(grafiek: grafiek) }
+                    pijl
                 }
-                catalogus = op
+                .padding(.leading, 16).padding(.trailing, 14).padding(.vertical, 8).frame(minHeight: 92).contentShape(Rectangle()).kaart()
+                .accessibilityElement(children: .combine)
             }
-        } catch let f as AppFout where f.status == 401 {
-            return
-        } catch {
-            fout = error.localizedDescription
-            geladen = true
+            .buttonStyle(.plain)
         }
     }
 
-    private static func laadLijst() async -> [POefenInfo]? {
-        if let vasteLijst { return vasteLijst }
-        struct Bestand: Decodable { let exercises: [POefenInfo] }
-        guard let data = await Statisch.haal("data/exercises.json", wacht: 30) else { return nil }
-        let lijst = await Task.detached(priority: .utility) { (try? JSONDecoder().decode(Bestand.self, from: data))?.exercises }.value
-        vasteLijst = lijst
-        return lijst
+    private var pijl: some View { Image(systemName: "chevron.right").font(.tekst(14, .semibold)).foregroundStyle(DagboekStijl.dimmer).accessibilityHidden(true) }
+
+    private func kleineRij(_ tekst: String, _ actie: @escaping () -> Void) -> some View {
+        Button(action: actie) {
+            HStack(spacing: 6) { Text(tekst).font(.tekst(15)).foregroundStyle(DagboekStijl.zacht).multilineTextAlignment(.leading); Image(systemName: "chevron.right").font(.tekst(13, .semibold)).foregroundStyle(DagboekStijl.dimmer).accessibilityHidden(true) }
+                .frame(minHeight: 44).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 
-    @discardableResult func laadKaart(_ model: String) async -> Bool {
-        if kaarten[model] != nil { return true }
-        guard let data = await Statisch.haal("data/spierkaart/\(model).json"), let kaart = ProgressieKaart.lees(data) else { return false }
-        kaarten[model] = kaart
-        return true
+    private func zetTerug() {
+        fout = nil
+        Task { do { try await bron.verbergGewicht(false) } catch { fout = error.localizedDescription } }
+    }
+
+    // MARK: een nieuwe klant
+
+    private var nieuw: some View {
+        VStack(spacing: 0) {
+            VStack(spacing: 0) {
+                DagboekFiguur(stand: .checkinSter, grootte: 120, beweegt: true).accessibilityHidden(true)
+                Text(t("Hier zie je straks hoe je vooruitgaat")).font(.tekst(23, .bold)).foregroundStyle(Kleur.tekst).padding(.top, 14).accessibilityAddTraits(.isHeader)
+                Text(t("Na je eerste training staat hier je eerste cijfer. Na drie weken teken ik er een lijn van.")).font(.tekst(16)).foregroundStyle(DagboekStijl.dim).lineSpacing(3).padding(.top, 8)
+                Button(t("Naar je training")) { navigatie.ga(.training) }.buttonStyle(HoofdKnop()).padding(.top, 20)
+                DagboekLink(tekst: t("Of vul je gewicht in")) { navigatie.toon(MetingenPagina.dag(bron.vandaag, van: .progressie)) }.padding(.top, 6)
+            }
+            .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+            // Bovenaan genoeg plaats voor de ster boven zijn hoofd: de kaart snijdt af wat erbuiten valt.
+            .padding(.horizontal, 22).padding(.top, 42).padding(.bottom, 14).frame(maxWidth: .infinity).kaart()
+            if bron.lid { kleineRij(t("Jouw doelen")) { navigatie.toon(ProgressiePagina.doelen) }.frame(maxWidth: .infinity, alignment: .leading).padding(.top, 4).padding(.horizontal, 2) }
+        }
+        .padding(.top, 18)
+    }
+}
+
+/// De detailpagina's van Progressie. Ze delen één bron, zodat een tik op een kaart meteen opent.
+struct ProgressieDeelScherm: View {
+    let pagina: ProgressiePagina
+    @ObservedObject var bron: ProgressieBron
+    var body: some View {
+        switch pagina {
+        case .gewicht: ProgressieGewichtScherm(bron: bron)
+        case .kracht: ProgressieKrachtScherm(bron: bron)
+        case .oefeningen: ProgressieOefeningenScherm(bron: bron)
+        case .records: ProgressieRecordsScherm(bron: bron)
+        case .spieren(let terug): ProgressieSpierenScherm(terug: terug, bron: bron)
+        case .trainingen: ProgressieTrainingenScherm(bron: bron)
+        case .eenTraining(let id): ProgressieEenTrainingScherm(id: id, bron: bron)
+        case .training: ProgressieTrainingScherm(bron: bron)
+        case .voeding: ProgressieVoedingScherm(bron: bron)
+        case .dagboek: ProgressieDagboekScherm(bron: bron)
+        case .doelen: ProgressieDoelenScherm(bron: bron)
+        }
     }
 }
 
@@ -174,71 +221,5 @@ enum ProgressieLichaam {
         let (data, antwoord) = try await URLSession.shared.data(for: verzoek)
         guard (antwoord as? HTTPURLResponse)?.statusCode == 200 else { throw AppFout("Je keuze is niet bewaard. Probeer het zo opnieuw.") }
         return try JSONDecoder().decode(JSON.self, from: data)
-    }
-}
-
-/// Wat er in het venster onderaan open staat.
-enum ProgressieVenster: Identifiable {
-    case oefening(POverzicht), spier(PSpier, Int)
-    var id: String {
-        switch self {
-        case .oefening(let o): return "o-" + o.sleutel
-        case .spier(let s, let dagen): return "s-\(s.spier)-\(dagen)"
-        }
-    }
-}
-
-struct ProgressieScherm: View {
-    @EnvironmentObject private var sessie: Sessie
-    @EnvironmentObject private var navigatie: Navigatie
-    @StateObject private var model = ProgressieModel()
-    @State private var venster: ProgressieVenster?
-    @State private var doelenOpen = false
-
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                Eyebrow(tekst: "Jouw ontwikkeling")
-                PaginaKop(titel: "Elke stap telt.", terug: nil).padding(.top, 6)
-                if !model.geladen {
-                    Text("Progressie laden…").font(.tekst(14)).foregroundStyle(Kleur.dim).padding(.top, 24)
-                } else if let fout = model.fout {
-                    Text(fout).font(.tekst(15)).foregroundStyle(Kleur.fout).padding(14).frame(maxWidth: .infinity, alignment: .leading)
-                        .background(Color(hex: 0x351d1c)).clipShape(RoundedRectangle(cornerRadius: 10))
-                        .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color(hex: 0x8c4b48), lineWidth: 1)).padding(.top, 20)
-                        .accessibilityLabel("Fout: \(fout)")
-                    Button("Opnieuw proberen") { Task { await model.laad(sessie) } }.buttonStyle(ProgressieStilleKnop()).padding(.top, 12)
-                } else {
-                    inhoud
-                }
-            }
-            .padding(.horizontal, 20).padding(.top, 18).padding(.bottom, 40)
-        }
-        .refreshable { await model.laad(sessie) }
-        .pagina()
-        .task { await model.laad(sessie) }
-        .sheet(item: $venster) { ProgressieVensterBlad(venster: $0) }
-        .sheet(isPresented: $doelenOpen) {
-            DoelenBlad(oefeningen: model.oefeningen.filter(\.gewogen).map(\.naam)) { Task { await model.laad(sessie) } }.environmentObject(sessie)
-        }
-    }
-
-    @ViewBuilder private var inhoud: some View {
-        // Volgorde van de web-app: eerst wat de coach zei en de cijfers, dan de verlopen, dan het detail.
-        // Wie geen gewicht bijhoudt, krijgt die sectie onderaan.
-        // Het blok "Van je coach" is dat van het feedbackscherm (FeedbackScherm.swift); het leest zelf de laatste feedback.
-        FeedbackCoachBlok().padding(.top, 20)
-        Eyebrow(tekst: "Laatste 30 dagen").padding(.top, 24)
-        ProgressieSamenvatting(trainingen: model.recenteTrainingen.count, ingecheckt: model.ingecheckt, records: model.records.count).padding(.top, 10)
-        ProgressieDoelen(stand: model.doelen, lid: model.lid) { doelenOpen = true }
-        if !model.gewicht.isEmpty { ProgressieGewicht(model: model) { navigatie.open(.metingen) } }
-        ProgressieTrainingen(model: model) { navigatie.ga(.training) }
-        ProgressieVoeding(model: model) { navigatie.ga(.voeding) }
-        ProgressieSpieren(model: model) { venster = .spier($0, $1) }
-        ProgressieRecords(records: model.records) { sleutel in if let o = model.oefeningen.first(where: { $0.sleutel == sleutel }) { venster = .oefening(o) } }
-        ProgressieOefeningen(oefeningen: model.oefeningen) { venster = .oefening($0) }
-        if model.gewicht.isEmpty { ProgressieGewicht(model: model) { navigatie.open(.metingen) } }
-        // Deelkaarten (ProgressieDelen.swift), zoals deelSectie in progress.js: altijd als laatste.
-        ProgressieDelen(model: model)
     }
 }

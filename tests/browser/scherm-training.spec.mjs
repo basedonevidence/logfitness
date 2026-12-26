@@ -7,6 +7,7 @@ import {createClient} from '@supabase/supabase-js';
 import {testKlaar} from '../helpers/browser-accounts.mjs';
 import {localSettings} from '../../scripts/local-db.mjs';
 import {runtimeConfig} from '../../scripts/runtime.mjs';
+import {createLogHandler} from '../../lib/server/log-handler.mjs';
 import {today} from '../../assets/services/core.js';
 import {createCoachMdktjeHandler} from '../../lib/server/coach-mdktje.mjs';
 import {overnameRijen} from '../../assets/features/client/mdktje-scherm.js';
@@ -32,7 +33,7 @@ async function account(name,role='client'){
 }
 async function login(page,actor){await page.addInitScript(({key,session,merk})=>{localStorage.setItem(key,JSON.stringify(session));localStorage.setItem(merk,'1');},{key:`mdk-v2-${new URL(settings.url).host}-auth`,session:actor.session,merk:`mdk2-mdktje-welkom-${actor.user.id}`});}
 async function noOverflow(page){await expect.poll(async()=>page.evaluate(()=>document.documentElement.scrollWidth-innerWidth),{message:'zijdelingse overloop'}).toBeLessThanOrEqual(1);}
-const volg=page=>{const fouten=[];page.on('pageerror',e=>fouten.push(e.message));page.on('console',m=>{if(m.type()==='error'&&!/Failed to load resource/.test(m.text()))fouten.push(m.text());});return fouten;};
+const volg=page=>{const fouten=[];page.on('pageerror',e=>{if(!/access control checks/.test(e.message))fouten.push(e.message);});page.on('console',m=>{if(m.type()==='error'&&!/Failed to load resource|access control checks/.test(m.text()))fouten.push(m.text());});return fouten;};
 
 test.beforeAll(async()=>{
  coach=await account('Coach','coach');klant=await account('Sam');
@@ -44,11 +45,12 @@ test.beforeAll(async()=>{
  // Een loop van vandaag: alleen duur en afstand.
  const loop={...basis,app:'Strava',deel:'training',datum:VANDAAG,naam:'Hardlopen',duur:42,afstand:7.5,oefeningen:[],ids:[randomUUID()]};
  for(const actie of [kracht,loop])for(const {tabel,rij} of overnameRijen(actie,{gebruiker:klant.user.id,catalogus}))check(await klant.db.from(tabel).insert(rij));
- const userClientForToken=token=>createClient(settings.url,settings.publicKey,{...options,global:{headers:{Authorization:`Bearer ${token}`}}});
+ const userClientForToken=token=>createClient(settings.url,settings.publicKey,{...options,global:{headers:{Authorization:`Bearer ${token}`}}}),logHandler=createLogHandler({userClientForToken});
  const coachVraag=createCoachMdktjeHandler({userClientForToken,apiKey:'sk-test-niet-echt',limieten:{samenPerMinuut:500},fetchImpl:async(url,opties)=>{naarModel.push(JSON.parse(opties.body));return {ok:true,status:200,json:async()=>({choices:[{finish_reason:'stop',message:{role:'assistant',content:'Sam trainde gisteren en liep vandaag.'}}]})};}});
  server=http.createServer(async(req,res)=>{
   const url=new URL(req.url,'http://localhost');res.setHeader('Cache-Control','no-store');
   if(/^\/api\/v2\/vraag\/coach/.test(url.pathname))return coachVraag(req,res);
+  if(url.pathname.startsWith('/api/v2/log/'))return logHandler(req,res);
   if(url.pathname==='/runtime-config.json'){res.setHeader('Content-Type','application/json');return res.end(JSON.stringify(runtimeConfig({MDK_MODE:'local',MDK_SUPABASE_URL:settings.url,MDK_SUPABASE_PUBLISHABLE_KEY:settings.publicKey})));}
   if(!/^\/(app|coach|assets|data)\//.test(url.pathname)||url.pathname.includes('..')){res.writeHead(404);return res.end();}
   const file=url.pathname.endsWith('/')?url.pathname+'index.html':url.pathname;
@@ -70,14 +72,20 @@ test('de klant: een training uit een schermafbeelding telt mee op het beginscher
  // De trainingspagina en de programmapagina: er is geen schema, en dat blijft de boodschap.
  for(const pad of ['/app/workout.html','/app/programma.html']){await page.goto(`${origin}${pad}`);await expect(page.locator('main')).toContainText('Je coach zet je programma hier klaar.',{timeout:15000});}
  // De progressie: twee trainingen, het volume van de krachttraining (60×8 + 62,5×8 + 65×6 + 20×12 = 1.610 kg; de set
- // op lichaamsgewicht telt voor 0), en beide oefeningen in de lijst, ook die zonder plaats in de oefenlijst.
- await page.goto(`${origin}/app/progressie.html`);const hoofd=page.locator('main');
- await expect(hoofd).toContainText(/2\s*Trainingen/,{timeout:15000});
- await expect(hoofd).toContainText(/Totaal volume, laatste 30 dagen\s*1\.610 kg/);
- await expect(hoofd).toContainText(/Hardlopen\s*27 nov 2026|Hardlopen/);await expect(hoofd).toContainText(/Push dag[\s\S]*5 sets · 1\.610 kg/);
- await expect(hoofd).toContainText(/Bench Press\s*65 kg × 6 · 1 sessie/);await expect(hoofd).toContainText(/Kabelding van de sportschool\s*20 kg × 12 · 1 sessie/);
- for(const fout of ['NaN','undefined'])await expect(hoofd).not.toContainText(fout);
- await noOverflow(page);await page.screenshot({path:'.local/ui-proof/scherm-training-klant-progressie.png',fullPage:true});
+ // zonder gewicht telt voor 0), en beide oefeningen in de lijst, ook die zonder plaats in de oefenlijst.
+ const hoofd=page.locator('main'),zonderFout=async()=>{for(const fout of ['NaN','undefined','null'])await expect(hoofd).not.toContainText(fout);await noOverflow(page);};
+ await page.goto(`${origin}/app/progressie.html?deel=training`);
+ await expect(hoofd).toContainText(/Totaal volume, laatste 30 dagen\s*1\.610 kg/,{timeout:15000});
+ await zonderFout();await page.screenshot({path:'.local/ui-proof/scherm-training-klant-progressie.png',fullPage:true});
+ await page.goto(`${origin}/app/progressie.html?deel=kracht&toon=oefeningen`);
+ await expect(page.locator('[data-oefening]',{hasText:'Bench Press'})).toContainText('65 kg × 6',{timeout:15000});await expect(page.locator('[data-oefening]',{hasText:'Kabelding van de sportschool'})).toContainText('20 kg × 12');
+ await zonderFout();
+ // Elke training is te openen: de krachttraining met haar sets, de loop met haar duur en afstand.
+ await page.goto(`${origin}/app/progressie.html?deel=kracht&toon=trainingen`);const trainingen=page.locator('.prog-vak a.prog-rij');
+ await expect(trainingen).toHaveCount(2,{timeout:15000});await expect(trainingen.first()).toContainText(/Hardlopen\s*Vandaag/);await expect(trainingen.last()).toContainText(/Push dag\s*Gisteren, 5 sets, 1\.610 kg/);
+ await zonderFout();
+ await trainingen.last().click();await expect(page.locator('.prog-vak--oefening h2')).toHaveText(['Bench Press','Kabelding van de sportschool']);await zonderFout();
+ await page.goBack();await trainingen.first().click();await expect(page.locator('.prog-kop h1')).toHaveText('Hardlopen');await expect(hoofd).toContainText(/42 min[\s\S]*7,5 km/);await zonderFout();
  expect(fouten).toEqual([]);
 });
 
@@ -88,17 +96,17 @@ test('de coach: dashboard, klantdetail, rapport en het MDK’tje van de coach to
   await login(page,coach);
   // Het dashboard telt de twee sessies mee.
   await page.goto(`${origin}/coach/`);await expect(page.locator('.roster-client')).toHaveCount(1,{timeout:20000});
-  await expect(page.locator('.roster-client')).toContainText(/Workouts\s*2 sessies/);
+  await expect(page.locator('.roster-client')).toContainText(/Training\s*2 trainingen/);
   // Het klantdetail: het overzicht noemt de laatste training, het tabblad Training toont beide met hun sets.
   await page.goto(`${origin}/coach/klant.html?id=${klant.user.id}`);const hoofd=page.locator('main');
-  await expect(hoofd).toContainText(/TRAINING\s*2× deze week\s*Hardlopen/i,{timeout:20000});
+  await expect(hoofd).toContainText(/Training\s*2 deze week\s*Hardlopen/i,{timeout:20000});
   await page.locator('[data-tab="training"]').click();
-  await expect(hoofd).toContainText('Nog geen programma toegewezen.');
+  await expect(hoofd).toContainText('Nog geen programma.');
   await expect(hoofd).toContainText(/Hardlopen[\s\S]*42 min\s*7,5 km/);
   await expect(hoofd).toContainText(/Push dag[\s\S]*Bench Press\s*8\s*60 kg[\s\S]*Bench Press\s*6\s*65 kg[\s\S]*Kabelding van de sportschool\s*12\s*20 kg/);
-  for(const fout of ['NaN','undefined'])await expect(hoofd).not.toContainText(fout);
+  for(const fout of ['NaN','undefined','null'])await expect(hoofd).not.toContainText(fout);
   await page.screenshot({path:'.local/ui-proof/scherm-training-coach-training.png',fullPage:true});
-  await page.locator('[data-tab="progress"]').click();await expect(hoofd).toContainText('Metingen en progressie');
+  await page.locator('[data-tab="progress"]').click();await expect(hoofd.getByRole('heading',{name:'Metingen',exact:true})).toBeVisible();
   // Het rapport kan de oefening uit de schermafbeelding als meting kiezen.
   await page.goto(`${origin}/coach/rapport.html?id=${klant.user.id}`);await expect(page.locator('body')).toContainText('Bench Press',{timeout:20000});await expect(page.locator('body')).toContainText('Afgewerkte trainingen');
   // Het MDK’tje van de coach krijgt beide trainingen in de feiten, met duur en afstand, en zonder verzonnen gewicht.

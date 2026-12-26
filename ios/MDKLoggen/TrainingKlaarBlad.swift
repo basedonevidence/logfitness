@@ -1,4 +1,4 @@
-// Het blad na een afgeronde workout (assets/features/client/workout-klaar.js): de naam van de workout, hoeveel
+// Het blad na een afgeronde training (assets/features/client/workout-klaar.js): de naam van de training, hoeveel
 // oefeningen, het totale volume, de lichaamsfiguur met wat er getraind is, de nieuwe records (met een korte
 // confetti), dan de sets per spier, en de knop Klaar. Wie het blad sluit, gaat naar het beginscherm.
 // De cijfers en de records komen van de server (GET /api/v2/log/training), zodat ze gelijk zijn aan de web-app.
@@ -16,7 +16,7 @@ struct TrainingKlaarBlad: View {
     @State private var licht = false
 
     private var spieren: [TrainingSpieren.Stand] { TrainingSpieren.vanTraining(rij, lijst) }
-    private var naam: String { rij["data"]["workout_name"].tekst ?? "Workout" }
+    private var naam: String { rij["data"]["workout_name"].tekst ?? t("Training") }
     /// Tot de server antwoordt: wat de app zelf uit de bewaarde rij kan tellen.
     private var oefeningen: Int {
         if let n = cijfers?.oefeningen?.getal { return Int(n) }
@@ -29,37 +29,37 @@ struct TrainingKlaarBlad: View {
         let niveaus = Dictionary(uniqueKeysWithValues: stand.map { ($0.spier, licht ? TrainingSpieren.niveau($0.sets, meeste) : 0) })
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                TrainingBladKop(label: "Workout afgerond", titel: naam)
+                TrainingBladKop(label: t("Training afgerond"), titel: naam)
                 if oefeningen > 0 {
-                    Text(oefeningen == 1 ? "1 oefening gedaan" : "\(oefeningen) oefeningen gedaan").font(.tekst(13.5)).foregroundStyle(Kleur.dim).padding(.top, 6)
+                    Text(meervoud(oefeningen, "{n} oefening gedaan", "{n} oefeningen gedaan")).font(.tekst(16)).foregroundStyle(Kleur.dim).padding(.top, 4)
                 }
                 if volume > 0 {
-                    (Text("Totaal volume ").foregroundColor(Kleur.dim) + Text("\(TrainingTekst.nl(volume.rounded())) kg").foregroundColor(Kleur.accent).fontWeight(.semibold))
-                        .font(.tekst(13.5)).monospacedDigit().padding(.top, 4)
+                    (Text(t("Totaal volume") + " ").foregroundColor(Kleur.dim) + Text(t("{n} kg", ["n": TrainingTekst.nl(volume.rounded())])).foregroundColor(Kleur.accent).fontWeight(.semibold))
+                        .font(.tekst(16)).monospacedDigit().padding(.top, 2)
                 }
                 if let kaart, !stand.isEmpty {
                     HStack(alignment: .center, spacing: 10) {
-                        SpierKantView(kant: kaart.voor, niveaus: niveaus, label: "Voorkant van het lichaam")
-                        SpierKantView(kant: kaart.achter, niveaus: niveaus, label: "Achterkant van het lichaam")
+                        SpierKantView(kant: kaart.voor, niveaus: niveaus, label: t("Voorkant van het lichaam"))
+                        SpierKantView(kant: kaart.achter, niveaus: niveaus, label: t("Achterkant van het lichaam"))
                     }
                     .frame(maxHeight: 250).frame(maxWidth: .infinity).padding(.top, 14)
                     HStack(spacing: 8) {
-                        lichaamKnop("man", "Man")
-                        lichaamKnop("vrouw", "Vrouw")
+                        lichaamKnop("man", t("Man"))
+                        lichaamKnop("vrouw", t("Vrouw"))
                     }
                     .frame(maxWidth: .infinity).padding(.top, 10)
-                    .accessibilityElement(children: .contain).accessibilityLabel("Lichaam")
+                    .accessibilityElement(children: .contain).accessibilityLabel(t("Lichaam"))
                 }
                 if let records = cijfers?.records, !records.isEmpty { recordBlok(records).padding(.top, 14) }
                 VStack(spacing: 0) {
                     ForEach(Array(stand.prefix(6).enumerated()), id: \.offset) { _, spier in
                         HStack(spacing: 12) {
-                            Text(spier.label).font(.tekst(14.5)).foregroundStyle(Kleur.tekst).frame(maxWidth: .infinity, alignment: .leading)
+                            Text(t(spier.label)).font(.tekst(16)).foregroundStyle(Kleur.tekst).frame(maxWidth: .infinity, alignment: .leading)
                             Balk(deel: max(0.04, spier.sets / max(meeste, 0.1))).frame(width: 76).accessibilityHidden(true)
-                            Text(TrainingSpieren.setsTekst(spier.sets)).font(.tekst(12)).foregroundStyle(Kleur.dim).frame(width: 72, alignment: .trailing)
+                            Text(TrainingSpieren.setsTekst(spier.sets)).font(.tekst(15)).foregroundStyle(Kleur.dim).lineLimit(1).fixedSize().frame(minWidth: 72, alignment: .trailing)
                         }
-                        .padding(.vertical, 9)
-                        Rectangle().fill(Kleur.lijn).frame(height: 1)
+                        .padding(.vertical, 10).accessibilityElement(children: .combine)
+                        Rectangle().fill(TrainingKleur.lijn).frame(height: 1)
                     }
                 }
                 .padding(.top, 12)
@@ -68,9 +68,9 @@ struct TrainingKlaarBlad: View {
         }
         // De knop Klaar staat vast onderaan het blad; de rijen schuiven eronder door.
         .safeAreaInset(edge: .bottom) {
-            Button { sluit() } label: { Text("KLAAR") }.buttonStyle(HoofdKnop())
+            Button(t("Klaar")) { sluit() }.buttonStyle(HoofdKnop())
                 .padding(.horizontal, 20).padding(.top, 18).padding(.bottom, 12)
-                .background(LinearGradient(stops: [.init(color: Kleur.kaart.opacity(0), location: 0), .init(color: Kleur.kaart, location: 0.25)], startPoint: .top, endPoint: .bottom))
+                .background(LinearGradient(stops: [.init(color: Color(hex: 0x171717, alpha: 0), location: 0), .init(color: Color(hex: 0x171717), location: 0.25)], startPoint: .top, endPoint: .bottom))
         }
         .task {
             async let k = SpierKaarten.haal(lichaam)
@@ -91,8 +91,8 @@ struct TrainingKlaarBlad: View {
                 lichaam = model; kaart = nieuw
             }
         } label: {
-            Text(label).font(.tekst(13)).foregroundStyle(actief ? Kleur.accent : Kleur.dim)
-                .padding(.horizontal, 14).frame(minHeight: 44)
+            Text(label).font(.tekst(15)).foregroundStyle(actief ? Kleur.accent : Kleur.dim)
+                .padding(.horizontal, 16).frame(minHeight: 44)
                 .overlay(Capsule().stroke(actief ? Kleur.accent : Kleur.lijn, lineWidth: 1)).contentShape(Rectangle())
         }
         .buttonStyle(.plain).accessibilityAddTraits(actief ? .isSelected : [])
@@ -100,41 +100,34 @@ struct TrainingKlaarBlad: View {
 
     // --- Nieuwe records ---
 
-    private static let recordLabel = ["gewicht": "Gewicht", "volume": "Volume", "reps": "Herhalingen"]
-
-    private func recordTekst(_ r: TrainingCijfers.Record.Regel) -> String {
+    /// Een record in een gewone zin: "Zwaarste set: 87,5 kg × 8. Je vorige record was 85 kg." Bleef het gewicht gelijk,
+    /// dan staan de herhalingen er twee keer: "Zwaarste set: 87,5 kg × 8. Je vorige record was 87,5 kg × 7."
+    private func zin(_ r: TrainingCijfers.Record.Regel) -> String {
+        let nieuw = r.waarde ?? 0, oud = r.vorige ?? 0
+        func kg(_ n: Double) -> String { t("{n} kg", ["n": TrainingTekst.nl(n)]) }
+        func set(_ n: Double, _ reps: Double) -> String { t("{kg} kg × {n}", ["kg": TrainingTekst.nl(n), "n": TrainingTekst.nl(reps)]) }
         switch r.soort {
-        case "gewicht":
-            let kg = r.kg ?? r.waarde ?? 0, reps = TrainingTekst.js(r.reps ?? 0)
-            return kg > 0 ? "\(TrainingTekst.nl(kg)) kg × \(reps)" : "\(reps) herhalingen"
-        case "volume": return "\(TrainingTekst.nl((r.waarde ?? 0).rounded())) kg"
-        case "e1rm": return "\(TrainingTekst.nl(r.waarde ?? 0)) kg"
-        default: return "\(TrainingTekst.js(r.waarde ?? 0)) herhalingen"
+        case "gewicht": return t("Zwaarste set: {nieuw}. Je vorige record was {oud}.", ["nieuw": set(r.kg ?? nieuw, r.reps ?? 0), "oud": oud == (r.kg ?? nieuw) ? r.vorige_reps.map { set(oud, $0) } ?? kg(oud) : kg(oud)])
+        case "volume": return t("Meeste volume: {nieuw}. Je vorige record was {oud}.", ["nieuw": kg(nieuw.rounded()), "oud": kg(oud.rounded())])
+        case "reps": return t("Meeste herhalingen: {nieuw}. Je vorige record was {oud}.", ["nieuw": TrainingTekst.nl(nieuw), "oud": TrainingTekst.nl(oud)])
+        default: return t("Nieuw record: {nieuw}. Je vorige record was {oud}.", ["nieuw": kg(nieuw), "oud": kg(oud)])
         }
-    }
-    private func was(_ r: TrainingCijfers.Record.Regel) -> String {
-        let vorige = r.vorige ?? 0
-        if r.soort == "reps" { return TrainingTekst.js(vorige) }
-        return "\(TrainingTekst.nl(r.soort == "volume" ? vorige.rounded() : vorige)) kg"
     }
 
     private func recordBlok(_ records: [TrainingCijfers.Record]) -> some View {
         let toon = Array(records.prefix(6)), meer = records.count - toon.count
-        return VStack(alignment: .leading, spacing: 8) {
-            Text((records.count == 1 ? "Nieuw record" : "\(records.count) nieuwe records").uppercased()).font(.tekst(10)).tracking(2).foregroundStyle(Kleur.accent)
+        return VStack(alignment: .leading, spacing: 10) {
+            Text(records.count == 1 ? t("Nieuw record") : t("{n} nieuwe records", ["n": records.count])).font(.tekst(16, .semibold)).foregroundStyle(Kleur.accent)
             ForEach(toon) { record in
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(record.naam).font(.tekst(14.5, .semibold)).foregroundStyle(Kleur.tekst)
+                    Text(record.naam).font(.tekst(16, .semibold)).foregroundStyle(Kleur.tekst)
                     ForEach(Array(record.regels.enumerated()), id: \.offset) { _, regel in
-                        (Text((Self.recordLabel[regel.soort] ?? regel.soort) + "  ").foregroundColor(Kleur.dim).fontWeight(.medium)
-                         + Text(recordTekst(regel)).foregroundColor(Kleur.tekst)
-                         + Text("  was \(was(regel))").font(.tekst(12.5)).foregroundColor(Kleur.dim))
-                            .font(.tekst(14.5))
+                        Text(zin(regel)).font(.tekst(15)).foregroundStyle(Kleur.tekst).fixedSize(horizontal: false, vertical: true)
                     }
                 }
             }
             if meer > 0 {
-                Text(meer == 1 ? "en nog 1 oefening met een record" : "en nog \(meer) oefeningen met een record").font(.tekst(13)).foregroundStyle(Kleur.dim)
+                Text(meervoud(meer, "en nog {n} oefening met een record", "en nog {n} oefeningen met een record")).font(.tekst(15)).foregroundStyle(Kleur.dim)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 14).padding(.vertical, 12)

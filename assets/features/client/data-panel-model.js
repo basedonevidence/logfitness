@@ -2,18 +2,16 @@
 // Ported from Loggen 1 (assets/data-panel.js) onto the Loggen 2 row shape
 // { id, user_id, log_date, data, request_id }, so the rendering stays identical
 // while the data comes from the client's own RLS session instead of Apps Script.
-import {getal} from '../../ui/taal.js';
 import {somVanRijen,afgerond} from '../../services/voeding-rekenen.js';
 import {setVolume,volumeVan} from '../../services/training-rekenen.js';
-export function ddmm(iso){const m=String(iso||'').match(/^(\d{4})-(\d{2})-(\d{2})/);return m?`${m[3]}/${m[2]}`:String(iso||'');}
 export function toNumber(value){if(value===null||value===undefined||value==='')return null;const n=Number(String(value).replace(',','.'));return Number.isFinite(n)?n:null;}
 const round=n=>Math.round(n*10)/10;
 
-// Day picker: the days the client actually logged, newest first, capped like v1.
+// Day picker: the days the client actually logged, newest first, capped like v1. The panel writes each date out in full.
 export function dayOptions(rows,{limit=30}={}){
  const seen=[];
  for(const row of Array.isArray(rows)?rows:[]){const date=row?.log_date;if(typeof date==='string'&&date&&!seen.includes(date))seen.push(date);}
- return seen.sort((a,b)=>b.localeCompare(a)).slice(0,limit).map(date=>({value:date,label:ddmm(date)}));
+ return seen.sort((a,b)=>b.localeCompare(a)).slice(0,limit);
 }
 
 // ---- voeding ---------------------------------------------------------------
@@ -29,12 +27,13 @@ export function mealGroups(rows){
  }
  return MEAL_ORDER.filter(meal=>groups.get(meal).length).map(meal=>({meal,label:MEAL_LABELS[meal],items:groups.get(meal)}));
 }
-// Same thresholds as Loggen 1: within 10% of the target is green, within 25% orange, beyond that red.
-export function macroBadge(actual,target){
- const value=toNumber(actual),goal=toNumber(target);
- if(value===null||goal===null||goal===0)return null;
- const pct=Math.abs(value-goal)/Math.abs(goal),delta=Math.round(value-goal);
- return {tone:pct<=0.10?'ok':pct<=0.25?'warn':'bad',text:`${delta>=0?'+':''}${delta}`,delta};
+// How far a value is from its target, for a plain sentence: "nog 1.174" or "120 boven je doel" (worklist 22/12/2026,
+// no. 26: no red minus signs, no colour for "good" or "bad"). No target, no comparison.
+export function doelVerschil(waarde,doel){
+ const value=toNumber(waarde),goal=toNumber(doel);
+ if(value===null||goal===null||goal<=0)return null;
+ const over=Math.round(value-goal);
+ return {rest:Math.abs(over),boven:over>0};
 }
 
 // ---- training --------------------------------------------------------------
@@ -43,8 +42,6 @@ const setWeight=set=>toNumber(set?.weight_kg??set?.kg)||0;
 const setReps=set=>toNumber(set?.reps??set?.reps_done)||0;
 // Cardio: een set met minuten (en soms kilometers) in plaats van herhalingen en kilo's.
 const setMinutes=set=>toNumber(set?.duration_min)||0;
-// Het getal in de schrijfwijze van de gekozen taal (taalkeuze fase 3): 6,5 in het Nederlands, 6.5 in het Engels.
-const komma=n=>getal(n,{maximumFractionDigits:2});
 // Het volume van een set of van een reeks sets: de regel staat bij de andere rekenregels van training.
 export {setVolume};
 // Top set = heaviest; on equal weight the one with the most reps (rule confirmed with Maxime).
@@ -76,30 +73,6 @@ export function sessionShape(row){
   exercises:[...byExercise].map(([name,exerciseSets])=>({name,best:topSet(exerciseSets),volume:volumeVan(exerciseSets)})),
   raw:row?.data??null,
  };
-}
-export function topSetText(exercise){
- if(!exercise?.best)return '-';
- const {reps,weight,rpe,minutes,km}=exercise.best;
- if(minutes)return `${komma(minutes)} min${km?` · ${komma(km)} km`:''}${rpe===null||rpe===undefined?'':` @${rpe}`}`;
- return `${reps}×${weight}kg${rpe===null||rpe===undefined?'':` @${rpe}`}`;
-}
-export function volumeDelta(previous,latest){
- if(!previous||!latest)return {direction:'none',value:0,text:'·'};
- const delta=(latest.volume||0)-(previous.volume||0);
- if(delta>0)return {direction:'up',value:delta,text:`▲ +${delta}`};
- if(delta<0)return {direction:'down',value:delta,text:`▼ ${delta}`};
- return {direction:'eq',value:0,text:'='};
-}
-// Only workouts with two sessions can be compared; rows arrive newest first.
-// Grouped on workout_id (stable when a workout is renamed), labelled with the name the client reads:
-// in Loggen 2 a workout_id is a UUID, so the id itself is never shown.
-export function groupSessionsByWorkout(sessions){
- const groups=new Map();
- for(const session of Array.isArray(sessions)?sessions:[]){
-  if(!groups.has(session.workoutId))groups.set(session.workoutId,[]);
-  groups.get(session.workoutId).push(session);
- }
- return [...groups].filter(([,list])=>list.length>=2).map(([key,list])=>({key,name:list[0].label,label:`${list[0].label} (${list.length})`,count:list.length,sessions:list}));
 }
 // Whiteboard 31/10 (2e ronde): het balkje boven de volumegrafiek. Eén knop per
 // workout, laatst getraind eerst (sessies komen nieuwste eerst binnen).
@@ -138,29 +111,20 @@ export function exerciseTrend(sessions,name){
  }
  return list.sort((a,b)=>String(a.date).localeCompare(String(b.date)));
 }
-// Het verschil tussen twee metriekwaarden, in de toon van volumeDelta.
-export function metricDelta(previous,current){
- if(previous===null||previous===undefined||current===null||current===undefined)return {direction:'none',value:0,text:'·'};
- const delta=Math.round((current-previous)*10)/10;
- if(delta>0)return {direction:'up',value:delta,text:`▲ +${delta}`};
- if(delta<0)return {direction:'down',value:delta,text:`▼ ${delta}`};
- return {direction:'eq',value:0,text:'='};
-}
-export function compareSessions(previous,latest){
- const names=[];
- for(const exercise of [...(previous?.exercises||[]),...(latest?.exercises||[])])if(!names.includes(exercise.name))names.push(exercise.name);
- return names.map(name=>{
-  const prev=(previous?.exercises||[]).find(exercise=>exercise.name===name)||null;
-  const last=(latest?.exercises||[]).find(exercise=>exercise.name===name)||null;
-  return {name,previous:prev,latest:last,delta:volumeDelta(prev,last)};
- });
+// Wat er van de beste sets op een lijn komt: de minuten bij cardio, anders de kilo's, en op lichaamsgewicht de
+// herhalingen. Keren waarop dat getal ontbreekt, tellen niet mee.
+export function besteReeks(trend){
+ const lijst=(Array.isArray(trend)?trend:[]).filter(punt=>punt?.best);
+ const soort=lijst.some(punt=>punt.best.minutes>0)?'min':lijst.some(punt=>punt.best.weight>0)?'kg':'reps';
+ const waarde=best=>soort==='min'?best.minutes:soort==='kg'?best.weight:best.reps;
+ return {soort,punten:lijst.map(punt=>({date:punt.date,waarde:waarde(punt.best)||0})).filter(punt=>punt.waarde>0)};
 }
 
 // ---- dagboek ---------------------------------------------------------------
 // Labels and order as in Loggen 1; the keys are what app/daglog.html writes.
 export const JOURNAL_FIELDS=[
  ['gewicht','Gewicht',' kg'],['slaap','Slaap',''],['slaapScore','Slaapscore',''],['stappen','Stappen',''],
- ['energie','Energie',''],['stemming','Stemming',''],['stress','Stress',''],['training','Training',''],
+ ['energie','Gevoel',''],['stemming','Stemming',''],['stress','Stress',''],['training','Training',''],
 ];
 export function journalRows(data){
  const rows=[];

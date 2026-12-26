@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createServices, isoWeek, validateWeek, validateDate, today, resultData, idGroepen } from '../assets/services/core.js';
+import { AppError, binnenTijd, createServices, isoWeek, validateWeek, validateDate, today, resultData, idGroepen } from '../assets/services/core.js';
 import { createAuth } from '../assets/services/auth-core.js';
 const userId = '11111111-1111-4111-8111-111111111111';
 const requestId = '22222222-2222-4222-8222-222222222222';
@@ -112,7 +112,12 @@ test('OTP rate and configuration errors remain visible; unknown users remain neu
  for(const [error,expected] of [[{status:429},'RATE_LIMIT'],[{status:503,code:'service_down'},'MAIL_UNAVAILABLE'],[{status:422,code:'signup_disabled'},'INVITATION_REQUIRED']]) {
   await assert.rejects(()=>createAuth({auth:{signInWithOtp:async()=>({error})}}).vraagCode('client@example.test'),{code:expected});
  }
- assert.deepEqual(await createAuth({auth:{signInWithOtp:async()=>({error:{code:'user_not_found'}})}}).vraagCode('unknown@example.test'),{ok:true});
+ // Een adres zonder account: de aanmeldserver zegt `otp_disabled` (422), vroeger `user_not_found`. De app gaat gewoon door.
+ for(const error of [{code:'user_not_found'},{status:422,code:'otp_disabled',message:'Signups not allowed for otp'}])assert.deepEqual(await createAuth({auth:{signInWithOtp:async()=>({error})}}).vraagCode('unknown@example.test'),{ok:true});
+ // De limiet van één code per minuut geldt per adres en dus enkel voor een bekend adres; het inlogscherm van de klant kan ze herkennen.
+ const vraag=error=>createAuth({auth:{signInWithOtp:async()=>({error})}}).vraagCode('client@example.test');
+ await assert.rejects(()=>vraag({status:429,code:'over_email_send_rate_limit',message:'For security purposes, you can only request this after 43 seconds.'}),{code:'RATE_LIMIT',onderweg:true});
+ for(const error of [{status:429,code:'over_email_send_rate_limit',message:'email rate limit exceeded'},{status:429,code:'over_request_rate_limit',message:'Request rate limit reached'}])await assert.rejects(()=>vraag(error),e=>e.code==='RATE_LIMIT'&&e.onderweg===undefined);
 });
 test('pending operation identity also protects its table and date',async()=>{
  const queue=createOutbox({storage:storage(),saveRecord:async()=>{throw Error('offline');},randomUUID:()=>requestId});
@@ -332,4 +337,9 @@ test('een schrijfactie bij een klant markeert alleen die klant; feedback laat he
  await diensten.saveRecord('daily_logs',{log_date:'2026-09-11',data:{type:'daglog'}});
  assert.equal('mdk2-coach-roster-cache-abc' in opslag,false,'het overzicht is weg');
  assert.equal('mdk2-coach-roster-vuil-abc' in opslag,false,'de markering ook');
+});
+test('wat de app zelf in de databank schrijft, wacht niet eeuwig: na de grens is er geen verbinding',async()=>{
+ const {stil,goed,mis}=binnenTijd({stil:()=>new Promise(()=>{}),goed:async(a,b)=>a+b,mis:async()=>{throw new AppError('Kies een datum.','VALIDATION');}},20);
+ await assert.rejects(()=>stil(),{message:'De verbinding met de database is mislukt. Probeer opnieuw.',code:'SERVICE_ERROR'});
+ assert.equal(await goed(2,3),5);await assert.rejects(()=>mis(),{message:'Kies een datum.',code:'VALIDATION'});
 });

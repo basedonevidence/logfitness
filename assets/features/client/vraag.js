@@ -1,10 +1,15 @@
-import {requireSession,askQuestion,questionStatus,getTargets,listPrograms,saveKompasTargets,saveKompasProgram,listChats,getChat,saveChat,deleteChat,saveRecord} from '../../services/index.js';
+import {requireSession,askQuestion,questionStatus,getTargets,listPrograms,listAllRecords,saveKompasTargets,saveKompasProgram,listChats,getChat,saveChat,deleteChat,saveRecord,getOpeningen} from '../../services/index.js';
+import {dagVanToestel} from '../../services/kaarten.js';
 import {AI_SCOPES,aiKeuze} from './consent-model.js';
+import {eisFotoAi,vergeetAiToestemming} from './ai-toestemming.js';
+import {VENSTER_TEKST,KORTE_VRAAG} from '../../ui/ai-keuze-eens.js';
 import {mountShell,renderError} from '../../ui/shell.js';
+import {vloeiWissel} from '../../ui/vloei.js';
 import {t,locale} from '../../ui/taal.js';
+import {privacyAdres} from '../../ui/adressen.js';
 import {vertaalVasteTekst} from './vaste-tekst.js';
 import {antwoordInTaal} from './vraag-taal.js';
-import {leesVraag,knipGesprek,leesBewaard,leesBewaardId,bewaarbaar,vraagPlaats,veegMag,welkomBericht,WELKOM_MERK,INGEKORT_NOTITIE,gesprekTitel,voorOpslag,uitOpslag,gesprekDatum,restTekst,nieuwBijOpenen,VRAAG_GRENZEN} from './vraag-model.js';
+import {leesVraag,knipGesprek,leesBewaard,leesBewaardId,bewaarbaar,vraagPlaats,veegMag,welkomBericht,WELKOM_MERK,INGEKORT_NOTITIE,gesprekTitel,voorOpslag,uitOpslag,gesprekDatum,restTekst,nieuwBijOpenen,kiesOpening,leesGetoond,metGetoond,openingBijVraag,OPENING_MERK,VRAAG_GRENZEN} from './vraag-model.js';
 import {doelenInvoer,doelenOngewijzigd,geldigVoorstel} from './mdktje-voorstel.js';
 import {mdktjeSpeler,mdktjeHtml,kleinStand} from '../../ui/mdktje.js';
 import {geldigeActie,ACTIE_ZIN} from './mdktje-actie.js';
@@ -29,7 +34,7 @@ import {FOTO_TEKST,FOTO_GRENZEN,leesFotoInfo} from './mdktje-foto.js';
 // Het scherm staat vast: de pagina zelf kan niet scrollen, meeveren of verschuiven (zie vraag.css).
 document.documentElement.classList.add('vraag-vast');
 await mountShell({active:'vandaag'});
-const main=document.querySelector('main'),root=document.getElementById('content'),nieuw=document.getElementById('vraag-nieuw'),knopGesprekken=document.getElementById('vraag-gesprekken');
+const main=document.querySelector('main'),root=document.getElementById('content'),kop=main.querySelector('.vraag-kop'),nieuw=document.getElementById('vraag-nieuw'),knopGesprekken=document.getElementById('vraag-gesprekken');
 // Koos de klant Engels, dan krijgt de vaste tekst van de pagina (titel, knoppen naast de titel) hier haar vertaling.
 // Alle tekst hieronder gaat door t(): in het Nederlands geeft die exact de Nederlandse tekst terug. Niet vertaald:
 // wat de klant typte, de titel van een gesprek (zijn eerste vraag), wat het MDK’tje antwoordt en de namen van
@@ -165,30 +170,31 @@ function voorstelKaart(voorstel){
 
 // --- Loggen via de chat (24/11/2026) ---------------------------------------------------------------------------------
 // Voeding: het MDK’tje zet klaar wat de klant zei; het blad van "Voeding beschrijven" toont de producten met hun
-// gram. Pas "Toevoegen aan dag" in dat blad zet iets in het logboek. `voedingNu` is de kaart waar het blad bij hoort.
-let blad=null,voedingNu=null;
+// gram. Pas "Toevoegen aan dag" in dat blad zet iets in het logboek. Het blad onthoudt bij welke kaart het hoort: opent de
+// klant intussen een andere, dan komt wat bewaard is toch op de juiste kaart te staan.
+let blad=null;
 // Wat er gebeurt als de klant in een van de twee bladen (beschrijving of foto) op "Toevoegen aan dag" tikte.
-async function voedingGelogd(bewaard){
- const actie=voedingNu;voedingNu=null;if(!actie||!bewaard)return;
+async function voedingGelogd(bewaard,actie){
+ if(!actie||!bewaard)return;
  const som=veld=>(Array.isArray(bewaard.items)?bewaard.items:[]).reduce((totaal,item)=>totaal+(Number(item[veld])||0),0);
  Object.assign(actie,{stand:'gelogd',resultaat:{naam:String(bewaard.name||'').slice(0,200),maaltijd:bewaard.maaltijd,kcal:Math.round(som('kcal')),eiwit:Math.round(som('eiwit'))}});
  bewaar();teken();kopBotje.speel('toegepast');
 }
 function voedingBlad(){
- blad??=createMealTextFlow({session:sessieNu,onSaved:voedingGelogd});
+ blad??=createMealTextFlow({session:sessieNu,onSaved:(bewaard,_,actie)=>voedingGelogd(bewaard,actie),onFout:toonFout});
  return blad;
 }
 // --- Een foto doorsturen (24/11/2026, mdktje-foto.js) -------------------------------------------------------------
 // `bijlage` is de foto die klaarstaat om te versturen. Een foto van eten gaat naar het gewone blad van een
 // maaltijdfoto (upload, herkenning, porties nakijken); dat blad hangt aan een knop die de klant niet ziet.
 // De foto zelf staat alleen zolang deze pagina open is in het gesprek; bewaard wordt alleen de beschrijving.
-let bijlage=null,fotoKan=false,fotoBlad=null,laatsteFoto=null;
+let bijlage=null,fotoKan=false,fotoBlad=null,fotoKaart=null,laatsteFoto=null;
 const fotoBeelden=new WeakMap();
 const CAMERA='<svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 6h3l2-3h6l2 3h3v14H4z"/><circle cx="12" cy="13" r="4"/></svg>';
 function fotoBladVan(){
  if(fotoBlad)return fotoBlad;
  const vak=el('div'),knop=el('button');vak.hidden=true;knop.type='button';vak.append(knop);document.body.append(vak);
- fotoBlad=createPhotoFlow({session:sessieNu,trigger:knop,onSaved:voedingGelogd});
+ fotoBlad=createPhotoFlow({session:sessieNu,trigger:knop,onSaved:bewaard=>voedingGelogd(bewaard,fotoKaart),onFout:toonFout});
  return fotoBlad;
 }
 function wisBijlage(){if(bijlage?.url)URL.revokeObjectURL(bijlage.url);bijlage=null;}
@@ -207,6 +213,9 @@ function tekenBijlage(){
 async function kiesFoto(bestand){
  if(!bestand||bezig)return;toonFout('');
  try{
+  // De eerste foto: mag de AI foto's bekijken? Wie dat nog nooit koos, krijgt eerst het venster met de uitleg
+  // (22/12/2026). Zonder ja komt de foto niet klaar te staan en gaat ze nergens heen.
+  await eisFotoAi(gebruiker,listAllRecords);
   let klein=await verkleinFoto(bestand,{langsteZijde:FOTO_GRENZEN.langsteZijde});
   // Blijft de foto te groot voor één verzoek, dan nog een maat kleiner.
   if(klein.dataUrl.length>FOTO_GRENZEN.maxTekens)klein=await verkleinFoto(bestand,{langsteZijde:1000,kwaliteit:0.7});
@@ -215,15 +224,17 @@ async function kiesFoto(bestand){
  }catch(error){toonFout(error.message);}
 }
 function openVoeding(actie){
- voedingNu=actie;
  if(actie.foto){
   const fotoblad=fotoBladVan();
+  // Loopt er nog iets met een foto, dan toont het blad eerst dat; deze kaart blijft klaarstaan.
+  if(fotoblad.bezig()){fotoblad.hervat();return;}
+  fotoKaart=actie;
   if(laatsteFoto?.actie===actie&&!laatsteFoto.gestart){laatsteFoto.gestart=true;fotoblad.verwerkBestand(laatsteFoto.bestand);return;}
   // De foto staat nog klaar in het blad (de klant sloot het zonder toe te voegen): dan gaat het daar verder.
-  if(!fotoblad.hervat()){voedingNu=null;actie.stand='gesloten';bewaar();teken();toonFout(t('Deze foto staat niet meer klaar. Stuur ze opnieuw.'));}
+  if(!fotoblad.hervat()){actie.stand='gesloten';bewaar();teken();toonFout(t('Deze foto staat niet meer klaar. Stuur ze opnieuw.'));}
   return;
  }
- if(actie.tekst)voedingBlad().verwerkTekst(actie.tekst,{maaltijd:actie.maaltijd||null});else voedingBlad().open();
+ if(actie.tekst)voedingBlad().verwerkTekst(actie.tekst,{maaltijd:actie.maaltijd||null,bij:actie});else voedingBlad().open({bij:actie});
 }
 function voedingKaart(actie){
  const kaart=el('section','vraag-actie vraag-voeding');kaart.dataset.soort='voeding';kaart.dataset.stand=actie.stand;
@@ -277,44 +288,62 @@ function bericht(b,wacht=false,erbij=false,nr=0){
 function tekenKop(){
  const gevraagd=berichten.some(b=>b.role==='user');
  knopGesprekken.hidden=gesprekken===null||bezig||(!gesprekken.length&&!gevraagd);
- knopGesprekken.textContent=paneelOpen?t('Terug'):t('Gesprekken');knopGesprekken.setAttribute('aria-expanded',String(paneelOpen));
  // Nieuw gesprek heeft pas zin als de klant zelf iets vroeg; met alleen het welkom valt er niets te wissen.
  nieuw.hidden=gesprekken!==null||!gevraagd||bezig;
 }
-function nieuwGesprek(){berichten=[];gesprek={id:null};sinds=Date.now();getoond=0;bewaarHier();toonFout('');}
-// De lijst van gesprekken neemt de plaats van het gesprek in. Bovenaan Nieuw gesprek, daaronder de gesprekken met
-// hun eerste vraag als titel en wanneer ze laatst gewijzigd zijn. Verwijderen vraagt een tweede tik.
+function nieuwGesprek(){berichten=[];gesprek={id:null};sinds=Date.now();getoond=0;bewaarHier();toonFout('');if(magPraten)opent(haalOpeningen());}
+// Gesprekken is een eigen pagina bovenop de chat, zoals in de apps (23/12/2026): "‹ Jouw MDK’tje", de titel, Nieuw gesprek,
+// en de gesprekken met hun eerste vraag als titel en wanneer ze laatst gewijzigd zijn. Verwijderen vraagt een tweede tik.
+// De pagina is een stap in de geschiedenis: ook de terugknop van de telefoon gaat eerst terug naar de chat.
+function toonPaneel(open){
+ if(open===paneelOpen)return;
+ paneelOpen=open;toonFout('');teken();
+ if(open&&!history.state?.gesprekken)history.pushState({...history.state,gesprekken:true},'');
+ if(!open&&history.state?.gesprekken)history.back();
+ vloeiWissel(root.querySelector(open?'#vraag-paneel':'#vraag-lijst'),open?1:-1);
+}
+function openPaneel(){toonPaneel(true);root.querySelector('#vraag-paneel h1')?.focus({preventScroll:true});}
+function naarChat(){toonPaneel(false);knopGesprekken.focus({preventScroll:true});}
+addEventListener('popstate',event=>{
+ const open=event.state?.gesprekken===true;
+ if(open===paneelOpen||(open&&(gesprekken===null||bezig)))return;
+ if(open)openPaneel();else naarChat();
+});
 function tekenPaneel(){
  const paneel=root.querySelector('#vraag-paneel');if(!paneel)return;
  for(const id of ['#vraag-lijst','#vraag-form'])root.querySelector(id).hidden=paneelOpen;
- paneel.hidden=!paneelOpen;
+ kop.hidden=paneelOpen;paneel.hidden=!paneelOpen;
  if(!paneelOpen){paneel.replaceChildren();return;}
- const begin=el('button','vraag-paneel-nieuw',t('Nieuw gesprek'));begin.type='button';begin.id='vraag-paneel-nieuw';
- begin.onclick=()=>{nieuwGesprek();paneelOpen=false;teken();root.querySelector('#vraag-tekst').focus();};
+ const terug=el('button','terug',t('Jouw MDK’tje')),titel=el('h1','',t('Gesprekken'));
+ terug.type='button';terug.id='vraag-terug';terug.dataset.veeg='';terug.setAttribute('aria-label',t('Terug naar {naam}',{naam:t('Jouw MDK’tje')}));terug.onclick=naarChat;
+ titel.tabIndex=-1;
+ const begin=el('button','knop vraag-paneel-nieuw',t('Nieuw gesprek'));begin.type='button';begin.id='vraag-paneel-nieuw';
+ begin.onclick=()=>{nieuwGesprek();toonPaneel(false);root.querySelector('#vraag-tekst').focus();};
  const rijen=(gesprekken||[]).map(g=>{
   const vak=el('div','vraag-gesprek');vak.dataset.id=g.id;if(g.id===gesprek.id)vak.setAttribute('aria-current','true');
   const open=el('button','vraag-gesprek-open');open.type='button';open.append(el('strong','',g.titel),el('small','',gesprekDatum(g.updated_at,Date.now(),{vertaal:t,locale:locale()})));
   open.onclick=()=>openGesprek(g.id);
-  const weg=el('button','vraag-gesprek-weg',t('Verwijder'));weg.type='button';weg.setAttribute('aria-label',t('Verwijder het gesprek {titel}',{titel:g.titel}));
+  const weg=el('button','vraag-gesprek-weg',t('Verwijder'));weg.type='button';
+  const vraagWeg=zeker=>{if(zeker)weg.dataset.zeker='ja';else delete weg.dataset.zeker;weg.textContent=zeker?t('Zeker?'):t('Verwijder');weg.setAttribute('aria-label',zeker?t('Zeker? Tik nog eens om te verwijderen'):t('Verwijder het gesprek {titel}',{titel:g.titel}));};
+  vraagWeg(false);
   weg.onclick=async()=>{
-   if(weg.dataset.zeker!=='ja'){weg.dataset.zeker='ja';weg.textContent=t('Zeker?');setTimeout(()=>{if(weg.isConnected){delete weg.dataset.zeker;weg.textContent=t('Verwijder');}},4000);return;}
+   if(weg.dataset.zeker!=='ja'){vraagWeg(true);setTimeout(()=>{if(weg.isConnected)vraagWeg(false);},4000);return;}
    weg.disabled=true;
    try{await deleteChat(g.id);gesprekken=gesprekken.filter(x=>x.id!==g.id);if(g.id===gesprek.id)nieuwGesprek();toonFout('');}
    catch(error){toonFout(t(error.message));}
-   teken();
+   teken();root.querySelector('#vraag-paneel h1')?.focus({preventScroll:true});
   };
   vak.append(open,weg);return vak;
  });
- paneel.replaceChildren(begin,...(rijen.length?rijen:[el('p','vraag-paneel-leeg',t('Je hebt nog geen eerdere gesprekken.'))]));
+ paneel.replaceChildren(terug,titel,begin,...(rijen.length?rijen:[el('p','vraag-paneel-leeg',t('Je hebt nog geen eerdere gesprekken.'))]));
 }
 async function openGesprek(id){
- if(id===gesprek.id){paneelOpen=false;teken();return;}
+ if(id===gesprek.id){naarChat();return;}
  try{
   const bewaard=await getChat(id),inhoud=uitOpslag(bewaard?.berichten);
   if(!inhoud.length){gesprekken=gesprekken.filter(g=>g.id!==id);throw Error(t('Dit gesprek bestaat niet meer.'));}
-  berichten=inhoud;gesprek={id};sinds=Date.now();getoond=berichten.length;bewaarHier();toonFout('');paneelOpen=false;
- }catch(error){toonFout(t(error.message)||t('Dit gesprek laadt niet. Probeer het zo opnieuw.'));}
- teken();
+  berichten=inhoud;gesprek={id};sinds=Date.now();getoond=berichten.length;bewaarHier();naarChat();
+ }catch(error){teken();toonFout(t(error.message)||t('Dit gesprek laadt niet. Probeer het zo opnieuw.'));}
 }
 
 function teken(){
@@ -324,7 +353,7 @@ function teken(){
  lijst.replaceChildren(...berichten.map((b,i)=>bericht(b,false,i>=getoond,nrVan(i))),...(bezig?[bericht({role:'assistant',content:berichten.at(-1)?.foto===true?t('Ik bekijk je foto…'):t('Even denken…')},true,!wachtGetoond,nrVan(berichten.length))]:[]));
  getoond=berichten.length;wachtGetoond=bezig;kopBotje.zetBasis(botjeBasis());
  lijst.setAttribute('aria-busy',String(bezig));
- if(bezig)paneelOpen=false;
+ if(bezig&&paneelOpen){toonPaneel(false);return;}
  tekenKop();tekenPaneel();
  // Dicht bij de grens van de dag zegt de pagina hoeveel vragen er nog kunnen; zijn ze op, dan gaat de knop dicht.
  const over=root.querySelector('#vraag-rest'),overTekst=restTekst(rest,{vertaal:t});over.textContent=overTekst;over.hidden=!overTekst||paneelOpen;
@@ -359,12 +388,14 @@ async function verstuur(event){
  const veld=root.querySelector('#vraag-tekst'),foto=bijlage,vraag=foto&&!veld.value.trim()?{ok:true,tekst:t(FOTO_TEKST)}:leesVraag(veld.value);
  if(!vraag.ok){toonFout(t(vraag.fout));veld.focus();return;}
  const mijn={role:'user',content:vraag.tekst,...(foto?{foto:true}:{})};
+ // De zin waarmee het MDK’tje begon, gaat mee met de eerste vraag: zo begrijpt het een antwoord als "ja".
+ const opening=openingBijVraag(berichten);
  if(foto){fotoBeelden.set(mijn,foto.url);bijlage=null;}
  toonFout('');berichten.push(mijn);if(berichten.length===1)sinds=Date.now();
  const getypt=veld.value;veld.value='';pasVeld();bezig=true;teken();
  let gebaar='storing',nieuweVoeding=null;
  try{
-  const {antwoord,afgekapt,voorstellen,acties,foto:gezien,rest:over}=await askQuestion(knipGesprek(berichten),foto?{foto:foto.dataUrl}:{});
+  const {antwoord,afgekapt,voorstellen,acties,foto:gezien,rest:over}=await askQuestion(knipGesprek(berichten),{...(foto?{foto:foto.dataUrl}:{}),...(opening?{opening}:{})});
   if(Number.isInteger(over))rest=over;
   // Wat de server op de foto zag, blijft bij de vraag staan: zo weet de assistent het ook in het vervolg.
   if(foto){const info=leesFotoInfo(gezien);if(info)mijn.foto=info;}
@@ -390,9 +421,37 @@ async function verstuur(event){
  if(nieuweVoeding)openVoeding(nieuweVoeding);
 }
 
-// De eerste keer dat een klant de chat opent, begint het MDK’tje zelf: het denkt kort na en stuurt een welkom met
-// de voornaam. Eén keer per klant in deze browser; het bericht blijft in dit gesprek staan en gaat niet mee naar
-// de assistent. Wie al een gesprek heeft, ziet gewoon zijn gesprek.
+// --- Het MDK’tje begint zelf (22/12/2026, nr. 7 en 13 van de werklijst) ------------------------------------------------
+// Een leeg gesprek begint met één bericht: de voornaam, iets van vandaag en één vraag. De zinnen komen van de server, die
+// er geen AI voor gebruikt. Er staan geen knoppen onder: de klant typt gewoon zijn antwoord. Elke soort zin staat er
+// hoogstens één keer per dag, daarna een gewone "Waarmee kan ik nog helpen?" (kiesOpening in vraag-model.js).
+// Lukt het ophalen niet (geen verbinding, een oudere server), dan is het zoals vroeger: `begroet` hieronder.
+// `magPraten`: de chat staat aan en de klant gaf toestemming. Anders staat er enkel de vraag om die toestemming.
+let magPraten=false,openingBeurt=0;
+const haalOpeningen=()=>getOpeningen().then(antwoord=>antwoord?.openingen||null,()=>null);
+// Geeft true als er niets meer hoeft te gebeuren, en false als er geen zin was om te tonen.
+async function opent(belofte){
+ const beurt=++openingBeurt,openingen=await belofte;
+ // Vroeg de klant intussen zelf iets of opende hij een ander gesprek, dan komt het bericht te laat en blijft het weg.
+ if(beurt!==openingBeurt||!magPraten||bezig||berichten.length)return true;
+ const dag=dagVanToestel(new Date()),plaats=OPENING_MERK+gebruiker;
+ let vandaagGetoond=null;try{vandaagGetoond=opslag()?.getItem(plaats);}catch{/* dan telt elke soort als nieuw */}
+ const opening=kiesOpening(openingen,leesGetoond(vandaagGetoond,dag));
+ if(!opening)return false;
+ berichten.push({role:'assistant',content:opening.tekst,opening:true});sinds=Date.now();bewaarHier();
+ // Wie dit kreeg, heeft het welkom van de eerste keer niet meer nodig.
+ try{opslag()?.setItem(plaats,metGetoond(vandaagGetoond,dag,opening.soort));opslag()?.setItem(WELKOM_MERK+gebruiker,'1');}catch{/* opslag geblokkeerd: dan kan dezelfde zin terugkomen */}
+ teken();
+ return true;
+}
+// Een zin van gisteren klopt vandaag niet meer ("je hebt vandaag nog 1.449 kcal"). Stond er nog niets anders in het
+// gesprek, dan begint het opnieuw, ook als de app na een nacht uit de achtergrond komt.
+const openingVerlopen=()=>berichten.length===1&&berichten[0].opening===true&&dagVanToestel(new Date(sinds))!==dagVanToestel(new Date());
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&magPraten&&!bezig&&openingVerlopen()){nieuwGesprek();teken();}});
+
+// Zonder opening begint het MDK’tje de eerste keer dat een klant de chat opent met een vast welkom: het denkt kort na
+// en groet met de voornaam. Eén keer per klant in deze browser; het bericht blijft in dit gesprek staan en gaat niet mee
+// naar de assistent. Wie al een gesprek heeft, ziet gewoon zijn gesprek.
 const WELKOM_WACHT_MS=900;
 async function begroet(sessie){
  const merk=WELKOM_MERK+gebruiker;
@@ -436,7 +495,7 @@ function bouw(){
  tips.append(el('span','vraag-tip-tekst',t('Typ je vraag hier,')),keuzes);
  vak.append(veld,tips);
  form.append(fotoKnop,vak,stuur);form.onsubmit=verstuur;
- const paneel=el('div','vraag-paneel');paneel.id='vraag-paneel';paneel.hidden=true;paneel.setAttribute('aria-label',t('Je gesprekken'));
+ const paneel=el('div','vraag-paneel');paneel.id='vraag-paneel';paneel.hidden=true;
  const over=el('p','vraag-rest');over.id='vraag-rest';over.setAttribute('role','status');over.hidden=true;
  root.append(lijst,paneel,over,fout,strook,kiezer,form);
  nieuw.onmousedown=houFocus;
@@ -444,23 +503,33 @@ function bouw(){
  // Ook deze knop neemt de focus niet over: met het toetsenbord open zou het scherm anders onder de vinger
  // verspringen en gaat de tik verloren.
  knopGesprekken.onmousedown=houFocus;
- knopGesprekken.onclick=()=>{paneelOpen=!paneelOpen;toonFout('');teken();};
+ knopGesprekken.onclick=openPaneel;
  teken();
 }
 
-// De knop om Jouw MDK’tje aan te zetten, met precies de tekst van de schakelaar op de pagina Meer ernaast. Na het
-// bewaren laadt de chat opnieuw; lukt het niet, dan blijft de knop staan met de melding.
+// De toestemming vraagt het MDK’tje zelf, als bericht in het gesprek (22/12/2026, nr. 7 en 13 van de werklijst): kort, in
+// gewone woorden. "Lees meer" klapt de volledige uitleg open: de tekst van de schakelaar op Meer, de uitleg van het
+// keuzevenster en het privacybeleid. Die volledige uitleg is ook wat er als bewijs bewaard wordt; aan de versie van de
+// toestemming verandert niets, dus wie al koos, kiest niet opnieuw. Tot de tik op de knop is er geen invoerveld en
+// weigert de server elke vraag: zonder ja gaat er niets naar de AI-dienst.
+// Na het bewaren laadt de chat opnieuw; lukt het niet, dan blijft de knop staan met de melding.
 function toonAanzetten(sessie){
  const scope=AI_SCOPES.find(s=>s.key==='ai_vraag');
- const blok=el('section','vraag-toestemming');blok.id='vraag-toestemming';
- const tekst=el('p','vraag-toestemming-tekst',t(scope.title));
- const knop=el('button','knop',t('MDK’tje aanzetten'));knop.type='button';knop.id='vraag-aanzetten';
+ const blok=el('section','vraag-toestemming');blok.id='vraag-toestemming';blok.setAttribute('aria-label',t('Toestemming'));
+ const vraag=bericht({role:'assistant',content:KORTE_VRAAG?t('Mag ik je logboek lezen? Dan denk ik mee over je training en je eten. Je logboek gaat daarvoor naar Anthropic, in de VS. Je kan dit altijd weer uitzetten bij Meer.'):t(VENSTER_TEKST)});
+ const meer=el('button','vraag-toestemming-meer',t('Lees meer'));meer.type='button';meer.id='vraag-toestemming-meer';meer.setAttribute('aria-expanded','false');meer.setAttribute('aria-controls','vraag-toestemming-volledig');
+ const volledig=el('div','vraag-toestemming-volledig');volledig.id='vraag-toestemming-volledig';volledig.hidden=KORTE_VRAAG;
+ const privacy=el('a','vraag-toestemming-link',t('Privacybeleid'));privacy.href=privacyAdres();
+ volledig.append(...(KORTE_VRAAG?[el('p','',t(VENSTER_TEKST))]:[]),el('p','',t('Dit zet je aan: {tekst}.',{tekst:t(scope.title)})),privacy);
+ meer.onclick=()=>{volledig.hidden=!volledig.hidden;meer.setAttribute('aria-expanded',String(!volledig.hidden));meer.textContent=volledig.hidden?t('Lees meer'):t('Minder tonen');};
+ vraag.append(...(KORTE_VRAAG?[meer]:[]),volledig);
+ const knop=el('button','knop vraag-aanzetten',t('MDK’tje aanzetten'));knop.type='button';knop.id='vraag-aanzetten';
  knop.onclick=async()=>{
   if(knop.disabled)return;knop.disabled=true;toonFout('');
-  try{await saveRecord('consents',{user_id:sessie.user.id,data:aiKeuze('ai_vraag',true,crypto.randomUUID())});await start();}
-  catch(error){knop.disabled=false;toonFout(t(error.message)||t('Je vraag is niet verstuurd. Controleer je verbinding en probeer opnieuw.'));}
+  try{await saveRecord('consents',{user_id:sessie.user.id,data:aiKeuze('ai_vraag',true,crypto.randomUUID(),{bron:'app-chat',context:'MDK Personal Coaching · Jouw MDK’tje',vensterTekst:VENSTER_TEKST})});vergeetAiToestemming();await start();}
+  catch(error){knop.disabled=false;toonFout(t(error.message)||t('Je keuze is niet bewaard. Controleer je verbinding en probeer opnieuw.'));}
  };
- blok.append(tekst,knop);
+ blok.append(vraag,knop);
  const form=root.querySelector('#vraag-form');if(form){form.hidden=true;form.before(blok);}else root.append(blok);
  for(const id of ['vraag-tips','vraag-foto'])root.querySelector(`#${id}`)?.setAttribute('hidden','');
 }
@@ -476,19 +545,26 @@ async function start(){
   if(nieuwBijOpenen(performance.getEntriesByType?.('navigation')?.[0]?.type)){try{opslag()?.removeItem(sleutel);}catch{/* dan blijft het vorige gesprek staan */}}
   berichten=leesBewaard(opslag()?.getItem(sleutel));gesprek={id:berichten.length?leesBewaardId(opslag()?.getItem(sleutel)):null};
   if(berichten.length){try{sinds=JSON.parse(opslag().getItem(sleutel)).sinds;}catch{sinds=Date.now();}}
+  if(openingVerlopen())berichten=[];
+  // Het eerste bericht wordt meteen mee opgehaald, zodat het er staat zodra het scherm er staat.
+  const openingen=isKlant&&!berichten.length?haalOpeningen():null;
   const status=await questionStatus();
   // Elke klant heeft een MDK’tje (19/11/2026). De status zegt of deze klant een voorstel kan krijgen: dat bepaalt
   // alleen het welkom van de eerste keer; of er een kaart komt, beslist de server bij elk antwoord.
   beschikbaar=status.beschikbaar===true;rest=Number.isInteger(status.rest)?status.rest:null;magVoorstel=status.voorstellen===true;fotoKan=beschikbaar&&status.foto===true;
   bouw();
+  magPraten=isKlant&&beschikbaar&&status.toestemming!==false;
+  const geopend=magPraten&&openingen?opent(openingen):Promise.resolve(false);
   // De eerdere gesprekken uit de databank. Lukt dat niet (geen verbinding, of de tabel bestaat nog niet), dan
   // werkt de chat zoals vroeger, met alleen het gesprek in deze browser.
   try{gesprekken=await listChats();}catch{gesprekken=null;}
   teken();kopBotje.speel('groet');
   // Sinds 26/11/2026 zet de klant Jouw MDK’tje zelf aan (uitdrukkelijke toestemming): tot dan is er alleen de knop.
   if(beschikbaar&&isKlant&&status.toestemming===false){toonAanzetten(sessie);return;}
+  // Wie op de pagina Gesprekken herlaadt of een andere taal kiest, staat daar nog.
+  if(history.state?.gesprekken&&gesprekken!==null)toonPaneel(true);
   if(!beschikbaar)toonFout(t('Jouw MDK’tje staat nog niet aan. Stel je vraag voorlopig aan je coach.'));
-  else begroet(sessie).catch(()=>{bezig=false;welkomBezig=false;teken();});
+  else geopend.then(klaar=>klaar?null:begroet(sessie)).catch(()=>{bezig=false;welkomBezig=false;teken();});
  }catch(error){
   root.innerHTML=renderError(t(error.message)||t('Dit laadt niet. Controleer je verbinding.'))+`<button id="vraag-retry" type="button" class="knop knop--stil" style="margin-top:12px">${t('Opnieuw proberen')}</button>`;
   document.getElementById('vraag-retry').onclick=start;
@@ -508,8 +584,11 @@ function naFocus(){
  herMeet();
 }
 pasHoogte();
-window.addEventListener('resize',herMeet);
+// Bij een andere breedte (het toestel draaien) of een letter die later binnenkomt, past de zin in het lege veld misschien op
+// één regel in plaats van twee, of omgekeerd: dan krijgt het veld opnieuw de juiste hoogte.
+window.addEventListener('resize',()=>{tekenTips();herMeet();});
 window.addEventListener('orientationchange',herMeet);
+document.fonts?.ready?.then(()=>tekenTips());
 window.visualViewport?.addEventListener('resize',herMeet);
 window.visualViewport?.addEventListener('scroll',pasHoogte);
 document.addEventListener('focusin',bijFocus);
@@ -517,11 +596,13 @@ document.addEventListener('focusin',bijFocus);
 document.addEventListener('focusout',()=>setTimeout(naFocus,0));
 // Vegen buiten het gesprek laat de pagina niet meeveren of verschuiven; binnen het gesprek en het invoerveld
 // mag vegen alleen als daar echt iets te scrollen valt.
+// Inzoomen mag (22/12/2026, nr. 11): twee vingers gaan altijd door, en wie ingezoomd is, schuift het beeld met één vinger.
 document.addEventListener('touchmove',event=>{
  const doel=event.target instanceof Element?event.target:null;
+ if(event.touches?.length>1||(window.visualViewport?.scale??1)>1.01)return;
  // Een blad boven de chat (de porties, het blad na een training) scrolt zelf.
  if(doel?.closest('dialog'))return;
- const lijst=doel?.closest('#vraag-lijst, #vraag-paneel'),veld=doel?.closest('#vraag-tekst'),vak=lijst||veld;
+ const lijst=doel?.closest('#vraag-lijst, #vraag-paneel, #vraag-toestemming'),veld=doel?.closest('#vraag-tekst'),vak=lijst||veld;
  if(!veegMag({inLijst:Boolean(lijst),inVeld:Boolean(veld),scrollHoogte:vak?.scrollHeight??0,vakHoogte:vak?.clientHeight??0})&&event.cancelable)event.preventDefault();
 },{passive:false});
 await start();

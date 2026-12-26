@@ -81,7 +81,7 @@ test('een klantpagina: de twee vaste stukjes in de kop lopen, en er wordt niets 
  expect(await page.evaluate(()=>sessionStorage.getItem('mdk-vorige'))).toBe('/app/metingen.html');
 });
 
-test('de workoutpagina: een oefenfoto die niet laadt, maakt plaats voor het vervangblok',async({page})=>{
+test('de workoutpagina: een beeld naast een oefening dat niet laadt, maakt plaats voor de halter',async({page})=>{
  const lou=await account('Lou');
  await page.goto(`${origin}/app/offline.html`);
  await page.evaluate(({key,session})=>localStorage.setItem(key,JSON.stringify(session)),{key:AUTH,session:lou.session});
@@ -90,10 +90,10 @@ test('de workoutpagina: een oefenfoto die niet laadt, maakt plaats voor het verv
  await page.route('**/app/programma.html',route=>route.abort());
  await page.goto(`${origin}/app/workout.html`);
  await expect(page.locator('.mdk-navigation a').first()).toBeVisible();
- await page.evaluate(()=>{const vak=document.createElement('div');vak.className='demo-kader';vak.id='proef-kader';
-  vak.innerHTML='<img id="proef-beeld" src="/assets/bestaat-niet.png" alt="proef"><div id="proef-terugval" class="demo-terugval" style="display:none;">vervangblok</div>';document.body.append(vak);});
- await expect(page.locator('#proef-terugval')).toHaveCSS('display','flex');
- await expect(page.locator('#proef-beeld')).toHaveCSS('display','none');
+ await page.evaluate(()=>{const vak=document.createElement('span');vak.className='oefening-beeldje';vak.id='proef-kader';
+  vak.innerHTML='<svg id="proef-halter" viewBox="0 0 24 24"><path d="M7.5 12h9"/></svg><img id="proef-beeld" src="/assets/bestaat-niet.png" alt="">';document.body.append(vak);});
+ await expect(page.locator('#proef-beeld')).toHaveCount(0);
+ await expect(page.locator('#proef-halter')).toHaveCount(1);
  // Een afbeelding buiten zo'n kader blijft met rust.
  await page.evaluate(()=>{const b=document.createElement('img');b.id='proef-los';b.src='/assets/bestaat-ook-niet.png';document.body.append(b);});
  await page.waitForTimeout(300);

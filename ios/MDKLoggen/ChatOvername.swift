@@ -2,7 +2,7 @@
 // De kaart toont wat er op het scherm stond en bij welke dag het hoort. De klant kijkt het na, past aan waar nodig en
 // tikt op Bewaren: pas dan gaat er iets naar zijn logboek, in dezelfde vorm als de web-app.
 //  - voeding  -> nutrition_logs, één maaltijd per soort maaltijd op het scherm (bron "schermafbeelding");
-//  - dag      -> de check-in van die dag (daily_logs): alleen de gelezen velden, de rest blijft staan;
+//  - dag      -> het Dagboek van die dag (daily_logs): alleen de gelezen velden, de rest blijft staan;
 //  - meting   -> body_metrics (type "tanita"), de rest van een bestaande meting blijft staan;
 //  - training -> workout_logs, zonder schema.
 // Staat er voor die dag al iets anders (of hetzelfde), dan zegt de kaart het eerst en vraagt ze "Toch bewaren".
@@ -10,20 +10,21 @@ import SwiftUI
 
 enum ChatOvernameRegels {
     struct Veld { let sleutel: String; let soort: String; let label: String; let eenheid: String; let min: Double; let max: Double; let geheel: Bool }
-    /// De velden van de check-in en van een meting, in de volgorde van de web-app.
-    static let dag: [Veld] = [
-        .init(sleutel: "gewicht", soort: "gewicht", label: "Gewicht", eenheid: "kg", min: 30, max: 300, geheel: false),
-        .init(sleutel: "stappen", soort: "stappen", label: "Stappen", eenheid: "", min: 0, max: 200_000, geheel: true),
-        .init(sleutel: "slaap", soort: "slaap", label: "Slaap", eenheid: "", min: 0, max: 1440, geheel: false),
-        .init(sleutel: "slaapScore", soort: "slaapscore", label: "Slaap-score", eenheid: "", min: 0, max: 100, geheel: false),
-        .init(sleutel: "rhr", soort: "rusthartslag", label: "Rusthartslag", eenheid: "bpm", min: 25, max: 150, geheel: false),
-        .init(sleutel: "hrv", soort: "hrv", label: "HRV", eenheid: "ms", min: 1, max: 300, geheel: false),
-    ]
-    static let meting: [Veld] = [
-        .init(sleutel: "weight", soort: "gewicht", label: "Gewicht", eenheid: "kg", min: 30, max: 300, geheel: false),
-        .init(sleutel: "fat_pct", soort: "vetpercentage", label: "Vet %", eenheid: "%", min: 3, max: 60, geheel: false),
-        .init(sleutel: "muscle", soort: "spiermassa", label: "Spiermassa", eenheid: "kg", min: 20, max: 100, geheel: false),
-    ]
+    /// De velden van het Dagboek en van een meting, in de volgorde van de web-app. Voor gewicht geldt overal in de app
+    /// dezelfde grens: 20 tot 400 kg.
+    static var dag: [Veld] { [
+        .init(sleutel: "gewicht", soort: "gewicht", label: t("Gewicht"), eenheid: "kg", min: 20, max: 400, geheel: false),
+        .init(sleutel: "stappen", soort: "stappen", label: t("Stappen"), eenheid: "", min: 0, max: 200_000, geheel: true),
+        .init(sleutel: "slaap", soort: "slaap", label: t("Slaap"), eenheid: "", min: 0, max: 1440, geheel: false),
+        .init(sleutel: "slaapScore", soort: "slaapscore", label: t("Slaapscore"), eenheid: "", min: 0, max: 100, geheel: false),
+        .init(sleutel: "rhr", soort: "rusthartslag", label: t("Rusthartslag"), eenheid: t("slagen per minuut"), min: 25, max: 150, geheel: false),
+        .init(sleutel: "hrv", soort: "hrv", label: t("Hartslagvariatie"), eenheid: "ms", min: 1, max: 300, geheel: false),
+    ] }
+    static var meting: [Veld] { [
+        .init(sleutel: "weight", soort: "gewicht", label: t("Gewicht"), eenheid: "kg", min: 20, max: 400, geheel: false),
+        .init(sleutel: "fat_pct", soort: "vetpercentage", label: t("Vetpercentage"), eenheid: "%", min: 3, max: 60, geheel: false),
+        .init(sleutel: "muscle", soort: "spiermassa", label: t("Spiermassa"), eenheid: "kg", min: 20, max: 100, geheel: false),
+    ] }
     static func velden(_ deel: String) -> [Veld] { deel == "dag" ? dag : deel == "meting" ? meting : [] }
     static let nutrienten: [(String, Double)] = [("kcal", 15000), ("eiwit", 1000), ("kh", 2000), ("vet", 1000), ("vezels", 300)]
     static let bron = "schermafbeelding", itemBron = "scherm"
@@ -58,10 +59,37 @@ enum ChatOvernameRegels {
             return !waarden.isEmpty && waarden.allSatisfy { s, w in lijst.contains { $0.sleutel == s } && (w.getal.map { $0 >= 0 && $0 <= (lijst.first { $0.sleutel == s }?.max ?? 0) } ?? false) }
         case "training":
             let oefeningen = a["oefeningen"].lijst
-            return oefeningen.allSatisfy { o in !(o["naam"].tekst ?? "").isEmpty && !o["sets"].lijst.isEmpty && o["sets"].lijst.allSatisfy { ($0["reps"].getal ?? 0) >= 1 } }
+            return oefeningen.allSatisfy { o in
+                !(o["naam"].tekst ?? "").isEmpty && !o["sets"].lijst.isEmpty && o["sets"].lijst.allSatisfy { ($0["reps"].getal ?? 0) >= 1 && ($0["kg"].isNull || (0...1500).contains($0["kg"].getal ?? -1)) }
+            }
                 && (!oefeningen.isEmpty || a["duur"].getal != nil)
         default: return false
         }
+    }
+
+    /// De sets van een oefening waar op het scherm geen gewicht bij stond (mistKg in mdktje-scherm.js). De app vult nooit
+    /// zelf 0 in: de kaart vraagt het gewicht, en leeg blijft leeg. Zodra de klant typt, onthoudt `zonderKg` welke het waren.
+    static func zonderKg(_ o: JSON) -> [Int] {
+        let onthouden = o["zonderKg"].lijst.compactMap { $0.getal.map { Int($0) } }
+        return onthouden.isEmpty ? o["sets"].lijst.enumerated().filter { $0.element["kg"].getal == nil }.map(\.offset) : onthouden
+    }
+    static func metKg(_ o: JSON, _ kg: Double?) -> JSON {
+        let welke = zonderKg(o)
+        var uit = o
+        uit["zonderKg"] = .lijst(welke.map { .getal(Double($0)) })
+        uit["sets"] = .lijst(o["sets"].lijst.enumerated().map { i, set in
+            var nieuw = set
+            if welke.contains(i) { nieuw["kg"] = .van(kg) }
+            return nieuw
+        })
+        return uit
+    }
+    /// "10 × 60 kg, 8 × 60 kg"; zonder gewicht op het scherm: "15 herhalingen".
+    static func setsTekst(_ o: JSON) -> String {
+        o["sets"].lijst.map { set in
+            guard let kg = set["kg"].getal else { return meervoud(Int(set["reps"].getal ?? 0), "{n} herhaling", "{n} herhalingen") }
+            return "\(TrainingTekst.js(set["reps"])) × \(getal(kg)) kg"
+        }.joined(separator: ", ")
     }
 
     /// Een oefening uit de schermafbeelding krijgt het id uit de oefenlijst alleen als de naam exact overeenkomt.
@@ -74,8 +102,8 @@ enum ChatOvernameRegels {
     /// De rijen voor het logboek, in de vorm die de rest van de app verwacht. `bestaand` is de data van de rij die er
     /// voor die dag al staat (check-in of meting): alleen de velden van het voorstel worden gezet, de rest blijft.
     static func rijen(_ a: JSON, gebruiker: String, bestaand: JSON?, catalogus: [Oefening]) throws -> [(tabel: String, rij: JSON)] {
-        guard geldig(a) else { throw AppFout("Dit voorstel is niet meer geldig. Stuur de schermafbeelding opnieuw.") }
-        guard let datum = a["datum"].tekst, isDatum(datum) else { throw AppFout("Kies eerst de dag waar deze gegevens bij horen.") }
+        guard geldig(a) else { throw AppFout(t("Dit voorstel is niet meer geldig. Stuur de schermafbeelding opnieuw.")) }
+        guard let datum = a["datum"].tekst, isDatum(datum) else { throw AppFout(t("Kies eerst de dag waar deze gegevens bij horen.")) }
         let ids = a["ids"].lijst.compactMap(\.tekst)
         func id(_ i: Int) -> JSON { ids.indices.contains(i) ? .tekst(ids[i]) : .null }
         switch a["deel"].tekst {
@@ -83,7 +111,7 @@ enum ChatOvernameRegels {
             // De producten per maaltijd zoals ze op het scherm staan; wat geen maaltijd heeft, krijgt die van de klant.
             var volgorde: [String] = [], groepen: [String: [JSON]] = [:]
             for item in a["items"].lijst {
-                guard let m = item["maaltijd"].tekst ?? a["maaltijd"].tekst, ChatRegels.maaltijden.contains(m) else { throw AppFout("Kies eerst bij welke maaltijd dit hoort.") }
+                guard let m = item["maaltijd"].tekst ?? a["maaltijd"].tekst, ChatRegels.maaltijden.contains(m) else { throw AppFout(t("Kies eerst bij welke maaltijd dit hoort.")) }
                 if groepen[m] == nil { volgorde.append(m) }
                 groepen[m, default: []].append(item)
             }
@@ -123,7 +151,7 @@ enum ChatOvernameRegels {
                 let naam = o["naam"].tekst ?? "", gevonden = zoekOefening(naam, catalogus)
                 for (i, set) in o["sets"].lijst.enumerated() {
                     sets.append(["exercise_id": .tekst(gevonden?.id ?? ""), "exercise_name": .tekst(gevonden?.name_nl ?? naam), "set_num": .getal(Double(i + 1)),
-                                 "reps": set["reps"], "weight_kg": .getal(set["kg"].getal ?? 0), "rpe": nil, "notes": "", "original_exercise_id": "", "original_exercise_name": ""])
+                                 "reps": set["reps"], "weight_kg": .van(set["kg"].getal), "rpe": nil, "notes": "", "original_exercise_id": "", "original_exercise_name": ""])
                 }
             }
             if sets.isEmpty {
@@ -138,7 +166,7 @@ enum ChatOvernameRegels {
         }
     }
 
-    /// Wat een voorstel in de check-in of de meting van die dag zou overschrijven: (label, was).
+    /// Wat een voorstel in het Dagboek of de meting van die dag zou overschrijven: (label, was).
     static func overschrijft(_ a: JSON, _ bestaand: JSON?) -> [(String, String)] {
         guard let bestaand, bestaand.object != nil, let deel = a["deel"].tekst, deel == "dag" || deel == "meting" else { return [] }
         return velden(deel).compactMap { veld in
@@ -147,7 +175,10 @@ enum ChatOvernameRegels {
             let was = ruw.tekst ?? ruw.getal.map(TrainingTekst.js) ?? ""
             if ruw.isNull || was.trimmingCharacters(in: .whitespaces).isEmpty { return nil }
             let anders = veld.sleutel == "slaap" ? was != duurTekst(nieuw) : Double(was.replacingOccurrences(of: ",", with: ".")) != nieuw
-            return anders ? (veld.label, was) : nil
+            guard anders else { return nil }
+            // Zoals de klant het leest: "72,3 kg", niet "72.3".
+            guard let getalWas = Double(was.replacingOccurrences(of: ",", with: ".")) else { return (veld.label, was) }
+            return (veld.label, getal(getalWas) + (veld.eenheid.isEmpty ? "" : " \(veld.eenheid)"))
         }
     }
 
@@ -198,12 +229,12 @@ struct ChatOvernameKaart: View {
     private var open: Bool { actie["stand"].tekst == "open" }
 
     var body: some View {
-        let titel = ["voeding": "Voeding uit je schermafbeelding", "dag": "Gezondheidsgegevens uit je schermafbeelding", "meting": "Meting uit je schermafbeelding", "training": "Training uit je schermafbeelding"][deel] ?? ""
+        let titel = ["voeding": t("Voeding uit je schermafbeelding"), "dag": t("Gezondheidsgegevens uit je schermafbeelding"), "meting": t("Meting uit je schermafbeelding"), "training": t("Training uit je schermafbeelding")][deel] ?? ""
         ChatKaartVak(open: open) {
             ChatKaartKop(tekst: actie["app"].tekst.map { "\(titel) (\($0))" } ?? titel)
             if actie["stand"].tekst == "bewaard" {
-                ChatKaartRegel(tekst: "Bewaard bij \(R.dagTekst(actie["resultaat"]["datum"].tekst ?? "")).")
-                ChatKaartLink(tekst: ["voeding": "Bekijk je dag", "dag": "Bekijk je check-in", "meting": "Bekijk je metingen", "training": "Bekijk je voortgang"][deel] ?? "") {
+                ChatKaartRegel(tekst: t("Bewaard bij {dag}.", ["dag": R.dagTekst(actie["resultaat"]["datum"].tekst ?? "")]))
+                ChatKaartLink(tekst: ["voeding": t("Bekijk je dag"), "dag": t("Bekijk je dagboek"), "meting": t("Bekijk je metingen"), "training": t("Bekijk je voortgang")][deel] ?? "") {
                     switch deel {
                     case "voeding": navigatie.ga(.voeding)
                     case "dag": navigatie.open(.checkIn)
@@ -215,15 +246,15 @@ struct ChatOvernameKaart: View {
                 dagRegel
                 lijst
                 if open, R.kiestMaaltijd(actie) { maaltijdKeuze }
-                if open, R.heeftSchatting(actie) { ChatKaartStil(tekst: "Wat niet op je schermafbeelding stond, is geschat zoals bij een foto van een maaltijd. Kijk het na.") }
+                if open, R.heeftSchatting(actie) { ChatKaartStil(tekst: t("Wat niet op je schermafbeelding stond, is geschat zoals bij een foto van een maaltijd. Kijk het na.")) }
                 let overig = actie["overig"].lijst.compactMap(\.tekst)
-                if !overig.isEmpty { ChatKaartStil(tekst: "Ook op het scherm, zonder plaats in de app: \(overig.joined(separator: "; "))") }
-                if let onleesbaar = actie["onleesbaar"].tekst, !onleesbaar.isEmpty { ChatKaartStil(tekst: "Niet leesbaar: \(onleesbaar)") }
+                if !overig.isEmpty { ChatKaartStil(tekst: t("Ook op het scherm, zonder plaats in de app: {tekst}", ["tekst": overig.joined(separator: "; ")])) }
+                if let onleesbaar = actie["onleesbaar"].tekst, !onleesbaar.isEmpty { ChatKaartStil(tekst: t("Niet leesbaar: {tekst}", ["tekst": onleesbaar])) }
                 if open {
-                    ChatKnoppen(ja: zeker ? "Toch bewaren" : "Bewaren", bezig: bezig, jaActie: { Task { await bewaar() } }, neeActie: { model.werkBij(sleutel, sessie) { $0["stand"] = "gesloten" } })
-                    if let melding { Text(melding).font(.tekst(13)).foregroundStyle(meldingFout ? Color(hex: 0xffb8ad) : Kleur.dim).fixedSize(horizontal: false, vertical: true) }
+                    ChatKnoppen(ja: zeker ? t("Toch bewaren") : t("Bewaren"), bezig: bezig, jaActie: { Task { await bewaar() } }, neeActie: { model.werkBij(sleutel, sessie) { $0["stand"] = "gesloten" } })
+                    if let melding { Text(melding).font(.tekst(14)).foregroundStyle(meldingFout ? Color(hex: 0xffb8ad) : Kleur.dim).fixedSize(horizontal: false, vertical: true) }
                 } else {
-                    ChatKaartStil(tekst: "Niet bewaard.")
+                    ChatKaartStil(tekst: t("Niet bewaard."))
                 }
             }
         }
@@ -234,23 +265,26 @@ struct ChatOvernameKaart: View {
 
     @ViewBuilder private var dagRegel: some View {
         let datum = actie["datum"].tekst ?? ""
-        HStack(spacing: 10) {
-            Text("Dag").font(.tekst(14)).foregroundStyle(Kleur.dim)
-            Spacer(minLength: 4)
-            if datum.isEmpty {
-                Button { dagKiezen = true } label: {
-                    Text("Kies de dag").font(.tekst(16)).foregroundStyle(Kleur.tekst).padding(.horizontal, 12).frame(minHeight: 44)
-                        .background(Kleur.veld).clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(Kleur.lijn, lineWidth: 1))
-                }
-                .buttonStyle(.plain).disabled(!open).accessibilityLabel("Dag van deze gegevens")
-            } else {
-                DatePicker("Dag van deze gegevens", selection: Binding(get: { Opmaak.dag(datum) ?? Date() }, set: { zetDag($0) }), in: ...Date(), displayedComponents: .date)
-                    .labelsHidden().datePickerStyle(.compact).environment(\.locale, Opmaak.locale).tint(Kleur.accent).disabled(!open).frame(minHeight: 44)
-            }
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 10) { Text(t("Dag")).foregroundStyle(Kleur.dim); Spacer(minLength: 4); dagKeuze(datum) }
+            VStack(alignment: .leading, spacing: 4) { Text(t("Dag")).foregroundStyle(Kleur.dim); dagKeuze(datum) }
         }
-        if datum.isEmpty { ChatKaartStil(tekst: "Er staat geen dag op het scherm. Kies de dag.") }
-        else if let tekst = actie["datumTekst"].tekst, !tekst.isEmpty { ChatKaartStil(tekst: "Op het scherm: \(tekst)") }
+        .font(.tekst(15))
+        if datum.isEmpty { ChatKaartStil(tekst: t("Er staat geen dag op het scherm. Kies de dag.")) }
+        else if let tekst = actie["datumTekst"].tekst, !tekst.isEmpty { ChatKaartStil(tekst: t("Op het scherm: {tekst}", ["tekst": tekst])) }
+    }
+
+    @ViewBuilder private func dagKeuze(_ datum: String) -> some View {
+        if open {
+            Button { dagKiezen = true } label: {
+                Text(datum.isEmpty ? t("Kies de dag") : R.dagTekst(datum)).font(.tekst(16)).foregroundStyle(Kleur.tekst).padding(.horizontal, 12).padding(.vertical, 6).frame(minHeight: 44)
+                    .background(Kleur.veld).clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(Kleur.lijn, lineWidth: 1))
+            }
+            .buttonStyle(.plain).accessibilityLabel(t("Dag van deze gegevens")).accessibilityValue(datum.isEmpty ? "" : R.dagTekst(datum))
+        } else if !datum.isEmpty {
+            Text(R.dagTekst(datum)).foregroundStyle(Kleur.tekst)
+        }
     }
 
     private func zetDag(_ d: Date) {
@@ -268,10 +302,14 @@ struct ChatOvernameKaart: View {
                 let items = actie["items"].lijst
                 ForEach(Array(items.enumerated()), id: \.offset) { i, item in product(i, item, weg: open && items.count > 1) }
             } else if deel == "training" {
-                let kop = [actie["naam"].tekst ?? "", actie["duur"].getal.map { "\(R.getal($0)) min" } ?? "", actie["afstand"].getal.map { "\(R.getal($0)) km" } ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")
-                if !kop.isEmpty { Text(kop).font(.tekst(14)).foregroundStyle(Kleur.dim) }
-                ForEach(Array(actie["oefeningen"].lijst.enumerated()), id: \.offset) { _, o in
-                    ChatRegel(naam: o["naam"].tekst ?? "", waarde: o["sets"].lijst.map { "\(TrainingTekst.js($0["reps"])) × \($0["kg"].getal.map { "\(R.getal($0)) kg" } ?? "lichaamsgewicht")" }.joined(separator: ", "))
+                let kop = [actie["naam"].tekst ?? "", actie["duur"].getal.map { "\(R.getal($0)) min" } ?? "", actie["afstand"].getal.map { "\(R.getal($0)) km" } ?? ""].filter { !$0.isEmpty }.joined(separator: ", ")
+                if !kop.isEmpty { Text(kop).font(.tekst(15)).foregroundStyle(Kleur.dim) }
+                ForEach(Array(actie["oefeningen"].lijst.enumerated()), id: \.offset) { i, o in
+                    ChatRegel(naam: o["naam"].tekst ?? "", waarde: R.setsTekst(o))
+                    if open, !R.zonderKg(o).isEmpty { gewichtVraag(i, o) }
+                }
+                if open, actie["oefeningen"].lijst.contains(where: { !R.zonderKg($0).isEmpty }) {
+                    ChatKaartStil(tekst: t("Er stond geen gewicht op het scherm. Enkel je eigen gewicht? Vul 0 in. Weet je het niet meer, laat het dan leeg."))
                 }
             } else {
                 ForEach(R.velden(deel).filter { actie["waarden"][$0.sleutel].getal != nil }, id: \.sleutel) { veld in waarde(veld) }
@@ -281,22 +319,42 @@ struct ChatOvernameKaart: View {
 
     private func product(_ i: Int, _ item: JSON, weg: Bool) -> some View {
         let naam = item["naam"].tekst ?? ""
-        let regel = [item["kcal"].getal.map { "\(R.getal($0)) kcal" }, item["eiwit"].getal.map { "\(R.getal($0)) g eiwit" }, item["kh"].getal.map { "\(R.getal($0)) g koolhydraten" },
-                     item["vet"].getal.map { "\(R.getal($0)) g vet" }, item["vezels"].getal.map { "\(R.getal($0)) g vezels" }].compactMap { $0 }.joined(separator: " · ")
-        let onder = [item["maaltijd"].tekst.flatMap { ChatRegels.maaltijd[$0] } ?? "", regel].filter { !$0.isEmpty }.joined(separator: " · ")
-        let geschat = item["geschat"].lijst.compactMap(\.tekst).map { ["kcal": "kcal", "eiwit": "eiwit", "kh": "koolhydraten", "vet": "vet", "vezels": "vezels"][$0] ?? $0 }
+        let stof = ["kcal": "kcal", "eiwit": t("eiwit"), "kh": t("koolhydraten"), "vet": t("vet"), "vezels": t("vezels")]
+        let regel = R.nutrienten.compactMap { veld, _ in item[veld].getal.map { veld == "kcal" ? "\(R.getal($0)) kcal" : "\(R.getal($0)) g \(stof[veld] ?? veld)" } }.joined(separator: ", ")
+        let onder = [item["maaltijd"].tekst.flatMap { ChatRegels.maaltijd[$0] } ?? "", regel].filter { !$0.isEmpty }.joined(separator: ": ")
+        let geschat = item["geschat"].lijst.compactMap(\.tekst).map { stof[$0] ?? $0 }
         return HStack(alignment: .center, spacing: 6) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(item["hoeveelheid"].tekst.map { "\(naam) · \($0)" } ?? naam).font(.tekst(14, .medium)).foregroundStyle(Kleur.tekst).fixedSize(horizontal: false, vertical: true)
-                if !onder.isEmpty { Text(onder).font(.tekst(12)).foregroundStyle(Kleur.dim).fixedSize(horizontal: false, vertical: true) }
-                if !geschat.isEmpty { Text("Geschat: \(geschat.joined(separator: ", "))").font(.tekst(12)).italic().foregroundStyle(Kleur.dim) }
+                Text(item["hoeveelheid"].tekst.map { "\(naam), \($0)" } ?? naam).font(.tekst(15, .medium)).foregroundStyle(Kleur.tekst).fixedSize(horizontal: false, vertical: true)
+                if !onder.isEmpty { Text(onder).font(.tekst(14)).foregroundStyle(Kleur.dim).fixedSize(horizontal: false, vertical: true) }
+                if !geschat.isEmpty { Text(t("Geschat: {tekst}", ["tekst": geschat.joined(separator: ", ")])).font(.tekst(14)).italic().foregroundStyle(Kleur.dim).fixedSize(horizontal: false, vertical: true) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             if weg {
                 Button { zeker = false; model.werkBij(sleutel, sessie) { a in var l = a["items"].lijst; if l.indices.contains(i) { l.remove(at: i) }; a["items"] = .lijst(l) } } label: {
                     Text("×").font(.tekst(22)).foregroundStyle(Kleur.dim).frame(width: 44, height: 44)
                 }
-                .buttonStyle(.plain).accessibilityLabel("Haal \(naam) weg")
+                .buttonStyle(.plain).accessibilityLabel(t("Haal {naam} weg", ["naam": naam]))
+            }
+        }
+    }
+
+    /// Er stond geen gewicht op het scherm: de kaart vraagt het, en leeg laten mag.
+    private func gewichtVraag(_ i: Int, _ o: JSON) -> some View {
+        let vraag = Text(t("Hoeveel kg?")).font(.tekst(15)).foregroundStyle(Kleur.dim).accessibilityHidden(true)
+        return ViewThatFits(in: .horizontal) {
+            HStack(spacing: 10) { vraag; Spacer(minLength: 0); kgVeld(i, o) }
+            VStack(alignment: .leading, spacing: 4) { vraag; kgVeld(i, o) }
+        }
+    }
+
+    private func kgVeld(_ i: Int, _ o: JSON) -> some View {
+        ChatKgVeld(nu: R.zonderKg(o).first.flatMap { n in o["sets"].lijst.indices.contains(n) ? o["sets"].lijst[n]["kg"].getal : nil }, naam: o["naam"].tekst ?? "") { kg in
+            zeker = false
+            model.werkBij(sleutel, bewaren: false, sessie) { a in
+                var lijst = a["oefeningen"].lijst
+                if lijst.indices.contains(i) { lijst[i] = R.metKg(lijst[i], kg) }
+                a["oefeningen"] = .lijst(lijst)
             }
         }
     }
@@ -305,10 +363,10 @@ struct ChatOvernameKaart: View {
         let n = actie["waarden"][veld.sleutel].getal ?? 0
         let naam = veld.eenheid.isEmpty ? veld.label : "\(veld.label) (\(veld.eenheid))"
         HStack(spacing: 10) {
-            Text(naam).font(.tekst(14)).foregroundStyle(Kleur.dim).frame(maxWidth: .infinity, alignment: .leading)
+            Text(naam).font(.tekst(15)).foregroundStyle(Kleur.dim).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
             // De slaapduur staat er zoals op het scherm; de rest kan de klant nog aanpassen.
             if veld.sleutel == "slaap" || !open {
-                Text(veld.sleutel == "slaap" ? R.duurTekst(n) : R.getal(n)).font(.tekst(14)).foregroundStyle(Kleur.tekst).monospacedDigit()
+                Text(veld.sleutel == "slaap" ? R.duurTekst(n) : R.getal(n)).font(.tekst(15)).foregroundStyle(Kleur.tekst).monospacedDigit()
             } else {
                 ChatBereikVeld(waarde: n, veld: veld, label: naam) { nieuw in
                     zeker = false
@@ -321,7 +379,7 @@ struct ChatOvernameKaart: View {
 
     private var maaltijdKeuze: some View {
         HStack(spacing: 10) {
-            Text("Maaltijd").font(.tekst(14)).foregroundStyle(Kleur.dim)
+            Text(t("Maaltijd")).font(.tekst(15)).foregroundStyle(Kleur.dim)
             Spacer(minLength: 4)
             Menu {
                 ForEach(ChatRegels.maaltijden, id: \.self) { m in
@@ -329,14 +387,14 @@ struct ChatOvernameKaart: View {
                 }
             } label: {
                 HStack(spacing: 6) {
-                    Text(actie["maaltijd"].tekst.flatMap { ChatRegels.maaltijd[$0] } ?? "Kies een maaltijd").font(.tekst(16)).foregroundStyle(Kleur.tekst)
-                    Image(systemName: "chevron.up.chevron.down").font(.system(size: 12)).foregroundStyle(Kleur.dim)
+                    Text(actie["maaltijd"].tekst.flatMap { ChatRegels.maaltijd[$0] } ?? t("Kies een maaltijd")).font(.tekst(16)).foregroundStyle(Kleur.tekst)
+                    Image(systemName: "chevron.up.chevron.down").font(.tekst(13)).foregroundStyle(Kleur.dim).accessibilityHidden(true)
                 }
                 .padding(.horizontal, 12).frame(minHeight: 44)
                 .background(Kleur.veld).clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(Kleur.lijn, lineWidth: 1))
             }
-            .accessibilityLabel("Maaltijd")
+            .accessibilityLabel(t("Maaltijd"))
         }
     }
 
@@ -347,9 +405,9 @@ struct ChatOvernameKaart: View {
     private func bewaar() async {
         guard !bezig, let wie = sessie.tokens?.userId else { return }
         melding = nil; meldingFout = false
-        guard let datum = actie["datum"].tekst, !datum.isEmpty else { fout("Kies eerst de dag waar deze gegevens bij horen."); return }
-        if R.kiestMaaltijd(actie), actie["maaltijd"].tekst == nil { fout("Kies eerst bij welke maaltijd dit hoort."); return }
-        guard R.geldig(actie) else { fout("Dit voorstel is niet meer geldig. Stuur de schermafbeelding opnieuw."); return }
+        guard let datum = actie["datum"].tekst, !datum.isEmpty else { fout(t("Kies eerst de dag waar deze gegevens bij horen.")); return }
+        if R.kiestMaaltijd(actie), actie["maaltijd"].tekst == nil { fout(t("Kies eerst bij welke maaltijd dit hoort.")); return }
+        guard R.geldig(actie) else { fout(t("Dit voorstel is niet meer geldig. Stuur de schermafbeelding opnieuw.")); return }
         bezig = true
         defer { bezig = false }
         do {
@@ -367,7 +425,7 @@ struct ChatOvernameKaart: View {
                 let anders = R.overschrijft(a, bestaand)
                 if !anders.isEmpty, !zeker {
                     zeker = true
-                    melding = "Voor die dag staat er al iets anders: \(anders.map { "\($0.0) \($0.1)" }.joined(separator: ", ")). Tik op Toch bewaren om het te vervangen."
+                    melding = t("Voor die dag staat er al iets anders: {tekst}. Tik op Toch bewaren om het te vervangen.", ["tekst": anders.map { "\($0.0) \($0.1)" }.joined(separator: ", ")])
                     return
                 }
             }
@@ -376,9 +434,9 @@ struct ChatOvernameKaart: View {
                 if !al.isEmpty {
                     zeker = true
                     let dag = R.dagTekst(datum)
-                    melding = deel == "training" ? "Deze training staat al in je logboek van \(dag). Wil je ze er nog eens bij zetten? Tik dan op Toch bewaren."
-                        : al.count == a["items"].lijst.count ? "Dit staat al in je dagboek van \(dag). Wil je het er nog eens bij zetten? Tik dan op Toch bewaren."
-                        : "Dit staat al in je dagboek van \(dag): \(al.joined(separator: ", ")). Haal weg wat er al staat, of tik op Toch bewaren om alles toe te voegen."
+                    melding = deel == "training" ? t("Deze training staat al bij {dag}. Wil je ze er nog eens bij zetten? Tik dan op Toch bewaren.", ["dag": dag])
+                        : al.count == a["items"].lijst.count ? t("Dit staat al bij je voeding van {dag}. Wil je het er nog eens bij zetten? Tik dan op Toch bewaren.", ["dag": dag])
+                        : t("Dit staat al bij je voeding van {dag}: {tekst}. Haal weg wat er al staat, of tik op Toch bewaren om alles toe te voegen.", ["dag": dag, "tekst": al.joined(separator: ", ")])
                     return
                 }
             }
@@ -391,7 +449,7 @@ struct ChatOvernameKaart: View {
             model.speel(.toegepast)
         } catch {
             let tekst = error.localizedDescription
-            fout(tekst.isEmpty ? "Bewaren is niet gelukt. Probeer opnieuw." : tekst)
+            fout(tekst.isEmpty ? t("Bewaren is niet gelukt. Probeer opnieuw.") : tekst)
         }
     }
 }
@@ -417,6 +475,23 @@ private struct ChatBereikVeld: View {
     }
 }
 
+/// Het gewicht bij een oefening waar op het scherm geen kg bij stond.
+private struct ChatKgVeld: View {
+    let nu: Double?
+    let naam: String
+    let zet: (Double?) -> Void
+    @State private var tekst = ""
+    @FocusState private var actief: Bool
+    @ScaledMetric(relativeTo: .body) private var breed: CGFloat = 88
+
+    var body: some View {
+        TextField("", text: $tekst).keyboardType(.decimalPad).focused($actief).multilineTextAlignment(.trailing)
+            .onAppear { tekst = nu.map { Getal.veld($0) } ?? "" }
+            .onChange(of: tekst) { if actief { zet(Getal.lees(tekst).flatMap { (0...1500).contains($0) ? $0 : nil }) } }
+            .chatVeld().frame(width: min(breed, 180)).accessibilityLabel(t("Kg voor {naam}, leeg laten mag", ["naam": naam]))
+    }
+}
+
 /// De dag kiezen als er geen dag op het scherm stond.
 private struct ChatDagKiezer: View {
     @Environment(\.dismiss) private var sluit
@@ -425,10 +500,10 @@ private struct ChatDagKiezer: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text("KIES DE DAG").font(.kop(30)).foregroundStyle(Kleur.tekst).accessibilityAddTraits(.isHeader)
-            DatePicker("Dag van deze gegevens", selection: $begin, in: ...Date(), displayedComponents: .date)
+            Kop(tekst: t("Kies de dag"), maat: 32).accessibilityLabel(t("Kies de dag")).accessibilityAddTraits(.isHeader)
+            DatePicker(t("Dag van deze gegevens"), selection: $begin, in: ...Date(), displayedComponents: .date)
                 .datePickerStyle(.graphical).environment(\.locale, Opmaak.locale).tint(Kleur.accent).labelsHidden()
-            Button("KIES DEZE DAG") { kies(begin); sluit() }.buttonStyle(HoofdKnop())
+            Button(t("Kies deze dag")) { kies(begin); sluit() }.buttonStyle(HoofdKnop())
         }
         .padding(20)
         .frame(maxHeight: .infinity, alignment: .top)

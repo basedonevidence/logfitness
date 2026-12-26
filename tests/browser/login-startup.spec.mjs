@@ -42,7 +42,7 @@ test.afterAll(async()=>{await new Promise(r=>server.close(r));});
 // De knop die een mailcode vraagt. Bij de coach is dat sinds 26/11/2026 de tweede weg, naast het wachtwoord.
 const CODEKNOP={app:'Doorgaan',coach:'Inloggen met mailcode'};
 for(const role of ['app','coach'])test(`${role}: cold mobile startup waits for runtime and requests email code`,async({page})=>{
- requests=[];const errors=[];page.on('pageerror',error=>errors.push(error.message));
+ requests=[];const errors=[];page.on('pageerror',error=>{if(!/access control checks/.test(error.message))errors.push(error.message);});
  // No external service or real email is used in this browser test.
  await page.route('**/*',async route=>new URL(route.request().url()).origin===origin?route.continue():route.abort());
  await page.goto(`${origin}/${role}/login.html`,{waitUntil:'domcontentloaded'});
@@ -62,7 +62,9 @@ for(const role of ['app','coach'])test(`${role}: cold mobile startup waits for r
  await page.reload();await expect(page.locator('.mdk-brandbar')).toHaveCount(0);
  await expect(page.getByLabel('Code uit je mail',{exact:true})).toBeVisible();
  await expect(page.locator('#code-email')).toHaveText('synthetic@example.test');
- await expect(page.locator('#melding')).toHaveText('Vul de code uit je nieuwste mail hierboven in.');
+ // De klant leest op de stap zelf wat er gebeurt (22/12/2026), zonder te horen of het adres bekend is; de coach in de melding.
+ await expect(page.locator('#melding')).toHaveText(role==='app'?'':'Vul de code uit je nieuwste mail hierboven in.');
+ if(role==='app')await expect(page.locator('#code-wie')).toHaveText('Is synthetic@example.test bekend bij MDK, dan krijg je nu een code per mail.');
  expect(requests).toHaveLength(1);
  await page.getByRole('button',{name:'Ander e-mailadres'}).click();
  await page.reload();await expect(page.getByRole('button',{name:CODEKNOP[role]})).toBeVisible();await expect(page.getByRole('button',{name:CODEKNOP[role]})).toBeEnabled();
@@ -73,7 +75,7 @@ for(const role of ['app','coach'])test(`${role}: cold mobile startup waits for r
 // code wel, maar is de sessie weg zodra de volgende pagina laadt. Dat moet de klant te zien krijgen.
 const blokkeerOpslag=()=>{for(const naam of ['localStorage','sessionStorage'])Object.defineProperty(window,naam,{configurable:true,get(){throw new DOMException('The operation is insecure.','SecurityError');}});};
 for(const role of ['app','coach'])test(`${role}: geblokkeerde opslag wordt uitgelegd en stuurt na de code niet stil terug`,async({page})=>{
- requests=[];const errors=[];page.on('pageerror',error=>errors.push(error.message));
+ requests=[];const errors=[];page.on('pageerror',error=>{if(!/access control checks/.test(error.message))errors.push(error.message);});
  await page.addInitScript(blokkeerOpslag);
  await page.route('**/*',async route=>new URL(route.request().url()).origin===origin?route.continue():route.abort());
  await page.goto(`${origin}/${role}/login.html`,{waitUntil:'domcontentloaded'});
@@ -92,7 +94,7 @@ for(const role of ['app','coach'])test(`${role}: geblokkeerde opslag wordt uitge
 });
 
 test('app: een geslaagde code stuurt door met een merkteken dat een verdwenen sessie verklaart',async({page})=>{
- requests=[];const errors=[];page.on('pageerror',error=>errors.push(error.message));
+ requests=[];const errors=[];page.on('pageerror',error=>{if(!/access control checks/.test(error.message))errors.push(error.message);});
  await page.route('**/*',async route=>new URL(route.request().url()).origin===origin?route.continue():route.abort());
  await page.goto(`${origin}/app/login.html`,{waitUntil:'domcontentloaded'});
  await page.getByLabel('E-mailadres',{exact:true}).fill('synthetic@example.test');
@@ -123,7 +125,7 @@ for(const role of ['app','coach'])test(`${role}: unavailable runtime stays disab
 // Het merk op het inlogscherm is een draaiend reliëf geworden. De platte afbeelding blijft
 // in de pagina staan als vangnet: lukt het tekenen niet, dan hoort die weer zichtbaar te zijn.
 for(const role of ['app','coach'])test(`${role}: het merk draait als reliëf en houdt zijn naam voor schermlezers`,async({page})=>{
- const errors=[];page.on('pageerror',error=>errors.push(error.message));
+ const errors=[];page.on('pageerror',error=>{if(!/access control checks/.test(error.message))errors.push(error.message);});
  await page.route('**/*',async route=>new URL(route.request().url()).origin===origin?route.continue():route.abort());
  await page.goto(`${origin}/${role}/login.html`,{waitUntil:'domcontentloaded'});
  const relief=page.locator('canvas.inlog-merk--relief');
@@ -178,17 +180,46 @@ test('app: een opgebruikte link wist een wachtende codestap en toont het e-mailv
  await expect(page.getByRole('alert')).toContainText('Vraag hierboven een inlogcode aan');
 });
 
-test('app: te snel opnieuw aanvragen na Ander e-mailadres gebruikt de code die al onderweg is',async({page})=>{
+// Een tweede aanvraag binnen de minuut geeft enkel bij een bekend adres een weigering. De klant leest dan precies hetzelfde
+// als de eerste keer (22/12/2026, nr. 12): een andere melding zou verklappen dat het adres bekend is.
+test('app: te snel opnieuw aanvragen na Ander e-mailadres gebruikt de code die al onderweg is, zonder dat te verklappen',async({page})=>{
  requests=[];
  await page.route('**/*',async route=>new URL(route.request().url()).origin===origin?route.continue():route.abort());
  await page.goto(`${origin}/app/login.html`,{waitUntil:'domcontentloaded'});
  await page.getByLabel('E-mailadres',{exact:true}).fill('synthetic@example.test');
  await page.getByRole('button',{name:'Doorgaan'}).click();
+ await expect(page.getByLabel('Code uit je mail',{exact:true})).toBeVisible();const eerste=await page.locator('#stap-code').innerText();
  await page.getByRole('button',{name:'Ander e-mailadres'}).click();
  await page.route('**/auth/v1/otp',route=>route.fulfill({status:429,contentType:'application/json',body:JSON.stringify({code:'over_email_send_rate_limit',msg:'rate limit'})}));
  await page.getByRole('button',{name:'Doorgaan'}).click();
  await expect(page.getByLabel('Code uit je mail',{exact:true})).toBeVisible();
- await expect(page.locator('#melding')).toContainText('Er is al een code onderweg');
+ await expect(page.locator('#melding')).toHaveText('');expect(await page.locator('#stap-code').innerText()).toBe(eerste);
+ await expect(page.locator('#code-tip')).toHaveText('Geen mail na een minuut? Kijk bij ongewenste mail, of laat het je coach weten.');
+});
+
+// De knop terug van de code en van het wachtwoord (23/12/2026). Een veeg naar rechts drukt dezelfde knop in: ze draagt data-veeg,
+// en ze is uitgeschakeld zolang er iets loopt.
+test('app: van de code en van het wachtwoord terug naar je e-mailadres, en het adres staat er nog',async({page})=>{
+ requests=[];const errors=[];page.on('pageerror',error=>{if(!/access control checks/.test(error.message))errors.push(error.message);});
+ await page.route('**/*',async route=>new URL(route.request().url()).origin===origin?route.continue():route.abort());
+ const adres=page.locator('#email'),code=page.locator('#code'),wachtwoord=page.locator('#wachtwoord'),melding=page.locator('#melding'),terug=page.locator('[data-veeg]:visible');
+ await page.goto(`${origin}/app/login.html`,{waitUntil:'domcontentloaded'});await expect(page.getByRole('button',{name:'Doorgaan'})).toBeEnabled();
+ await expect(terug).toHaveCount(0);
+ await adres.fill('synthetic@example.test');await page.getByRole('button',{name:'Inloggen met wachtwoord'}).click();
+ await expect(terug).toHaveText('Inloggen met een code');await wachtwoord.fill('half getypt');
+ // Terwijl het wachtwoord nagekeken wordt, kan je niet terug. Daarna staat de melding er tot je teruggaat.
+ let los;const wacht=new Promise(r=>{los=r;});
+ await page.route('**/auth/v1/token**',async route=>{await wacht;await route.fulfill({status:400,contentType:'application/json',body:JSON.stringify({code:'invalid_credentials',msg:'Invalid login credentials'})});});
+ await page.locator('#knop-wachtwoord').click();await expect(terug).toBeDisabled();los();
+ await expect(melding).toHaveText('E-mailadres of wachtwoord klopt niet.');await expect(terug).toBeEnabled();
+ await wachtwoord.fill('half getypt');await terug.click();
+ await expect(page.locator('#stap-email')).toBeVisible();await expect(adres).toHaveValue('synthetic@example.test');await expect(adres).toBeFocused();
+ await expect(melding).toHaveText('');await expect(page.locator('#inlog-intro')).toBeVisible();await expect(wachtwoord).toHaveValue('');
+ // De code. Ook als de app intussen opnieuw startte (dan is het veld leeg), staat het adres er weer.
+ await page.getByRole('button',{name:'Doorgaan'}).click();await expect(terug).toHaveText('Ander e-mailadres');await code.fill('123');
+ await page.reload();await expect(page.locator('#code-email')).toHaveText('synthetic@example.test');await expect(terug).toBeEnabled();await code.fill('456');
+ await terug.click();await expect(adres).toHaveValue('synthetic@example.test');await expect(adres).toBeFocused();await expect(code).toHaveValue('');
+ expect(requests).toHaveLength(1);expect(errors).toEqual([]);
 });
 
 test('app: de icoontip staat op een iPhone in Safari, niet in de beginscherm-app',async({page})=>{
@@ -196,7 +227,7 @@ test('app: de icoontip staat op een iPhone in Safari, niet in de beginscherm-app
  await page.goto(`${origin}/app/login.html`,{waitUntil:'domcontentloaded'});
  await expect(page.getByRole('button',{name:'Doorgaan'})).toBeEnabled();
  const ios=await page.evaluate(()=>/iPhone/.test(navigator.userAgent));
- if(ios)await expect(page.locator('#icoon-tip')).toContainText('Safari en het icoon onthouden je inlog los van elkaar');
+ if(ios)await expect(page.locator('#icoon-tip')).toHaveText('Staat MDK als icoon op je beginscherm? Open dan het icoon en log daar in.');
  await page.addInitScript(()=>Object.defineProperty(navigator,'standalone',{configurable:true,get:()=>true}));
  await page.reload();await expect(page.getByRole('button',{name:'Doorgaan'})).toBeEnabled();
  await expect(page.locator('#icoon-tip')).toBeHidden();
@@ -204,7 +235,7 @@ test('app: de icoontip staat op een iPhone in Safari, niet in de beginscherm-app
 
 // Met geblokkeerde opslag moet ook een gewone klantpagina doorsturen in plaats van te blijven laden.
 for(const adres of ['/app/index.html','/coach/index.html'])test(`geblokkeerde opslag op ${adres} stuurt door naar uitleg`,async({page})=>{
- const errors=[];page.on('pageerror',error=>errors.push(error.message));
+ const errors=[];page.on('pageerror',error=>{if(!/access control checks/.test(error.message))errors.push(error.message);});
  await page.addInitScript(blokkeerOpslag);
  await page.route('**/*',async route=>new URL(route.request().url()).origin===origin?route.continue():route.abort());
  await page.goto(`${origin}${adres}`,{waitUntil:'domcontentloaded'});

@@ -18,35 +18,28 @@ struct Doel: Decodable, Identifiable {
 
     var label: String {
         switch soort {
-        case "gewicht": return "Gewicht"
-        case "vet": return "Vetpercentage"
-        case "spier": return "Spiermassa"
-        case "oefening": return naam ?? "Oefening"
-        case "workouts": return jaar.map { "Workouts \($0)" } ?? "Workouts"
-        case "stappen": return "Stappen"
+        case "gewicht": return t("Gewicht")
+        case "vet": return t("Vetpercentage")
+        case "spier": return t("Spiermassa")
+        case "oefening": return naam ?? t("Oefening")
+        case "workouts": return jaar.map { t("Trainingen {jaar}", ["jaar": $0]) } ?? t("Trainingen")
+        case "stappen": return t("Stappen")
         default: return soort
         }
     }
 
     var wanneer: String {
-        if huidig == nil { return "Nog niets gelogd" }
-        if soort == "workouts" { return "dit jaar" }
-        return "gelogd \(Opmaak.kortDatum(datum))"
+        if huidig == nil { return t("Nog niets gelogd") }
+        if soort == "workouts" { return t("dit jaar") }
+        return t("gelogd {datum}", ["datum": Opmaak.kortDatum(datum)])
     }
 
-    var doelTekst: String { "Doel \(Opmaak.waarde(doel, eenheid))" }
+    var doelTekst: String { t("Doel {doel}", ["doel": Opmaak.waarde(doel, eenheid)]) }
 
     var restTekst: String {
         guard huidig != nil else { return "" }
-        if richting == "gehaald" { return "Doel gehaald" }
-        return "Nog \(Opmaak.waarde(rest, eenheid))"
-    }
-
-    /// Op het beginscherm, met de richting erbij: "-2,8 kg te gaan".
-    var teGaan: String {
-        guard huidig != nil else { return "" }
-        if richting == "gehaald" { return "Doel gehaald" }
-        return "\(richting == "omlaag" ? "-" : "+")\(Opmaak.waarde(rest, eenheid)) te gaan"
+        if richting == "gehaald" { return t("Doel gehaald") }
+        return t("Nog {rest}", ["rest": Opmaak.waarde(rest, eenheid)])
     }
 }
 
@@ -82,10 +75,10 @@ struct KleinDoel: Decodable, Identifiable {
 
     var label: String {
         switch soort {
-        case "stappen": return "Stappen"
-        case "voeding": return "Voeding"
-        case "workouts": return "Workouts"
-        case "checkin": return "Check-in"
+        case "stappen": return t("Stappen")
+        case "voeding": return t("Voeding")
+        case "workouts": return t("Training")
+        case "checkin": return t("Dagboek")
         default: return soort
         }
     }

@@ -88,7 +88,7 @@ export function schermDatum(datum,vandaag){
 
 const NUTRIENTEN=[['kcal',15000],['eiwit',1000],['kh',2000],['vet',1000],['vezels',300]];
 const DAG_VELDEN=Object.freeze({
- gewicht:{soort:'gewicht',min:30,max:300,label:'Gewicht',eenheid:'kg'},
+ gewicht:{soort:'gewicht',min:20,max:400,label:'Gewicht',eenheid:'kg'},
  stappen:{soort:'stappen',min:0,max:200000,geheel:true,label:'Stappen',eenheid:''},
  slaap:{soort:'slaap',label:'Slaap',eenheid:''},
  slaapScore:{soort:'slaapscore',min:0,max:100,label:'Slaap-score',eenheid:''},
@@ -96,7 +96,7 @@ const DAG_VELDEN=Object.freeze({
  hrv:{soort:'hrv',min:1,max:300,label:'HRV',eenheid:'ms'},
 });
 const METING_VELDEN=Object.freeze({
- weight:{soort:'gewicht',min:30,max:300,label:'Gewicht',eenheid:'kg'},
+ weight:{soort:'gewicht',min:20,max:400,label:'Gewicht',eenheid:'kg'},
  fat_pct:{soort:'vetpercentage',min:3,max:60,label:'Vet %',eenheid:'%'},
  muscle:{soort:'spiermassa',min:20,max:100,label:'Spiermassa',eenheid:'kg'},
 });
@@ -153,7 +153,7 @@ export function schermVoorstellen(scherm,vandaag){
  if(Object.keys(dag).length)acties.push({...basis,deel:'dag',waarden:dag});
  if(isMeting)acties.push({...basis,deel:'meting',waarden:meting});
 
- // Training: oefeningen met sets (herhalingen verplicht; kg leeg telt als lichaamsgewicht en blijft leeg), of een
+ // Training: oefeningen met sets (herhalingen verplicht; staat er geen kg, dan is die null: ze ontbreekt), of een
  // duur (met of zonder afstand) voor een loop, een rit of een andere sport.
  const training=scherm.training&&typeof scherm.training==='object'?scherm.training:{};
  const oefeningen=[];
@@ -163,7 +163,7 @@ export function schermVoorstellen(scherm,vandaag){
   for(const set of (Array.isArray(rij.sets)?rij.sets:[]).slice(0,SCHERM_GRENZEN.sets)){
    const reps=leesGetal(set?.herhalingen,{min:1,max:1000,geheel:true}),kg=leesGetal(set?.kg,{max:1500});
    if(reps===null){gemist.push(naam);continue;}
-   sets.push({reps,...(kg!==null?{kg}:{})});
+   sets.push({reps,kg});
   }
   if(sets.length)oefeningen.push({naam,sets});else if(!gemist.includes(naam))gemist.push(naam);
  }
@@ -182,6 +182,10 @@ const getalTekst=n=>String(Math.round(n*100)/100).replace('.',',');
 const VELD_NAAM={kcal:'kcal',eiwit:'eiwit',kh:'koolhydraten',vet:'vet',vezels:'vezels'};
 const productTekst=i=>`${i.naam}${i.hoeveelheid?` (${i.hoeveelheid})`:''}: ${[i.kcal!==undefined?`${getalTekst(i.kcal)} kcal`:'',i.eiwit!==undefined?`eiwit ${getalTekst(i.eiwit)} g`:'',i.kh!==undefined?`koolhydraten ${getalTekst(i.kh)} g`:'',i.vet!==undefined?`vet ${getalTekst(i.vet)} g`:'',i.vezels!==undefined?`vezels ${getalTekst(i.vezels)} g`:''].filter(Boolean).join(', ')}${i.geschat?.length?` (geschat, stond niet op het scherm: ${i.geschat.map(veld=>VELD_NAAM[veld]).join(', ')})`:''}`;
 const waardeTekst=(veld,waarde)=>`${veld.label.toLowerCase()} ${veld.soort==='slaap'?duurTekst(waarde):getalTekst(waarde)}${veld.eenheid?` ${veld.eenheid}`:''}`;
+// Een set zonder kg op het scherm (22/12/2026, nr. 1 van de werklijst). Dat kan een oefening met het eigen gewicht zijn,
+// maar ook een veld dat de klant in de andere app niet invulde: de app vult nooit zelf 0 in, ze vraagt het. Een voorstel
+// van voor die dag, dat nog in een gesprek op het toestel staat, heeft helemaal geen veld kg.
+const mistKg=set=>set.kg===undefined||set.kg===null;
 // Wat de assistent over de schermafbeelding te lezen krijgt, in plaats van het beeld: de gegevens zelf, in woorden.
 // Altijd Nederlands; de assistent kiest daarna de taal van zijn antwoord.
 export function schermTekst(scherm,vandaag,beschrijving=''){
@@ -190,7 +194,7 @@ export function schermTekst(scherm,vandaag,beschrijving=''){
  for(const a of acties){
   if(a.deel==='voeding')delen.push(`Voeding: ${a.items.map(productTekst).join('; ')}.`);
   else if(a.deel==='dag'||a.deel==='meting')delen.push(`${a.deel==='dag'?'Gezondheid':'Meting'}: ${Object.entries(a.waarden).map(([sleutel,waarde])=>waardeTekst(SCHERM_VELDEN[a.deel][sleutel],waarde)).join(', ')}.`);
-  else delen.push(`Training${a.naam?` (${a.naam})`:''}: ${[a.duur!==undefined?`${getalTekst(a.duur)} min`:'',a.afstand!==undefined?`${getalTekst(a.afstand)} km`:'',...a.oefeningen.map(o=>`${o.naam} ${o.sets.map(s=>`${s.reps}x${s.kg!==undefined?`${getalTekst(s.kg)} kg`:'lichaamsgewicht'}`).join(', ')}`)].filter(Boolean).join('; ')}.`);
+  else delen.push(`Training${a.naam?` (${a.naam})`:''}: ${[a.duur!==undefined?`${getalTekst(a.duur)} min`:'',a.afstand!==undefined?`${getalTekst(a.afstand)} km`:'',...a.oefeningen.map(o=>`${o.naam} ${o.sets.map(s=>`${s.reps}x${mistKg(s)?' zonder kg op het scherm':`${getalTekst(s.kg)} kg`}`).join(', ')}`)].filter(Boolean).join('; ')}.`);
  }
  if(overig.length)delen.push(`Ook op het scherm: ${overig.join('; ')}.`);
  if(onleesbaar)delen.push(`Niet leesbaar: ${onleesbaar}`);
@@ -220,7 +224,7 @@ export function geldigeOvername(a){
  if(a.duur!==undefined&&!eindig(a.duur,1440))return false;
  if(a.afstand!==undefined&&!eindig(a.afstand,1000))return false;
  if(!Array.isArray(a.oefeningen)||a.oefeningen.length>SCHERM_GRENZEN.oefeningen)return false;
- if(!a.oefeningen.every(o=>o&&kort(o.naam,SCHERM_GRENZEN.naamTekens)&&o.naam&&Array.isArray(o.sets)&&o.sets.length>=1&&o.sets.length<=SCHERM_GRENZEN.sets&&o.sets.every(s=>s&&Number.isInteger(s.reps)&&s.reps>=1&&s.reps<=1000&&(s.kg===undefined||eindig(s.kg,1500)))))return false;
+ if(!a.oefeningen.every(o=>o&&kort(o.naam,SCHERM_GRENZEN.naamTekens)&&o.naam&&Array.isArray(o.sets)&&o.sets.length>=1&&o.sets.length<=SCHERM_GRENZEN.sets&&o.sets.every(s=>s&&Number.isInteger(s.reps)&&s.reps>=1&&s.reps<=1000&&(mistKg(s)||eindig(s.kg,1500)))))return false;
  return a.oefeningen.length>0||a.duur!==undefined;
 }
 const DEEL_NAAM={voeding:'voeding',dag:'gezondheidsgegevens',meting:'een meting',training:'een training'};
@@ -244,6 +248,19 @@ export function maaltijdGroepen(actie){
 // Staat er in dit voorstel iets dat niet op het scherm stond en dus geschat is?
 export const heeftSchatting=actie=>actie?.deel==='voeding'&&actie.items.some(i=>i.geschat?.length>0);
 export const kiestMaaltijd=actie=>actie.deel==='voeding'&&actie.items.some(i=>!i.maaltijd);
+// De sets van een oefening waar op het scherm geen gewicht bij stond (hun plaats in de rij). De app vult nooit zelf 0 in:
+// de kaart vraagt het gewicht, en leeg laten mag. Zodra de klant typt, onthoudt `zonderKg` welke sets het waren, zodat
+// hij zijn getal nog kan aanpassen. Zelfde regel als op de iPhone (ChatOvername.swift) en Android (ChatOvername.kt).
+export function setsZonderKg(oefening){
+ const onthouden=(Array.isArray(oefening?.zonderKg)?oefening.zonderKg:[]).filter(i=>Number.isInteger(i)&&oefening.sets?.[i]);
+ return onthouden.length?onthouden:(oefening?.sets||[]).flatMap((set,i)=>mistKg(set)?[i]:[]);
+}
+// Het gewicht bij die sets zetten; null maakt ze weer "niet gekend" (dan bewaart overnameRijen weight_kg null, geen 0).
+export function zetKg(oefening,kg){
+ const welke=setsZonderKg(oefening);oefening.zonderKg=welke;
+ for(const i of welke){if(kg===null)delete oefening.sets[i].kg;else oefening.sets[i].kg=kg;}
+ return oefening;
+}
 // Hoeveel rijen een voorstel naar het logboek stuurt (elk met zijn eigen code, zodat een tweede tik niets dubbel zet).
 export const aantalRijen=actie=>actie.deel==='voeding'?MEAL_TYPES.length:1;
 
@@ -281,7 +298,7 @@ export function overnameRijen(actie,{gebruiker,bestaand=null,catalogus=[]}={}){
  const sets=[];
  for(const oefening of actie.oefeningen){
   const gevonden=zoekOefening(oefening.naam,catalogus);
-  oefening.sets.forEach((set,i)=>sets.push({exercise_id:gevonden?String(gevonden.id):'',exercise_name:gevonden?String(gevonden.name_nl||oefening.naam):oefening.naam,set_num:i+1,reps:set.reps,weight_kg:set.kg??0,rpe:null,notes:'',original_exercise_id:'',original_exercise_name:''}));
+  oefening.sets.forEach((set,i)=>sets.push({exercise_id:gevonden?String(gevonden.id):'',exercise_name:gevonden?String(gevonden.name_nl||oefening.naam):oefening.naam,set_num:i+1,reps:set.reps,weight_kg:set.kg??null,rpe:null,notes:'',original_exercise_id:'',original_exercise_name:''}));
  }
  if(!sets.length)sets.push({exercise_id:'',exercise_name:actie.naam||'Training',set_num:1,duration_min:actie.duur,distance_km:actie.afstand??null,rpe:null,notes:'',original_exercise_id:'',original_exercise_name:''});
  return [{tabel:'workout_logs',rij:{user_id:gebruiker,log_date:datum,request_id:ids[0],data:{datum,program_id:'',workout_id:'',workout_name:actie.naam||'Training',bron:SCHERM_BRON,...(actie.app?{bron_app:actie.app}:{}),...(actie.duur!==undefined?{duration_min:actie.duur}:{}),sets}}}];
