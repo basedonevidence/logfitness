@@ -14,8 +14,8 @@
 <p class="inlog-uitleg" data-t>Zet de app eerst op je beginscherm. Daarna open je ze met het icoon.</p>
 <ol class="start-stappen" id="installeer-stappen"></ol>
 <button class="knop" id="knop-installeer" type="button" data-t hidden>Op mijn beginscherm zetten</button>
-<button class="knop knop--stil" id="knop-nu-niet" type="button" data-t hidden>Nu niet</button>
 </section>
+<button class="knop knop--stil" id="knop-nu-niet" type="button" data-t hidden>Nu niet</button>
 <form id="stap-begin" hidden>
 <label for="voornaam" data-t>Hoe heet je?</label>
 <input id="voornaam" autocomplete="given-name" maxlength="60" placeholder="Voornaam" data-t-attr="placeholder">
@@ -29,6 +29,7 @@
 <input type="file" id="bestand" accept="application/json,.json" hidden>
 </form>
 <div class="melding" id="melding" role="status" aria-live="polite" hidden></div>
+<button class="knop" id="knop-opnieuw" type="button" data-t hidden>Opnieuw proberen</button>
 </div>
 </main>
 <script type="module" src="/gsm/scherm/start.js"></script>

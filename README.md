@@ -22,7 +22,8 @@ You make your own copy on GitHub once. That is free, and you do not have to inst
 1. Create a free account on [github.com](https://github.com/signup). Remember your username.
 2. Open [this page](https://github.com/basedonevidence/logfitness/fork). Under "Repository name", type your username in
    small letters followed by `.github.io`. If your username is `octocat`, you type `octocat.github.io`. Click
-   "Create fork".
+   "Create fork". If this account already has other websites, use a new account: those websites could reach your data
+   and your key.
 3. In your copy, click "Actions" at the top and enable the workflows.
 4. Click "Settings", then "Pages" on the left. Under "Source", choose "GitHub Actions".
 5. Click "Actions" again, then "Phone version" on the left, then "Run workflow" and "Run workflow" once more. After a
@@ -34,7 +35,8 @@ Good to know:
 
 - **Save a back-up now and then.** What you log is only on your phone. In the app, go to "More", "My data", "Save a
   back-up". On a new phone, choose "Restore a back-up" on the first screen.
-- **Updates**: in your copy, click "Sync fork" and "Update branch", and do step 5 again. What you logged stays.
+- **Updates**: in your copy, click "Sync fork" and "Update branch", and do step 5 again. Then open the app, wait a
+  moment, close it completely and open it again. What you logged stays.
 - **The AI is off.** It works with your own key from Anthropic ("More", "AI"). You pay Anthropic for what you use.
 - **Not in the phone version**: a coach who follows along, the same data on two devices, and the cookbook.
 - The first time, the app downloads about 35 MB. A video loads when you watch it.

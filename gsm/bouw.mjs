@@ -27,6 +27,8 @@ export const VERVANGERS = Object.freeze({
 // Wie de app op een eigen adres zet, wijst naar zijn eigen kopie van de code. Een GitHub Action geeft die zelf door.
 const BRONCODE = process.env.GITHUB_REPOSITORY ? `${process.env.GITHUB_SERVER_URL || 'https://github.com'}/${process.env.GITHUB_REPOSITORY}` : 'https://github.com/basedonevidence/logfitness';
 const STANDAARD_DOEL = path.join(root, 'dist-gsm'), MERK = '.gebouwd-door-gsm-bouw';
+// Wat de bouw bovenaan in de doelmap zet. Staat er iets anders, dan is dat van iemand en blijft de map zoals ze is.
+export const BOVENAAN = Object.freeze([MERK, '.DS_Store', 'app', 'assets', 'b', 'data', 'index.html', 'licenties.txt', 'manifest.json', 'privacy-en.html', 'privacy.html', 'runtime-config.json', 'sw.js']);
 // Inloggen, berichten van een coach en het kookboek van MDK vragen een server.
 const GEEN_SCHERM = ['login.html', 'offline.html', 'feedback.html', 'kookboek.html', 'weeklog.html'];
 const EIGEN_PAGINAS = Object.freeze({ '/app/start.html': 'gsm/scherm/start.html', '/app/ai.html': 'gsm/scherm/ai.html', '/privacy.html': 'gsm/scherm/privacy.html', '/privacy-en.html': 'gsm/scherm/privacy-en.html' });
@@ -34,16 +36,17 @@ const BROWSERS = ['es2022', 'safari16.4', 'chrome109'];
 
 const relatief = echt => path.relative(root, echt).split(path.sep).join('/');
 const binnen = (map, pad) => pad === map || pad.startsWith(map + path.sep);
+const afdruk = inhoud => `sha256-${createHash('sha256').update(inhoud).digest('base64')}`;
 const hash = (...delen) => { const h = createHash('sha256'); for (const deel of delen) h.update(deel); return h.digest('hex').slice(0, 12); };
 const kopieer = (van, naar, meer = {}) => { mkdirSync(path.dirname(naar), { recursive: true }); cpSync(van, naar, { recursive: true, mode: constants.COPYFILE_FICLONE, ...meer }); };
 
 // De doelmap wordt leeggemaakt. Dat mag enkel met een map die dit script zelf gemaakt heeft.
 function maakLeeg(doel) {
   if (doel !== STANDAARD_DOEL && (binnen(root, doel) || binnen(doel, root))) throw new Error('Geef een doelmap buiten de repo, of geen doelmap.');
-  if (existsSync(doel) && readdirSync(doel).length) {
-    if (!existsSync(path.join(doel, MERK))) throw new Error(`De doelmap is niet leeg en niet door dit script gemaakt: ${doel}`);
-    for (const naam of readdirSync(doel)) rmSync(path.join(doel, naam), { recursive: true });
-  }
+  const er = existsSync(doel) ? readdirSync(doel) : [], vreemd = er.filter(naam => !BOVENAAN.includes(naam));
+  if (er.length && !er.includes(MERK)) throw new Error(`De doelmap is niet leeg en niet door dit script gemaakt: ${doel}`);
+  if (vreemd.length) throw new Error(`In ${doel} staat iets dat niet van deze bouw is: ${vreemd.join(', ')}. Zet dat ergens anders en bouw opnieuw.`);
+  for (const naam of er) rmSync(path.join(doel, naam), { recursive: true });
   mkdirSync(doel, { recursive: true }); writeFileSync(path.join(doel, MERK), '');
 }
 
@@ -96,6 +99,7 @@ export async function bouwGsm({ doel = STANDAARD_DOEL, broncode = BRONCODE, vide
   const bezie = tekst => { for (const [, pad] of tekst.matchAll(/["'`(=]((?:\/assets|\/data)\/[^"'`$?#)\s]+\.(?!m?js\b)[a-z0-9]+)/gi)) if (!los.has(pad) && !LATER.test(pad) && isBestand(pad)) { los.add(pad); if (pad.endsWith('.css')) bezie(lees(pad)); } };
   for (const meta of [js.metafile, css.metafile]) for (const invoer of Object.keys(meta.inputs)) if (!invoer.startsWith('scherm:') && /\.(m?js|css)$/.test(invoer) && !invoer.includes('pdfjs')) bezie(readFileSync(path.resolve(root, invoer), 'utf8'));
   for (const { html } of schermen.values()) bezie(html);
+  bezie(lees('manifest.json')); // de iconen: zonder die biedt Chrome op Android geen installatie aan
   for (const uit of Object.keys(css.metafile.outputs)) bezie(readFileSync(path.resolve(root, uit), 'utf8'));
   for (const naam of readdirSync(path.join(root, 'data/spierkaart'))) if (naam.endsWith('.json')) los.add(`/data/spierkaart/${naam}`);
   for (const pad of ['/data/exercise-video/index.json', '/data/exercise-video/tekst-en.json']) if (isBestand(pad)) los.add(pad);
@@ -140,10 +144,11 @@ export async function bouwGsm({ doel = STANDAARD_DOEL, broncode = BRONCODE, vide
   sluit();
   const video = path.join(root, 'data/exercise-video'); if (videos && existsSync(video)) kopieer(video, path.join(doel, 'data/exercise-video'), { filter: p => !p.endsWith('.md') });
 
-  // 6. De service worker, met de lijst van wat er zonder internet moet zijn. Verandert er iets, dan verandert `versie`.
+  // 6. De service worker, met de lijst van wat er zonder internet moet zijn en de vingerafdruk van elk bestand. Verandert er
+  // iets, dan verandert `versie`.
   const kern = [...schermen.values()].map(s => s.pad).concat([...Object.keys(js.metafile.outputs), ...Object.keys(css.metafile.outputs)].map(url), [...los], ['/manifest.json', '/runtime-config.json', '/index.html', '/app/login.html']).sort();
   const werker = dienst.outputFiles[0].text, versie = hash(...kern.map(pad => pad + hash(readFileSync(path.join(doel, pad)))), werker);
-  schrijf('/sw.js', `self.__BOUW__=${JSON.stringify({ versie, beeld: hash(pakken.join()), kern, pakken })};\n${werker}`);
+  schrijf('/sw.js', `self.__BOUW__=${JSON.stringify({ versie, beeld: hash(pakken.join()), kern: Object.fromEntries(kern.map(pad => [pad, afdruk(readFileSync(path.join(doel, pad)))])), pakken })};\n${werker}`);
   const mb = lijst => Math.round(lijst.reduce((som, pad) => som + statSync(path.join(doel, pad)).size, 0) / 104857.6) / 10;
   return { doel, versie, kern, pakken, beelden, kernMb: mb(kern), beeldMb: mb(pakken) };
 }

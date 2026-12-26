@@ -9,10 +9,11 @@ import { CONFIG, TOESTEL, VOOR } from '../config.js';
 import { indexedOpslag } from './opslag.js';
 import { maakDatabank } from './databank.js';
 import { maakServer } from './server.js';
+import { gewoon, haalBestand } from './haal.js';
 import { nietHier } from './handler.js';
 
 const { versie, beeld, kern, pakken } = self.__BOUW__;
-const KERN_KAST = `logfit-kern-${versie}`, BEELD_KAST = `logfit-beeld-${beeld}`, VIDEO_KAST = 'logfit-video', FOTO_KAST = 'logfit-fotos', KERN_SET = new Set(kern);
+const KERN_KAST = `logfit-kern-${versie}`, BEELD_KAST = `logfit-beeld-${beeld}`, VIDEO_KAST = 'logfit-video', FOTO_KAST = 'logfit-fotos';
 const kasten = new Map();
 const kast = naam => kasten.get(naam) || kasten.set(naam, caches.open(naam).catch(fout => { kasten.delete(naam); throw fout; })).get(naam);
 const pauze = ms => new Promise(klaar => setTimeout(klaar, ms));
@@ -38,15 +39,15 @@ server.gebruikClient(createClient(TOESTEL, CONFIG.supabasePublishableKey, { auth
 // --- 2. De voorraad ---
 const vertel = async bericht => { for (const scherm of await self.clients.matchAll({ includeUncontrolled: true, type: 'window' })) scherm.postMessage(bericht); };
 self.addEventListener('install', gebeurtenis => gebeurtenis.waitUntil((async () => {
-  const cache = await kast(KERN_KAST), er = new Set((await cache.keys()).map(vraag => new URL(vraag.url).pathname)), nodig = kern.filter(pad => !er.has(pad));
-  let klaar = kern.length - nodig.length;
+  const cache = await kast(KERN_KAST), er = new Set((await cache.keys()).map(vraag => new URL(vraag.url).pathname)), alles = Object.keys(kern), nodig = alles.filter(pad => !er.has(pad));
+  let klaar = alles.length - nodig.length;
   await Promise.all(Array.from({ length: 6 }, async () => {
     for (let pad; (pad = nodig.shift());) {
       // Een bestand in /b/ heeft zijn inhoud in de naam: wat de vorige versie al had, hoeft niet opnieuw over de lijn.
-      const vast = pad.startsWith('/b/'), antwoord = (vast && await caches.match(pad)) || await fetch(pad, { cache: vast ? 'default' : 'no-cache' });
-      if (!antwoord.ok) throw new Error(`${pad}: ${antwoord.status}`);
-      await cache.put(pad, antwoord);
-      if (++klaar % 10 === 0) void vertel({ klaarzetten: klaar / kern.length });
+      // De vingerafdruk houdt een versie heel: geeft de website nog een oud bestand, dan komt de nieuwe versie later.
+      const vast = pad.startsWith('/b/');
+      await cache.put(pad, (vast && await caches.match(pad)) || await haalBestand(pad, { cache: vast ? 'default' : 'no-cache', integrity: kern[pad] }, { pauze }));
+      if (++klaar % 10 === 0) void vertel({ klaarzetten: klaar / alles.length });
     }
   }));
 })()));
@@ -55,18 +56,23 @@ self.addEventListener('activate', gebeurtenis => gebeurtenis.waitUntil((async ()
   await self.clients.claim();
 })()));
 
-let bezig = null;
+let bezig = null, vol = false;
 const uitPak = waarde => typeof waarde === 'string' ? new Response(waarde, { headers: { 'Content-Type': 'application/json' } }) : new Response(Uint8Array.from(atob(waarde.b64), teken => teken.charCodeAt(0)), { headers: { 'Content-Type': 'image/jpeg' } });
-// Eén keer tegelijk, hoeveel schermen het ook vragen, en verder waar het gebleven was.
+// Eén keer tegelijk, hoeveel schermen het ook vragen, en verder waar het gebleven was. Is de telefoon vol, dan niet elk
+// scherm opnieuw.
 const haalBeelden = () => bezig ||= (async () => {
+  if (vol) return;
   const cache = await kast(BEELD_KAST);
   if (await cache.match('/__klaar')) return;
   for (const pak of pakken) {
     if (await cache.match(`/__${pak}`)) continue;
     const antwoord = await fetch(pak); if (!antwoord.ok) throw new Error(`${pak}: ${antwoord.status}`);
     const stukken = Object.entries(await antwoord.json());
-    for (let i = 0; i < stukken.length; i += 8) await Promise.all(stukken.slice(i, i + 8).map(([pad, waarde]) => cache.put(pad, uitPak(waarde))));
-    await cache.put(`/__${pak}`, new Response('1')); await pauze(150);
+    try {
+      for (let i = 0; i < stukken.length; i += 8) await Promise.all(stukken.slice(i, i + 8).map(([pad, waarde]) => cache.put(pad, uitPak(waarde))));
+      await cache.put(`/__${pak}`, new Response('1'));
+    } catch (fout) { vol = true; throw fout; }
+    await pauze(150);
   }
   await cache.put('/__klaar', new Response('1'));
 })().catch(() => {}).finally(() => { bezig = null; });
@@ -78,8 +84,9 @@ self.addEventListener('message', gebeurtenis => {
 
 const uitKast = async (naam, pad) => {
   try { const er = await (await kast(naam)).match(pad); if (er) return er; }
-  catch { kasten.delete(naam); return fetch(pad); }
-  const antwoord = await fetch(pad); if (antwoord.ok) await (await kast(naam)).put(pad, antwoord.clone());
+  catch { kasten.delete(naam); return gewoon(await fetch(pad)); }
+  // Lukt het bewaren niet, bijvoorbeeld omdat de telefoon vol is, dan zie je het nog altijd.
+  const antwoord = gewoon(await fetch(pad)); if (antwoord.ok) await (await kast(naam)).put(pad, antwoord.clone()).catch(() => {});
   return antwoord;
 };
 // Safari vraagt een video in stukjes. Uit de voorraad moet dat stukje dus zelf geknipt worden.
@@ -96,7 +103,7 @@ self.addEventListener('fetch', gebeurtenis => {
   if (url.pathname.startsWith('/api/')) return gebeurtenis.respondWith(nietHier('Dit zit niet in de versie op je toestel.'));
   if (verzoek.method !== 'GET') return;
   const pad = url.pathname.endsWith('/') ? `${url.pathname}index.html` : url.pathname;
-  if (KERN_SET.has(pad)) gebeurtenis.respondWith(uitKast(KERN_KAST, pad));
+  if (Object.hasOwn(kern, pad)) gebeurtenis.respondWith(uitKast(KERN_KAST, pad));
   else if (pad.startsWith('/foto/')) gebeurtenis.respondWith(fotos.haal(pad.slice(6)).then(er => er || new Response(null, { status: 404 })));
   else if (/^\/data\/(exercise-(art|anim)|oefening-beeld)\//.test(pad)) gebeurtenis.respondWith(uitKast(BEELD_KAST, pad));
   else if (/^\/data\/exercise-video\/.+\.mp4$/.test(pad)) gebeurtenis.respondWith(video(verzoek, pad));

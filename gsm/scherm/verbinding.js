@@ -7,20 +7,34 @@ import { CONFIG, TOESTEL, VOOR } from '../config.js';
 import { nietHier } from '../dienst/handler.js';
 import { toonAi, zetAiSleutel } from './sleutel.js';
 
-const echt = globalThis.fetch.bind(globalThis);
+const echt = globalThis.fetch.bind(globalThis), GEVRAAGD = 'logfit-opslag-gevraagd';
 // Een venster in een andere app (Instagram, Facebook) laat op iPhone geen service worker toe. Zonder kan de app niets bewaren.
 const geenDienst = oorzaak => Object.assign(new Error('Open deze app in een gewoon venster van Safari of Chrome.', { cause: oorzaak }), { code: 'GEEN_DIENST' });
+// Bij het eerste bezoek zet de service worker alles klaar. Valt het internet dan weg, dan gooit de browser hem weg. Wie
+// opnieuw probeert, gaat verder waar het gebleven was.
+const wachtOp = werker => new Promise((goed, fout) => {
+  const kijk = () => { if (werker?.state === 'activated') goed(); else if (!werker || werker.state === 'redundant') fout(new Error('Het klaarzetten brak af. Kijk je internet na en probeer het opnieuw.')); };
+  werker?.addEventListener('statechange', kijk); kijk();
+});
+// Een haperende verbinding geeft dezelfde fout als een venster dat geen service worker toelaat. Komt het bestand zelf wel
+// binnen en lukt het dan nog niet, dan ligt het aan het venster.
+async function registreer(sw) {
+  const probeer = () => sw.register('/sw.js', { scope: '/', updateViaCache: 'none' });
+  try { return await probeer(); } catch { /* hieronder */ }
+  if (!await echt('/sw.js', { cache: 'no-store' }).then(er => er.ok, () => false)) throw new Error('Geen internet. Probeer het opnieuw.');
+  return probeer().catch(fout => { throw geenDienst(fout); });
+}
 let klaar = null;
-// Wachten tot de service worker dit scherm bedient. Bij het eerste bezoek is hij nog bezig met alles klaarzetten.
+// Wachten tot de service worker dit scherm bedient.
 export function dienstKlaar() {
   klaar ||= (async () => {
     const sw = navigator.serviceWorker;
     if (!sw) throw geenDienst();
     if (sw.controller) return;
     const bediend = new Promise(verder => sw.addEventListener('controllerchange', verder, { once: true }));
-    try { await sw.register('/sw.js', { scope: '/', updateViaCache: 'none' }); }
-    catch (fout) { throw navigator.onLine === false ? new Error('Geen internet. Probeer het opnieuw.') : geenDienst(fout); }
-    (await sw.ready).active?.postMessage('neem-over');
+    const registratie = await registreer(sw);
+    if (!registratie.active) await wachtOp(registratie.installing || registratie.waiting);
+    registratie.active?.postMessage('neem-over');
     if (!sw.controller) await bediend;
   })().catch(fout => { klaar = null; throw fout; });
   return klaar;
@@ -37,9 +51,11 @@ async function vraag(pad, body) {
   if (!antwoord.ok) throw new Error(uit?.message || 'Dit lukte niet.');
   return uit;
 }
+// Zonder service worker is er hier nog nooit begonnen. Dan hoeft niemand te wachten tot alles binnen is: elk scherm gaat naar
+// het startscherm, en dat zegt wat je moet doen.
+const sessie = async () => navigator.serviceWorker?.controller || (await navigator.serviceWorker?.getRegistration())?.active ? vraag('/sessie') : null;
 export const toestel = {
-  // Zonder service worker is er hier nog nooit begonnen; dan hoeft het startscherm niet te wachten.
-  async gebruiker() { return navigator.serviceWorker?.controller || (await navigator.serviceWorker?.getRegistration())?.active ? (await vraag('/sessie'))?.user || null : null; },
+  gebruiker: async () => (await sessie())?.user || null,
   begin: gegevens => vraag('/begin', gegevens),
   terugzetten: bestand => vraag('/terugzetten', bestand),
 };
@@ -50,11 +66,7 @@ export function maakLokaleClient(createClient, storageKey) {
   client = createClient(TOESTEL, CONFIG.supabasePublishableKey, {
     // De aanmelddienst van supabase-js leest haar sessie uit de databank in plaats van uit localStorage.
     auth: { persistSession: true, autoRefreshToken: false, detectSessionInUrl: false, storageKey, storage: {
-      async getItem() {
-        // Zonder service worker is er geen sessie: elk scherm gaat dan naar het startscherm, en dat zegt wat je moet doen.
-        const sessie = await vraag('/sessie').catch(fout => { if (fout.code === 'GEEN_DIENST') return null; throw fout; });
-        return sessie ? JSON.stringify(sessie) : null;
-      },
+      async getItem() { const wie = await sessie(); return wie ? JSON.stringify(wie) : null; },
       async setItem() { /* de gebruiker staat al in de databank */ },
       async removeItem() { /* uitloggen bestaat niet op het toestel */ },
     } },
@@ -71,10 +83,14 @@ export function maakLokaleClient(createClient, storageKey) {
   };
   // De tekeningen van de oefeningen komen op de achtergrond binnen, pas als het scherm er al even staat. Niet op het
   // startscherm: op een iPhone begin je onder het icoon, en dat heeft een eigen opslag. Dan kwamen ze twee keer binnen.
-  if (globalThis.document && location.pathname !== '/app/start.html') setTimeout(() => navigator.serviceWorker?.ready.then(r => r.active?.postMessage('haal-oefeningen')).catch(() => {}), 3000);
+  if (globalThis.document && location.pathname !== '/app/start.html') setTimeout(() => {
+    navigator.serviceWorker?.ready.then(r => r.active?.postMessage('haal-oefeningen')).catch(() => {});
+    // Chrome zegt soms pas ja als je de app vaker gebruikt of op je beginscherm zette. Daarom één keer per bezoek opnieuw.
+    try { if (!sessionStorage.getItem(GEVRAAGD)) { sessionStorage.setItem(GEVRAAGD, 'ja'); void vraagBlijvendeOpslag(); } } catch { /* dan een volgende keer */ }
+  }, 3000);
   return client;
 }
 // Vraag de browser om de gegevens niet zelf op te ruimen als het toestel vol raakt.
 export async function vraagBlijvendeOpslag() {
-  try { return await navigator.storage?.persist?.() ?? null; } catch { return null; }
+  try { return await navigator.storage?.persisted?.() || await navigator.storage?.persist?.() || false; } catch { return false; }
 }

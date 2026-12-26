@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {today} from '../assets/services/core.js';
 import {filtersUit,kiesKolommen,maakDatabank,schoneMaaltijd,TABELLEN} from '../gsm/dienst/databank.js';
-import {geheugenOpslag} from '../gsm/dienst/opslag.js';
+import {geheugenOpslag,indexedOpslag} from '../gsm/dienst/opslag.js';
 import {TOESTEL} from '../gsm/config.js';
 import {maakToestel} from './helpers/gsm-toestel.mjs';
 
@@ -113,16 +113,38 @@ test('een back-up maken, alles wissen en terugzetten',async()=>{
  await client.from('body_metrics').insert({user_id:wie.id,log_date:'2026-12-01',data:{weight:81.2}});
  const kopie=JSON.parse(JSON.stringify((await post('/api/v2/account/export')).data));
  assert.equal(kopie.soort,'logfit-toestel');
- assert.deepEqual(await post('/api/v2/account/verwijder'),{status:200,ok:true,data:{verwijderd:true}});
+ assert.deepEqual(await post('/api/v2/account/verwijder',{bevestig:'VERWIJDER'}),{status:200,ok:true,data:{verwijderd:true}});
  assert.equal(await databank.gebruiker(),null);
- for(const kapot of [null,{},{soort:'iets'},{...kopie,versie:2},{...kopie,meta:{}},{...kopie,tabellen:{onbekend:[]}},{...kopie,tabellen:{daily_logs:[{data:{}}]}},{...kopie,tabellen:{daily_logs:['x']}}])
-  await assert.rejects(databank.terugzetten(kapot),{code:'BACKUP'});
+ const {profiles,...zonderProfiel}=kopie.tabellen,metRij=rij=>({...kopie,tabellen:{...kopie.tabellen,daily_logs:[rij]}});assert.equal(profiles[0].id,wie.id);
+ for(const kapot of [null,{},{soort:'iets'},{...kopie,versie:2},{...kopie,meta:{}},{...kopie,tabellen:{}},{...kopie,tabellen:zonderProfiel},{...kopie,tabellen:{...kopie.tabellen,onbekend:[]}},metRij('x'),metRij({data:{}}),metRij({__sleutel:null}),metRij({__sleutel:''}),metRij({__sleutel:{}})])
+  await assert.rejects(databank.terugzetten(kapot),{code:'BACKUP'},JSON.stringify(kapot)?.slice(0,80));
  assert.equal(await databank.gebruiker(),null,'een kapotte back-up verandert niets');
  assert.equal((await databank.terugzetten(kopie)).id,wie.id);
  const {data}=await client.from('body_metrics').select('data');assert.equal(data[0].data.weight,81.2);
  // De teller loopt verder, zodat een nieuwe rij nooit een oude overschrijft.
  await client.from('body_metrics').insert({user_id:wie.id,log_date:'2026-12-02',data:{weight:80}});
  assert.equal((await client.from('body_metrics').select('id')).data.length,2);
+});
+
+test('een link of formulier op een andere site kan niets lezen, wissen, vervangen of toevoegen',async()=>{
+ const {client,databank,server,post,wie}=await maakToestel();
+ await client.from('body_metrics').insert({user_id:wie.id,log_date:'2026-12-01',data:{weight:81.2}});
+ const kopie=JSON.parse(JSON.stringify((await post('/api/v2/account/export')).data));
+ // Zo komt een bezoek van buitenaf bij de service worker aan: de browser geeft er `mode: 'navigate'` bij.
+ const bezoek=(pad,body)=>server.antwoord({url:`https://jij.github.io${pad}`,mode:'navigate',method:body?'POST':'GET',headers:new Headers({'content-type':'text/plain'}),text:async()=>JSON.stringify(body),blob:async()=>new Blob(['x'])});
+ for(const [pad,body] of [['/api/v2/account/verwijder'],['/api/v2/account/verwijder',{bevestig:'VERWIJDER'}],['/api/v2/account/export'],['/toestel/sessie'],['/toestel/terugzetten',{...kopie,meta:{gebruiker:{id:'iemand-anders'}}}],['/toestel/rest/v1/body_metrics',{user_id:wie.id,log_date:'2026-12-02',data:{weight:1}}]]){
+  const antwoord=await bezoek(pad,body);assert.equal(antwoord.status,404,pad);assert.deepEqual(Object.keys(await antwoord.json()),['message'],pad);
+ }
+ assert.deepEqual(JSON.parse(JSON.stringify((await post('/api/v2/account/export')).data.tabellen)),kopie.tabellen);assert.equal((await databank.gebruiker()).id,wie.id);
+});
+
+test('wissen vraagt het woord, en terugzetten kan enkel op een leeg toestel',async()=>{
+ const {databank,server,post,wie}=await maakToestel(),kopie=JSON.parse(JSON.stringify((await post('/api/v2/account/export')).data));
+ for(const body of [undefined,{bevestig:'ja'}])assert.equal((await post('/api/v2/account/verwijder',body)).error.code,'ACCOUNT_BEVESTIG');
+ assert.equal((await server.fetch('https://toestel.invalid/api/v2/account/verwijder?bevestig=VERWIJDER')).status,400,'niet met een gewone GET');
+ const ander={...kopie,meta:{gebruiker:{id:'iemand-anders'}},tabellen:{profiles:[{id:'iemand-anders',__sleutel:'iemand-anders'}]}};
+ await assert.rejects(databank.terugzetten(ander),{code:'NIET_LEEG'});
+ assert.equal((await databank.gebruiker()).id,wie.id);
 });
 
 test('de AI kan niet ongemerkt veel kosten: elke aanvraag telt één keer en er is een grens per dag',async()=>{
@@ -159,4 +181,12 @@ test('elk verzoek krijgt een antwoord, ook een dat hier niet bestaat',async()=>{
  assert.equal(await status('/storage/v1/object/nutrition-photos/a/b.jpg'),404);
  assert.equal(await status('/rest/v1/daily_logs',{method:'POST',body:'{kapot'}),500);
  assert.equal((await post('/begin',{voornaam:'Een ander'})).voornaam,'Testklant','een tweede begin maakt geen tweede gebruiker');
+});
+test('een volle telefoon of een databank die niet opengaat, krijgt een zin in gewone taal',async()=>{
+ const straks=werk=>{queueMicrotask(werk);},fout=naam=>new DOMException('Internal error opening backing store',naam);
+ const opent={open:()=>{const vraag={error:fout('UnknownError')};straks(()=>vraag.onerror());return vraag;}};
+ for(const fabriek of [opent,{open(){throw fout('SecurityError');}}])await assert.rejects(indexedOpslag(fabriek,{}).alles(),{message:'De gegevens op dit toestel antwoorden niet.'});
+ const metFout=naam=>({open:()=>{const vraag={result:{transaction:()=>{const tx={error:fout(naam),objectStore:()=>({clear(){},put(){}})};straks(()=>tx.onabort());return tx;}}};straks(()=>vraag.onsuccess());return vraag;}});
+ await assert.rejects(indexedOpslag(metFout('QuotaExceededError'),{}).wisAlles(),{message:'Er is geen plaats meer op dit toestel.'});
+ await assert.rejects(indexedOpslag(metFout('UnknownError'),{}).wisAlles(),{message:'Bewaren op het toestel is afgebroken.'});
 });

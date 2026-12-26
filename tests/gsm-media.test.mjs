@@ -60,7 +60,7 @@ test('na het terugzetten van een back-up staat de maaltijd er nog, zonder haar f
  const {client,databank,media,leg,eet,post}=await metFoto(),{rij}=await leg();await media('complete',{asset_id:rij.id});
  const {data:log}=await eet({asset_id:rij.id,photoPath:rij.path});await media('attach',{asset_id:rij.id,nutrition_log_id:log.id});
  const kopie=JSON.parse(JSON.stringify((await post('/api/v2/account/export')).data));
- await post('/api/v2/account/verwijder');await databank.terugzetten(kopie);
+ await post('/api/v2/account/verwijder',{bevestig:'VERWIJDER'});await databank.terugzetten(kopie);
  assert.equal((await client.from('nutrition_logs').select('id')).data.length,1);
  assert.equal((await media('preview',{asset_id:rij.id})).error.code,'MEDIA_OBJECT_MISSING');
  assert.equal((await media('delete-meal',{asset_id:rij.id,nutrition_log_id:log.id})).data.state,'deleted','en ze kan nog weg');

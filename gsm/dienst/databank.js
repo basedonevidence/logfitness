@@ -286,7 +286,11 @@ export function maakDatabank({ opslag, nu = () => new Date(), uuid = () => crypt
   }
   async function terugzetten(bestand) {
     if (bestand?.soort !== 'logfit-toestel' || bestand.versie !== 1 || !object(bestand.tabellen) || !bestand.meta?.gebruiker?.id) fail(400, 'BACKUP', 'Dit is geen back-up van deze app.');
-    for (const [naam, rijen] of Object.entries(bestand.tabellen)) if (!ALLE.includes(naam) || !Array.isArray(rijen) || rijen.some(rij => !object(rij) || rij.__sleutel === undefined)) fail(400, 'BACKUP', 'Deze back-up is beschadigd.');
+    const sleutel = waarde => (typeof waarde === 'string' && waarde !== '') || Number.isFinite(waarde);
+    for (const [naam, rijen] of Object.entries(bestand.tabellen)) if (!ALLE.includes(naam) || !Array.isArray(rijen) || rijen.some(rij => !object(rij) || !sleutel(rij.__sleutel))) fail(400, 'BACKUP', 'Deze back-up is beschadigd.');
+    // Zonder profiel opent geen enkel scherm nog, ook niet dat om alles te wissen.
+    if (!bestand.tabellen.profiles?.some(rij => rij.id === bestand.meta.gebruiker.id)) fail(400, 'BACKUP', 'Deze back-up is beschadigd.');
+    if (await gebruiker()) fail(409, 'NIET_LEEG', 'Er staan al gegevens op dit toestel. Wis die eerst.');
     await opslag.vervang({ meta: bestand.meta, tabellen: bestand.tabellen });
     return bestand.meta.gebruiker;
   }

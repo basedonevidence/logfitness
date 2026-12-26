@@ -23,7 +23,8 @@ website van GitHub is in het Engels: de knoppen staan hier zoals je ze daar ziet
 1. Maak een gratis account op [github.com](https://github.com/signup). Onthoud je gebruikersnaam.
 2. Open [deze pagina](https://github.com/basedonevidence/logfitness/fork). Typ bij "Repository name" je gebruikersnaam in
    kleine letters, met `.github.io` erachter. Is je gebruikersnaam `octocat`, dan typ je `octocat.github.io`. Klik op
-   "Create fork".
+   "Create fork". Heb je op dit account al andere websites staan, gebruik dan een nieuw account: die websites zouden
+   aan je gegevens en je sleutel kunnen.
 3. Klik in je kopie bovenaan op "Actions" en zet de workflows aan.
 4. Klik op "Settings" en daarna links op "Pages". Kies bij "Source" voor "GitHub Actions".
 5. Klik opnieuw op "Actions", dan links op "Phone version", dan op "Run workflow" en nog eens op "Run workflow". Na
@@ -35,7 +36,8 @@ Goed om te weten:
 
 - **Bewaar af en toe een back-up.** Wat je logt, staat enkel op je telefoon. Ga in de app naar "Meer", "Mijn gegevens",
   "Back-up bewaren". Op een nieuwe telefoon kies je op het eerste scherm "Back-up terugzetten".
-- **Bijwerken**: klik in je kopie op "Sync fork" en "Update branch", en doe stap 5 opnieuw. Wat je logde, blijft staan.
+- **Bijwerken**: klik in je kopie op "Sync fork" en "Update branch", en doe stap 5 opnieuw. Open daarna de app, wacht
+  even, sluit ze helemaal en open ze opnieuw. Wat je logde, blijft staan.
 - **De AI staat uit.** Ze werkt met je eigen sleutel van Anthropic ("Meer", "AI"). Je betaalt Anthropic voor wat je
   gebruikt.
 - **Niet in de telefoonversie**: een coach die meekijkt, dezelfde gegevens op twee toestellen, en het kookboek.

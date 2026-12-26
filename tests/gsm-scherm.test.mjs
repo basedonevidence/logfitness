@@ -33,8 +33,9 @@ test('het startschema: twee trainingen van vijf oefeningen, zonder gewicht, en d
   await data.saveKompasProgram(schema);
  }
  assert.deepEqual((await data.listPrograms(wie.id)).map(rij=>rij.data.program_name).sort(),['Beginnen in de fitness','Beginnen thuis']);
- const engels=maakStartschema('thuis',{lijst,t:tekst=>ENGELS[tekst]??tekst});
+ const engels=maakStartschema('thuis',{lijst,taal:'en',t:tekst=>ENGELS[tekst]??tekst});
  assert.equal(engels.program_name,'Starting at home');assert.deepEqual(engels.workouts.map(w=>w.workout_name),['Workout A','Workout B']);
+ assert.deepEqual(engels.workouts[0].exercises.slice(1,3).map(o=>[o.exercise_id,o.exercise_name]),[['ex_054','Knee Push-up'],['ex_149','Superman']]);
  assert.throws(()=>maakStartschema('fitness',{lijst:[]}),/bestaat niet meer/);
 });
 
@@ -48,6 +49,9 @@ test('het beginscherm weet waar het geopend is',()=>{
  assert.equal(waar(`${IPHONE} Mobile/23B85 [FBAN/FBIOS;FBAV/500.0]`),'iphone inAndereApp');
  assert.equal(waar(`${ANDROID}) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36`),'android');
  assert.equal(waar(`${ANDROID}) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36`,{},true),'alsApp android');
+ for(const naam of ['SamsungBrowser/29.0 Chrome/138.0.0.0 Mobile Safari/537.36','Chrome/143.0.0.0 Mobile Safari/537.36 EdgA/143.0.0.0','Chrome/143.0.0.0 Mobile Safari/537.36 OPR/92.0.0.0'])assert.equal(waar(`${ANDROID}) AppleWebKit/537.36 (KHTML, like Gecko) ${naam}`),'android andereBrowser',naam);
+ assert.equal(waar('Mozilla/5.0 (Android 16; Mobile; rv:146.0) Gecko/146.0 Firefox/146.0'),'android andereBrowser');
+ assert.equal(waar(`${ANDROID}) AppleWebKit/537.36 (KHTML, like Gecko) SamsungBrowser/29.0 Chrome/138.0.0.0 Mobile Safari/537.36`,{},true),'alsApp android','wie daar al installeerde, gaat gewoon verder');
  assert.equal(waar(`${ANDROID} Build/BP2A; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/143.0.0.0 Mobile Safari/537.36`),'android inAndereApp');
  const mac='Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/19.0 Safari/605.1.15';
  assert.equal(waar(mac,{platform:'MacIntel',maxTouchPoints:5}),'iphone','een iPad');assert.equal(waar(mac,{platform:'MacIntel',maxTouchPoints:0}),'','een Mac');

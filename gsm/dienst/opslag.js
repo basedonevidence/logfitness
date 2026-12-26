@@ -57,12 +57,16 @@ export function geheugenOpslag() {
   };
 }
 
+// De fout van de browser zelf is Engels en technisch. Een scherm toont deze zinnen.
+const antwoordtNiet = oorzaak => new Error('De gegevens op dit toestel antwoorden niet.', { cause: oorzaak });
+const afgebroken = oorzaak => new Error(oorzaak?.name === 'QuotaExceededError' ? 'Er is geen plaats meer op dit toestel.' : 'Bewaren op het toestel is afgebroken.', { cause: oorzaak });
+
 export function indexedOpslag(fabriek, bereik, naam = DATABANK) {
   let verbinding = null;
   const open = () => {
     verbinding ||= new Promise((klaar, mis) => {
       // Safari laat een vraag soms onbeantwoord. Dan niet eindeloos wachten, maar opnieuw proberen of het zeggen.
-      const klok = setTimeout(() => mis(new DOMException('De gegevens op dit toestel antwoorden niet.', 'TimeoutError')), 6000);
+      const klok = setTimeout(() => mis(), 6000);
       const vraag = fabriek.open(naam, 1);
       vraag.onupgradeneeded = () => { vraag.result.createObjectStore('rijen'); vraag.result.createObjectStore('meta'); };
       vraag.onsuccess = () => {
@@ -72,7 +76,7 @@ export function indexedOpslag(fabriek, bereik, naam = DATABANK) {
         klaar(db);
       };
       vraag.onerror = () => { clearTimeout(klok); mis(vraag.error); };
-    }).catch(fout => { verbinding = null; throw fout; });
+    }).catch(oorzaak => { verbinding = null; throw antwoordtNiet(oorzaak); });
     return verbinding;
   };
   // Een gsm sluit de databank soms als de app even op de achtergrond staat. Dan één keer opnieuw openen. Dat gebeurt
@@ -84,8 +88,8 @@ export function indexedOpslag(fabriek, bereik, naam = DATABANK) {
         const db = await open();
         return await new Promise((klaar, mis) => {
           const tx = db.transaction(['rijen', 'meta'], soort, soort === 'readwrite' ? { durability: 'strict' } : undefined);
-          begonnen = true; tx.onabort = () => mis(tx.__fout || tx.error || new Error('Bewaren op het toestel is afgebroken.'));
-          werk(tx, klaar);
+          begonnen = true; tx.onabort = () => mis(tx.__fout || afgebroken(tx.error));
+          try { werk(tx, klaar); } catch (fout) { tx.__fout = fout; tx.abort(); }
         });
       } catch (fout) { if (keer || begonnen) throw fout; verbinding = null; }
     }

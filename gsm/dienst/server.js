@@ -46,7 +46,10 @@ export function maakServer({ databank, laadLogHandler, fotos = null, schoon = nu
     if (groep === 'log') { logHandler ||= laadLogHandler(async () => client); return viaHandler(await logHandler, url, methode, headers, await tekst()); }
     if (groep === 'media' && media) return media(actie, methode, JSON.parse(await tekst() || '{}'));
     if (groep === 'account' && actie === 'export') return json(200, { ok: true, data: await databank.backup() });
-    if (groep === 'account' && actie === 'verwijder') { await databank.wisAlles(); await fotos?.wisAlles?.(); return json(200, { ok: true, data: { verwijderd: true } }); }
+    if (groep === 'account' && actie === 'verwijder') {
+      if (JSON.parse(await tekst() || '{}').bevestig !== 'VERWIJDER') return json(400, { ok: false, error: { code: 'ACCOUNT_BEVESTIG', message: 'Typ VERWIJDER om te bevestigen.' } });
+      await databank.wisAlles(); await fotos?.wisAlles?.(); return json(200, { ok: true, data: { verwijderd: true } });
+    }
     return nietHier('Dit zit niet in de versie op je toestel.');
   }
   async function foto(methode, pad, verzoek) {
@@ -58,6 +61,9 @@ export function maakServer({ databank, laadLogHandler, fotos = null, schoon = nu
 
   // Eén verzoek beantwoorden. `verzoek` is een gewone Request, van een scherm of van de client hieronder.
   async function antwoord(verzoek) {
+    // De app vraagt altijd met fetch. Een bezoek komt van een link of een formulier, misschien op een andere site: wie
+    // daarop tikt, mag hier niets mee wissen of wijzigen.
+    if (verzoek.mode === 'navigate') return json(404, { message: 'Bestaat niet op het toestel.' });
     const url = new URL(verzoek.url), methode = verzoek.method.toUpperCase();
     const pad = url.origin !== TOESTEL && url.pathname.startsWith(`${VOOR}/`) ? url.pathname.slice(VOOR.length) : url.pathname;
     const tekst = async () => methode === 'GET' || methode === 'HEAD' ? null : verzoek.text();

@@ -18,12 +18,12 @@ const SETS = 3, HERHALINGEN = '8–12', SECONDEN = '20–30 seconden', OP_TIJD =
 
 export const STARTKEUZES = Object.freeze(Object.keys(OEFENINGEN));
 export const STARTOEFENINGEN = Object.freeze([...new Set(Object.values(OEFENINGEN).flat(2))]);
-// `lijst` is data/exercises.json, `t` vertaalt de namen van het schema. De naam van een oefening staat er zoals de app ze
-// zelf ook in een schema zet.
-export function maakStartschema(keuze, { lijst, t = tekst => tekst, uuid = () => crypto.randomUUID() }) {
+// `lijst` is data/exercises.json, `t` vertaalt de namen van het schema. Een oefening heet zoals in de lijst, en in het
+// Engels zoals ze daar heet.
+export function maakStartschema(keuze, { lijst, taal = 'nl', t = tekst => tekst, uuid = () => crypto.randomUUID() }) {
   const oefening = id => {
     const er = lijst.find(rij => rij.id === id); if (!er) throw new Error(`Deze oefening bestaat niet meer: ${id}`);
-    return { exercise_id: er.id, exercise_name: er.name_nl, spiergroep: er.spiergroep, equipment: er.equipment, sets: SETS, reps_target: OP_TIJD.has(id) ? SECONDEN : HERHALINGEN, weight_target_kg: null, notes: '', rest_seconds: null, rpe_target: null };
+    return { exercise_id: er.id, exercise_name: taal === 'en' && er.name_en || er.name_nl, spiergroep: er.spiergroep, equipment: er.equipment, sets: SETS, reps_target: OP_TIJD.has(id) ? SECONDEN : HERHALINGEN, weight_target_kg: null, notes: '', rest_seconds: null, rpe_target: null };
   };
   return {
     program_id: uuid(), program_name: t(NAMEN[keuze]), description: '', status: 'actief', source: 'kompas', request_id: uuid(),

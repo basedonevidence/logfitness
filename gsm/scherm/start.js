@@ -19,14 +19,15 @@ async function begin(voornaam, keuze) {
   await vraagBlijvendeOpslag();
   if (!STARTKEUZES.includes(keuze)) { location.replace('/app/kompas.html'); return; }
   const { exercises } = await (await fetch('/data/exercises.json')).json();
-  const { error } = await supabase.from('programs').insert({ user_id: wie.id, data: maakStartschema(keuze, { lijst: exercises, t }) });
+  const { error } = await supabase.from('programs').insert({ user_id: wie.id, data: maakStartschema(keuze, { lijst: exercises, taal: taal(), t }) });
   if (error) throw new Error(error.message);
   location.replace('/app/');
 }
 
-// Een venster in een andere app bewaart niets, of enkel in die app. Op een iPhone kan enkel Safari het icoon maken.
-function toonAndereBrowser() {
-  $('stap-installeer').hidden = $('stap-begin').hidden = true; meld('');
+// Een venster in een andere app bewaart niets, of enkel in die app. Op een iPhone kan enkel Safari het icoon maken. Op
+// Android werkt de app ook in een andere browser, maar elke browser bewaart apart: daarom vraagt dit scherm eerst om Chrome.
+function toonAndereBrowser(magHier = false) {
+  $('stap-installeer').hidden = $('stap-begin').hidden = true; $('knop-nu-niet').hidden = !magHier; meld('');
   $('browser-uitleg').textContent = t('Open deze pagina in {browser}.', { browser: wat.iphone ? 'Safari' : wat.android ? 'Chrome' : t('een gewoon venster van Safari of Chrome') });
   $('browser-stappen').hidden = !wat.inAndereApp;
   $('stap-browser').hidden = false;
@@ -51,22 +52,29 @@ addEventListener('beforeinstallprompt', gebeurtenis => {
   const knop = $('knop-installeer'); knop.hidden = false; $('installeer-stappen').hidden = true;
   knop.onclick = async () => { knop.disabled = true; await gebeurtenis.prompt(); knop.disabled = false; };
 });
-$('knop-nu-niet').onclick = () => { $('stap-installeer').hidden = true; $('stap-begin').hidden = false; };
+$('knop-nu-niet').onclick = () => { $('stap-installeer').hidden = $('stap-browser').hidden = $('knop-nu-niet').hidden = true; meld(''); $('stap-begin').hidden = false; klaarzetten(); };
+$('knop-opnieuw').onclick = () => location.reload();
+// Al binnenhalen terwijl iemand zijn naam typt. Lukt dat niet, dan zegt het scherm waarom na een tik op Beginnen.
+const klaarzetten = () => { dienstKlaar().catch(fout => { if (fout.code === 'GEEN_DIENST' && !wat.alsApp) toonAndereBrowser(); }); };
 
-$('stap-begin').onsubmit = async gebeurtenis => {
-  gebeurtenis.preventDefault();
-  const knop = $('knop-begin'); if (knop.disabled) return;
-  knop.disabled = true; meld(t('App klaarzetten…'));
-  try { await begin($('voornaam').value, new FormData($('stap-begin')).get('schema')); }
-  catch (fout) { knop.disabled = false; meld(t('Dit lukte niet: {fout}', { fout: t(fout.message) }), true); }
-};
+const mislukt = fout => meld(t('Dit lukte niet: {fout}', { fout: t(fout.message) }), true);
+async function doe(werk) {
+  const knoppen = [$('knop-begin'), $('knop-terugzetten')]; if (knoppen[0].disabled) return;
+  for (const knop of knoppen) knop.disabled = true;
+  meld(t('App klaarzetten…'));
+  try { await werk(); } catch (fout) { for (const knop of knoppen) knop.disabled = false; mislukt(fout); }
+}
+$('stap-begin').onsubmit = gebeurtenis => { gebeurtenis.preventDefault(); void doe(() => begin($('voornaam').value, new FormData($('stap-begin')).get('schema'))); };
 $('knop-terugzetten').onclick = () => $('bestand').click();
-$('bestand').onchange = async () => {
+$('bestand').onchange = () => {
   const [bestand] = $('bestand').files; if (!bestand) return;
-  try { await toestel.terugzetten(JSON.parse(await bestand.text())); await vraagBlijvendeOpslag(); location.replace('/app/'); }
-  catch (fout) { $('bestand').value = ''; meld(t(fout instanceof SyntaxError ? 'Dit is geen back-up van deze app.' : fout.message), true); }
+  void doe(async () => {
+    const tekst = await bestand.text(); $('bestand').value = '';
+    let inhoud = null; try { inhoud = JSON.parse(tekst); } catch { /* geen back-up: dat zegt de databank */ }
+    await toestel.terugzetten(inhoud); await vraagBlijvendeOpslag(); location.replace('/app/');
+  });
 };
-// Bij het eerste bezoek zet de app zich klaar; wie al op Beginnen tikte, ziet hoe ver ze is.
+// Bij het eerste bezoek zet de app zich klaar; wie al tikte, ziet hoe ver ze is.
 navigator.serviceWorker?.addEventListener('message', ({ data }) => { if (data?.klaarzetten && $('knop-begin').disabled) meld(t('App klaarzetten… {deel}%', { deel: Math.round(data.klaarzetten * 100) })); });
 
 await taalKlaar(); vertaalPagina(document);
@@ -74,12 +82,10 @@ const talen = document.querySelector('.taalknop--inlog'); talen.setAttribute('ar
 for (const knop of talen.querySelectorAll('[data-taal]')) knop.setAttribute('aria-pressed', String(knop.dataset.taal === taal()));
 koppelTaalknop(talen, { meld: tekst => meld(tekst, true) });
 
-if (!navigator.serviceWorker || wat.inAndereApp || wat.andereBrowser) toonAndereBrowser();
-else {
-  let kanHier = true;
-  dienstKlaar().catch(fout => { if (fout.code === 'GEEN_DIENST') { kanHier = false; toonAndereBrowser(); } });
+try {
   if (await toestel.gebruiker()) location.replace('/app/');
-  else if (!kanHier) { /* het scherm vraagt al om de gewone browser */ }
-  else if ((wat.iphone || wat.android) && !wat.alsApp) toonInstalleer();
-  else $('stap-begin').hidden = false;
-}
+  else if (!navigator.serviceWorker || wat.inAndereApp || wat.andereBrowser) toonAndereBrowser(wat.android && wat.andereBrowser);
+  // In Safari op een iPhone hoeft er niets klaar te staan: onder het icoon komt toch alles opnieuw binnen.
+  else if (wat.iphone && !wat.alsApp) toonInstalleer();
+  else { if (wat.android && !wat.alsApp) toonInstalleer(); else $('stap-begin').hidden = false; klaarzetten(); }
+} catch (fout) { mislukt(fout); $('knop-opnieuw').hidden = false; }

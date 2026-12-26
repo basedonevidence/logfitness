@@ -1,10 +1,11 @@
 import test,{before,after} from 'node:test';
 import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
 import {existsSync,mkdirSync,mkdtempSync,readFileSync,readdirSync,rmSync,writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
 import {handlers,scriptblokken,vingerafdruk} from '../scripts/sync-csp.mjs';
-import {bouwGsm,root,VERVANGERS} from '../gsm/bouw.mjs';
+import {BOVENAAN,bouwGsm,root,VERVANGERS} from '../gsm/bouw.mjs';
 import {EIGEN_ENGELS,ENGELS,TEKSTEN} from '../gsm/teksten.js';
 import {maakVervanger,STUKKEN} from '../gsm/vervangen.mjs';
 import {sleutelsUitPagina,sleutelsUitScript} from './helpers/taal-sleutels.mjs';
@@ -27,6 +28,14 @@ test('elk scherm staat er, met alles waar het naar verwijst',()=>{
  assert.ok(uit.beelden>1000);assert.equal(existsSync(path.join(doel,'coach')),false,'de coach-kant gaat niet mee');
 });
 
+test('een telefoon vindt de app installeerbaar: het manifest wijst naar iconen die er zijn, ook zonder internet',()=>{
+ const manifest=JSON.parse(gebouwd('/manifest.json')),png=pad=>{const b=readFileSync(path.join(doel,pad));return `${b.readUInt32BE(16)}x${b.readUInt32BE(20)}`;};
+ assert.equal(manifest.display,'standalone');assert.ok(paginas.includes(`${manifest.start_url}index.html`));
+ for(const {src} of manifest.icons)assert.ok(uit.kern.includes(src)&&existsSync(path.join(doel,src)),src);
+ // Chrome op Android vraagt een icoon van 192 en een van 512 beeldpunten (web.dev/articles/install-criteria).
+ for(const maat of ['192x192','512x512'])assert.ok(manifest.icons.some(({src,sizes,type})=>type==='image/png'&&sizes===maat&&png(src)===maat),maat);
+});
+
 test('de browser weigert elke verbinding behalve met Open Food Facts en Claude, en elk vreemd script',()=>{
  for(const pagina of paginas.filter(pad=>!['/index.html','/app/login.html'].includes(pad))){
   const html=gebouwd(pagina),beleid=html.match(/<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="([^"]+)"/)?.[1];
@@ -36,6 +45,14 @@ test('de browser weigert elke verbinding behalve met Open Food Facts en Claude, 
   for(const blok of scriptblokken(html))assert.ok(scripts.includes(vingerafdruk(blok)),`${pagina}: elk vast stukje heeft zijn vingerafdruk`);
   assert.deepEqual(handlers(html),[],pagina);assert.match(html,/<html[^>]* data-modus="toestel">/,pagina);
  }
+});
+
+test('de service worker krijgt van elk bestand de vingerafdruk mee, en wordt overal op dezelfde manier aangemeld',()=>{
+ const werker=gebouwd('/sw.js'),{kern,versie}=JSON.parse(werker.slice(werker.indexOf('=')+1,werker.indexOf(';\n')));
+ assert.equal(versie,uit.versie);assert.deepEqual(Object.keys(kern),uit.kern);
+ for(const [pad,afdruk] of Object.entries(kern))assert.equal(afdruk,`sha256-${createHash('sha256').update(readFileSync(path.join(doel,pad))).digest('base64')}`,pad);
+ const aanmeldingen=readdirSync(path.join(doel,'b')).filter(naam=>naam.endsWith('.js')).flatMap(naam=>[...gebouwd(`/b/${naam}`).matchAll(/\.register\("\/sw\.js",(\{[^}]*\})\)/g)].map(m=>m[1]));
+ assert.ok(aanmeldingen.length>=2);assert.deepEqual([...new Set(aanmeldingen)],['{scope:"/",updateViaCache:"none"}']);
 });
 
 test('er zit geen adres of sleutel van een echte dienst in, en ook geen mailadres',()=>{
@@ -51,6 +68,7 @@ test('er zit geen adres of sleutel van een echte dienst in, en ook geen mailadre
 
 test('wie de app gebruikt, vindt de broncode en de licenties',()=>{
  const over=gebouwd('/licenties.txt');
+ assert.match(over,/CC BY-SA 4\.0/);assert.match(over,/met vermelding van "MDK Personal Coaching"/);
  assert.ok(over.includes(BRONCODE));assert.ok(over.includes('GNU AFFERO GENERAL PUBLIC LICENSE'));
  for(const naam of ['@supabase/supabase-js','@anthropic-ai/sdk','zxing-wasm','zxing-cpp','Bebas Neue','Hanken Grotesk','De tekeningen van de oefeningen'])assert.ok(over.includes(naam),naam);
  for(const pagina of ['/privacy.html','/privacy-en.html']){const html=gebouwd(pagina);assert.ok(html.includes(BRONCODE),pagina);assert.ok(html.includes('/licenties.txt'),pagina);assert.doesNotMatch(html,/__BRONCODE__/);}
@@ -102,4 +120,8 @@ test('de bouw overschrijft nooit een map die hij niet zelf maakte',async()=>{
  const vreemd=path.join(map,'vreemd');mkdirSync(vreemd);writeFileSync(path.join(vreemd,'van-iemand.txt'),'x');
  await assert.rejects(bouwGsm({doel:path.join(root,'app')}),/buiten de repo/);await assert.rejects(bouwGsm({doel:path.dirname(root)}),/buiten de repo/);
  await assert.rejects(bouwGsm({doel:vreemd}),/niet leeg/);assert.deepEqual(readdirSync(vreemd),['van-iemand.txt']);
+ // Ook in een map van een vorige bouw blijft staan wat iemand er zelf bij zette, bijvoorbeeld een CNAME of een .git.
+ assert.deepEqual(readdirSync(doel).filter(naam=>!BOVENAAN.includes(naam)),[]);
+ writeFileSync(path.join(doel,'CNAME'),'x');await assert.rejects(bouwGsm({doel}),/niet van deze bouw is: CNAME/);
+ assert.ok(existsSync(path.join(doel,'sw.js')));rmSync(path.join(doel,'CNAME'));
 });

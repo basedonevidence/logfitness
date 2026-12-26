@@ -22,6 +22,7 @@ export function licenties({ root, broncode, invoer = [] }) {
   const namen = new Set(IN_VENDOR);
   for (const pad of invoer) { const naam = /node_modules\/((?:@[^/]+\/)?[^/]+)\//.exec(pad)?.[1]; if (naam) namen.add(naam); }
   const delen = BESTANDEN.filter(([, bestand]) => existsSync(path.join(root, bestand))).map(([kop, bestand]) => ({ kop, tekst: readFileSync(path.join(root, bestand), 'utf8') }));
+  delen.splice(1, 0, { kop: 'De oefenvideo’s, eigen figuren, eigen oefeningen en voedingslijst van MDK Personal Coaching', tekst: 'CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/). Je mag ze gebruiken en aanpassen, met vermelding van "MDK Personal Coaching" en onder dezelfde licentie. De naam MDK, het logo en het MDK’tje horen daar niet bij.' });
   delen.push({ kop: 'Het lettertype Hanken Grotesk', tekst: 'Copyright 2021 The Hanken Grotesk Project Authors (https://github.com/marcologous/hanken-grotesk).\nSIL Open Font License, versie 1.1: dezelfde tekst als bij Bebas Neue hierboven.' });
   delen.push(...[...namen].sort().map(naam => pakket(root, naam)));
   delen.push({ kop: 'zxing-cpp, in zxing_reader.wasm (Apache-2.0)', tekst: 'https://github.com/zxing-cpp/zxing-cpp. De tekst van de Apache-licentie 2.0 staat hierboven bij @opentelemetry/api.' });

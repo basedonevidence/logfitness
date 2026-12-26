@@ -10,7 +10,7 @@ export const TEKSTEN = Object.freeze([
   ['Account en gegevens | MDK', 'Mijn gegevens | MDK', 'My data | MDK'],
   ['Wachtwoord, downloaden, verwijderen', 'Back-up bewaren of alles wissen', 'Save a back-up or erase everything'],
   ['Mijn gegevens downloaden', 'Back-up bewaren', 'Save a back-up'],
-  ['Alles wat van jou in de app staat, in één bestand', 'Alles wat je logde, zonder je foto’s', 'Everything you logged, without your photos'],
+  ['Alles wat van jou in de app staat, in één bestand', 'Je logboek en je gesprekken met de AI, zonder foto’s', 'Your log and your AI chats, without photos'],
   ['Wat we bewaren en hoe lang', 'Wat op je telefoon blijft', 'What stays on your phone'],
   ['Account verwijderen', 'Alles wissen', 'Erase everything'],
   ['Je account en je gegevens in de app', 'Alles wat je logde, op dit toestel', 'Everything you logged, on this device'],
@@ -30,6 +30,12 @@ export const TEKSTEN = Object.freeze([
   ['Op deze vraag kan ik hier geen antwoord geven. Stel ze gerust aan je coach.', 'Op deze vraag kan ik geen antwoord geven.', 'I cannot answer this question.'],
   ['Je hebt nog geen actief schema. Je coach zet er een voor je klaar.', 'Je hebt nog geen actief schema.', 'You do not have an active programme yet.'],
   ['Vraag het opnieuw of bespreek het met Max.', 'Vraag het opnieuw.', 'Ask again.'],
+  // Lukt het bewaren niet, dan ligt dat hier nooit aan de verbinding. En wie de opslag van de browser leegmaakt, is alles kwijt.
+  ['Je browser kan de registratie niet veilig bewaren. Maak browseropslag vrij en probeer opnieuw.', 'Er is geen plaats om dit te bewaren. Maak eerst een back-up bij Meer, Mijn gegevens.', 'There is no room to save this. First save a back-up under More, My data.'],
+  ['1 registratie wacht op verbinding.', '1 registratie is nog niet bewaard.', '1 entry is not saved yet.'],
+  ['{n} registraties wachten op verbinding.', '{n} registraties zijn nog niet bewaard.', '{n} entries are not saved yet.'],
+  ['wacht op verbinding', 'nog niet bewaard', 'not saved yet'],
+  ['Toegevoegd, wacht op verbinding', 'Nog niet bewaard', 'Not saved yet'],
 ]);
 
 // Wat enkel op de telefoon staat, met het Engels. De Nederlandse tekst is de sleutel, zoals in assets/i18n.
@@ -43,6 +49,7 @@ export const EIGEN_ENGELS = Object.freeze({
   'Open LogFitness met het nieuwe icoon.': 'Open LogFitness with the new icon.',
   'Op mijn beginscherm zetten': 'Put it on my home screen',
   'Nu niet': 'Not now',
+  'Opnieuw proberen': 'Try again',
   'Open deze pagina in {browser}.': 'Open this page in {browser}.',
   'een gewoon venster van Safari of Chrome': 'a normal Safari or Chrome window',
   'Tik op de drie puntjes in de hoek.': 'Tap the three dots in the corner.',
@@ -61,6 +68,7 @@ export const EIGEN_ENGELS = Object.freeze({
   'Beginnen': 'Start',
   'Back-up terugzetten': 'Restore a back-up',
   'App klaarzetten…': 'Getting the app ready…',
+  'Het klaarzetten brak af. Kijk je internet na en probeer het opnieuw.': 'Getting ready was interrupted. Check your internet connection and try again.',
   'App klaarzetten… {deel}%': 'Getting the app ready… {deel}%',
   'Dit lukte niet: {fout}': 'This did not work: {fout}',
   // De namen in het startschema (gsm/scherm/startschemas.js)
@@ -96,8 +104,10 @@ export const EIGEN_ENGELS = Object.freeze({
   'Dit zit niet in de versie op je toestel.': 'This is not part of the version on your phone.',
   'Dit is geen back-up van deze app.': 'This is not a back-up of this app.',
   'Deze back-up is beschadigd.': 'This back-up is damaged.',
+  'Er staan al gegevens op dit toestel. Wis die eerst.': 'There is already data on this device. Erase it first.',
   'De gegevens op dit toestel antwoorden niet.': 'The data on this device is not responding.',
   'Bewaren op het toestel is afgebroken.': 'Saving on this device was interrupted.',
+  'Er is geen plaats meer op dit toestel.': 'There is no room left on this device.',
   'Deze foto staat niet op dit toestel.': 'This photo is not on this device.',
   // Redenen waarom een voorstel van de AI niet kan (assets/features/client/mdktje-voorstel.js, met de grenzen ingevuld)
   'Een doel onder 1200 of boven 6000 kcal stel ik hier niet voor.': 'I do not propose a target below 1200 or above 6000 kcal here.',
