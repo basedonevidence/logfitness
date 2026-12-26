@@ -25,6 +25,8 @@ async function metAi(t,sleutel=`${SLEUTEL}-${++teller}`){
  const vraag=async(groep,actie,body)=>{const antwoord=await naarBuiten({groep,url:new URL(`http://localhost/api/v2/${groep}/${actie}`),opties:{method:'POST',headers:{Authorization:`Bearer ${session.access_token}`,'Content-Type':'application/json'},body:JSON.stringify(body)},client,haal});return {status:antwoord.status,...await antwoord.json()};};
  return {client,oproepen,stand,vraag};
 }
+// Zo weigert Claude een sleutel die bij het maken "Organization" kreeg bij Scope (platform.claude.com/docs/en/manage-claude/api-keys).
+const zonderWorkspace=()=>fout(400,'invalid_request_error','This API key is not scoped to a workspace, so this request must include the anthropic-workspace-id header.');
 const maaltijd=()=>({request_id:crypto.randomUUID(),text:'2 boterhammen met kaas',consent:true}),chat=()=>({messages:[{role:'user',content:'Hoeveel eiwit eet ik best?'}]});
 
 test('zonder sleutel gaat er niets naar buiten',async t=>{
@@ -41,7 +43,7 @@ test('met een sleutel gaat de vraag rechtstreeks naar Claude, en nergens anders 
 });
 
 test('een probleem met je sleutel of je tegoed: de app zegt wat er is, en stuurt je niet naar een coach',async t=>{
- const {vraag,stand}=await metAi(t),gevallen=[[()=>fout(401,'authentication_error','invalid x-api-key'),'sleutel'],[()=>fout(400,'invalid_request_error','Your credit balance is too low to access the Anthropic API.'),'tegoed'],[()=>fout(400,'invalid_request_error','You have reached your specified API usage limits.'),'grens'],[()=>{throw new TypeError('Failed to fetch');},'verbinding']];
+ const {vraag,stand}=await metAi(t),gevallen=[[()=>fout(401,'authentication_error','invalid x-api-key'),'sleutel'],[()=>fout(400,'invalid_request_error','Your credit balance is too low to access the Anthropic API.'),'tegoed'],[()=>fout(400,'invalid_request_error','You have reached your specified API usage limits.'),'grens'],[zonderWorkspace,'organisatie'],[()=>{throw new TypeError('Failed to fetch');},'verbinding']];
  for(const [antwoord,soort] of gevallen){
   stand.antwoord=antwoord;
   for(const [groep,actie,body] of [['ai','meal',maaltijd()],['vraag','chat',chat()]]){const uit=await vraag(groep,actie,body);assert.equal(uit.error?.message,PROBLEMEN[soort],`${groep}: ${soort}`);}
@@ -50,13 +52,14 @@ test('een probleem met je sleutel of je tegoed: de app zegt wat er is, en stuurt
  stand.antwoord=()=>goed('Testantwoord.');assert.equal((await vraag('vraag','chat',chat())).ok,true);
 });
 
-test('een sleutel nakijken: goed, fout of geen verbinding',async()=>{
+test('een sleutel nakijken: goed, fout, voor de hele organisatie of geen verbinding',async()=>{
  const oproepen=[],haal=antwoord=>async(adres,opties)=>{oproepen.push([String(adres),opties]);return antwoord();};
  const lijst=()=>new Response(JSON.stringify({data:[],has_more:false,first_id:null,last_id:null}),{headers:{'content-type':'application/json'}});
  assert.equal(await proefSleutel(SLEUTEL,haal(lijst)),'goed');
  assert.equal(oproepen.length,1);assert.equal(oproepen[0][0],'https://api.anthropic.com/v1/models?limit=1','de lijst met modellen kost niets');
  assert.equal(oproepen[0][1].credentials,'omit');assert.equal(oproepen[0][1].referrerPolicy,'no-referrer');
  assert.equal(await proefSleutel('x',haal(()=>fout(401,'authentication_error','invalid x-api-key'))),'fout');
+ assert.equal(await proefSleutel('x',haal(zonderWorkspace)),'organisatie');
  assert.equal(await proefSleutel('x',haal(()=>{throw new TypeError('Failed to fetch');})),'geen-verbinding');
 });
 

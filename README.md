@@ -38,6 +38,8 @@ Good to know:
   copy first.
 - **Save a back-up now and then.** What you log is only on your phone. In the app, go to "More", "My data", "Save a
   back-up". On a new phone, choose "Restore a back-up" on the first screen.
+- **Use a passcode on your phone.** The app does not encrypt your data: anyone who can open your phone can read it. Your own
+  key for the AI is on it too. A back-up is a plain file without a password. Your key is not in it.
 - **Updates**: in your copy, click "Sync fork" and "Update branch", and do step 5 again. Then open the app, wait a
   moment, close it completely and open it again. What you logged stays.
 - **The AI is off.** It works with your own key from Anthropic ("More", "AI"). You pay Anthropic for what you use.

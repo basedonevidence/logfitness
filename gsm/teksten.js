@@ -92,6 +92,7 @@ export const EIGEN_ENGELS = Object.freeze({
   'Deze sleutel werkt niet. Kopieer ze opnieuw.': 'This key does not work. Copy it again.',
   'Geen verbinding met Claude. Probeer het straks opnieuw.': 'No connection to Claude. Try again later.',
   'Je sleutel werkt niet meer. Vul een nieuwe in bij Meer, AI.': 'Your key no longer works. Enter a new one under More, AI.',
+  'Deze sleutel geldt voor je hele organisatie. Maak een nieuwe en kies bij Scope een workspace, zoals Default.': 'This key covers your whole organization. Create a new one and pick a workspace under Scope, such as Default.',
   'Je tegoed bij Claude is op. Koop nieuw tegoed in Claude Console.': 'You are out of Claude credits. Buy more in Claude Console.',
   'Je uitgavengrens bij Claude is bereikt. Je kunt ze aanpassen in Claude Console.': 'You reached your Claude spend limit. You can change it in Claude Console.',
   // Meer

@@ -14,8 +14,8 @@ $('ai-form').onsubmit = async gebeurtenis => {
   const knop = $('ai-aan'), sleutel = $('ai-sleutel').value.trim(); if (knop.disabled || !sleutel) return;
   knop.disabled = true; meld(t('Sleutel nakijken…'));
   try {
-    const uitslag = await (await import('./ai.js')).proefSleutel(sleutel);
-    if (uitslag !== 'goed') { meld(t(FOUTEN[uitslag]), true); return; }
+    const { PROBLEMEN, proefSleutel } = await import('./ai.js'), uitslag = await proefSleutel(sleutel);
+    if (uitslag !== 'goed') { meld(t(FOUTEN[uitslag] || PROBLEMEN[uitslag]), true); return; }
     zetAiSleutel(sleutel); $('ai-sleutel').value = ''; meld(''); toon();
   } catch { meld(t(FOUTEN['geen-verbinding']), true); }
   finally { knop.disabled = false; }

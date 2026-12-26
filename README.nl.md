@@ -40,6 +40,8 @@ Goed om te weten:
   kopie.
 - **Bewaar af en toe een back-up.** Wat je logt, staat enkel op je telefoon. Ga in de app naar "Meer", "Mijn gegevens",
   "Back-up bewaren". Op een nieuwe telefoon kies je op het eerste scherm "Back-up terugzetten".
+- **Zet een code op je telefoon.** De app versleutelt je gegevens niet: wie je telefoon kan openen, kan ze lezen. Een eigen
+  sleutel voor de AI staat er ook op. Een back-up is een gewoon bestand, zonder wachtwoord. Je sleutel zit daar niet in.
 - **Bijwerken**: klik in je kopie op "Sync fork" en "Update branch", en doe stap 5 opnieuw. Open daarna de app, wacht
   even, sluit ze helemaal en open ze opnieuw. Wat je logde, blijft staan.
 - **De AI staat uit.** Ze werkt met je eigen sleutel van Anthropic ("Meer", "AI"). Je betaalt Anthropic voor wat je
