@@ -25,15 +25,19 @@ website van GitHub is in het Engels: de knoppen staan hier zoals je ze daar ziet
    kleine letters, met `.github.io` erachter. Is je gebruikersnaam `octocat`, dan typ je `octocat.github.io`. Klik op
    "Create fork". Heb je op dit account al andere websites staan, gebruik dan een nieuw account: die websites zouden
    aan je gegevens en je sleutel kunnen.
-3. Klik in je kopie bovenaan op "Actions" en zet de workflows aan.
-4. Klik op "Settings" en daarna links op "Pages". Kies bij "Source" voor "GitHub Actions".
-5. Klik opnieuw op "Actions", dan links op "Phone version", dan op "Run workflow" en nog eens op "Run workflow". Na
-   enkele minuten zie je een groen vinkje.
+3. Je staat nu op je eigen kopie. **Lees daar verder**: scrol naar beneden, klik op "README.nl.md" en ga daar naar deze
+   stap. De links hieronder openen dan de juiste pagina van jouw kopie. Open [Actions](../../actions) en klik op
+   "I understand my workflows, go ahead and enable them".
+4. Open [Pages](../../settings/pages). Kies bij "Source" voor "GitHub Actions".
+5. Open [Phone version](../../actions/workflows/gsm.yml). Klik op "Run workflow" en dan op de groene knop
+   "Run workflow". Na enkele minuten zie je een groen vinkje.
 6. Open op je telefoon het adres dat je in stap 2 typte. Gebruik Safari op een iPhone en Chrome op een Android-telefoon.
    De app toont hoe je ze op je beginscherm zet. Open ze daarna met het icoon en begin.
 
 Goed om te weten:
 
+- **"404" bij een link uit stap 3, 4 of 5?** Dan lees je nog op onze pagina, of ben je niet aangemeld. Open eerst je eigen
+  kopie.
 - **Bewaar af en toe een back-up.** Wat je logt, staat enkel op je telefoon. Ga in de app naar "Meer", "Mijn gegevens",
   "Back-up bewaren". Op een nieuwe telefoon kies je op het eerste scherm "Back-up terugzetten".
 - **Bijwerken**: klik in je kopie op "Sync fork" en "Update branch", en doe stap 5 opnieuw. Open daarna de app, wacht

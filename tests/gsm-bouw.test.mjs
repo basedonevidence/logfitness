@@ -109,7 +109,7 @@ test('de teksten zijn gewone taal: geen lange streepjes en geen emoji, en geen k
 
 test('de uitleg op GitHub noemt de stappen zoals ze heten, en de publicatie kan nooit vanzelf vertrekken',()=>{
  const stap=lees('.github/workflows/gsm.yml'),naam=stap.match(/^name: (.+)$/m)[1];
- for(const pad of ['README.md','README.nl.md']){const uitleg=lees(pad);assert.ok(uitleg.includes(`"${naam}"`),pad);for(const [,beeld] of uitleg.matchAll(/!\[[^\]]*\]\(([^)]+)\)/g))assert.ok(existsSync(path.join(root,beeld)),beeld);}
+ for(const pad of ['README.md','README.nl.md']){const uitleg=lees(pad);const plaatsen=['[Actions](../../actions)','[Pages](../../settings/pages)',`[${naam}](../../actions/workflows/gsm.yml)`].map(link=>uitleg.indexOf(link));assert.ok(plaatsen[0]>0&&plaatsen[0]<plaatsen[1]&&plaatsen[1]<plaatsen[2],`${pad}: ${plaatsen}`);for(const [,beeld] of uitleg.matchAll(/!\[[^\]]*\]\(([^)]+)\)/g))assert.ok(existsSync(path.join(root,beeld)),beeld);}
  assert.ok(lees('README.nl.md').includes('"Meer", "Mijn gegevens",\n  "Back-up bewaren"'));assert.ok(lees('README.md').includes('"More", "My data", "Save a\n  back-up"'));
  assert.equal(ENGELS['Back-up bewaren'],'Save a back-up');assert.equal(ENGELS['Mijn gegevens'],'My data');assert.equal(ENGELS['Back-up terugzetten'],'Restore a back-up');
  assert.match(stap,/^on:\n {2}workflow_dispatch:\n\n/m);assert.match(stap,/if: github\.repository != 'basedonevidence\/logfitness'/);

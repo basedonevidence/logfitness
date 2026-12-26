@@ -24,15 +24,18 @@ You make your own copy on GitHub once. That is free, and you do not have to inst
    small letters followed by `.github.io`. If your username is `octocat`, you type `octocat.github.io`. Click
    "Create fork". If this account already has other websites, use a new account: those websites could reach your data
    and your key.
-3. In your copy, click "Actions" at the top and enable the workflows.
-4. Click "Settings", then "Pages" on the left. Under "Source", choose "GitHub Actions".
-5. Click "Actions" again, then "Phone version" on the left, then "Run workflow" and "Run workflow" once more. After a
-   few minutes you see a green check mark.
+3. You are now on your own copy. **Continue reading there**: scroll down to this step. The links below then open the right
+   page of your copy. Open [Actions](../../actions) and click "I understand my workflows, go ahead and enable them".
+4. Open [Pages](../../settings/pages). Under "Source", choose "GitHub Actions".
+5. Open [Phone version](../../actions/workflows/gsm.yml). Click "Run workflow" and then the green button "Run workflow".
+   After a few minutes you see a green check mark.
 6. On your phone, open the address you typed in step 2. Use Safari on an iPhone and Chrome on an Android phone. The app
    shows you how to put it on your home screen. After that, open it with its icon and begin.
 
 Good to know:
 
+- **"404" at a link in step 3, 4 or 5?** Then you are still reading on our page, or you are not signed in. Open your own
+  copy first.
 - **Save a back-up now and then.** What you log is only on your phone. In the app, go to "More", "My data", "Save a
   back-up". On a new phone, choose "Restore a back-up" on the first screen.
 - **Updates**: in your copy, click "Sync fork" and "Update branch", and do step 5 again. Then open the app, wait a
