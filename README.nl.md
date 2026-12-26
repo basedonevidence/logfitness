@@ -5,10 +5,52 @@ English version: [README.md](README.md).
 Een log-app voor training, voeding, metingen en dagelijkse check-ins, met een klantkant, een coachkant en een
 AI-assistent. Nederlands en Engels. Gebouwd met gewone HTML, CSS en JavaScript, Supabase en Vercel.
 
-Dit is alleen de broncode. Er zitten geen gebruikers, gegevens, sleutels of toegang tot de app van MDK in. Wie de app
-wil gebruiken, zet een eigen databank en eigen hosting op.
+Dit is alleen de broncode. Er zitten geen gebruikers, gegevens, sleutels of toegang tot de app van MDK in. Wil je de app
+gewoon voor jezelf? Zet ze [op je telefoon](#op-je-telefoon-zonder-abonnement). Voor een app met een coach en klanten zet
+je een eigen databank en eigen hosting op.
+
+## Op je telefoon, zonder abonnement
+
+Je kan LogFitness gewoon voor jezelf gebruiken, op je eigen telefoon. Daar is geen server, geen abonnement en geen
+account bij MDK voor nodig. Training, voeding, metingen, progressie en de dagelijkse check-in werken, ook zonder
+internet. Wat je logt, blijft op je telefoon.
+
+![Drie schermen van de telefoonversie: het begin, vandaag en een training](docs/telefoonversie.png)
+
+Je maakt één keer je eigen kopie op GitHub. Dat is gratis en je hoeft niets te installeren of te programmeren. De
+website van GitHub is in het Engels: de knoppen staan hier zoals je ze daar ziet.
+
+1. Maak een gratis account op [github.com](https://github.com/signup). Onthoud je gebruikersnaam.
+2. Open [deze pagina](https://github.com/basedonevidence/logfitness/fork). Typ bij "Repository name" je gebruikersnaam in
+   kleine letters, met `.github.io` erachter. Is je gebruikersnaam `octocat`, dan typ je `octocat.github.io`. Klik op
+   "Create fork".
+3. Klik in je kopie bovenaan op "Actions" en zet de workflows aan.
+4. Klik op "Settings" en daarna links op "Pages". Kies bij "Source" voor "GitHub Actions".
+5. Klik opnieuw op "Actions", dan links op "Phone version", dan op "Run workflow" en nog eens op "Run workflow". Na
+   enkele minuten zie je een groen vinkje.
+6. Open op je telefoon het adres dat je in stap 2 typte. Gebruik Safari op een iPhone en Chrome op een Android-telefoon.
+   De app toont hoe je ze op je beginscherm zet. Open ze daarna met het icoon en begin.
+
+Goed om te weten:
+
+- **Bewaar af en toe een back-up.** Wat je logt, staat enkel op je telefoon. Ga in de app naar "Meer", "Mijn gegevens",
+  "Back-up bewaren". Op een nieuwe telefoon kies je op het eerste scherm "Back-up terugzetten".
+- **Bijwerken**: klik in je kopie op "Sync fork" en "Update branch", en doe stap 5 opnieuw. Wat je logde, blijft staan.
+- **De AI staat uit.** Ze werkt met je eigen sleutel van Anthropic ("Meer", "AI"). Je betaalt Anthropic voor wat je
+  gebruikt.
+- **Niet in de telefoonversie**: een coach die meekijkt, dezelfde gegevens op twee toestellen, en het kookboek.
+- De eerste keer haalt de app ongeveer 35 MB op. Een video laadt pas als je hem bekijkt.
+- Je kopie op GitHub is openbaar, maar daar staat enkel de app in. Wat je logt, komt daar nooit terecht.
+- Deze weg is voor jezelf. Een coach die de app voor klanten wil, volgt "Online zetten": GitHub laat deze gratis plek
+  niet toe voor een zaak.
+
+Nagekeken op 26/12/2026 in Chrome en in de motor van Safari, op een computer. Nog niet op een echte iPhone of
+Android-telefoon. De stappen op GitHub komen uit de uitleg van GitHub zelf en zijn nog niet van begin tot einde
+doorlopen.
 
 ## Wat je nodig hebt
+
+Voor je eigen app met een coach en klanten, of om aan de code te werken:
 
 - Node 22 of nieuwer, npm en Docker Desktop
 - voor een versie op internet: een eigen Supabase-project en een eigen Vercel-project
@@ -39,6 +81,10 @@ met een app voor codes (bv. Google Authenticator of Apple Wachtwoorden).
 
 Draait er al een ander Supabase-project op je computer, stop dat dan eerst: de poorten 54321, 54322 en 54324 moeten vrij
 zijn. Meer uitleg: [docs/local-development.md](docs/local-development.md).
+
+De telefoonversie heeft geen Docker en geen databank nodig: `npm ci` en daarna `npm run build:gsm`. Dat zet gewone
+bestanden in `dist-gsm/`, klaar voor elk adres met https (niet voor een submap ervan). De code staat in `gsm/` en laat
+de app zelf zoals ze is.
 
 Werk je met Claude Code, open dan deze map en vraag: "Lees de README en start de app lokaal."
 

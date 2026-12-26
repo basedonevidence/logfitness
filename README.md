@@ -6,15 +6,55 @@ an AI assistant. Dutch and English. Built with plain HTML, CSS and JavaScript, S
 Nederlandse versie: [README.nl.md](README.nl.md).
 
 This repository is source code only. It contains no users, no data, no keys and no access to the app run by MDK
-Personal Coaching. To use the app you set up your own database and your own hosting.
+Personal Coaching. Do you want the app just for yourself? Put it [on your phone](#on-your-phone-without-a-subscription).
+For an app with a coach and clients you set up your own database and your own hosting.
+
+## On your phone, without a subscription
+
+You can use LogFitness for yourself, on your own phone. It takes no server, no subscription and no account with MDK.
+Training, food, measurements, progress and the daily check-in work, also without internet. What you log stays on your
+phone.
+
+![Three screens of the phone version: the start, today and a workout](docs/phone-version.png)
+
+You make your own copy on GitHub once. That is free, and you do not have to install or program anything.
+
+1. Create a free account on [github.com](https://github.com/signup). Remember your username.
+2. Open [this page](https://github.com/basedonevidence/logfitness/fork). Under "Repository name", type your username in
+   small letters followed by `.github.io`. If your username is `octocat`, you type `octocat.github.io`. Click
+   "Create fork".
+3. In your copy, click "Actions" at the top and enable the workflows.
+4. Click "Settings", then "Pages" on the left. Under "Source", choose "GitHub Actions".
+5. Click "Actions" again, then "Phone version" on the left, then "Run workflow" and "Run workflow" once more. After a
+   few minutes you see a green check mark.
+6. On your phone, open the address you typed in step 2. Use Safari on an iPhone and Chrome on an Android phone. The app
+   shows you how to put it on your home screen. After that, open it with its icon and begin.
+
+Good to know:
+
+- **Save a back-up now and then.** What you log is only on your phone. In the app, go to "More", "My data", "Save a
+  back-up". On a new phone, choose "Restore a back-up" on the first screen.
+- **Updates**: in your copy, click "Sync fork" and "Update branch", and do step 5 again. What you logged stays.
+- **The AI is off.** It works with your own key from Anthropic ("More", "AI"). You pay Anthropic for what you use.
+- **Not in the phone version**: a coach who follows along, the same data on two devices, and the cookbook.
+- The first time, the app downloads about 35 MB. A video loads when you watch it.
+- Your copy on GitHub is public, but it holds only the app. What you log never goes there.
+- This route is for yourself. A coach who wants the app for clients follows "Put it online": GitHub does not allow this
+  free hosting for a business.
+
+Checked on 26 December 2026 in Chrome and in the engine of Safari, on a computer. Not yet on a real iPhone or Android
+phone. The steps on GitHub come from GitHub's own documentation and have not been followed from start to finish yet.
 
 ## Who this is for
 
 - **Coaches** who want their own app for clients: programmes, logs, progress reports.
-- **People starting out** who want one place for training, food and measurements.
+- **People starting out** who want one place for training, food and measurements:
+  [on your phone](#on-your-phone-without-a-subscription).
 - **Developers** who want to improve a real, working fitness app.
 
 ## What you need
+
+For your own app with a coach and clients, or to work on the code:
 
 - Node 22 or newer, npm and Docker Desktop
 - for a version on the internet: your own Supabase project and your own Vercel project
@@ -45,6 +85,9 @@ a QR code with an authenticator app.
 
 If another Supabase project is already running on your computer, stop it first: ports 54321, 54322 and 54324 must be
 free. More detail (in Dutch): [docs/local-development.md](docs/local-development.md).
+
+The phone version needs no Docker and no database: `npm ci`, then `npm run build:gsm`. That puts plain files in
+`dist-gsm/`, ready for the root of any address with https. Its code is in `gsm/` and leaves the app itself as it is.
 
 ## Put it online
 

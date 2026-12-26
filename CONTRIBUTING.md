@@ -46,6 +46,8 @@ version; the README says which kind.
 - **Database changes** go in a new, numbered file in `supabase/migrations/`. Never edit an existing migration.
 - **Interface text**: plain language, in Dutch and English (see `assets/i18n/`), no emoji.
 - **Synthetic data only** in tests and examples. Test addresses end in `@mdk.example.test`.
+- **The phone version** (`gsm/`) is built from the same screens and swaps a few pieces and texts. If `npm test` says that
+  a rule no longer fits after your change, update that rule in `gsm/vervangen.mjs`, `gsm/teksten.js` or `gsm/hulp.json`.
 
 ## What a good pull request looks like
 
