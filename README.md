@@ -171,6 +171,8 @@ Copyright (C) 2026 MDK Personal Coaching.
   [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/): you may use and adapt it, crediting
   "MDK Personal Coaching" and under the same licence.
 - **The name MDK, the logo and the MDK'tje character** are not included. Use your own name and logo for your version.
+  One exception: if you put the app [on your own phone](#on-your-phone-without-a-subscription), only for yourself, you
+  may leave them in.
 
 There is no warranty: you use the app at your own risk.
 

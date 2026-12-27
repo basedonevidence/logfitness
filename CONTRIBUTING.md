@@ -69,3 +69,6 @@ contribute it. Do not copy code or material from projects with a licence that do
 
 The name MDK, the logo and the MDK'tje character are not part of the open licence. Do not use them for your own
 version of the app.
+
+One exception: if you put the app [on your own phone](README.md#on-your-phone-without-a-subscription), only for
+yourself, you may leave them in.

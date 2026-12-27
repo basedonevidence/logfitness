@@ -166,6 +166,8 @@ Copyright (C) 2026 MDK Personal Coaching.
   [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/): gebruiken en aanpassen mag, met vermelding van
   "MDK Personal Coaching" en onder dezelfde licentie.
 - **De naam MDK, het logo en het MDK'tje** horen daar niet bij. Gebruik voor je eigen versie een eigen naam en logo.
+  Eén uitzondering: zet je de app [op je eigen telefoon](#op-je-telefoon-zonder-abonnement), enkel voor jezelf, dan mag
+  je ze laten staan.
 
 Er is geen garantie: je gebruikt de app op eigen verantwoordelijkheid.
 
