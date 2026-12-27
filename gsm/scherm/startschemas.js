@@ -14,7 +14,7 @@ const OEFENINGEN = Object.freeze({
   ],
 });
 const NAMEN = Object.freeze({ fitness: 'Beginnen in de fitness', thuis: 'Beginnen thuis' }), TRAININGEN = Object.freeze(['Training A', 'Training B']);
-const SETS = 3, HERHALINGEN = '8–12', SECONDEN = '20–30 seconden', OP_TIJD = new Set(['ex_034', 'ex_104']);
+const SETS = 3, HERHALINGEN = '6–12', SECONDEN = '20–30 seconden', OP_TIJD = new Set(['ex_034', 'ex_104']);
 
 export const STARTKEUZES = Object.freeze(Object.keys(OEFENINGEN));
 export const STARTOEFENINGEN = Object.freeze([...new Set(Object.values(OEFENINGEN).flat(2))]);

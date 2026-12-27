@@ -29,7 +29,7 @@ test('het startschema: twee trainingen van vijf oefeningen, zonder gewicht, en d
   assert.ok(oefeningen.every(o=>o.sets===3&&o.weight_target_kg===null&&o.exercise_name));
   assert.equal(new Set(schema.workouts.map(w=>w.workout_id)).size,2);
   // Zes tot twaalf herhalingen is de gewone keuze om sterker te worden; wat je vasthoudt, gaat in seconden.
-  for(const o of oefeningen)assert.equal(o.reps_target,/plank/i.test(o.exercise_name)?'20–30 seconden':'8–12',o.exercise_name);
+  for(const o of oefeningen)assert.equal(o.reps_target,/plank/i.test(o.exercise_name)?'20–30 seconden':'6–12',o.exercise_name);
   await data.saveKompasProgram(schema);
  }
  assert.deepEqual((await data.listPrograms(wie.id)).map(rij=>rij.data.program_name).sort(),['Beginnen in de fitness','Beginnen thuis']);
