@@ -65,11 +65,12 @@ test('neemt de service worker een scherm niet over, dan laadt het opnieuw, maar 
  t.mock.timers.enable({apis:['setTimeout']});
  const doof=()=>({active:{postMessage(){}}}),wacht=async ms=>{await even();t.mock.timers.tick(ms);await even();};
  for(let keer=1;keer<=3;keer++){void (await verbinding({registreer:doof})).dienstKlaar();await wacht(2000);assert.equal(herladen,keer-1,'even geduld');await wacht(2000);assert.equal(herladen,keer);}
- let melding;(await verbinding({registreer:doof})).dienstKlaar().catch(fout=>{melding=fout.message;});await wacht(4000);
- assert.equal(melding,'Dit duurt lang. Sluit de app en open ze opnieuw.');assert.equal(herladen,3);
- // Wie daarna opnieuw probeert, krijgt weer evenveel kansen, en een scherm dat wel overgenomen wordt, herlaadt niet.
+ // Een scherm van de app vraagt veel na elkaar. Elke vraag krijgt dan de melding, en geen enkele herlaadt nog.
+ const op=await verbinding({registreer:doof}),meldingen=[];for(let vraag=0;vraag<3;vraag++){op.dienstKlaar().catch(fout=>meldingen.push(fout.message));await wacht(4000);}
+ assert.deepEqual(meldingen,Array(3).fill('Dit duurt lang. Sluit de app en open ze opnieuw.'));assert.equal(herladen,3);
+ // Een scherm dat wel overgenomen wordt, herlaadt niet. Daarna zijn er weer evenveel kansen.
+ let goed=false;(await verbinding({registreer:(keer,sw)=>klaar(sw)})).dienstKlaar().then(()=>{goed=true;});await wacht(9000);assert.equal(goed,true);assert.equal(herladen,3);assert.equal(winkel.size,0);
  void (await verbinding({registreer:doof})).dienstKlaar();await wacht(4000);assert.equal(herladen,4);
- let goed=false;(await verbinding({registreer:(keer,sw)=>klaar(sw)})).dienstKlaar().then(()=>{goed=true;});await wacht(9000);assert.equal(goed,true);assert.equal(herladen,4);assert.equal(winkel.size,0);
 });
 
 test('is de service worker van een andere app hier nog de baas, dan gaat die weg en laadt het scherm opnieuw',async()=>{

@@ -89,6 +89,8 @@ test('het beginscherm: van taal wisselen en beginnen lopen nooit door elkaar, en
  const start=lees('gsm/scherm/start.js');
  assert.match(start,/herlaad: \(\) => \{ \$\('stap-begin'\)\.inert = true; void magWeg\(\)\.then\(\(\) => location\.reload\(\)\); \}/);
  assert.match(start,/talen\.inert = true;[^}]*await wachtOpDienst\(\(\) => meld\(t\('Dit duurt lang\. Sluit de app en open ze opnieuw\.'\)\)\)/);assert.match(start,/catch \(fout\) \{[^\n]*talen\.inert = false;/);
+ // Safari zegt niets als iemand hetzelfde bestand nog eens kiest. Het veld is dus altijd leeg voor de kiezer opengaat.
+ assert.match(start,/\$\('knop-terugzetten'\)\.onclick = \(\) => \{ \$\('bestand'\)\.value = ''; \$\('bestand'\)\.click\(\); \};/);
 });
 
 test('er zit geen adres of sleutel van een echte dienst in, en ook geen mailadres',()=>{

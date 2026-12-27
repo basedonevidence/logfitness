@@ -13,19 +13,18 @@ je een eigen databank en eigen hosting op.
 
 Je kan LogFitness gewoon voor jezelf gebruiken, op je eigen telefoon. Daar is geen server, geen abonnement en geen
 account bij MDK voor nodig. Training, voeding, metingen, progressie en de dagelijkse check-in werken, ook zonder
-internet. Wat je logt, blijft op je telefoon.
+internet. Wat je logt, blijft op je telefoon, tenzij je zelf de AI aanzet.
 
 ![Drie schermen van de telefoonversie: het begin, vandaag en een training](docs/telefoonversie.png)
 
 Je maakt één keer je eigen kopie op GitHub. Dat is gratis en je hoeft niets te installeren of te programmeren. De
 website van GitHub is in het Engels: de knoppen staan hier zoals je ze daar ziet.
 
-1. Maak een gratis account op [github.com](https://github.com/signup). Onthoud je gebruikersnaam.
+1. Maak een gratis account op [github.com](https://github.com/signup). Onthoud je gebruikersnaam. Had je al een account met
+   een website of een kopie van LogFitness erop, lees dan eerst "Al iets op GitHub staan?" onder deze stappen.
 2. Open [deze pagina](https://github.com/basedonevidence/logfitness/fork). Typ bij "Repository name" je gebruikersnaam in
    kleine letters, met `.github.io` erachter. Is je gebruikersnaam `octocat`, dan typ je `octocat.github.io`. Klik op
-   "Create fork". Heb je op GitHub al andere websites staan, maak dan eerst een gratis organisatie ("Settings",
-   "Organizations", "New organization"), kies die bij "Owner" en typ haar naam in plaats van de jouwe. Anders zouden die
-   websites aan je gegevens en je sleutel kunnen.
+   "Create fork".
 3. Je staat nu op je eigen kopie. **Lees daar verder**: scrol naar beneden, klik op "README.nl.md" en ga daar naar deze
    stap. De links hieronder openen dan de juiste pagina van jouw kopie. Open [Actions](../../actions) en klik op
    "I understand my workflows, go ahead and enable them".
@@ -37,6 +36,10 @@ website van GitHub is in het Engels: de knoppen staan hier zoals je ze daar ziet
 
 Goed om te weten:
 
+- **Al iets op GitHub staan?** Websites van hetzelfde account kunnen aan je gegevens en je sleutel, en een tweede kopie van
+  LogFitness laat GitHub niet toe. Maak daarom eerst een gratis
+  [organisatie](https://github.com/settings/organizations) met "New organization". Kies die in stap 2 bij "Owner" en typ
+  haar naam in plaats van je gebruikersnaam.
 - **"404" bij een link uit stap 3, 4 of 5?** Dan lees je nog op onze pagina, of ben je niet aangemeld. Open eerst je eigen
   kopie.
 - **Bewaar af en toe een back-up.** Wat je logt, staat enkel op je telefoon. Ga in de app naar "Meer", "Mijn gegevens",
@@ -46,15 +49,17 @@ Goed om te weten:
 - **Bijwerken**: klik in je kopie op "Sync fork" en "Update branch", en doe stap 5 opnieuw. Open daarna de app, wacht
   even, sluit ze helemaal en open ze opnieuw. Staat ze ook nog open in je browser, sluit dan ook dat tabblad. Wat je
   logde, blijft staan.
-- **De AI staat uit.** Ze werkt met je eigen sleutel van Anthropic ("Meer", "AI"). Je betaalt Anthropic voor wat je
+- **De AI staat uit.** Ze werkt met je eigen sleutel van Anthropic ("Meer", "AI"). Wat je ze vraagt of toont, gaat dan naar
+  Anthropic, in de VS. In de chat en bij advies gaan ook je doelen en je logboek mee. Je betaalt Anthropic voor wat je
   gebruikt.
+- Zoek je een merkproduct op of scan je een streepjescode, dan gaat je zoekwoord of die code naar Open Food Facts.
 - **Niet in de telefoonversie**: een coach die meekijkt, dezelfde gegevens op twee toestellen, en het kookboek.
 - De eerste keer haalt de app ongeveer 35 MB op. Een video laadt pas als je hem bekijkt.
 - Je kopie op GitHub is openbaar, maar daar staat enkel de app in. Wat je logt, komt daar nooit terecht.
 - Deze weg is voor jezelf. Een coach die de app voor klanten wil, volgt "Online zetten": GitHub laat deze gratis plek
   niet toe voor een zaak.
 
-Nagekeken op 26/12/2026 in Chrome en in de motor van Safari, op een computer. Nog niet op een echte iPhone of
+Nagekeken op 27/12/2026 in Chrome en in de motor van Safari, op een computer. Nog niet op een echte iPhone of
 Android-telefoon. De stappen op GitHub komen uit de uitleg van GitHub zelf en zijn nog niet van begin tot einde
 doorlopen.
 

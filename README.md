@@ -13,18 +13,17 @@ For an app with a coach and clients you set up your own database and your own ho
 
 You can use LogFitness for yourself, on your own phone. It takes no server, no subscription and no account with MDK.
 Training, food, measurements, progress and the daily check-in work, also without internet. What you log stays on your
-phone.
+phone, unless you turn on the AI yourself.
 
 ![Three screens of the phone version: the start, today and a workout](docs/phone-version.png)
 
 You make your own copy on GitHub once. That is free, and you do not have to install or program anything.
 
-1. Create a free account on [github.com](https://github.com/signup). Remember your username.
+1. Create a free account on [github.com](https://github.com/signup). Remember your username. If you already had an account
+   with a website or a copy of LogFitness on it, first read "Already have something on GitHub?" below these steps.
 2. Open [this page](https://github.com/basedonevidence/logfitness/fork). Under "Repository name", type your username in
    small letters followed by `.github.io`. If your username is `octocat`, you type `octocat.github.io`. Click
-   "Create fork". If you already have other websites on GitHub, first create a free organization ("Settings",
-   "Organizations", "New organization"), pick it under "Owner" and type its name instead of yours. Otherwise those
-   websites could reach your data and your key.
+   "Create fork".
 3. You are now on your own copy. **Continue reading there**: scroll down to this step. The links below then open the right
    page of your copy. Open [Actions](../../actions) and click "I understand my workflows, go ahead and enable them".
 4. Open [Pages](../../settings/pages). Under "Source", choose "GitHub Actions".
@@ -35,6 +34,9 @@ You make your own copy on GitHub once. That is free, and you do not have to inst
 
 Good to know:
 
+- **Already have something on GitHub?** Websites of the same account can reach your data and your key, and GitHub does not
+  allow a second copy of LogFitness. So first create a free [organization](https://github.com/settings/organizations) with
+  "New organization". In step 2, pick it under "Owner" and type its name instead of your username.
 - **"404" at a link in step 3, 4 or 5?** Then you are still reading on our page, or you are not signed in. Open your own
   copy first.
 - **Save a back-up now and then.** What you log is only on your phone. In the app, go to "More", "My data", "Save a
@@ -44,14 +46,16 @@ Good to know:
 - **Updates**: in your copy, click "Sync fork" and "Update branch", and do step 5 again. Then open the app, wait a
   moment, close it completely and open it again. If it is still open in your browser too, close that tab as well. What
   you logged stays.
-- **The AI is off.** It works with your own key from Anthropic ("More", "AI"). You pay Anthropic for what you use.
+- **The AI is off.** It works with your own key from Anthropic ("More", "AI"). What you ask or show it then goes to
+  Anthropic, in the US. In the chat and with advice, your goals and your log go along too. You pay Anthropic for what you use.
+- If you look up a branded product or scan a barcode, your search term or that code goes to Open Food Facts.
 - **Not in the phone version**: a coach who follows along, the same data on two devices, and the cookbook.
 - The first time, the app downloads about 35 MB. A video loads when you watch it.
 - Your copy on GitHub is public, but it holds only the app. What you log never goes there.
 - This route is for yourself. A coach who wants the app for clients follows "Put it online": GitHub does not allow this
   free hosting for a business.
 
-Checked on 26 December 2026 in Chrome and in the engine of Safari, on a computer. Not yet on a real iPhone or Android
+Checked on 27 December 2026 in Chrome and in the engine of Safari, on a computer. Not yet on a real iPhone or Android
 phone. The steps on GitHub come from GitHub's own documentation and have not been followed from start to finish yet.
 
 ## Who this is for

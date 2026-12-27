@@ -35,10 +35,11 @@ let klaar = null, aanmelding = null;
 // dan kan het geen kwaad.
 export const magWeg = (ms = 4000) => hoogstens(ms, Promise.resolve(aanmelding).catch(() => {}));
 // Een scherm dat opgevraagd werd net voor de service worker actief werd, neemt Safari nooit meer over. Opnieuw laden helpt
-// wel. Nooit eindeloos: na drie keer zegt het scherm het.
+// wel. Nooit eindeloos: na drie keer zegt het scherm het. De teller gaat pas weg als een scherm wel bediend wordt, anders
+// zou de volgende vraag van hetzelfde scherm opnieuw beginnen.
 async function laadOpnieuw() {
   const keer = Number(sessionStorage.getItem(HERLADEN));
-  if (keer >= 3) { sessionStorage.removeItem(HERLADEN); throw new Error('Dit duurt lang. Sluit de app en open ze opnieuw.'); }
+  if (keer >= 3) throw new Error('Dit duurt lang. Sluit de app en open ze opnieuw.');
   sessionStorage.setItem(HERLADEN, keer + 1); location.reload(); await new Promise(() => {});
 }
 // Stond er vroeger een andere app op dit adres, dan is haar service worker hier misschien nog de baas.

@@ -65,11 +65,12 @@ async function doe(werk) {
   try { await wachtOpDienst(() => meld(t('Dit duurt lang. Sluit de app en open ze opnieuw.'))); await werk(); } catch (fout) { for (const knop of knoppen) knop.disabled = false; talen.inert = false; mislukt(fout); }
 }
 $('stap-begin').onsubmit = gebeurtenis => { gebeurtenis.preventDefault(); void doe(() => begin($('voornaam').value, new FormData($('stap-begin')).get('schema'))); };
-$('knop-terugzetten').onclick = () => $('bestand').click();
+// Eerst leegmaken: Safari zegt niets als iemand na een mislukte poging hetzelfde bestand nog eens kiest.
+$('knop-terugzetten').onclick = () => { $('bestand').value = ''; $('bestand').click(); };
 $('bestand').onchange = () => {
   const [bestand] = $('bestand').files; if (!bestand) return;
   void doe(async () => {
-    const tekst = await bestand.text(); $('bestand').value = '';
+    const tekst = await bestand.text();
     let inhoud = null; try { inhoud = JSON.parse(tekst); } catch { /* geen back-up: dat zegt de databank */ }
     await toestel.terugzetten(inhoud); void vraagBlijvendeOpslag(); location.replace('/app/');
   });
