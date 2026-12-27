@@ -14,7 +14,8 @@ import {lokaalLichaam,leesLichaam,bewaarLichaam} from './lichaam.js';
 import {nl,setTekst} from './records-model.js';
 import {t,meervoud} from '../../ui/taal.js';
 import {beschikbareWorkouts,sorteerOpNaam,trainingSleutel,leesTrainingStaat,slotOefening,slotVoor,setIngevuld,setsVoor,oefeningenInTraining,trainingRij,volumeTotNu,volumeVan} from './mdktje-actie.js';
-import {raakAan,ontbreekt} from './training-staat.js';
+import {raakAan,ontbreekt,volgSchema} from './training-staat.js';
+import {ruimTrainingenOp} from './training-opruimen.js';
 import {maakOefenzoeker,laadOefeningExtra,vorigeVan,metBekendeIds} from './oefening-op-naam.js';
 import {onvolledigeSets,zelfdeInvullen,voorbeeldVoor,doelZin,naarVak,uitVak} from './set-regels.js';
 import {vraagOntbrekend} from './set-vraag.js';
@@ -38,8 +39,10 @@ function laadBron(gebruiker){
    listCustomExercises().catch(()=>[]),
    laadOefeningExtra(),
   ]);
-  const alle=voegCatalogusSamen(lijst.exercises||[],eigen);
-  return {programmas,historie,perId:new Map(alle.map(o=>[o.id,o])),zoeker:maakOefenzoeker(alle,extra)};
+  const alle=voegCatalogusSamen(lijst.exercises||[],eigen),zoeker=maakOefenzoeker(alle,extra);
+  // Bewaarde trainingen van meer dan vier weken geleden gaan van het toestel, ook wat een coach voor zijn klant invulde.
+  for(const wie of [gebruiker,`coach-${gebruiker}`])try{ruimTrainingenOp({opslag:opslag(),wachtrij:outbox,gebruiker:wie,historie,opzoek:(id,slot)=>zoeker.vind(slot)});}catch{/* een volgende keer */}
+  return {programmas,historie,perId:new Map(alle.map(o=>[o.id,o])),zoeker};
  })().catch(error=>{bronnen.delete(gebruiker);throw error;}));
  return bronnen.get(gebruiker);
 }
@@ -128,10 +131,11 @@ export function trainingKaart(actie,{gebruiker,bewaar=()=>{},gebaar=()=>{},coach
   const gekozen=beschikbareWorkouts(gegevens.programmas).find(w=>w.programId===actie.programId&&w.workoutId===actie.workoutId);
   if(!gekozen){kaart.replaceChildren(kop(t('Training')),el('p','vraag-actie-regel',coach?`Deze training staat niet meer in het schema van ${coach.naam}.`:t('Deze training staat niet meer in je schema.')));return;}
   // De coach houdt zijn invoer apart van wat de klant zelf op dit toestel zou invullen.
-  const workout=gekozen.workout,sleutel=trainingSleutel(coach?`coach-${gebruiker}`:gebruiker,actie.programId,actie.workoutId,actie.datum);
+  const sleutel=trainingSleutel(coach?`coach-${gebruiker}`:gebruiker,actie.programId,actie.workoutId,actie.datum);
   const staat=leesTrainingStaat(opslag()?.getItem(sleutel));staat.sessionId||=crypto.randomUUID();
   const schrijf=()=>{try{opslag()?.setItem(sleutel,JSON.stringify(staat));}catch{/* opslag vol: de sets blijven dan alleen in beeld */}};
   const zoeker=gegevens.zoeker,opzoek=(id,slot)=>zoeker.vind(slot);
+  const workout=volgSchema(gekozen.workout,staat,opzoek);
   const pagina=`/app/workout.html?program=${encodeURIComponent(actie.programId)}&workout=${encodeURIComponent(actie.workoutId)}`;
   // Op de trainingspagina al afgerond: dan is er hier niets meer te doen.
   if(staat.completedId){

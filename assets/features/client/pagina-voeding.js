@@ -41,6 +41,7 @@
     import { etenRij, tekenSnel } from '/assets/features/client/eten-blad.js';
     import { zetTerugKnop, focusInBlad } from '/assets/features/client/blad-stap.js';
     import { vraagStoppen } from '/assets/features/client/stop-vraag.js';
+    import { volgDag } from '/assets/features/client/dagwissel.js';
     import { t, meervoud, taal, locale, getal as toonGetal, vertaalPagina } from '/assets/ui/taal.js';
     import { vertaalVasteTekst } from '/assets/features/client/vaste-tekst.js';
     import { laadEngelseLijst, metEngels, toonNaam, gelogdeNaam, maaltijdNaam } from '/assets/features/client/voedingslijst-taal.js';
@@ -77,7 +78,7 @@
     let kompasEnabled = false;
 
     // Datum = LOKALE dag (BOUWSPEC 0.6: data onder de data-datum, geen UTC-schuif).
-    const vandaag = today();
+    let vandaag = today();
 
     // Dag-wissel (okt '26, wens Max): klanten konden alleen vandaag loggen.
     // `dag` stuurt lezen, schrijven, de cache én de foto-/beschrijf-lade.
@@ -88,7 +89,7 @@
       const dt = new Date(j, m - 1, d + n);
       return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
     }
-    const MORGEN = dagPlus(vandaag, 1);
+    const morgen = () => dagPlus(vandaag, 1);
     // Zoveel dagen terug komen bij het openen mee op het toestel, ook als de klant ze niet opent (09/12/2026).
     const DAGEN_OP_TOESTEL = 7;
     let dag = vandaag;
@@ -177,7 +178,7 @@
     // De dagen die op dit toestel staan, nieuwste eerst: voor de portie van vorige keer, en voor "Zelfde als
     // gisteren" en "Vaak bij je lunch" als de server niet antwoordt.
     function dagenOpToestel() {
-      return dagenVan(dagPlus(vandaag, -DAGEN_OP_TOESTEL), MORGEN).reverse()
+      return dagenVan(dagPlus(vandaag, -DAGEN_OP_TOESTEL), morgen()).reverse()
         .map((datum) => ({ datum, rijen: [...(datum === dag ? dagRijen : leesCache(datum) || []), ...wachtRijenVan(datum)] }));
     }
 
@@ -620,10 +621,10 @@
       // Een datum staat voluit: "20 december" (22/12/2026, nr. 5).
       const titel = dag === vandaag ? t('Vandaag')
         : dag === dagPlus(vandaag, -1) ? t('Gisteren')
-        : dag === MORGEN ? t('Morgen')
+        : dag === morgen() ? t('Morgen')
         : new Intl.DateTimeFormat(locale(), { day: 'numeric', month: 'long', timeZone:'Europe/Brussels' }).format(new Date(dag + 'T12:00:00'));
       $('dag-titel').textContent = titel;
-      $('dag-verder').disabled = dag >= MORGEN;
+      $('dag-verder').disabled = dag >= morgen();
       $('dag-vandaag').hidden = dag === vandaag;
     }
 
@@ -634,7 +635,7 @@
     const DAG_WACHT_MS = 1200;
     let dagBeurt = 0;
     async function gaNaarDag(doel) {
-      if (doel > MORGEN || doel === dag) return;
+      if (doel > morgen() || doel === dag) return;
       const kant = doel > dag ? 1 : -1, beurt = ++dagBeurt;
       const lijst = $('maaltijden'), top = $('totalen');
       dag = doel;
@@ -671,6 +672,24 @@
     $('dag-terug').addEventListener('click', () => gaNaarDag(dagPlus(dag, -1)));
     $('dag-verder').addEventListener('click', () => gaNaarDag(dagPlus(dag, 1)));
     $('dag-vandaag').addEventListener('click', () => gaNaarDag(vandaag));
+    // De app bleef openstaan en het werd een andere dag (27/12/2026). Wie op vandaag stond, staat op de nieuwe vandaag; lag er
+    // nog een blad open waar niets in gekozen of ingevuld is, dan gaat dat dicht (een zoekterm telt niet). Is de klant nog
+    // ergens mee bezig (een portie, een maaltijd in opbouw, een foto), dan maakt hij dat af bij de dag waarop hij begon, en
+    // zegt de kop welke dag dat is.
+    const nogNietsIn = {
+      'modal-zoek': () => !opbouw && !keuze,
+      'modal-maaltijden': () => !$('maaltijden-kiezer'),
+      'modal-streepjescode': () => !streepjesBezig,
+      'modal-eigen': () => eigenVelden.every((veld) => !$(`eigen-${veld}`).value.trim()),
+      'modal-doelen': () => !$('modal-doelen').hasAttribute('data-vraagt'),
+      'meal-text-dialog': () => $('meal-text-input')?.value.trim() === '',
+    };
+    volgDag(vandaag, (nu) => {
+      const open = [...modalStack, ...[...document.querySelectorAll('dialog[open]')].map((blad) => blad.id)];
+      const mee = dag === vandaag && open.every((id) => nogNietsIn[id]?.());
+      vandaag = nu;
+      if (mee) { beschrijfBlad?.close(); sluitAlles(); gaNaarDag(nu); } else zetDagKop();
+    });
 
     const BALK_LABEL = { eiwit: t('Eiwit'), kh: t('Koolhydraten'), vet: t('Vet'), vezels: t('Vezels') };
     const KCAL_OMTREK = Math.round(2 * Math.PI * 57 * 100) / 100;
@@ -930,7 +949,7 @@
     }
     // Het kruisje: het hele blad weg, met alle stappen. Ook hier: wie een ingrediënt zocht, komt terug bij zijn lijst.
     const kruis = () => { if (keuze) rondKeuzeAf(null); else if (!eerstVragen(kruis)) sluitAlles(); };
-    let mijnMaaltijden = null;
+    let mijnMaaltijden = null, beschrijfBlad = null;
     // Zoeken en Mijn maaltijden blijven boven het toetsenbord staan (zoek-blad.js).
     volgZoekBladen([document.getElementById('modal-zoek'),document.getElementById('modal-maaltijden')]);
     document.querySelectorAll('.modal-achter').forEach(modal=>{
@@ -1163,7 +1182,7 @@
       const maaltijd = actieMaaltijd, opDag = dag;
       const klaar = (data) => klaarOmTeBewaren(data, { dag: opDag, maaltijd });
       tekenSnel($('eten-lijst'), stand, {
-        kopGisteren: opDag === vandaag ? t('Zelfde als gisteren') : opDag === MORGEN ? t('Zelfde als vandaag') : t('Zelfde als de dag ervoor'),
+        kopGisteren: opDag === vandaag ? t('Zelfde als gisteren') : opDag === morgen() ? t('Zelfde als vandaag') : t('Zelfde als de dag ervoor'),
         kopVaak: t('Vaak bij je {maaltijd}', { maaltijd: MAALTIJD_LABEL[maaltijd].toLowerCase() }),
         kopElders: t('Vaak gegeten'),
         leeg: t('Wat je vaak eet, komt hier te staan. Eén tik en het staat erbij.'),
@@ -1663,8 +1682,8 @@
     // verbinding ook de dagen ziet die hij niet opende. Het gebeurt na het laden en houdt niets tegen. De dag die
     // open staat, blijft van laadDag: zo overschrijft een trager antwoord geen wijziging van de klant.
     async function haalDagenOp() {
-      const sinds = performance.now(), dagen = dagenVan(dagPlus(vandaag, -(DAGEN_OP_TOESTEL - 1)), MORGEN);
-      const rijen = await listAllRecords('nutrition_logs', { userId: sessie.user.id, from: dagen[0], to: MORGEN });
+      const sinds = performance.now(), dagen = dagenVan(dagPlus(vandaag, -(DAGEN_OP_TOESTEL - 1)), morgen());
+      const rijen = await listAllRecords('nutrition_logs', { userId: sessie.user.id, from: dagen[0], to: morgen() });
       const klaar = [];
       for (const [eenDag, lijst] of Object.entries(perDag(rijen, dagen))) {
         if (eenDag !== dag && schrijfCache(eenDag, metEigenWijzigingen(lijst, eenDag, sinds))) klaar.push(eenDag);
@@ -1694,7 +1713,7 @@
     // Een beschreven maaltijd wordt bewaard zoals elk ander product: ze staat meteen in de dag, met "Zet terug" eronder.
     // Beide flows krijgen de maaltijd van de aangetikte plus mee (opstelling 31/10), en het zoekvenster van deze
     // pagina om een ingrediënt toe te voegen aan de lijst die de klant nakijkt (kiesIngredient).
-    createMealTextFlow({session:sessie,trigger:$('knop-beschrijf'),datum:()=>dag,maaltijd:()=>actieMaaltijd,kiesIngredient,ingredientNaam:gelogdeNaam,vorig,maakBewaarder,
+    beschrijfBlad=createMealTextFlow({session:sessie,trigger:$('knop-beschrijf'),datum:()=>dag,maaltijd:()=>actieMaaltijd,kiesIngredient,ingredientNaam:gelogdeNaam,vorig,maakBewaarder,
       onSaved:(data,uit)=>meldToegevoegd(uit),onFout:tekst=>kort(tekst,FOUT_MS)});
     $('knop-beschrijf').disabled=false;
     // Mijn maaltijden: een bewaarde maaltijd toevoegen aan de aangetikte maaltijd, met één tik op de plus of met een
