@@ -448,7 +448,7 @@ Nagekeken op 26 december 2026. Bedragen in dollar, zonder btw. Kijk ze na voor j
 | Het rapport of de uitlegmail vertrekt niet | Een van de instellingen met `MDK_SMTP_` of `MDK_MAIL_FROM` ontbreekt. |
 | De AI is "nog niet beschikbaar" | `ANTHROPIC_API_KEY` ontbreekt, of je zette de app daarna niet opnieuw online. |
 | De AI is "tijdelijk niet beschikbaar" of "even niet beschikbaar" | Kijk op [platform.claude.com](https://platform.claude.com) of je tegoed op is, je maandgrens bereikt is of je sleutel vervallen is. Koos je bij "Scope" voor "Organization", maak dan een nieuwe sleutel met een workspace. Vul een nieuwe sleutel in bij Vercel en zet de app opnieuw online. |
-| De AI weet niets over het logboek | `MDK_VRAAG_FEITEN` staat niet op `aan`, of de klant gaf nog geen toestemming. |
+| De AI weet niets over het logboek | `MDK_VRAAG_FEITEN` staat niet op `aan`, of je zette de app daarna niet opnieuw online. |
 | Op Windows: een fout met `npx.ps1`, of "running scripts is disabled" | Typ `npx.cmd` in plaats van `npx`, en `npm.cmd` in plaats van `npm`. |
 | Op Windows falen er testen | Dit draaiboek is nog niet op Windows nagelopen. Vraag Claude of de fout bij Windows hoort. Zo ja, dan mag je verder. Meld het bij de [issues](https://github.com/basedonevidence/logfitness/issues). |
 | De app laadt niet, en Supabase zegt "paused" | Je project op het gratis plan sliep in. Klik in Supabase op "Resume project". |

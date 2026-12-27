@@ -450,7 +450,7 @@ Checked on 26 December 2026. Amounts in dollars, without tax. Check them before 
 | The report or the welcome mail is not sent | One of the settings with `MDK_SMTP_` or `MDK_MAIL_FROM` is missing. |
 | The AI is "nog niet beschikbaar" (not available yet) | `ANTHROPIC_API_KEY` is missing, or you did not put the app online again after adding it. |
 | The AI is "tijdelijk niet beschikbaar" or "even niet beschikbaar" (not available for now) | Check at [platform.claude.com](https://platform.claude.com) whether your credit ran out, you reached your monthly limit or your key expired. If you chose "Organization" under "Scope", create a new key with a workspace. Fill in a new key at Vercel and put the app online again. |
-| The AI knows nothing about the log | `MDK_VRAAG_FEITEN` is not set to `aan`, or the client has not agreed yet. |
+| The AI knows nothing about the log | `MDK_VRAAG_FEITEN` is not set to `aan`, or you did not put the app online again after adding it. |
 | On Windows: an error with `npx.ps1`, or "running scripts is disabled" | Type `npx.cmd` instead of `npx`, and `npm.cmd` instead of `npm`. |
 | On Windows some tests fail | This guide has not been walked through on Windows yet. Ask Claude whether the error comes from Windows. If so, you can go on. Tell us in the [issues](https://github.com/basedonevidence/logfitness/issues). |
 | The app does not load, and Supabase says "paused" | Your project on the free plan went to sleep. Click "Resume project" in Supabase. |
