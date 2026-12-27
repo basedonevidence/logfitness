@@ -10,7 +10,7 @@
 //
 // `programmas` zijn de rijen van listPrograms (of de schema's zelf), `nu` is een datum of een tijdstip in ms.
 import {today} from '../../services/core.js';
-import {conceptenVan,extraOefeningen,extraSleutel,setBegonnen,setIngevuld} from './training-staat.js';
+import {conceptenVan,extraOefeningen,extraSleutel,leesTrainingStaat,setBegonnen,setIngevuld,volgSchema} from './training-staat.js';
 export {conceptenVan};
 
 export const OPEN_UREN=24;
@@ -26,14 +26,18 @@ const klaar=set=>setIngevuld(set)||setIngevuld(set,true);
 export function trainingAdres(programId,workoutId,datum=null){
  return `/app/workout.html?program=${encodeURIComponent(programId)}&workout=${encodeURIComponent(workoutId)}${datum?`&datum=${encodeURIComponent(datum)}`:''}`;
 }
+const metSets=staat=>Object.values(staat?.sets||{}).some(sets=>Array.isArray(sets)&&sets.some(setBegonnen));
+// Staan er sets op het toestel die nog nergens bewaard zijn? Een training die zonder verbinding afgerond is, wacht in de
+// wachtrij en telt dus niet mee, tenzij de klant er daarna nog iets aan wijzigde.
+export function nietBewaard(staat){
+ const gewijzigd=Number(staat?.gewijzigd)||0,afgerond=Number(staat?.afgerond)||0;
+ return metSets(staat)&&!staat.completedId&&!(afgerond&&gewijzigd<=afgerond);
+}
 // Mag een training verdergaan? `vandaag` is de kalenderdag van `nu`. Een concept van voor versie 1.1 heeft geen
 // tijdstip: dan telt alleen dat van vandaag, want ouder dan een dag kan dat niet zijn.
 export function isOpen({datum,staat},nu=Date.now()){
- if(!staat||staat.completedId)return false;
- const moment=Number(nu),gewijzigd=Number(staat.gewijzigd)||null,afgerond=Number(staat.afgerond)||0;
- if(afgerond&&!(gewijzigd>afgerond))return false;
- if(gewijzigd?moment-gewijzigd>=DAG:datum!==today(new Date(moment)))return false;
- return Object.values(staat.sets||{}).some(sets=>Array.isArray(sets)&&sets.some(setBegonnen));
+ const moment=Number(nu),gewijzigd=Number(staat?.gewijzigd)||null;
+ return nietBewaard(staat)&&(gewijzigd?moment-gewijzigd<DAG:datum===today(new Date(moment)));
 }
 // De dag waar de trainingspagina mee werkt: vandaag, of de dag uit het adres (?datum=) als er op dit toestel van die dag
 // een training staat waar minder dan 24 uur geleden nog iets aan gebeurde. `lees(dag)` geeft de toestand van die dag.
@@ -41,7 +45,17 @@ export function dagVoorTraining(gevraagd,{lees,nu=Date.now()}={}){
  const vandaag=today(new Date(Number(nu)));
  if(!/^\d{4}-\d{2}-\d{2}$/.test(String(gevraagd||''))||gevraagd>=vandaag)return vandaag;
  const staat=lees(gevraagd);
- return staat&&Number(nu)-(Number(staat.gewijzigd)||0)<DAG&&Object.values(staat.sets||{}).some(sets=>Array.isArray(sets)&&sets.some(setBegonnen))?gevraagd:vandaag;
+ return staat&&Number(nu)-(Number(staat.gewijzigd)||0)<DAG&&metSets(staat)?gevraagd:vandaag;
+}
+// De app bleef openstaan en het werd een andere dag: wat de klant klaarzette zonder een set te doen (een wissel, een notitie,
+// een extra oefening), verhuist mee. Een training die bewaard is of in de wachtrij staat, hoort bij haar eigen dag. Staat er
+// vandaag al iets, dan blijft alles zoals het is. `van` en `naar` zijn sleutels op het toestel, `opslag` is localStorage. Wat
+// daar nu staat, telt, en niet wat de pagina zich herinnert: de klant kan intussen verder gegaan zijn in de chat of in een
+// ander venster.
+export function neemVoorbereidingMee(opslag,van,naar){
+ const ruw=opslag.getItem(van),staat=leesTrainingStaat(ruw);
+ if(!ruw||metSets(staat)||staat.completedId||staat.afgerond||opslag.getItem(naar)!==null)return;
+ opslag.setItem(naar,ruw);opslag.removeItem(van);
 }
 // Hoeveel sets er staan en hoeveel er in de training zitten: die van het schema, wat de klant er zelf bijzette en zijn
 // extra oefeningen.
@@ -70,6 +84,8 @@ export function openTraining({concepten,programmas,nu=Date.now()}={}){
   // Staan er meer open, dan die waar de klant het laatst mee bezig was.
   .sort((a,b)=>(Number(b.staat.gewijzigd)||0)-(Number(a.staat.gewijzigd)||0)||String(b.datum).localeCompare(String(a.datum)))[0];
  if(!open)return null;
- const {programId,workout}=perPlaats.get(open.plaats);
- return {naam:String(workout.workout_name||workout.workout_id),...telSets(workout,open.staat),href:trainingAdres(programId,workout.workout_id,open.datum===vandaag?null:open.datum)};
+ // Wijzigde de coach het schema intussen, dan tellen de sets bij hun oefening, zoals op de trainingspagina zelf (volgSchema).
+ // Op een kopie: het beginscherm leest enkel.
+ const {programId,workout}=perPlaats.get(open.plaats),staat=structuredClone(open.staat);
+ return {naam:String(workout.workout_name||workout.workout_id),...telSets(volgSchema(workout,staat),staat),href:trainingAdres(programId,workout.workout_id,open.datum===vandaag?null:open.datum)};
 }

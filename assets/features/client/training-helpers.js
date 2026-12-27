@@ -82,3 +82,7 @@ export function setsVingerafdruk(sets){
   const waarde=w=>w===undefined||w===''?null:w;
   return JSON.stringify((Array.isArray(sets)?sets:[]).map(s=>[String(s?.exercise_id??''),Number(s?.set_num)||0,waarde(s?.reps),waarde(s?.weight_kg),waarde(s?.duration_min),waarde(s?.distance_km),waarde(s?.rpe),String(s?.notes??''),String(s?.original_exercise_id??'')]));
 }
+// Dezelfde sets, in om het even welke volgorde: zet de coach de oefeningen anders, dan staan ze in een andere volgorde en is
+// er toch niets gewijzigd (27/12/2026).
+const opVolgorde=afdruk=>JSON.stringify(JSON.parse(afdruk).map(set=>JSON.stringify(set)).sort());
+export const zelfdeVingerafdruk=(a,b)=>opVolgorde(a)===opVolgorde(b);

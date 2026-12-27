@@ -16,16 +16,18 @@ import { workoutVolume } from '/assets/features/client/volume-model.js';
 import { voegCatalogusSamen } from '/assets/features/catalog-items.js';
 import { zoekOefeningen } from '/assets/features/oefening-zoek.js';
 import { teKiezen, laadIndex } from '/assets/features/oefening-met-video.js';
-import { previousPerformance, exerciseHistory, heaviestSet, setsVingerafdruk } from '/assets/features/client/training-helpers.js';
+import { previousPerformance, exerciseHistory, heaviestSet, setsVingerafdruk, zelfdeVingerafdruk } from '/assets/features/client/training-helpers.js';
 import { bronvermeldingHtml } from '/assets/features/client/oefenbeeld.js';
 import { toonAnimatie } from '/assets/features/client/oefenanimatie.js';
 import { toonOefenvideo, toonKleineVideo } from '/assets/features/client/oefenvideo.js';
 import { setTekst } from '/assets/features/client/records-model.js';
 import { validateWorkoutSet, validateCardioSet, prescriptionDetails, leesVeld } from '/assets/features/client/workout-validation.js';
 import { availableProgram } from '/assets/features/client/program-availability.js';
-import { trainingSleutel, leesTrainingStaat, raakAan, ontbreekt, voegExtraToe, verwijderExtra } from '/assets/features/client/training-staat.js';
+import { trainingSleutel, leesTrainingStaat, raakAan, ontbreekt, voegExtraToe, verwijderExtra, volgSchema } from '/assets/features/client/training-staat.js';
 import { oefeningenInTraining, slotOefening, trainingRij } from '/assets/features/client/mdktje-actie.js';
-import { dagVoorTraining, PROGRAMMA_SLEUTEL } from '/assets/features/client/open-training-model.js';
+import { dagVoorTraining, neemVoorbereidingMee, nietBewaard, trainingAdres, PROGRAMMA_SLEUTEL } from '/assets/features/client/open-training-model.js';
+import { volgDag } from '/assets/features/client/dagwissel.js';
+import { ruimTrainingenOp } from '/assets/features/client/training-opruimen.js';
 import { maakOefenzoeker, laadOefeningExtra, vorigeVan, metBekendeIds } from '/assets/features/client/oefening-op-naam.js';
 import { onvolledigeSets, zelfdeInvullen, voorbeeldVoor, setsInRegel, zwaarteInRegel, doelZin, spierenZin, kortTip, naarVak, uitVak, setsTotaal, setsGedaan, setsBegonnen, isBegonnen, isKlaar, verderMet, bijeen } from '/assets/features/client/set-regels.js';
 import { dagTekst, trainingZin } from '/assets/features/client/volgende-training.js';
@@ -136,9 +138,11 @@ async function laadProgramma() {
 }
 
 // --- de training ----------------------------------------------------------------------------------------------------------
-let workout = null;                // { workout_id, workout_name, workout_focus, duration_min, exercises: [plaatsen] }
+let schema = null;                 // zoals de coach ze schreef: { workout_id, workout_name, workout_focus, duration_min, exercises: [plaatsen] }
+let workout = null;                // zoals de klant ze ziet: dat schema, met wat hij al deed op de juiste plaats (volgSchema)
 let rijen = [];                    // elke oefening zoals de klant ze ziet: die van het schema, dan wat hij toevoegde
 const opzoek = (id, slot) => zoeker.vind(slot);
+const volg = () => { workout = volgSchema(schema, state, opzoek); bewaarState(); };
 const herlees = () => (rijen = oefeningenInTraining(workout, state, opzoek));
 const logRij = () => trainingRij({ gebruiker: sessie.user.id, datum, programId, workout, staat: state, opzoek, valideer: validateWorkoutSet, valideerCardio: validateCardioSet });
 const legeSet = () => ({ reps: '', kg: '', rpe: '', done: false });
@@ -156,7 +160,7 @@ function heeftWijzigingen() {
   let nu;
   try { nu = setsVingerafdruk(logRij().data.sets); } catch { return true; }
   const oud = opgeslagenVingerafdruk();
-  return oud === null ? setsBegonnen(rijen) > 0 : nu !== oud;
+  return oud === null ? setsBegonnen(rijen) > 0 : !zelfdeVingerafdruk(nu, oud);
 }
 
 // --- het overzicht ----------------------------------------------------------------------------------------------------------
@@ -219,7 +223,7 @@ function toonKnoppen() {
     nieuw.textContent = t('Nog een sessie registreren');
     nieuw.onclick = () => {
       state = { ...leesTrainingStaat(null), sessionId: crypto.randomUUID() };
-      bewaarState(); toonMelding(''); render();
+      volg(); toonMelding(''); render();
     };
     afronden.after(nieuw);
   }
@@ -738,6 +742,22 @@ async function rondAf() {
 document.getElementById('knop-afronden').addEventListener('click', rondAf);
 document.getElementById('knop-verder').addEventListener('click', () => { const eerst = verderMet(herlees()); if (eerst) openOefening(eerst.idx); });
 
+// --- een nieuwe dag (27/12/2026) ----------------------------------------------------------------------------------------------
+// De app bleef openstaan en het werd een andere dag. Staan er sets die nog niet bewaard zijn, dan blijft dit de training van
+// die dag, onder haar eigen datum. Vernieuwt de pagina daarna, dan blijft dat zo tot 24 uur na de laatste wijziging. Anders
+// begint hier de training van vandaag, met wat de klant al klaarzette. Wordt er op dat moment bewaard, dan verandert er niets:
+// na een nieuwe training gaat hij daarna toch naar het beginscherm.
+volgDag(today(), (nu) => {
+  if (bezig || modalStack.includes('modal-klaar')) return;
+  if (workout && (nietBewaard(state) || heeftWijzigingen())) {
+    history.replaceState(history.state, '', trainingAdres(programId, workoutId, datum));
+    render();
+  } else {
+    try { neemVoorbereidingMee(localStorage, STATE_KEY, trainingSleutel(sessie.user.id, programId, workoutId, nu)); } catch { /* geen opslag of vol: dan begint ze leeg */ }
+    location.replace(trainingAdres(programId, workoutId));
+  }
+});
+
 // --- de start ---------------------------------------------------------------------------------------------------------------
 if (!programId || !workoutId) {
   // Zonder ids valt er niets te laden: terug naar de programma's.
@@ -746,11 +766,14 @@ if (!programId || !workoutId) {
   try {
     const [, , programma] = await Promise.all([laadBibliotheek(), laadHistorie(), laadProgramma()]);
     if (!programma) throw new Error('Programma niet gevonden.');
-    workout = (programma.workouts || []).find((w) => w.workout_id === workoutId);
-    if (!workout) throw new Error('Training niet gevonden in dit programma.');
+    schema = (programma.workouts || []).find((w) => w.workout_id === workoutId);
+    if (!schema) throw new Error('Training niet gevonden in dit programma.');
+    volg();
     render();
     // De figuur voor na het afronden alvast ophalen: dan staat het blad er meteen. Eerst welk lichaam het is.
     leesLichaam().then((model) => { if (!lichaamGekozen) lichaam = model; laadSpierkaart(); });
+    // Bewaarde trainingen van meer dan vier weken geleden gaan van het toestel. Laadde de historiek niet, dan gebeurt er niets.
+    try { ruimTrainingenOp({ opslag: localStorage, wachtrij: outbox, gebruiker: sessie.user.id, historie, opzoek }); } catch { /* een volgende keer */ }
   } catch (err) {
     // Bestaat de training niet (meer), dan helpt opnieuw proberen niet: dan een knop naar de trainingen die er wel zijn.
     if (/niet gevonden/.test(err.message)) inhoud.innerHTML = `<p class="training-leeg">${escapeHtml(t(err.message))}</p><a class="knop" href="/app/programma.html">${t('Naar je trainingen')}</a>`;

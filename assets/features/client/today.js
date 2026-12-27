@@ -2,6 +2,7 @@ import {requireSession,getClientOverview,leesStand,outbox,today} from '../../ser
 import {verstuurWachtende,wachtenden,toonWachtrij} from './wachtrij.js';
 import {standVanDeDag,dagKaarten} from './today-model.js';
 import {conceptenVan,openTraining} from './open-training-model.js';
+import {volgDag} from './dagwissel.js';
 import {availableProgram} from './program-availability.js';
 import {mountShell,escapeHtml as e,renderError} from '../../ui/shell.js';
 import {t,vertaalPagina} from '../../ui/taal.js';
@@ -81,6 +82,9 @@ async function load(){
  if(sessionStorage.getItem('mdk2-shared-meal')){const link=document.createElement('a');link.className='knop knop--stil';link.href='/app/maaltijden.html';link.textContent=t('Bekijk de maaltijd die met je gedeeld is');root.prepend(link);}
 
  }catch(err){root.innerHTML=renderError(err.message)+`<button class="knop knop--stil" id="retry">${t('Opnieuw proberen')}</button>`;document.getElementById('retry').onclick=load;}}
+// De app bleef openstaan en het werd een andere dag (27/12/2026): de tegels van vandaag, zonder de bevestiging van een
+// training van gisteren.
+volgDag(today(),()=>{history.replaceState(history.state,'',location.pathname);load();});
 await load();
 // Komt de verbinding terug terwijl er nog iets wacht, dan opnieuw.
 addEventListener('online',()=>{if(gebruiker&&wachtenden(outbox,gebruiker).length)load();});
