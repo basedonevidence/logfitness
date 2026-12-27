@@ -268,11 +268,14 @@ export function maakDatabank({ opslag, nu = () => new Date(), uuid = () => crypt
 
   // --- De gebruiker van dit toestel, de back-up en het terugzetten. ---
   const gebruiker = () => opslag.lees([], stand => stand.meta.gebruiker || null);
-  const begin = ({ voornaam }) => opslag.verander(['profiles'], stand => {
+  // Het schema waarmee iemand begint, komt er in dezelfde handeling bij. Valt de app net dan weg, dan is er nog niemand, en
+  // begint die persoon gewoon opnieuw.
+  const begin = ({ voornaam, schema = null }) => opslag.verander(['profiles', 'programs'], stand => {
     if (stand.meta.gebruiker) return stand.meta.gebruiker;
     const naam = String(voornaam || '').trim().slice(0, 60), wie = { id: uuid(), voornaam: naam || null, gemaakt: tijd(), metadata: naam ? { voornaam: naam } : {} };
     stand.zetMeta({ gebruiker: wie, versie: 1 });
     stand.zet('profiles', wie.id, { id: wie.id, email: 'Op dit toestel', voornaam: wie.voornaam, role: 'client', coach_id: null, geanonimiseerd_op: null, created_at: wie.gemaakt });
+    if (schema) voegToe(stand, 'programs', { data: schema });
     return wie;
   });
   const zetMetadata = data => opslag.verander([], stand => {

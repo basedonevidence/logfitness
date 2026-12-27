@@ -7,7 +7,7 @@ import { CONFIG, TOESTEL, VOOR } from '../config.js';
 import { nietHier } from '../dienst/handler.js';
 import { toonAi, zetAiSleutel } from './sleutel.js';
 
-const echt = globalThis.fetch.bind(globalThis), GEVRAAGD = 'logfit-opslag-gevraagd';
+const echt = globalThis.fetch.bind(globalThis), GEVRAAGD = 'logfit-opslag-gevraagd', HERLADEN = 'logfit-herladen';
 // Een venster in een andere app (Instagram, Facebook) laat op iPhone geen service worker toe. Zonder kan de app niets bewaren.
 const geenDienst = oorzaak => Object.assign(new Error('Open deze app in een gewoon venster van Safari of Chrome.', { cause: oorzaak }), { code: 'GEEN_DIENST' });
 // Bij het eerste bezoek zet de service worker alles klaar. Lukt dat niet, dan gooit de browser hem weg, zonder te zeggen
@@ -28,22 +28,37 @@ async function registreer(sw) {
   if (!await echt('/sw.js', { cache: 'no-store' }).then(er => er.ok, () => false)) throw new Error('Geen internet. Probeer het opnieuw.');
   return probeer().catch(fout => { throw geenDienst(fout); });
 }
+const hoogstens = (ms, belofte) => { let klok; return Promise.race([belofte, new Promise(verder => { klok = setTimeout(verder, ms); })]).finally(() => clearTimeout(klok)); };
 let klaar = null, aanmelding = null;
 // Gaat een scherm weg net als de service worker start, dan blijft hij in Safari voorgoed hangen. Wie een scherm herlaadt
 // waarop de aanmelding loopt, wacht dus eerst hierop. Niet te lang: op een traag net is het bestand dan nog niet binnen, en
 // dan kan het geen kwaad.
-export const magWeg = (hoogstens = 4000) => Promise.race([Promise.resolve(aanmelding).catch(() => {}), new Promise(verder => setTimeout(verder, hoogstens))]);
+export const magWeg = (ms = 4000) => hoogstens(ms, Promise.resolve(aanmelding).catch(() => {}));
+// Een scherm dat opgevraagd werd net voor de service worker actief werd, neemt Safari nooit meer over. Opnieuw laden helpt
+// wel. Nooit eindeloos: na drie keer zegt het scherm het.
+async function laadOpnieuw() {
+  const keer = Number(sessionStorage.getItem(HERLADEN));
+  if (keer >= 3) { sessionStorage.removeItem(HERLADEN); throw new Error('Dit duurt lang. Sluit de app en open ze opnieuw.'); }
+  sessionStorage.setItem(HERLADEN, keer + 1); location.reload(); await new Promise(() => {});
+}
+// Stond er vroeger een andere app op dit adres, dan is haar service worker hier misschien nog de baas.
+const vreemd = werker => Boolean(werker?.scriptURL) && new URL(werker.scriptURL).pathname !== '/sw.js';
 // Wachten tot de service worker dit scherm bedient.
 export function dienstKlaar() {
   klaar ||= (async () => {
     const sw = navigator.serviceWorker;
     if (!sw) throw geenDienst();
-    if (sw.controller) return;
-    const bediend = new Promise(verder => sw.addEventListener('controllerchange', verder, { once: true }));
-    const registratie = await (aanmelding = registreer(sw));
-    if (!registratie.active) await wachtOp(sw, registratie.installing || registratie.waiting);
-    registratie.active?.postMessage('neem-over');
-    if (!sw.controller) await bediend;
+    if (vreemd(sw.controller)) { await (await sw.getRegistration())?.unregister(); await laadOpnieuw(); }
+    if (!sw.controller) {
+      const bediend = new Promise(verder => sw.addEventListener('controllerchange', verder, { once: true }));
+      const registratie = await (aanmelding = registreer(sw));
+      // Staat die andere app nog open in een tabblad, dan wacht de service worker van LogFitness tot dat dicht is.
+      if (!registratie.active || vreemd(registratie.active)) await wachtOp(sw, registratie.installing || registratie.waiting);
+      registratie.active?.postMessage('neem-over');
+      if (!sw.controller) await hoogstens(3000, bediend);
+      if (!sw.controller) await laadOpnieuw();
+    }
+    sessionStorage.removeItem(HERLADEN);
   })().catch(fout => { klaar = null; throw fout; });
   return klaar;
 }

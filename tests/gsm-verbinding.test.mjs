@@ -1,11 +1,16 @@
-import test from 'node:test';
+import test,{beforeEach} from 'node:test';
 import assert from 'node:assert/strict';
 import {haalBestand} from '../gsm/dienst/haal.js';
 import {ruimOp} from '../gsm/dienst/opruimen.js';
 
 // Een nagemaakte browser: genoeg om te zien wat de telefoonversie doet als het klaarzetten hapert.
 class Werker extends EventTarget{state='installing';wordt(state){this.state=state;this.dispatchEvent(new Event('statechange'));}}
-let nummer=0;
+const winkel=new Map();let nummer=0,herladen=0;
+Object.defineProperty(globalThis,'sessionStorage',{configurable:true,value:{getItem:naam=>winkel.get(naam)??null,setItem:(naam,waarde)=>winkel.set(naam,String(waarde)),removeItem:naam=>winkel.delete(naam)}});
+globalThis.location={href:'https://jij.github.io/app/start.html',origin:'https://jij.github.io',pathname:'/app/start.html',reload:()=>{herladen++;}};
+beforeEach(()=>{winkel.clear();herladen=0;});
+// Alles afwerken wat klaarstaat, ook als de klok nagemaakt is.
+const even=()=>new Promise(verder=>setImmediate(verder));
 async function verbinding({registreer,swjs=async()=>new Response('')}={}){
  const sw=registreer?Object.assign(new EventTarget(),{controller:null,registratie:null,keren:0}):undefined;
  if(sw){
@@ -55,6 +60,32 @@ test('van taal wisselen herlaadt het scherm pas als de service worker aangemeld 
  const stuk=await verbinding({registreer:()=>{throw new TypeError('Failed to register a ServiceWorker');}});stuk.dienstKlaar().catch(()=>{});await stuk.magWeg(400);
 });
 
+test('neemt de service worker een scherm niet over, dan laadt het opnieuw, maar nooit eindeloos',async t=>{
+ // Zo doet Safari het met een scherm dat opgevraagd werd net voor de service worker actief werd.
+ t.mock.timers.enable({apis:['setTimeout']});
+ const doof=()=>({active:{postMessage(){}}}),wacht=async ms=>{await even();t.mock.timers.tick(ms);await even();};
+ for(let keer=1;keer<=3;keer++){void (await verbinding({registreer:doof})).dienstKlaar();await wacht(2000);assert.equal(herladen,keer-1,'even geduld');await wacht(2000);assert.equal(herladen,keer);}
+ let melding;(await verbinding({registreer:doof})).dienstKlaar().catch(fout=>{melding=fout.message;});await wacht(4000);
+ assert.equal(melding,'Dit duurt lang. Sluit de app en open ze opnieuw.');assert.equal(herladen,3);
+ // Wie daarna opnieuw probeert, krijgt weer evenveel kansen, en een scherm dat wel overgenomen wordt, herlaadt niet.
+ void (await verbinding({registreer:doof})).dienstKlaar();await wacht(4000);assert.equal(herladen,4);
+ let goed=false;(await verbinding({registreer:(keer,sw)=>klaar(sw)})).dienstKlaar().then(()=>{goed=true;});await wacht(9000);assert.equal(goed,true);assert.equal(herladen,4);assert.equal(winkel.size,0);
+});
+
+test('is de service worker van een andere app hier nog de baas, dan gaat die weg en laadt het scherm opnieuw',async()=>{
+ const baas=async naam=>{const v=await verbinding({registreer:(keer,sw)=>klaar(sw)});let weg=0;v.sw.neemOver({scriptURL:`https://jij.github.io/${naam}`,postMessage(){}});v.sw.registratie.unregister=async()=>{weg++;return true;};void sessieVan(v);await even();return {weg,aangemeld:v.sw.keren};};
+ assert.deepEqual(await baas('service-worker.js'),{weg:1,aangemeld:0});assert.equal(herladen,1);
+ assert.deepEqual(await baas('sw.js'),{weg:0,aangemeld:0},'die van LogFitness zelf blijft');assert.equal(herladen,1);
+});
+
+test('staat die andere app nog open in een tabblad, dan wacht het scherm tot dat dicht is, zonder te herladen',async t=>{
+ t.mock.timers.enable({apis:['setTimeout']});
+ const onze=Object.assign(new Werker(),{state:'installed',postMessage(){}}),registratie={installing:null,waiting:onze,active:{scriptURL:'https://jij.github.io/service-worker.js',postMessage(){}}};
+ const v=await verbinding({registreer:()=>registratie});let klaar=false;v.dienstKlaar().then(()=>{klaar=true;});
+ await even();t.mock.timers.tick(20000);await even();assert.equal(herladen,0);assert.equal(klaar,false);
+ registratie.active=onze;registratie.waiting=null;onze.wordt('activated');v.sw.neemOver(onze);await even();assert.equal(klaar,true);assert.equal(herladen,0);
+});
+
 test('komt er een tijd niets meer bij, dan zegt het scherm dat, en het klaarzetten loopt verder',async()=>{
  const wacht=ms=>new Promise(verder=>setTimeout(verder,ms)),bericht=()=>Object.assign(new Event('message'),{data:{klaarzetten:.5}});
  let verder;const werker=Object.assign(new Werker(),{postMessage(){}}),registratie={installing:werker,active:null};
@@ -96,7 +127,10 @@ test('de voorraad van een vorige versie gaat weg, maar nooit die van een versie 
  const houden=['logfit-kern-2','logfit-beeld-a','logfit-fotos'],alles=['logfit-kern-1','logfit-kern-2','logfit-beeld-a','logfit-fotos','van-een-andere-app'];
  const gewoon=kast(...alles);await ruimOp(gewoon,{},houden);assert.deepEqual(gewoon.namen,alles.slice(1));
  for(const bezig of [{waiting:{}},{installing:{}}]){const nieuwer=kast(...alles,'logfit-kern-3');await ruimOp(nieuwer,bezig,houden);assert.ok(nieuwer.namen.includes('logfit-kern-3'));}
- // Begint er net dan een nieuwe versie, dan staat haar kast nog niet in de lijst die al opgevraagd was.
- const net={},vraag=kast(...alles);const keys=vraag.keys;vraag.keys=async()=>{const uit=await keys();net.installing={};vraag.namen.push('logfit-kern-3');return uit;};
- await ruimOp(vraag,net,houden);assert.ok(vraag.namen.includes('logfit-kern-3'));
+ // Een nieuwe versie kan ook net dan beginnen: terwijl de lijst opgevraagd wordt, of tussen twee kasten die weg mogen.
+ for(const wanneer of ['keys','delete']){
+  const net={},vraag=kast('logfit-kern-0',...alles,...(wanneer==='delete'?['logfit-kern-3']:[])),echt=vraag[wanneer];
+  vraag[wanneer]=async naam=>{net.installing={};if(!vraag.namen.includes('logfit-kern-3'))vraag.namen.push('logfit-kern-3');return echt(naam);};
+  await ruimOp(vraag,net,houden);assert.ok(vraag.namen.includes('logfit-kern-3'),wanneer);
+ }
 });

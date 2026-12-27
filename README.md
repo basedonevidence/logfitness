@@ -22,8 +22,9 @@ You make your own copy on GitHub once. That is free, and you do not have to inst
 1. Create a free account on [github.com](https://github.com/signup). Remember your username.
 2. Open [this page](https://github.com/basedonevidence/logfitness/fork). Under "Repository name", type your username in
    small letters followed by `.github.io`. If your username is `octocat`, you type `octocat.github.io`. Click
-   "Create fork". If this account already has other websites, use a new account: those websites could reach your data
-   and your key.
+   "Create fork". If you already have other websites on GitHub, first create a free organization ("Settings",
+   "Organizations", "New organization"), pick it under "Owner" and type its name instead of yours. Otherwise those
+   websites could reach your data and your key.
 3. You are now on your own copy. **Continue reading there**: scroll down to this step. The links below then open the right
    page of your copy. Open [Actions](../../actions) and click "I understand my workflows, go ahead and enable them".
 4. Open [Pages](../../settings/pages). Under "Source", choose "GitHub Actions".

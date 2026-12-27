@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {existsSync,readFileSync} from 'node:fs';
 import {bewaarBackup} from '../gsm/scherm/backup.js';
 import {aiSleutel,PLEK,zetAiSleutel} from '../gsm/scherm/sleutel.js';
-import {bewaarStartschema,maakStartschema,STARTKEUZES,STARTOEFENINGEN} from '../gsm/scherm/startschemas.js';
+import {maakStartschema,STARTKEUZES,STARTOEFENINGEN} from '../gsm/scherm/startschemas.js';
 import {welkToestel} from '../gsm/scherm/welk-toestel.js';
 import {ENGELS} from '../gsm/teksten.js';
 import {maakToestel} from './helpers/gsm-toestel.mjs';
@@ -39,11 +39,16 @@ test('het startschema: twee trainingen van vijf oefeningen, zonder gewicht, en d
  assert.throws(()=>maakStartschema('fitness',{lijst:[]}),/bestaat niet meer/);
 });
 
-test('wie al een schema heeft, krijgt er geen startschema bij',async()=>{
- const {client,data,wie}=await maakToestel(),namen=async()=>(await data.listPrograms(wie.id)).map(rij=>rij.data.program_name);
- await bewaarStartschema(client,wie.id,'thuis',{lijst});assert.deepEqual(await namen(),['Beginnen thuis']);
+test('wie begint en zijn schema gaan samen de databank in, en enkel de eerste keer',async()=>{
+ const {client,databank,post}=await maakToestel({voornaam:null}),namen=async()=>(await client.from('programs').select('data')).data.map(rij=>rij.data.program_name);
+ // Valt het beginnen halverwege om, dan staat er nog niemand: anders was die iemand zijn schema voorgoed kwijt.
+ assert.equal((await post('/begin',{voornaam:'Testklant',schema:{...maakStartschema('thuis',{lijst}),status:'iets'}})).message,'VALIDATION');
+ assert.equal(await databank.gebruiker(),null);
+ assert.equal((await post('/begin',{voornaam:'Testklant',schema:maakStartschema('thuis',{lijst})})).voornaam,'Testklant');assert.deepEqual(await namen(),['Beginnen thuis']);
  // Een tabblad dat nog op het beginscherm stond, terwijl iemand onder het icoon al begon.
- await bewaarStartschema(client,wie.id,'fitness',{lijst});assert.deepEqual(await namen(),['Beginnen thuis']);
+ assert.equal((await post('/begin',{voornaam:'Een ander',schema:maakStartschema('fitness',{lijst})})).voornaam,'Testklant');assert.deepEqual(await namen(),['Beginnen thuis']);
+ // Wie zelf een schema maakt, begint zonder.
+ const zelf=await maakToestel({voornaam:null});await zelf.post('/begin',{voornaam:'Testklant',schema:null});assert.deepEqual((await zelf.client.from('programs').select('id')).data,[]);
 });
 
 test('het beginscherm weet waar het geopend is',()=>{

@@ -3,26 +3,23 @@
 // Op een iPhone heeft het icoon op het beginscherm een eigen opslag, los van Safari. Wie eerst in Safari begint te
 // loggen, vindt dat niet terug onder het icoon. Daarom vraagt dit scherm eerst om de app op het beginscherm te
 // zetten, en kan je pas onder het icoon beginnen.
-import { supabase } from '/assets/supabase.js';
 import { t, taal, taalKlaar, vertaalPagina } from '/assets/ui/taal.js';
 import { koppelTaalknop } from '/assets/ui/taalknop.js';
 import { dienstKlaar, magWeg, toestel, vraagBlijvendeOpslag, wachtOpDienst } from './verbinding.js';
-import { bewaarStartschema, STARTKEUZES } from './startschemas.js';
+import { maakStartschema, STARTKEUZES } from './startschemas.js';
 import { welkToestel } from './welk-toestel.js';
 
-const $ = id => document.getElementById(id);
+const $ = id => document.getElementById(id), talen = document.querySelector('.taalknop--inlog');
 $('knop-nood').remove();
 const wat = welkToestel(navigator, matchMedia('(display-mode: standalone)').matches);
 const meld = (tekst, fout = false) => { const vak = $('melding'); vak.hidden = !tekst; vak.textContent = tekst; vak.className = `melding${fout ? ' melding--fout' : ''}`; };
 
 async function begin(voornaam, keuze) {
-  const wie = await toestel.begin({ voornaam });
+  const schema = STARTKEUZES.includes(keuze) ? maakStartschema(keuze, { lijst: (await (await fetch('/data/exercises.json')).json()).exercises, taal: taal(), t }) : null;
+  await toestel.begin({ voornaam, schema });
   // Niet op wachten: Firefox vraagt het aan de gebruiker, en geeft pas antwoord als die iets koos.
   void vraagBlijvendeOpslag();
-  if (!STARTKEUZES.includes(keuze)) { location.replace('/app/kompas.html'); return; }
-  const { exercises } = await (await fetch('/data/exercises.json')).json();
-  await bewaarStartschema(supabase, wie.id, keuze, { lijst: exercises, taal: taal(), t });
-  location.replace('/app/');
+  location.replace(schema ? '/app/' : '/app/kompas.html');
 }
 
 // Een venster in een andere app bewaart niets, of enkel in die app. Op een iPhone kan enkel Safari het icoon maken. Op
@@ -59,11 +56,13 @@ $('knop-opnieuw').onclick = () => location.reload();
 const klaarzetten = () => { dienstKlaar().catch(fout => { if (fout.code === 'GEEN_DIENST' && !wat.alsApp) toonAndereBrowser(); }); };
 
 const mislukt = fout => meld(t('Dit lukte niet: {fout}', { fout: t(fout.message) }), true);
+// Van taal wisselen herlaadt het scherm. Dat en beginnen sluiten elkaar uit.
 async function doe(werk) {
   const knoppen = [$('knop-begin'), $('knop-terugzetten')]; if (knoppen[0].disabled) return;
   for (const knop of knoppen) knop.disabled = true;
+  talen.inert = true;
   meld(t('App klaarzetten…'));
-  try { await wachtOpDienst(() => meld(t('Dit duurt lang. Sluit de app en open ze opnieuw.'))); await werk(); } catch (fout) { for (const knop of knoppen) knop.disabled = false; mislukt(fout); }
+  try { await wachtOpDienst(() => meld(t('Dit duurt lang. Sluit de app en open ze opnieuw.'))); await werk(); } catch (fout) { for (const knop of knoppen) knop.disabled = false; talen.inert = false; mislukt(fout); }
 }
 $('stap-begin').onsubmit = gebeurtenis => { gebeurtenis.preventDefault(); void doe(() => begin($('voornaam').value, new FormData($('stap-begin')).get('schema'))); };
 $('knop-terugzetten').onclick = () => $('bestand').click();
@@ -79,9 +78,9 @@ $('bestand').onchange = () => {
 navigator.serviceWorker?.addEventListener('message', ({ data }) => { if (data?.klaarzetten && $('knop-begin').disabled) meld(t('App klaarzetten… {deel}%', { deel: Math.round(data.klaarzetten * 100) })); });
 
 await taalKlaar(); vertaalPagina(document);
-const talen = document.querySelector('.taalknop--inlog'); talen.setAttribute('aria-label', t('Taal'));
+talen.setAttribute('aria-label', t('Taal'));
 for (const knop of talen.querySelectorAll('[data-taal]')) knop.setAttribute('aria-pressed', String(knop.dataset.taal === taal()));
-koppelTaalknop(talen, { meld: tekst => meld(tekst, true), herlaad: () => void magWeg().then(() => location.reload()) });
+koppelTaalknop(talen, { meld: tekst => meld(tekst, true), herlaad: () => { $('stap-begin').inert = true; void magWeg().then(() => location.reload()); } });
 
 try {
   if (await toestel.gebruiker()) location.replace('/app/');

@@ -55,6 +55,42 @@ test('de service worker krijgt van elk bestand de vingerafdruk mee, en de scherm
  assert.deepEqual(aanmeldingen,['{scope:"/",updateViaCache:"none"}'],'enkel gsm/scherm/verbinding.js');
 });
 
+// De gebouwde service worker, echt gedraaid in een nagemaakte browser. `net` geeft een bestand, `vol` maakt de telefoon vol.
+function dienst({net=pad=>new Response(readFileSync(path.join(doel,pad))),kasten=new Map(),registratie={}}={}){
+ const d={kasten,registratie,berichten:[],overgenomen:0,vol:false},luister={},padVan=wat=>new URL(wat.url||wat,'https://jij.github.io').pathname;
+ const maakKast=(inhoud=new Map())=>({inhoud,keys:async()=>[...inhoud.keys()].map(pad=>({url:`https://jij.github.io${pad}`})),match:async wat=>inhoud.get(padVan(wat))?.clone(),put:async(wat,antwoord)=>{if(d.vol)throw new DOMException('Quota exceeded.','QuotaExceededError');inhoud.set(padVan(wat),antwoord);}});
+ const caches={open:async naam=>kasten.get(naam)||kasten.set(naam,maakKast()).get(naam),keys:async()=>[...kasten.keys()],delete:async naam=>kasten.delete(naam),match:async wat=>{for(const kast of kasten.values()){const er=await kast.match(wat);if(er)return er;}}};
+ const self={location:{origin:'https://jij.github.io'},registration:registratie,addEventListener:(soort,werk)=>{luister[soort]=werk;},clients:{matchAll:async()=>[{postMessage:bericht=>d.berichten.push(bericht)}],claim:async()=>{d.overgenomen++;}}};
+ new Function('self','caches','fetch',gebouwd('/sw.js'))(self,caches,async wat=>net(padVan(wat)));
+ d.gebeurt=async(soort,data)=>{const wacht=[];let antwoord;luister[soort]({data,request:data,waitUntil:werk=>wacht.push(werk),respondWith:werk=>{antwoord=werk;}});await Promise.all(wacht);return antwoord;};
+ return d;
+}
+
+test('de service worker zet alles klaar, en daarna opent de app zonder internet',async()=>{
+ let internet=true;const d=dienst({net:pad=>{if(!internet)throw new TypeError('Failed to fetch');return new Response(readFileSync(path.join(doel,pad)));}});
+ await d.gebeurt('install');assert.deepEqual([...d.kasten.keys()],[`logfit-kern-${uit.versie}`]);assert.deepEqual([...d.kasten.values()][0].inhoud.size,uit.kern.length);
+ const delen=d.berichten.map(bericht=>bericht.klaarzetten);assert.ok(delen.length>10&&delen.every((deel,i)=>deel>(delen[i-1]||0)&&deel<=1),'het scherm kan tonen hoe ver het is');
+ internet=false;for(const pad of ['/app/','/app/workout.html','/data/exercises.json'])assert.equal(await (await d.gebeurt('fetch',new Request(`https://jij.github.io${pad}`))).text(),readFileSync(path.join(doel,pad.endsWith('/')?`${pad}index.html`:pad),'utf8'),pad);
+});
+
+test('is de telefoon vol tijdens het klaarzetten, dan zegt de service worker dat aan het scherm',async()=>{
+ const d=dienst();d.vol=true;await assert.rejects(d.gebeurt('install'),{name:'QuotaExceededError'});assert.deepEqual(d.berichten,[{vol:true}]);
+});
+
+test('de service worker ruimt een vorige versie op, bij het starten en ook later, en neemt een scherm over dat het vraagt',async()=>{
+ const oud=()=>new Map([['logfit-kern-oud',{}],['logfit-beeld-oud',{}],['logfit-fotos',{}],['van-een-andere-app',{}]]),blijft=['logfit-fotos','van-een-andere-app'];
+ const nieuw=dienst({kasten:oud()});await nieuw.gebeurt('activate');assert.deepEqual([...nieuw.kasten.keys()],blijft);assert.equal(nieuw.overgenomen,1);
+ // Safari slaat `activate` soms over. Dan gebeurt het als er een scherm open staat.
+ const later=dienst({kasten:oud(),net:()=>new Response('',{status:503})});await later.gebeurt('message','haal-oefeningen');assert.deepEqual([...later.kasten.keys()].filter(naam=>!naam.startsWith('logfit-beeld-')),blijft);assert.equal(later.kasten.has('logfit-beeld-oud'),false);
+ await later.gebeurt('message','neem-over');assert.equal(later.overgenomen,1);
+});
+
+test('het beginscherm: van taal wisselen en beginnen lopen nooit door elkaar, en wie lang wacht krijgt een melding',()=>{
+ const start=lees('gsm/scherm/start.js');
+ assert.match(start,/herlaad: \(\) => \{ \$\('stap-begin'\)\.inert = true; void magWeg\(\)\.then\(\(\) => location\.reload\(\)\); \}/);
+ assert.match(start,/talen\.inert = true;[^}]*await wachtOpDienst\(\(\) => meld\(t\('Dit duurt lang\. Sluit de app en open ze opnieuw\.'\)\)\)/);assert.match(start,/catch \(fout\) \{[^\n]*talen\.inert = false;/);
+});
+
 test('er zit geen adres of sleutel van een echte dienst in, en ook geen mailadres',()=>{
  const bestanden=uit.kern.filter(pad=>/\.(js|css|html|json)$/.test(pad)&&!pad.startsWith('/data/')).concat('/sw.js');
  for(const pad of bestanden){

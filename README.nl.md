@@ -23,8 +23,9 @@ website van GitHub is in het Engels: de knoppen staan hier zoals je ze daar ziet
 1. Maak een gratis account op [github.com](https://github.com/signup). Onthoud je gebruikersnaam.
 2. Open [deze pagina](https://github.com/basedonevidence/logfitness/fork). Typ bij "Repository name" je gebruikersnaam in
    kleine letters, met `.github.io` erachter. Is je gebruikersnaam `octocat`, dan typ je `octocat.github.io`. Klik op
-   "Create fork". Heb je op dit account al andere websites staan, gebruik dan een nieuw account: die websites zouden
-   aan je gegevens en je sleutel kunnen.
+   "Create fork". Heb je op GitHub al andere websites staan, maak dan eerst een gratis organisatie ("Settings",
+   "Organizations", "New organization"), kies die bij "Owner" en typ haar naam in plaats van de jouwe. Anders zouden die
+   websites aan je gegevens en je sleutel kunnen.
 3. Je staat nu op je eigen kopie. **Lees daar verder**: scrol naar beneden, klik op "README.nl.md" en ga daar naar deze
    stap. De links hieronder openen dan de juiste pagina van jouw kopie. Open [Actions](../../actions) en klik op
    "I understand my workflows, go ahead and enable them".

@@ -30,11 +30,3 @@ export function maakStartschema(keuze, { lijst, taal = 'nl', t = tekst => tekst,
     workouts: OEFENINGEN[keuze].map((ids, i) => ({ workout_id: uuid(), workout_name: t(TRAININGEN[i]), workout_focus: '', duration_min: null, rpe_range: '', exercises: ids.map(oefening) })),
   };
 }
-
-// Bewaart het gekozen schema, maar enkel als er nog geen is. Op Android kan het beginscherm nog openstaan in een tabblad
-// terwijl iemand onder het icoon al begon; anders kwam er dan ongevraagd een tweede schema bij.
-export async function bewaarStartschema(client, gebruiker, keuze, opties) {
-  const er = await client.from('programs').select('id').limit(1);
-  const { error } = er.error || er.data.length ? er : await client.from('programs').insert({ user_id: gebruiker, data: maakStartschema(keuze, opties) });
-  if (error) throw new Error(error.message);
-}
