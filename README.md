@@ -6,15 +6,68 @@ an AI assistant. Dutch and English. Built with plain HTML, CSS and JavaScript, S
 Nederlandse versie: [README.nl.md](README.nl.md).
 
 This repository is source code only. It contains no users, no data, no keys and no access to the app run by MDK
-Personal Coaching. To use the app you set up your own database and your own hosting.
+Personal Coaching. Do you want the app just for yourself? Put it [on your phone](#on-your-phone-without-a-subscription).
+For an app with a coach and clients you set up your own database and your own hosting.
+
+## On your phone, without a subscription
+
+You can use LogFitness for yourself, on your own phone. It takes no server, no subscription and no account with MDK.
+Training, food, measurements, progress and the daily check-in work, also without internet. What you log stays on your
+phone, unless you turn on the AI yourself.
+
+![Three screens of the phone version: the start, today and a workout](docs/phone-version.png)
+
+You make your own copy on GitHub once. That is free, and you do not have to install or program anything.
+
+1. Create a free account on [github.com](https://github.com/signup). Remember your username. If you already had an account
+   with a website or a copy of LogFitness on it, first read "Already have something on GitHub?" below these steps.
+2. Open [this page](https://github.com/basedonevidence/logfitness/fork). Under "Repository name", type your username in
+   small letters followed by `.github.io`. If your username is `octocat`, you type `octocat.github.io`. Click
+   "Create fork".
+3. You are now on your own copy. **Continue reading there**: scroll down to this step. The links below then open the right
+   page of your copy. Open [Actions](../../actions) and click "I understand my workflows, go ahead and enable them".
+4. Open [Pages](../../settings/pages). Under "Source", choose "GitHub Actions".
+5. Open [Phone version](../../actions/workflows/gsm.yml). Click "Run workflow" and then the green button "Run workflow".
+   After a few minutes you see a green check mark.
+6. On your phone, open the address you typed in step 2. Use Safari on an iPhone and Chrome on an Android phone. The app
+   shows you how to put it on your home screen. After that, open it with its icon and begin.
+
+Good to know:
+
+- **Already have something on GitHub?** Websites of the same account can reach your data and your key, and GitHub does not
+  allow a second copy of LogFitness. So first create a free [organization](https://github.com/settings/organizations) with
+  "New organization". In step 2, pick it under "Owner" and type its name instead of your username.
+- **"404" at a link in step 3, 4 or 5?** Then you are still reading on our page, or you are not signed in. Open your own
+  copy first.
+- **Save a back-up now and then.** What you log is only on your phone. In the app, go to "More", "My data", "Save a
+  back-up". On a new phone, choose "Restore a back-up" on the first screen.
+- **Use a passcode on your phone.** The app does not encrypt your data: anyone who can open your phone can read it. Your own
+  key for the AI is on it too. A back-up is a plain file without a password. Your key is not in it.
+- **Updates**: in your copy, click "Sync fork" and "Update branch", and do step 5 again. Then open the app, wait a
+  moment, close it completely and open it again. If it is still open in your browser too, close that tab as well. What
+  you logged stays.
+- **The AI is off.** It works with your own key from Anthropic ("More", "AI"). What you ask or show it then goes to
+  Anthropic, in the US. In the chat and with advice, your goals and your log go along too. You pay Anthropic for what you use.
+- If you look up a branded product or scan a barcode, your search term or that code goes to Open Food Facts.
+- **Not in the phone version**: a coach who follows along, the same data on two devices, and the cookbook.
+- The first time, the app downloads about 35 MB. A video loads when you watch it.
+- Your copy on GitHub is public, but it holds only the app. What you log never goes there.
+- This route is for yourself. A coach who wants the app for clients follows "Put it online": GitHub does not allow this
+  free hosting for a business.
+
+Checked on 27 December 2026 in Chrome and in the engine of Safari, on a computer. Not yet on a real iPhone or Android
+phone. The steps on GitHub come from GitHub's own documentation and have not been followed from start to finish yet.
 
 ## Who this is for
 
 - **Coaches** who want their own app for clients: programmes, logs, progress reports.
-- **People starting out** who want one place for training, food and measurements.
+- **People starting out** who want one place for training, food and measurements:
+  [on your phone](#on-your-phone-without-a-subscription).
 - **Developers** who want to improve a real, working fitness app.
 
 ## What you need
+
+For your own app with a coach and clients, or to work on the code:
 
 - Node 22 or newer, npm and Docker Desktop
 - for a version on the internet: your own Supabase project and your own Vercel project
@@ -45,6 +98,9 @@ a QR code with an authenticator app.
 
 If another Supabase project is already running on your computer, stop it first: ports 54321, 54322 and 54324 must be
 free. More detail (in Dutch): [docs/local-development.md](docs/local-development.md).
+
+The phone version needs no Docker and no database: `npm ci`, then `npm run build:gsm`. That puts plain files in
+`dist-gsm/`, ready for the root of any address with https. Its code is in `gsm/` and leaves the app itself as it is.
 
 ## Put it online
 
@@ -115,6 +171,8 @@ Copyright (C) 2026 MDK Personal Coaching.
   [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/): you may use and adapt it, crediting
   "MDK Personal Coaching" and under the same licence.
 - **The name MDK, the logo and the MDK'tje character** are not included. Use your own name and logo for your version.
+  One exception: if you put the app [on your own phone](#on-your-phone-without-a-subscription), only for yourself, you
+  may leave them in.
 
 There is no warranty: you use the app at your own risk.
 

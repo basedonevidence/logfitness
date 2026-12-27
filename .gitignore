@@ -21,3 +21,6 @@ vraag-proef-uitvoer/
 docs/migration/batches/klant-*
 *.klant.sql
 !.env.example
+
+# De telefoonversie (gsm/bouw.mjs)
+dist-gsm/

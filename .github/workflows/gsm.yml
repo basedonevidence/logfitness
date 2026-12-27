@@ -1,0 +1,48 @@
+name: Phone version
+
+# Puts the phone version (gsm/) on GitHub Pages, from your own copy of this repository. It runs only when you press
+# "Run workflow". The steps are in README.md, "On your phone, without a subscription". In MDK's own repository it does
+# nothing.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.repository != 'basedonevidence/logfitness'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    steps:
+      # Stops here with a clear message when Pages is not set to "GitHub Actions" yet.
+      - id: site
+        uses: actions/configure-pages@v5
+      # The app needs an address of its own. On <username>.github.io/something its files cannot find each other.
+      - if: steps.site.outputs.base_path != ''
+        env:
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          echo "::error::Rename your copy to $(echo "$OWNER" | tr '[:upper:]' '[:lower:]').github.io (Settings, Repository name) and run this again."
+          exit 1
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build:gsm
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist-gsm
+      - id: publish
+        uses: actions/deploy-pages@v5

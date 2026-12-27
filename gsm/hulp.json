@@ -1,0 +1,27 @@
+{
+ "weg": ["Hoe komen mijn stappen en mijn slaap vanzelf in de app?", "Wat ziet mijn coach?", "Ik kreeg geen mail met een code. Wat nu?"],
+ "anders": {
+  "Werkt de app zonder internet?": {
+   "nl": {"v": "Werkt de app zonder internet?", "a": "Ja, alles staat op je telefoon. Enkel voor de AI, een merkproduct, een streepjescode en een filmpje dat je nog niet bekeek heb je verbinding nodig."},
+   "en": {"v": "Does the app work without internet?", "a": "Yes, everything is on your phone. You only need a connection for the AI, a branded product, a barcode and a video you haven’t watched yet."}
+  },
+  "Wat mag het MDK’tje zien, en hoe zet ik dat uit?": {
+   "nl": {"v": "Wat mag het MDK’tje zien, en hoe zet ik dat uit?", "a": "Enkel wat jij aanzet: je logboek en je foto’s. Die gaan van je telefoon rechtstreeks naar Anthropic, in de VS. Aan- en uitzetten doe je bij Meer, onder Wat het MDK’tje mag zien. Haal je je sleutel weg bij Meer, onder AI, dan gaat er niets meer naar Anthropic."},
+   "en": {"v": "What can the MDK’tje see, and how do I turn it off?", "a": "Only what you turn on: your log and your photos. They go straight from your phone to Anthropic, in the US. You turn it on and off under More, in What the MDK’tje can see. If you remove your key under More, in AI, nothing goes to Anthropic any more."}
+  },
+  "Hoe verwijder ik mijn account?": {
+   "nl": {"v": "Hoe wis ik alles?", "a": "Ga naar Meer, open Mijn gegevens en tik op Alles wissen. Typ VERWIJDER en bevestig. Alles is dan weg van je telefoon, en dat kan je niet terugdraaien."},
+   "en": {"v": "How do I erase everything?", "a": "Go to More, open My data and tap Erase everything. Type VERWIJDER (Dutch for “delete”) and confirm. Everything is then gone from your phone, and you can’t undo that."}
+  }
+ },
+ "erbij": [
+  {
+   "nl": {"v": "Waar staan mijn gegevens?", "a": "Enkel op je telefoon. Haal het icoon niet weg zonder back-up, want dan kan je alles kwijt zijn. Bewaar dus af en toe een back-up: ga naar Meer, open Mijn gegevens en tik op Back-up bewaren."},
+   "en": {"v": "Where is my data?", "a": "Only on your phone. Don’t remove the icon without a back-up, because you may lose everything. So save a back-up now and then: go to More, open My data and tap Save a back-up."}
+  },
+  {
+   "nl": {"v": "Ik heb een nieuwe telefoon. Hoe neem ik alles mee?", "a": "Bewaar een back-up op je oude telefoon en stuur dat bestand naar je nieuwe. Zet de app daar op je beginscherm, open ze en kies Back-up terugzetten. Je foto’s van maaltijden zitten niet in de back-up."},
+   "en": {"v": "I have a new phone. How do I take everything with me?", "a": "Save a back-up on your old phone and send that file to your new one. Put the app on the home screen there, open it and choose Restore a back-up. Your meal photos aren’t in the back-up."}
+  }
+ ]
+}

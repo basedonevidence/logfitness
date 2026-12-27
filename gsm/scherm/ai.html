@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title data-t>AI aanzetten</title><meta name="theme-color" content="#101112"><link rel="stylesheet" href="/assets/stijl.css"><link rel="stylesheet" href="/assets/ui/login.css"><link rel="manifest" href="/manifest.json"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="LogFitness"><link rel="apple-touch-icon" href="/assets/icons/apple-touch-icon.png"></head>
+<body class="inlog-body mdk-shell--client">
+<main class="scherm inlog start">
+<div class="inlog-inhoud">
+<a class="start-terug" href="/app/meer.html"><span aria-hidden="true">‹</span> <span data-t>Meer</span></a>
+<h1 class="inlog-titel" data-t>AI aanzetten</h1>
+<form id="ai-form" hidden>
+<ol class="start-stappen">
+<li data-t>Maak een account bij Claude Console en koop tegoed. Laat automatisch bijvullen uit staan.</li>
+<li data-t>Maak een sleutel en kopieer ze.</li>
+<li data-t>Kom terug en plak ze hier.</li>
+</ol>
+<a class="knop knop--stil" href="https://platform.claude.com/keys/api-keys" target="_blank" rel="noopener noreferrer" data-t>Claude Console openen</a>
+<label for="ai-sleutel" data-t>Je sleutel</label>
+<input id="ai-sleutel" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="sk-ant-…" required>
+<button class="knop" type="submit" id="ai-aan" data-t>Aanzetten</button>
+</form>
+<section id="ai-staat" hidden>
+<p class="inlog-uitleg" data-t>De AI staat aan. Je sleutel staat enkel op dit toestel.</p>
+<button class="knop knop--stil" type="button" id="ai-uit" data-t>Sleutel verwijderen</button>
+</section>
+<div class="melding" id="melding" role="status" aria-live="polite" hidden></div>
+</div>
+</main>
+<script type="module" src="/gsm/scherm/ai-pagina.js"></script>
+</body></html>
