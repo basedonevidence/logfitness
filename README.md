@@ -104,27 +104,15 @@ The phone version needs no Docker and no database: `npm ci`, then `npm run build
 
 ## Put it online
 
-1. Create a Supabase project and run the files in `supabase/migrations/`, in order.
-2. Create a Vercel project and set the environment variables from `.env.example`, with `MDK_MODE=staging`. The server
-   also needs `MDK_SUPABASE_SERVICE_ROLE_KEY`. Put keys in Vercel only, never in the code.
-3. In Supabase, under Authentication, turn off new sign-ups, and under Emails put the contents of
-   `supabase/templates/magic_link.html` in the "Magic Link" template. Without that step the mail holds a link instead
-   of a code. Set up your own mail server (SMTP) there as well.
-4. Create your own account in Supabase (Authentication, Add user) and make it an admin in the SQL Editor:
+Follow route B in the [setup guide](docs/setup-guide.md). It goes step by step, also if you do not program, and says for
+each step what you can leave to Claude, what it costs and what to do when something does not work.
 
-   ```sql
-   update public.profiles set role='admin' where email='you@example.com';
-   ```
+You need: your own Supabase project, a mail service, a Pro plan at Vercel and your own domain name. Use your own name, logo
+and privacy policy: the name MDK, the logo and the MDK'tje are not included in the licence. Put keys in Vercel and Supabase
+only, never in the code.
 
-   Then log in at `/coach/login.html` with "Inloggen met mailcode".
-5. Replace the example addresses `app.example.com` and `info@example.com` (the mail address lives in
-   `assets/ui/adressen.js` and `data/hulp.json`), and write your own `privacy.html` and `privacy-en.html`. The current
-   ones name MDK Coaching BV as the data controller, which is not true for your installation.
-6. Replace the links to MDK: the Skool address in `assets/ui/adressen.js` and `app/login.html`, and the cookbook in
-   `assets/features/client/kookboek-model.js`.
-
-The local steps were checked with a fresh download and an empty database (16 December 2026). The steps to put the app
-online have not been tested from start to finish yet.
+The local steps were checked with a fresh download and an empty database (16 December 2026). Nobody has walked through all
+the steps to put the app online yet; the guide says for each step what was checked.
 
 ## What differs from the app MDK runs
 

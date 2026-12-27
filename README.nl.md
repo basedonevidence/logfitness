@@ -105,27 +105,15 @@ Werk je met Claude Code, open dan deze map en vraag: "Lees de README en start de
 
 ## Online zetten
 
-1. Maak een Supabase-project en voer de bestanden in `supabase/migrations/` uit, in volgorde.
-2. Maak een Vercel-project en zet de omgevingsvariabelen uit `.env.example`, met `MDK_MODE=staging`. De server heeft
-   ook `MDK_SUPABASE_SERVICE_ROLE_KEY` nodig. Zet sleutels alleen in Vercel, nooit in de code.
-3. Zet in Supabase bij Authentication nieuwe aanmeldingen uit, en zet bij Emails in het sjabloon "Magic Link" de inhoud
-   van `supabase/templates/magic_link.html`. Zonder die stap bevat de mail een link in plaats van een code. Stel daar ook
-   een eigen mailserver (SMTP) in.
-4. Maak je eigen account in Supabase (Authentication, Add user) en maak het beheerder in de SQL Editor:
+Volg route B in het [draaiboek](docs/draaiboek.md). Het gaat stap voor stap, ook als je niet programmeert, en zegt per
+stap wat je Claude kan laten doen, wat het kost en wat je doet als iets niet lukt.
 
-   ```sql
-   update public.profiles set role='admin' where email='jij@example.com';
-   ```
+Je hebt nodig: een eigen Supabase-project, een maildienst, een plan Pro bij Vercel en een eigen domeinnaam. Gebruik je
+eigen naam, logo en privacytekst: de naam MDK, het logo en het MDK'tje horen niet bij de licentie. Zet sleutels alleen in
+Vercel en Supabase, nooit in de code.
 
-   Meld je daarna aan op `/coach/login.html` met "Inloggen met mailcode".
-5. Vervang de voorbeeldadressen `app.example.com` en `info@example.com` (het mailadres staat in
-   `assets/ui/adressen.js` en `data/hulp.json`), en schrijf een eigen `privacy.html` en `privacy-en.html`. De huidige
-   noemen MDK Coaching BV als verantwoordelijke, wat voor jouw installatie niet klopt.
-6. Vervang de links naar MDK: het adres van Skool in `assets/ui/adressen.js` en `app/login.html`, en het kookboek in
-   `assets/features/client/kookboek-model.js`.
-
-De stappen voor lokaal gebruik zijn nagelopen met een verse download en een lege databank (16/12/2026). De stappen
-om de app online te zetten zijn nog niet van begin tot einde getest.
+De stappen voor lokaal gebruik zijn nagelopen met een verse download en een lege databank (16/12/2026). De stappen om de
+app online te zetten zijn nog niet van begin tot einde doorlopen; het draaiboek zegt per stap wat er nagekeken is.
 
 ## Wat anders is dan de app van MDK
 
