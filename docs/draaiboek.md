@@ -75,8 +75,8 @@ Vijf woorden die terugkomen:
 
 Claude kan de opdrachten uitleggen en uitvoeren, teksten aanpassen en fouten oplossen. Je hebt daarvoor de app van Claude
 op je computer nodig en een betaald abonnement (vanaf 20 dollar per maand). Met de gratis versie kan Claude enkel
-uitleg geven. Zonder Claude kan het ook, want elke opdracht staat hieronder. Enkel voor stap 5 heb je dan iemand nodig die
-programmeert.
+uitleg geven. Zonder Claude kan het ook, want elke opdracht staat hieronder. Voor stap 5 en voor een nieuwe versie (stap 10)
+heb je dan iemand nodig die programmeert.
 
 Vier regels:
 
@@ -86,7 +86,8 @@ Vier regels:
 4. **Niets gaat online zonder dat jij ja zegt.**
 
 De opdrachten met `npx` typ je in de Terminal van Claude: klik bovenaan op "Terminal", of druk op Ctrl en `` ` ``. Die
-staat meteen in de juiste map.
+staat meteen in de juiste map. Werk je zonder Claude, open de Terminal dan vanuit GitHub Desktop: kies "Repository" en
+"Open in Terminal" (op Windows "Open in Command Prompt").
 
 Het opzetten kan enkele dagen duren, want een DNS-regel heeft soms 48 uur nodig. Blijf in hetzelfde gesprek. Begin je toch
 een nieuw, plak dan opnieuw het eerste bericht uit stap 1, met als laatste zin bij welke stap je zit.
@@ -96,10 +97,12 @@ een nieuw, plak dan opnieuw het eerste bericht uit stap 1, met als laatste zin b
 **Jij**
 
 1. Maak een account op [github.com](https://github.com/signup) en zet daar aanmelden in twee stappen aan.
-2. Open [deze pagina](https://github.com/basedonevidence/logfitness/fork), kies een naam en klik op "Create fork".
-3. Installeer [GitHub Desktop](https://desktop.github.com/) en meld je aan. Kies "File", "Clone Repository", het tabblad
+2. Open [deze pagina](https://github.com/basedonevidence/logfitness/fork), kies een naam en klik op "Create fork". Maakte je
+   met dit account al een kopie voor route A? GitHub laat er maar één toe per account. Maak dan eerst een gratis organisatie
+   voor je zaak ("Settings", "Organizations", "New organization") en kies die bij "Owner".
+3. Installeer [Node.js](https://nodejs.org/en/download), de versie met "LTS" erbij.
+4. Installeer [GitHub Desktop](https://desktop.github.com/) en meld je aan. Kies "File", "Clone Repository", het tabblad
    "GitHub", je kopie, en "Clone". Vraagt het programma hoe je deze kopie gebruikt, kies dan "For my own purposes".
-4. Installeer [Node.js](https://nodejs.org/en/download), de versie met "LTS" erbij.
 5. Installeer [Claude](https://claude.com/download) en open het tabblad "Code". Kies "Local", dan "Open folder…" en de map van
    je kopie.
 
@@ -114,7 +117,9 @@ Zet er dus nooit sleutels, wachtwoorden of gegevens van klanten in.
 > verander niets bij Supabase of Vercel zonder dat ik ja zeg. Doe nu stap 1: kijk of Node werkt en voer `npm ci`,
 > `npm test` en `npm run check` uit.
 
-**Klaar als**: Claude zegt dat alle testen slagen.
+Zonder Claude typ je `npm ci`, `npm test` en `npm run check` zelf in de Terminal, één voor één.
+
+**Klaar als**: alle testen slagen. Onderaan `npm test` staat dan `fail 0`.
 
 ### Stap 2. De databank
 
@@ -138,7 +143,8 @@ Je gegevens staan bij Supabase.
    ```
 
    Bij de eerste druk je nog eens op Enter. Je browser gaat open: meld je aan, en typ de code die je daar krijgt in de
-   Terminal. De derde toont enkel wat er zou gebeuren. De vierde maakt alle tabellen aan en vraagt eerst of dat mag: kies
+   Terminal. De derde toont enkel wat er zou gebeuren: een lijst met bestanden. Zie je enkel "Remote database is up to
+   date", dan staat je Terminal in de verkeerde map. De vierde maakt alle tabellen aan en vraagt eerst of dat mag: kies
    "Yes" en druk op Enter.
 
 **Claude**
@@ -460,7 +466,7 @@ gemaakt. Dit is de stand op 26 december 2026.
 | B1 | De testen lopen bij elke wijziging op GitHub (Linux, Node 22) en op een Mac. Op de Mac ook in een kopie met de instelling van Git voor Windows, maar niet op Windows zelf. |
 | B2 | Alle bestanden uit `supabase/migrations` zijn uitgevoerd op een lege databank die ingesteld was zoals een nieuw Supabase-project. Zo kwam aan het licht dat drie tabellen in een nieuw project geen rechten kregen; het laatste bestand lost dat op. `db push` is ook uitgevoerd op een lege proefdatabank op een computer. `login` en `link` niet: daar is een account voor nodig. |
 | B3, B4 | Uit de handleidingen van Supabase, Resend en Brevo. Niet doorlopen. |
-| B5 | Doorlopen in een wegwerpkopie. Claude kreeg de opdracht van stap 5 voor een verzonnen zaak en wijzigde 127 bestanden, waarvan 22 testen. Daarna slaagden alle testen. Het inlogscherm en de privacypagina zijn in een browser bekeken. Wat in de opdracht en de bijlage ontbrak, is daarna toegevoegd; met die laatste tekst is de proef niet herhaald. |
+| B5 | Doorlopen in een wegwerpkopie. Claude kreeg de opdracht van stap 5 voor een verzonnen zaak en wijzigde 127 bestanden, waarvan 22 testen. Daarna slaagden alle testen. Het inlogscherm en de privacypagina zijn in een browser bekeken. Wat in de opdracht en de bijlage ontbrak, is daarna toegevoegd; met die laatste tekst is de proef niet herhaald. De telefoonversie van route A was er toen nog niet. Dezelfde wijzigingen zijn later op de code met die versie gezet: daar moesten nog 13 regels mee veranderen, zoals de bijlage zegt. Daarna slaagden alle testen, en kwam een nagebootste nieuwe versie (stap 10) er zonder botsing bij. |
 | B6 | De app is gebouwd zoals Vercel dat doet, met verzonnen instellingen. Bij Vercel zelf is niets gezet. |
 | B7 | De SQL is uitgevoerd op dezelfde databank. Daarna laat de databank je klanten toevoegen. Het aanmelden is nagespeeld in een browser met een nagebootste Supabase. De schermen op de website van Supabase komen uit hun handleiding. |
 | B8 | De schermen zijn die van de app, maar niet op een eigen adres getest. |
@@ -499,6 +505,7 @@ MDK. Je vindt hem onderaan de mail in `lib/server/report-mail.mjs`, en in andere
 | Toestemming voor de AI | `assets/features/client/consent-model.js`, `assets/features/client/kompas-ai-aan.js` en `assets/ui/ai-keuze-eens.js` |
 | Privacy | `privacy.html` en `privacy-en.html` noemen MDK Coaching BV als verantwoordelijke. Schrijf je eigen tekst. |
 | Engels | `assets/i18n/`: de Nederlandse tekst is daar de sleutel. Pas je een Nederlandse zin aan, pas dan ook die sleutel aan. |
+| De telefoonversie (route A) | `gsm/teksten.js`, `gsm/vervangen.mjs` en `gsm/hulp.json` zoeken zinnen uit de app letterlijk. Pas je zo'n zin in de app aan, neem hem daar dan ook over. `npm test` zegt welke regel niet meer past. `tests/gsm-bouw.test.mjs` weigert elk echt mailadres: laat daar het adres van je zaak toe. |
 | Testen | Ongeveer 20 testbestanden lezen deze teksten, adressen en tekeningen letterlijk. Pas ze mee aan tot `npm test` slaagt. |
 
 **Goed om te weten**: de app rekent met de tijd van Brussel.

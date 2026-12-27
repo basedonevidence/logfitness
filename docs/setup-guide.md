@@ -78,7 +78,7 @@ Five words that keep coming back:
 
 Claude can explain and run the commands, change texts and solve errors. For that you need the Claude app on your computer
 and a paid plan (from 20 dollars a month). With the free version Claude can only explain. It is possible without Claude too,
-because every command is written below. Only for step 5 you then need someone who programs.
+because every command is written below. For step 5 and for a new version (step 10) you then need someone who programs.
 
 Four rules:
 
@@ -88,7 +88,8 @@ Four rules:
 4. **Nothing goes online unless you say yes.**
 
 You type the commands with `npx` in Claude's Terminal: click "Terminal" at the top, or press Ctrl and `` ` ``. It is
-already in the right folder.
+already in the right folder. If you work without Claude, open the Terminal from GitHub Desktop: choose "Repository" and
+"Open in Terminal" (on Windows "Open in Command Prompt").
 
 Setting it up can take a few days, because a DNS record sometimes needs 48 hours. Stay in the same conversation. If you do
 start a new one, paste the first message from step 1 again, and end it with the step you are at.
@@ -98,10 +99,12 @@ start a new one, paste the first message from step 1 again, and end it with the 
 **You**
 
 1. Create an account on [github.com](https://github.com/signup) and turn on two-factor login there.
-2. Open [this page](https://github.com/basedonevidence/logfitness/fork), pick a name and click "Create fork".
-3. Install [GitHub Desktop](https://desktop.github.com/) and sign in. Choose "File", "Clone Repository", the tab "GitHub",
+2. Open [this page](https://github.com/basedonevidence/logfitness/fork), pick a name and click "Create fork". Did you already
+   make a copy for route A with this account? GitHub allows only one per account. Then first create a free organization for
+   your business ("Settings", "Organizations", "New organization") and pick it under "Owner".
+3. Install [Node.js](https://nodejs.org/en/download), the version marked "LTS".
+4. Install [GitHub Desktop](https://desktop.github.com/) and sign in. Choose "File", "Clone Repository", the tab "GitHub",
    your copy, and "Clone". If the program asks how you will use this copy, choose "For my own purposes".
-4. Install [Node.js](https://nodejs.org/en/download), the version marked "LTS".
 5. Install [Claude](https://claude.com/download) and open the tab "Code". Choose "Local", then "Open folder…" and the folder
    of your copy.
 
@@ -116,7 +119,9 @@ put keys, passwords or client details in it.
 > put anything online and do not change anything at Supabase or Vercel unless I say yes. Now do step 1: check that Node
 > works and run `npm ci`, `npm test` and `npm run check`.
 
-**Done when**: Claude says that all tests pass.
+Without Claude, type `npm ci`, `npm test` and `npm run check` in the Terminal yourself, one by one.
+
+**Done when**: all tests pass. At the end of `npm test` it then says `fail 0`.
 
 ### Step 2. The database
 
@@ -142,8 +147,9 @@ Your data is stored at Supabase.
    ```
 
    With the first one you press Enter once more. Your browser opens: sign in, and type the code you get there in the
-   Terminal. The third one only shows what would happen. The fourth one creates all tables and asks first if that is all
-   right: choose "Yes" and press Enter.
+   Terminal. The third one only shows what would happen: a list of files. If you only see "Remote database is up to date",
+   your Terminal is in the wrong folder. The fourth one creates all tables and asks first if that is all right: choose "Yes"
+   and press Enter.
 
 **Claude**
 
@@ -462,7 +468,7 @@ This is where things stood on 26 December 2026.
 | B1 | The tests run on every change on GitHub (Linux, Node 22) and on a Mac. On the Mac also in a copy with Git's setting for Windows, but not on Windows itself. |
 | B2 | All files in `supabase/migrations` were run on an empty database set up like a new Supabase project. That showed that in a new project the app had no access to three tables; the last file solves that. `db push` was also run on an empty test database on a computer. `login` and `link` were not: they need an account. |
 | B3, B4 | From the documentation of Supabase, Resend and Brevo. Not walked through. |
-| B5 | Walked through in a throwaway copy. Claude got the text of step 5 for a made-up business and changed 127 files, 22 of them tests. After that all tests passed. The login screen and the privacy page were looked at in a browser. What was missing in the text and the appendix was added afterwards; the trial was not repeated with that final text. |
+| B5 | Walked through in a throwaway copy. Claude got the text of step 5 for a made-up business and changed 127 files, 22 of them tests. After that all tests passed. The login screen and the privacy page were looked at in a browser. What was missing in the text and the appendix was added afterwards; the trial was not repeated with that final text. The phone version of route A did not exist yet at that time. The same changes were later put on the code with that version: 13 more lines had to change there, as the appendix says. After that all tests passed, and an imitated new version (step 10) came in without conflicts. |
 | B6 | The app was built the way Vercel does it, with made-up settings. Nothing was put on Vercel itself. |
 | B7 | The SQL was run on the same database. After that, the database lets you add clients. Logging in was acted out in a browser with an imitation of Supabase. The screens on the Supabase website come from their documentation. |
 | B8 | The screens are those of the app, but not tested on an address of their own. |
@@ -501,6 +507,7 @@ settings (`MDK_MODE`) and names in the code (`mdktje`, `mdk-wordmark`) as they a
 | Consent for the AI | `assets/features/client/consent-model.js`, `assets/features/client/kompas-ai-aan.js` and `assets/ui/ai-keuze-eens.js` |
 | Privacy | `privacy.html` and `privacy-en.html` name MDK Coaching BV as the controller. Write your own policy. |
 | English | `assets/i18n/`: the Dutch text is the key there. If you change a Dutch sentence, change that key as well. |
+| The phone version (route A) | `gsm/teksten.js`, `gsm/vervangen.mjs` and `gsm/hulp.json` look for sentences of the app word for word. If you change such a sentence in the app, copy it there too. `npm test` says which rule no longer fits. `tests/gsm-bouw.test.mjs` refuses every real email address: allow the address of your business there. |
 | Tests | About 20 test files read these texts, addresses and drawings literally. Change them along until `npm test` passes. |
 
 **Good to know**: the app uses Brussels time.
