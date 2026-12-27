@@ -20,7 +20,7 @@ its meaning in brackets.
 ## Route A. On your own phone
 
 The whole app then runs on your phone. There is no server, no subscription and no account with MDK. What you log stays on
-your device. No coach is watching either.
+your device, unless you turn on the AI yourself. No coach is watching either.
 
 **You**: follow the six steps in the [README](../README.md), under "On your phone, without a subscription". You do not
 need a computer for it.
@@ -98,10 +98,11 @@ start a new one, paste the first message from step 1 again, and end it with the 
 
 **You**
 
-1. Create an account on [github.com](https://github.com/signup) and turn on two-factor login there.
-2. Open [this page](https://github.com/basedonevidence/logfitness/fork), pick a name and click "Create fork". Did you already
-   make a copy for route A with this account? GitHub allows only one per account. Then first create a free organization for
-   your business ("Settings", "Organizations", "New organization") and pick it under "Owner".
+1. Create an account on [github.com](https://github.com/signup) and turn on two-factor login there. Did you already make a
+   copy for route A with your account? GitHub allows only one per account. Then create a free
+   [organization](https://github.com/settings/organizations) for your business, with "New organization", and pick it under
+   "Owner" in point 2.
+2. Open [this page](https://github.com/basedonevidence/logfitness/fork), pick a name and click "Create fork".
 3. Install [Node.js](https://nodejs.org/en/download), the version marked "LTS".
 4. Install [GitHub Desktop](https://desktop.github.com/) and sign in. Choose "File", "Clone Repository", the tab "GitHub",
    your copy, and "Clone". If the program asks how you will use this copy, choose "For my own purposes".

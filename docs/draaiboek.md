@@ -17,7 +17,7 @@ al echt doorlopen zijn en welke nog niet, lees je bij [Wat is nagelopen](#wat-is
 ## Route A. Op je eigen telefoon
 
 De app draait dan volledig op je telefoon. Er is geen server, geen abonnement en geen account bij MDK. Wat je logt,
-blijft op je toestel. Er kijkt ook geen coach mee.
+blijft op je toestel, tenzij je zelf de AI aanzet. Er kijkt ook geen coach mee.
 
 **Jij**: volg de zes stappen in de [README](../README.nl.md), bij "Op je telefoon, zonder abonnement". Je hebt er geen
 computer voor nodig.
@@ -96,10 +96,11 @@ een nieuw, plak dan opnieuw het eerste bericht uit stap 1, met als laatste zin b
 
 **Jij**
 
-1. Maak een account op [github.com](https://github.com/signup) en zet daar aanmelden in twee stappen aan.
-2. Open [deze pagina](https://github.com/basedonevidence/logfitness/fork), kies een naam en klik op "Create fork". Maakte je
-   met dit account al een kopie voor route A? GitHub laat er maar één toe per account. Maak dan eerst een gratis organisatie
-   voor je zaak ("Settings", "Organizations", "New organization") en kies die bij "Owner".
+1. Maak een account op [github.com](https://github.com/signup) en zet daar aanmelden in twee stappen aan. Maakte je met je
+   account al een kopie voor route A? GitHub laat er maar één toe per account. Maak dan een gratis
+   [organisatie](https://github.com/settings/organizations) voor je zaak, met "New organization", en kies die in punt 2 bij
+   "Owner".
+2. Open [deze pagina](https://github.com/basedonevidence/logfitness/fork), kies een naam en klik op "Create fork".
 3. Installeer [Node.js](https://nodejs.org/en/download), de versie met "LTS" erbij.
 4. Installeer [GitHub Desktop](https://desktop.github.com/) en meld je aan. Kies "File", "Clone Repository", het tabblad
    "GitHub", je kopie, en "Clone". Vraagt het programma hoe je deze kopie gebruikt, kies dan "For my own purposes".
