@@ -99,7 +99,8 @@ zijn. Meer uitleg: [docs/local-development.md](docs/local-development.md).
 
 De telefoonversie heeft geen Docker en geen databank nodig: `npm ci` en daarna `npm run build:gsm`. Dat zet gewone
 bestanden in `dist-gsm/`, klaar voor elk adres met https (niet voor een submap ervan). De code staat in `gsm/` en laat
-de app zelf zoals ze is.
+de app zelf zoals ze is. Zet je ze online voor anderen, zeg dan op de privacypagina wie je bent: maak voor het bouwen het
+bestand `gsm/aanbieder.json`. Wat erin moet, staat bovenaan in `gsm/aanbieder.mjs`.
 
 Werk je met Claude Code, open dan deze map en vraag: "Lees de README en start de app lokaal."
 
