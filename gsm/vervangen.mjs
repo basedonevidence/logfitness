@@ -56,7 +56,7 @@ export const ZINNEN = Object.freeze([
 
 const vanDeApp = bestand => /^(assets|lib)\/.+\.m?js$/.test(bestand) && !/^assets\/(i18n|vendor)\//.test(bestand);
 const tel = (tekst, stuk) => tekst.split(stuk).length - 1;
-const html = tekst => tekst.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+export const html = tekst => tekst.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 // Eén vervanger per bouw: hij onthoudt welke regels ergens pasten, zodat `ongebruikt()` op het einde zegt wat er niet
 // meer klopt. Een stuk of een zin die niet precies zo vaak in haar bestand staat als verwacht, geeft meteen een fout.

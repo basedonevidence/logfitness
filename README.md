@@ -100,7 +100,9 @@ If another Supabase project is already running on your computer, stop it first: 
 free. More detail (in Dutch): [docs/local-development.md](docs/local-development.md).
 
 The phone version needs no Docker and no database: `npm ci`, then `npm run build:gsm`. That puts plain files in
-`dist-gsm/`, ready for the root of any address with https. Its code is in `gsm/` and leaves the app itself as it is.
+`dist-gsm/`, ready for the root of any address with https. Its code is in `gsm/` and leaves the app itself as it is. If
+you put it online for other people, say on the privacy page who you are: before you build, make the file
+`gsm/aanbieder.json`. The top of `gsm/aanbieder.mjs` shows what goes in it.
 
 ## Put it online
 

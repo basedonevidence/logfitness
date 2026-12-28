@@ -17,7 +17,8 @@ let uit,paginas;
 
 // Eén keer bouwen (enkele seconden), zonder de video's. Past een regel uit gsm/vervangen.mjs, gsm/teksten.js of
 // gsm/hulp.json niet meer op de app, dan stopt de bouw hier en zegt de fout welke regel het is.
-before(async()=>{uit=await bouwGsm({doel,broncode:BRONCODE,videos:false});paginas=uit.kern.filter(pad=>pad.endsWith('.html'));});
+// Zonder aanbieder, ook als er in deze kopie een gsm/aanbieder.json staat (tests/gsm-aanbieder.test.mjs).
+before(async()=>{uit=await bouwGsm({doel,broncode:BRONCODE,videos:false,aanbieder:path.join(map,'geen-aanbieder.json')});paginas=uit.kern.filter(pad=>pad.endsWith('.html'));});
 after(()=>rmSync(map,{recursive:true,force:true}));
 
 test('elk scherm staat er, met alles waar het naar verwijst',()=>{
@@ -94,6 +95,7 @@ test('het beginscherm: van taal wisselen en beginnen lopen nooit door elkaar, en
 });
 
 test('er zit geen adres of sleutel van een echte dienst in, en ook geen mailadres',()=>{
+ assert.equal(uit.aanbieder,false);
  const bestanden=uit.kern.filter(pad=>/\.(js|css|html|json)$/.test(pad)&&!pad.startsWith('/data/')).concat('/sw.js');
  for(const pad of bestanden){
   const tekst=gebouwd(pad);

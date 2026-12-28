@@ -1,5 +1,6 @@
 // Bouwt de telefoonversie van LogFitness: gewone bestanden voor een gratis webadres. Er is geen server nodig.
 //   node gsm/bouw.mjs [doelmap]      zonder doelmap komt alles in dist-gsm
+// Zet je ze voor anderen online, zeg dan in gsm/aanbieder.json wie je bent (zie aanbieder.mjs).
 //
 // De app zelf blijft zoals ze is. Dit script neemt de klantschermen en zet op enkele plaatsen iets anders in de plaats:
 //   - een ander bestand (VERVANGERS, de map gsm/vervang), bijvoorbeeld een databank op de telefoon in plaats van Supabase;
@@ -13,6 +14,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { scriptblokken, vingerafdruk } from '../scripts/sync-csp.mjs';
 import { TAAL_SLEUTEL } from '../assets/ui/taal.js';
+import { leesAanbieder, zetAanbieder } from './aanbieder.mjs';
 import { CONFIG } from './config.js';
 import { licenties } from './licenties.mjs';
 import { PLEK } from './scherm/sleutel.js';
@@ -26,6 +28,7 @@ export const VERVANGERS = Object.freeze({
 });
 // Wie de app op een eigen adres zet, wijst naar zijn eigen kopie van de code. Een GitHub Action geeft die zelf door.
 const BRONCODE = process.env.GITHUB_REPOSITORY ? `${process.env.GITHUB_SERVER_URL || 'https://github.com'}/${process.env.GITHUB_REPOSITORY}` : 'https://github.com/basedonevidence/logfitness';
+const AANBIEDER = path.join(root, 'gsm/aanbieder.json');
 const STANDAARD_DOEL = path.join(root, 'dist-gsm'), MERK = '.gebouwd-door-gsm-bouw';
 // Wat de bouw bovenaan in de doelmap zet. Staat er iets anders, dan is dat van iemand en blijft de map zoals ze is.
 export const BOVENAAN = Object.freeze([MERK, '.DS_Store', 'app', 'assets', 'b', 'data', 'index.html', 'licenties.txt', 'manifest.json', 'privacy-en.html', 'privacy.html', 'runtime-config.json', 'sw.js']);
@@ -51,7 +54,8 @@ function maakLeeg(doel) {
 }
 
 // `videos: false` laat de 118 MB aan video's weg; dat is voor de test.
-export async function bouwGsm({ doel = STANDAARD_DOEL, broncode = BRONCODE, videos = true } = {}) {
+export async function bouwGsm({ doel = STANDAARD_DOEL, broncode = BRONCODE, aanbieder = AANBIEDER, videos = true } = {}) {
+  const wie = leesAanbieder(aanbieder);
   doel = path.resolve(doel); maakLeeg(doel);
   const vervanger = maakVervanger();
   const lees = pad => readFileSync(path.join(root, pad), 'utf8');
@@ -62,7 +66,7 @@ export async function bouwGsm({ doel = STANDAARD_DOEL, broncode = BRONCODE, vide
   const SCRIPT = /<script type="module" src="([^"]+)"><\/script>/g, STIJL = /<link rel="stylesheet" href="([^"]+)">/g;
   const bronnen = { ...Object.fromEntries(readdirSync(path.join(root, 'app')).filter(naam => naam.endsWith('.html') && !GEEN_SCHERM.includes(naam)).map(naam => [`/app/${naam}`, `app/${naam}`])), ...EIGEN_PAGINAS };
   const schermen = new Map(Object.entries(bronnen).map(([pad, bestand]) => {
-    const html = vervanger.pagina(lees(bestand)).replaceAll('__BRONCODE__', broncode);
+    const html = zetAanbieder(bestand, vervanger.pagina(lees(bestand)), wie).replaceAll('__BRONCODE__', broncode);
     return [path.basename(pad, '.html'), { pad, html, scripts: [...html.matchAll(SCRIPT)].map(m => m[1].split('?')[0]), stijlen: [...[...html.matchAll(STIJL)].map(m => m[1].split('?')[0]), '/gsm/scherm/gsm.css'] }];
   }));
 
@@ -150,11 +154,12 @@ export async function bouwGsm({ doel = STANDAARD_DOEL, broncode = BRONCODE, vide
   const werker = dienst.outputFiles[0].text, versie = hash(...kern.map(pad => pad + hash(readFileSync(path.join(doel, pad)))), werker);
   schrijf('/sw.js', `self.__BOUW__=${JSON.stringify({ versie, beeld: hash(pakken.join()), kern: Object.fromEntries(kern.map(pad => [pad, afdruk(readFileSync(path.join(doel, pad)))])), pakken })};\n${werker}`);
   const mb = lijst => Math.round(lijst.reduce((som, pad) => som + statSync(path.join(doel, pad)).size, 0) / 104857.6) / 10;
-  return { doel, versie, kern, pakken, beelden, kernMb: mb(kern), beeldMb: mb(pakken) };
+  return { doel, versie, kern, pakken, beelden, aanbieder: Boolean(wie), kernMb: mb(kern), beeldMb: mb(pakken) };
 }
 
 const rechtstreeks = (() => { try { return realpathSync(process.argv[1] || '') === realpathSync(fileURLToPath(import.meta.url)); } catch { return false; } })();
 if (rechtstreeks) {
   const uit = await bouwGsm(process.argv[2] ? { doel: process.argv[2] } : {});
   console.log(`De telefoonversie staat in ${uit.doel}. Versie ${uit.versie}: ${uit.kern.length} bestanden (${uit.kernMb} MB) en ${uit.beelden} tekeningen (${uit.beeldMb} MB).`);
+  if (uit.aanbieder) console.log('Op de privacypagina staat wie de website aanbiedt, uit gsm/aanbieder.json.');
 }
