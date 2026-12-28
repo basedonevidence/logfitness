@@ -15,7 +15,7 @@ export function leesAanbieder(bestand) {
   // Kladblok op Windows kan een onzichtbaar teken (BOM) voor de tekst zetten; JSON.parse weigert dat.
   let aanbieder; try { aanbieder = JSON.parse(readFileSync(bestand, 'utf8').replace(/^\uFEFF/, '')); } catch (fout) { throw new Error(`${bestand} is geen geldige JSON: ${fout.message}`); }
   for (const veld of ['nl', 'en', 'mail']) if (typeof aanbieder?.[veld] !== 'string' || !aanbieder[veld].trim()) throw new Error(`In ${bestand} ontbreekt "${veld}". Wat erin moet, staat bovenaan in gsm/aanbieder.mjs.`);
-  if (!/^[^\s@<>":]+@[^\s@<>":]+\.[^\s@<>":.]+$/.test(aanbieder.mail)) throw new Error(`In ${bestand} is "mail" geen mailadres: ${aanbieder.mail}`);
+  if (!/^[^\s@<>":,;()]+@[\p{L}\p{N}.-]+\.[\p{L}\p{N}-]+$/u.test(aanbieder.mail)) throw new Error(`In ${bestand} is "mail" geen mailadres: ${aanbieder.mail}`);
   return aanbieder;
 }
 

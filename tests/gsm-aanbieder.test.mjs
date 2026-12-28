@@ -40,7 +40,7 @@ test('een bestand uit Kladblok met een onzichtbaar teken vooraan werkt ook, en e
 
 test('een half ingevuld bestand stopt de bouw met een duidelijke fout, en de doelmap blijft staan',async()=>{
  const {nl,en,mail}=SPORTCLUB;
- for(const [inhoud,fout] of [[{en,mail},/ontbreekt "nl"/],[{nl,mail},/ontbreekt "en"/],[{nl,en},/ontbreekt "mail"/],[{nl:'  ',en,mail},/ontbreekt "nl"/],[{nl,en:5,mail},/ontbreekt "en"/],['null',/ontbreekt "nl"/],[{nl,en,mail:'geen adres'},/geen mailadres/],[{nl,en,mail:'a@b.be" onclick="x'},/geen mailadres/],[{nl,en,mail:`mailto:${mail}`},/geen mailadres/],[{nl,en,mail:`${mail}.`},/geen mailadres/],['{nl:',/aanbieder\.json is geen geldige JSON/]])
+ for(const [inhoud,fout] of [[{en,mail},/ontbreekt "nl"/],[{nl,mail},/ontbreekt "en"/],[{nl,en},/ontbreekt "mail"/],[{nl:'  ',en,mail},/ontbreekt "nl"/],[{nl,en:5,mail},/ontbreekt "en"/],['null',/ontbreekt "nl"/],[{nl,en,mail:'geen adres'},/geen mailadres/],[{nl,en,mail:'a@b.be" onclick="x'},/geen mailadres/],[{nl,en,mail:`mailto:${mail}`},/geen mailadres/],[{nl,en,mail:`${mail}.`},/geen mailadres/],[{nl,en,mail:`${mail},`},/geen mailadres/],[{nl,en,mail:`${mail};`},/geen mailadres/],[{nl,en,mail:`(${mail})`},/geen mailadres/],['{nl:',/aanbieder\.json is geen geldige JSON/]])
   await metBestand(inhoud,async(aanbieder,doel)=>{await assert.rejects(bouwGsm({doel,videos:false,aanbieder}),fout,JSON.stringify(inhoud));assert.equal(existsSync(doel),false,'er is nog niets gebouwd of leeggemaakt');});
 });
 
@@ -57,7 +57,7 @@ test('de bouw leest het bestand dat de uitleg noemt',()=>{
 test('een lang woord of webadres in die tekst loopt niet van een smal scherm',()=>assert.match(lees('gsm/scherm/tekst.css'),/^\.tekstblad\{[^}]*overflow-wrap:anywhere/m));
 
 test('de privacypagina zegt ook wat er met je stem gebeurt, met de naam van de knop in de app',()=>{
- const knop=naam=>new RegExp(`'${naam}':'([^']+)'`).exec(lees('assets/i18n/en-voeding.js'))?.[1];
- assert.match(lees('assets/features/client/meal-text-flow.js'),/SpeechRecognition/);
- for(const [pad,vertaal] of [[NL,naam=>naam],[EN,knop]])for(const naam of ['Beschrijf het','Inspreken'])assert.ok(lees(pad).includes(vertaal(naam)),`${pad}: ${vertaal(naam)}`);
+ const engels=naam=>new RegExp(`'${naam}':'([^']+)'`).exec(lees('assets/i18n/en-voeding.js'))?.[1];
+ assert.match(lees('app/voeding.html'),/<button id="knop-beschrijf"[^>]*>Beschrijf het<\/button>/);assert.match(lees('assets/features/client/meal-text-flow.js'),/t\('Inspreken'\)/);
+ assert.ok(lees(NL).includes('Tik je bij Beschrijf het op Inspreken, dan'));assert.ok(lees(EN).includes(`If you tap ${engels('Inspreken')} under ${engels('Beschrijf het')}, your browser`));
 });
