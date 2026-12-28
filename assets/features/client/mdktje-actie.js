@@ -161,14 +161,18 @@ export function setsVoor(workout,staat,idx,oefening){
 const setsBij=(staat,sleutel)=>Array.isArray(staat?.sets?.[sleutel])?staat.sets[sleutel]:[];
 // Gaat een oefening van het schema in minuten en kilometers? Dat zegt de oefenlijst, en dan tellen de sets niet mee: bij een wissel
 // verhuizen ze mee naar de andere oefening, dus in een krachtoefening kunnen nog minuten staan en in cardio nog herhalingen.
-// Laadde de lijst niet, dan is een oefening met minuten of kilometers cardio als het schema dat zegt (de spiergroep), en anders enkel
-// als er geen herhalingen of kilo's bij staan. Zonder dit viel zo'n set bij het afronden stil weg, ook uit een training die al bewaard
-// was (27/12/2026). In de vaste lijst (ex_...) staat cardio enkel onder de groep cardio: zegt het schema een andere, dan is ze het niet.
-export function isCardioOefening(oefening,sets){
+// Laadde de lijst niet, dan zeggen de sets het: enkel minuten of kilometers is cardio, enkel herhalingen of kilo's niet. Zonder dit viel
+// zo'n set bij het afronden stil weg, ook uit een training die al bewaard was (27/12/2026). Staat er nog niets, of na een wissel van
+// alles, dan zegt het doel van de coach het ("20 min", "5 km"). Zegt dat niets, dan tellen de minuten enkel in de groep cardio, en ook
+// daar niet bij een bereik als "8–12". In de vaste lijst (ex_...) staat cardio enkel onder de groep cardio: zegt het schema
+// een andere, dan is ze het niet.
+const IN_TIJD=/^\s*(?:\d+\s*[x×]\s*)?\d+(?:[.,:]\d+)?(?:\s*(?:-|–|à|tot|to)\s*\d+(?:[.,]\d+)?)?\s*(?:min(?:s|uten|uut|utes?)?\b|(?:uur|hours?)\b|[uh](?=$|[\s,]|\d(?!h))|km\b|kilometers?\b|['’](?!['’]))/i,BEREIK=/^\s*\d+\s*(?:-|–|à|tot|to)\s*\d+\s*$/i;
+export function isCardioOefening(oefening,sets,doel=''){
  if(!oefening.zonderLijst)return Boolean(oefening.cardio);
  if(String(oefening.id).startsWith('ex_')&&!['cardio','overig'].includes(oefening.spiergroep))return false;
- const staat=velden=>sets.some(set=>velden.some(veld=>String(set?.[veld]??'').trim()));
- return staat(['min','km'])&&(oefening.spiergroep==='cardio'||!staat(['reps','kg']));
+ const staat=velden=>sets.some(set=>velden.some(veld=>String(set?.[veld]??'').trim())),tijd=staat(['min','km']);
+ if(tijd!==staat(['reps','kg']))return tijd;
+ return IN_TIJD.test(doel)||tijd&&oefening.spiergroep==='cardio'&&!BEREIK.test(doel);
 }
 // Alle oefeningen van een training zoals de klant ze ziet: die van het schema, en daarna wat hij er zelf bijzette. De
 // trainingspagina, de chat en de rij voor het logboek lezen deze ene lijst.
@@ -176,8 +180,8 @@ export function oefeningenInTraining(workout,staat,opzoek){
  const vast=Array.isArray(workout?.exercises)?workout.exercises:[];
  return [
   ...vast.map((_,idx)=>{
-   const oefening=slotOefening(workout,staat,idx,opzoek),sleutel=setSleutel(idx,oefening),sets=setsBij(staat,sleutel);
-   return {idx,slot:slotVoor(workout,staat,idx),oefening,cardio:isCardioOefening(oefening,sets),sleutel,wissel:staat?.swaps?.[idx]||null,extra:null,sets};
+   const oefening=slotOefening(workout,staat,idx,opzoek),sleutel=setSleutel(idx,oefening),sets=setsBij(staat,sleutel),slot=slotVoor(workout,staat,idx);
+   return {idx,slot,oefening,cardio:isCardioOefening(oefening,sets,slot.reps_target),sleutel,wissel:staat?.swaps?.[idx]||null,extra:null,sets};
   }),
   ...extraOefeningen(staat).map((extra,i)=>{
    const sleutel=extraSleutel(extra);
@@ -188,15 +192,16 @@ export function oefeningenInTraining(workout,staat,opzoek){
 // De rij voor het logboek, in exact de vorm van de workoutpagina. `valideer` en `valideerCardio` zijn de controles
 // van de workoutpagina (workout-validation.js); een fout noemt de oefening en de set. Een set waar niets in staat, is
 // niet gedaan en telt niet. Een set die begonnen is maar waar iets ontbreekt, geeft een fout: ze mag nooit stil
-// verdwijnen. De schermen vragen eerst wat er ontbreekt (set-vraag.js); dit is het vangnet.
-export function trainingRij({gebruiker,datum,programId,workout,staat,opzoek,valideer,valideerCardio}){
+// verdwijnen. De schermen vragen eerst wat er ontbreekt (set-vraag.js); dit is het vangnet. Met `enkelAf` blijft een set die niet
+// af is of niet klopt gewoon achter: ze staat nog op het toestel, en de training is daar nog niet klaar.
+export function trainingRij({gebruiker,datum,programId,workout,staat,opzoek,valideer,valideerCardio,enkelAf=false}){
  const sets=[];
  for(const {oefening,cardio,sleutel,wissel,extra,sets:rijen} of oefeningenInTraining(workout,staat,opzoek)){
   const eigen=String(staat.notes?.[sleutel]||'').trim(),gewisseld=wissel?`[Gewisseld van: ${wissel.original_name}]`:'';
   const notes=extra?extraNotitie(eigen):gewisseld&&eigen?`${gewisseld} ${eigen}`:(gewisseld||eigen);
   rijen.forEach((set,i)=>{
    if(!setIngevuld(set,cardio)&&!ontbreekt(set,cardio))return;
-   let ok;try{ok=cardio?valideerCardio(set):valideer(set);}catch(error){throw new Error(`${oefening.name_nl}, set ${i+1}: ${error.message}`);}
+   let ok;try{ok=cardio?valideerCardio(set):valideer(set);}catch(error){if(enkelAf)return;throw new Error(`${oefening.name_nl}, set ${i+1}: ${error.message}`);}
    sets.push({exercise_id:String(oefening.id||''),exercise_name:String(oefening.name_nl||''),set_num:i+1,
     ...(cardio?{duration_min:ok.duration_min,distance_km:ok.distance_km}:{reps:ok.reps,weight_kg:ok.weight_kg}),
     rpe:ok.rpe,notes,original_exercise_id:wissel?String(wissel.original_id||''):'',original_exercise_name:wissel?String(wissel.original_name||''):''});

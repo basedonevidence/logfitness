@@ -217,6 +217,7 @@ export default {
  'Training afronden':'Finish workout',
  'Volgende oefening':'Next exercise',
  'Nu al afronden':'Finish now',
+ 'Begonnen op {dag}':'Started on {dag}',
  'Wisselen of de uitvoering bekijken':'Swap or view the technique',
  '{workout} · oefening {n} van {totaal}':'{workout} · exercise {n} of {totaal}',
  'Doel: {doel}':'Target: {doel}',

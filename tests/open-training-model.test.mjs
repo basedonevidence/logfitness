@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {openTraining,conceptenVan,telSets,isOpen,trainingAdres,dagVoorTraining} from '../assets/features/client/open-training-model.js';
-import {trainingSleutel,raakAan,leesTrainingStaat} from '../assets/features/client/training-staat.js';
+import {trainingSleutel,raakAan,leesTrainingStaat,ONBEKEND} from '../assets/features/client/training-staat.js';
 
 // Nr. 4 van de werklijst (22/12/2026): een begonnen training is met één tik weer open. Ids met streepjes, zoals ze in
 // de databank staan, zodat de sleutel op het toestel niet op een streepje geknipt mag worden.
@@ -33,6 +33,14 @@ test('na 24 uur, of zodra ze bewaard is, is de training niet meer bezig',()=>{
  assert.equal(open({completedId:41}),null,'bewaard');
  assert.equal(open({afgerond:NU-UUR/2}),null,'zonder verbinding afgerond: wacht in de wachtrij');
  assert.ok(open({afgerond:NU-2*UUR}),'daarna nog iets gewijzigd: weer bezig');
+});
+
+test('is niet zeker of een bijwerking aankwam, dan is de training weer bezig, ook de volgende ochtend',()=>{
+ const onzeker=extra=>[concept(staat({'0_ex_001':[set('8','80'),set('7','80')]},{completedId:41,opgeslagen:ONBEKEND,...extra}))],ochtend=Date.parse('2026-12-23T08:00:00+01:00');
+ assert.equal(openTraining({concepten:onzeker(),programmas,nu:NU})?.gedaan,2);
+ assert.equal(openTraining({concepten:onzeker({gewijzigd:NU}),programmas,nu:ochtend})?.href,'/app/workout.html?program=p-1-2026&workout=w-a&datum=2026-12-22');
+ // Eerst zonder verbinding afgerond, en daarna raakte enkel die eerste poging op de server.
+ assert.equal(openTraining({concepten:onzeker({afgerond:NU}),programmas,nu:NU})?.gedaan,2);
 });
 
 test('een concept van voor versie 1.1 heeft geen tijdstip: dan telt alleen dat van vandaag',()=>{
@@ -67,6 +75,13 @@ test('de stand telt een gewisselde oefening, extra sets, extra oefeningen en car
   {swaps:{0:{exercise:{id:'ex_099',name_nl:'Leg Press'},original_id:'ex_001',original_name:'Back Squat'}},extra:[{id:'u1',exercise:{id:'ex_050',name_nl:'Face Pull'}}]});
  // 0: 4 sets (één meer dan het schema), 1: 3 van het schema, 2 tot 5: telkens 3, extra: 2.
  assert.deepEqual(telSets(workout,s),{gedaan:4+1+1,totaal:4+3+3+3+3+3+2});
+});
+
+test('koos de klant zelf een andere oefening, dan telt de stand enkel de sets die daarbij horen',()=>{
+ const roeien={id:'ex_060',name_nl:'Roeien',cardio:true},pull={id:'ex_050',name_nl:'Face Pull',cardio:false},kilos=set('8','80'),minuten={min:'20',km:''};
+ const s=staat({'0_ex_060':[kilos,{...kilos,...minuten}],'1_ex_050':[minuten,kilos],'x-u1_ex_060':[minuten,kilos]},
+  {swaps:{0:{exercise:roeien,original_id:'ex_001',original_name:'Back Squat'},1:{exercise:pull,original_id:'ex_002',original_name:'Lopen'}},extra:[{id:'u1',exercise:roeien}]});
+ assert.equal(telSets(workout,s).gedaan,3);
 });
 
 test('de concepten van het toestel: alleen die van deze klant, ook met streepjes in de ids, en nooit die van de coach',()=>{

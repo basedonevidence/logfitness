@@ -151,6 +151,20 @@ test('laadde de oefenlijst niet, dan beslissen de minuten en kilometers in de se
  for(const opzoek of [zoekIn([{id:'ex_c01',name_nl:'Lopen',cardio:true}]),zonder])assert.deepEqual(bewaardeSets(workout,looptWeer,opzoek),[['ex_c01',undefined,undefined,20,4]]);
 });
 
+test('is er nog niets ingevuld, of staat er na een wissel van alles bij, dan zegt het doel van de coach zonder de oefenlijst of het cardio is',()=>{
+ const zonder=zoekIn([]),leeg=[{reps:'',kg:''}],kracht=[{reps:'8',kg:'60'}],tijd=[{min:'20'}],alles=[{reps:'8',kg:'60',min:'20'}];
+ const cardio=(sets,reps_target,spiergroep,id='custom:1')=>oefeningenInTraining({workout_id:'w1',exercises:[{exercise_id:id,exercise_name:'Oefening',spiergroep,sets:1,reps_target}]},leesTrainingStaat(JSON.stringify({sets:{[`0_${id}`]:sets}})),zonder)[0].cardio;
+ for(const doel of ['20 min','20min','30 minuten rustig','25 minutes','4 × 5 min','4x4 min','5-10 min','20 tot 30 min','20 mins','1 uur','1u','1u30','1 u 30','1u30min','1u, rustig','1h','1 hour','1:30 min','5 km','2,5 km','5 kilometer',"20'",'20’'])for(const groep of ['cardio','',undefined])
+  assert.deepEqual([leeg,alles,kracht].map(sets=>cardio(sets,doel,groep)),[true,true,false],`${doel} (${groep})`);
+ for(const doel of ['8–12','8-12','15','3 per kant','30 sec',"45''",'3x30’’','10 minimaal','10 unilateraal','8 U/L','10 u.l.','10 h/s','10 H2H','8-12, 2 min rust','AMRAP','',undefined])for(const groep of ['cardio','',undefined])
+  assert.equal(cardio(leeg,doel,groep),false,`${doel} (${groep})`);
+ // Een oefening uit de vaste lijst met een andere groep dan cardio is het nooit, wat de coach er ook bij schreef.
+ for(const sets of [leeg,tijd,alles])assert.equal(cardio(sets,'1 min','core','ex_001'),false);
+ // Staat er van alles bij en zegt het doel niets over tijd: in de groep cardio dan de minuten, behalve bij een bereik als 8–12 (burpees).
+ assert.deepEqual(['8–12','8-12','8 tot 12','20','interval',undefined].map(doel=>cardio(alles,doel,'cardio','ex_c01')),[false,false,false,true,true,true]);
+ assert.deepEqual(['8–12','20','interval',undefined].map(doel=>cardio(alles,doel,'')),[false,false,false,false]);
+});
+
 // --- de serverroute ------------------------------------------------------------------------------------------------
 const USER={id:'11111111-2222-4333-8444-555555555555'};
 const clients=({role='client',kompas=false}={})=>async()=>({

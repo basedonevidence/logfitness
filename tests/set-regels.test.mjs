@@ -155,6 +155,15 @@ test('hoe ver een oefening staat, en waar de klant verdergaat',()=>{
  assert.equal(verderMet([]),null);assert.equal(verderMet(null),null);assert.equal(setsBegonnen(undefined),0);
 });
 
+test('na een wissel tussen kracht en cardio telt de knop om af te ronden enkel de sets die meegaan in het logboek',()=>{
+ const staat=leesTrainingStaat(JSON.stringify({swaps:{1:{exercise:{id:'ex_9',name_nl:'Roeien',cardio:true},original_id:'ex_2',original_name:'Back Squat'}},
+  // Roeien in de plaats van de squat: er staan nog kilo's. Bij de push-up staan nog minuten van een wissel die de klant terugzette.
+  sets:{'1_ex_9':[set('8','60'),{...set('8','60'),min:'20'}],'0_ex_1':[{min:'20'},set('12','0')]}}));
+ assert.equal(setsBegonnen(oefeningenInTraining(workout,staat,opzoek)),2);assert.equal(rij(staat).data.sets.length,2);
+ staat.sets['1_ex_9'].push({km:'4'});staat.sets['0_ex_1'].push(set('12',''));   // hier vraagt de app eerst wat er ontbreekt
+ assert.equal(setsBegonnen(oefeningenInTraining(workout,staat,opzoek)),4);
+});
+
 test('een komma op het scherm, een punt op het toestel',()=>{
  assert.equal(naarVak('82.5'),'82,5');assert.equal(naarVak(7),'7');assert.equal(naarVak(null),'');
  assert.equal(uitVak('82,5'),'82.5');assert.equal(uitVak(' 82.5 '),'82.5');assert.equal(uitVak('82,'),'82','nog aan het typen');assert.equal(uitVak(''),'');

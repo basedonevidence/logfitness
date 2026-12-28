@@ -23,7 +23,7 @@ import { toonOefenvideo, toonKleineVideo } from '/assets/features/client/oefenvi
 import { setTekst } from '/assets/features/client/records-model.js';
 import { validateWorkoutSet, validateCardioSet, prescriptionDetails, leesVeld } from '/assets/features/client/workout-validation.js';
 import { availableProgram } from '/assets/features/client/program-availability.js';
-import { trainingSleutel, leesTrainingStaat, raakAan, ontbreekt, voegExtraToe, verwijderExtra, volgSchema } from '/assets/features/client/training-staat.js';
+import { trainingSleutel, leesTrainingStaat, raakAan, ontbreekt, voegExtraToe, verwijderExtra, volgSchema, ONBEKEND } from '/assets/features/client/training-staat.js';
 import { oefeningenInTraining, slotOefening, trainingRij } from '/assets/features/client/mdktje-actie.js';
 import { dagVoorTraining, neemVoorbereidingMee, nietBewaard, trainingAdres, PROGRAMMA_SLEUTEL } from '/assets/features/client/open-training-model.js';
 import { volgDag } from '/assets/features/client/dagwissel.js';
@@ -172,7 +172,7 @@ let rijen = [];                    // elke oefening zoals de klant ze ziet: die 
 const opzoek = (id, slot) => zoeker.vind(slot);
 const volg = () => { workout = volgSchema(schema, state, opzoek); bewaarState(); };
 const herlees = () => (rijen = oefeningenInTraining(workout, state, opzoek));
-const logRij = () => trainingRij({ gebruiker: sessie.user.id, datum, programId, workout, staat: state, opzoek, valideer: validateWorkoutSet, valideerCardio: validateCardioSet });
+const logRij = (enkelAf = false) => trainingRij({ gebruiker: sessie.user.id, datum, programId, workout, staat: state, opzoek, valideer: validateWorkoutSet, valideerCardio: validateCardioSet, enkelAf });
 const legeSet = () => ({ reps: '', kg: '', rpe: '', done: false });
 
 // Wat er van deze training in de databank staat, als vingerafdruk. Een staat van voor 12/12/2026 kent die niet: dan
@@ -603,12 +603,14 @@ function sluitModal(id) {
   closing.forEach(key=>document.getElementById(key).classList.remove('actief'));
   // Een video in een gesloten venster speelt niet verder (de uitlegvideo heeft geen lus maar wel bediening).
   closing.forEach(key=>document.getElementById(key).querySelectorAll('video').forEach(video=>video.pause()));
-  const trigger=modalTriggers.get(id);closing.forEach(key=>modalTriggers.delete(key));
+  const trigger=modalTriggers.get(id),eronder=modalStack.at(-1);closing.forEach(key=>modalTriggers.delete(key));
   syncModals();
   // Het blad na de training: wie het sluit (de knop, het kruisje, ernaast tikken, Escape), gaat naar het beginscherm.
   if(closing.includes('modal-klaar'))naarBeginscherm();
   queueMicrotask(()=>{
     const top=modalStack.at(-1);
+    // Ging er meteen een ander blad open (een oefening toegevoegd), dan gaat de klant daarna terug naar waar hij voor dit blad was.
+    if(top&&top!==eronder)modalTriggers.set(top,trigger);
     let target=trigger?.element;
     if(!target?.isConnected && trigger?.exerciseIndex !== undefined)target=document.querySelector(`[data-exercise-index="${trigger.exerciseIndex}"]`);
     // Opnieuw getekend (zoals de knop om een oefening toe te voegen): dezelfde knop op haar id terugvinden.
@@ -669,11 +671,12 @@ function laadSpierkaart(model = lichaam) {
   }
   return spierkaarten.get(model);
 }
+// De figuur, of null als ze er niet op tijd is.
+const wachtOpFiguur = () => Promise.race([laadSpierkaart(), new Promise((klaar) => setTimeout(() => klaar(null), 2500))]);
 // Geeft false als er niets te tonen valt (alleen cardio, geen figuur, een trage verbinding): dan gaat de klant
 // meteen naar het beginscherm, zoals voorheen.
 let tekenKlaar = null;
-async function toonKlaar(rij) {
-  const kaart = await Promise.race([laadSpierkaart(), new Promise((klaar) => setTimeout(() => klaar(null), 2500))]);
+function toonKlaar(rij, kaart) {
   const stand = spierenVanWorkout(rij, alleOefeningen);
   if (!kaart || !stand.getraind.length) return false;
   // Onder de figuur: de nieuwe records van deze training, dan pas de sets per spier. Lukt het rekenen niet, dan
@@ -706,6 +709,8 @@ document.getElementById('klaar-body').addEventListener('click', async (event) =>
 });
 
 // --- afronden --------------------------------------------------------------------------------------------------------------
+// De sessie die de klant hier afrondde en waarvan het blad met de spieren nog moet komen.
+let bladVolgt = null;
 async function rondAf() {
   toestel.kijk();
   if (bezig || (state.completedId && !heeftWijzigingen())) return;
@@ -716,7 +721,7 @@ async function rondAf() {
   if (onvolledigeSets(herlees()).length) {
     const volledig = await vraagOntbrekend({
       oefeningen: herlees, sessie: () => state.sessionId, bewaar: gewijzigd, isLichaamsgewicht: (id) => zoeker.isLichaamsgewicht(id),
-      laatsteKnop: state.completedId ? t('Wijzigingen bewaren') : t('Bewaren en afronden'),
+      bewaard: () => Boolean(state.completedId),
     });
     render();
     if (!volledig) return;
@@ -727,19 +732,17 @@ async function rondAf() {
   const bijwerken = Boolean(state.completedId);
   const operationKey = `workout-${datum}-${programId}-${workoutId}-${state.sessionId}`;
   const { sessionId } = state, afgerond = Date.now();
+  // Een bijwerking van training `id`. Tot het antwoord er is, weet het toestel niet of ze aankwam.
+  const werkBij = (id) => { noteer(sessionId, { completedId: id, opgeslagen: ONBEKEND }); return saveRecord('workout_logs', { ...rij, id }); };
+  if (!bijwerken) bladVolgt = sessionId;
   bezig = true; toonKnoppen();
   try {
     let saved;
     if (bijwerken) {
       // De training stond al bewaard: dezelfde training bijwerken, geen tweede erbij. Rechtstreeks en niet via de
       // wachtrij: die kent alleen nieuwe trainingen, en een keer extra versturen verandert hier niets.
-      saved = await saveRecord('workout_logs', { ...rij, id: state.completedId });
-      noteer(sessionId, { opgeslagen: setsVingerafdruk(saved.data.sets) });
-      historie = [...historie.filter((r) => String(r.id) !== String(saved.id)), saved];
-      meldOk(meervoud(saved.data.sets.length, 'Training bijgewerkt: 1 set.', 'Training bijgewerkt: {n} sets.'));
-      return;
-    }
-    try {
+      saved = await werkBij(state.completedId);
+    } else try {
       saved = await outbox.submit('workout_logs', rij, operationKey);
     } catch (fout) {
       if (fout?.code !== 'PENDING_WRITE') throw fout;
@@ -748,34 +751,50 @@ async function rondAf() {
       // eens aan, dan geeft de server terug wat er intussen van gemaakt is.
       const poging = outbox.pending(sessie.user.id).find((entry) => entry.key === inWachtrij(sessionId));
       const eerste = await outbox.retry(sessie.user.id, outbox.key(sessie.user.id, operationKey));
-      // Dat kan even duren. Bijwerken gebeurt met wat er nu op het toestel staat. Is dat leeg of niet af, dan met wat er daarnet stond,
-      // behalve als de klant intussen op een ander scherm iets anders bewaarde dan die eerste poging: dat is nieuwer, en dan gaat er
-      // niets. Ook na het begin van een nieuwe sessie gaat er niets.
+      // Dat kan even duren. Bijwerken gebeurt met de sets die nu op het toestel staan en af zijn. Zijn er geen, dan met wat er daarnet
+      // stond, behalve als de klant intussen op een ander scherm iets anders bewaarde dan die eerste poging: dat is nieuwer, en dan
+      // gaat er niets. Ook na het begin van een nieuwe sessie gaat er niets.
       toestel.kijk();
       const nieuwer = state.opgeslagen && !zelfdeVingerafdruk(state.opgeslagen, setsVingerafdruk(poging?.row.data.sets));
-      let nu = null;
-      if (state.sessionId === sessionId) try { nu = logRij(); } catch { /* een set die niet af is: daar vraagt de pagina straks naar */ }
+      const nu = state.sessionId === sessionId ? logRij(true) : null;
       if (nu?.data.sets.length) rij = nu;
       else if (state.sessionId !== sessionId || nieuwer) return;
-      saved = await saveRecord('workout_logs', { ...rij, id: eerste.id });
+      saved = await werkBij(eerste.id);
     }
-    // De records van deze training worden na het opslaan klaargezet voor de felicitatie op het beginscherm: per oefening
-    // het eerste, in dezelfde zin als op het blad.
+    noteer(sessionId, { completedId: saved.id, opgeslagen: setsVingerafdruk(saved.data.sets), afgerond: undefined });
+    historie = [...historie.filter((r) => String(r.id) !== String(saved.id)), saved];
+    meldOk(bijwerken ? meervoud(saved.data.sets.length, 'Training bijgewerkt: 1 set.', 'Training bijgewerkt: {n} sets.')
+      : meervoud(saved.data.sets.length, 'Training opgeslagen: 1 set.', 'Training opgeslagen: {n} sets.'));
+    if (bladVolgt !== sessionId) return;
+    // Kwam er intussen een set bij, dan is de klant nog bezig: de pagina blijft staan, en de rest volgt zodra ook die set bewaard is.
+    const figuur = await wachtOpFiguur();
+    toestel.kijk();
+    if (heeftWijzigingen()) return;
+    bladVolgt = null;
+    // De records van deze training worden klaargezet voor de felicitatie op het beginscherm: per oefening het eerste, in
+    // dezelfde zin als op het blad.
     try {
-      const eerder = metBekendeIds(historie.filter((r) => String(r.id) !== String(saved.id) && String(r.id) !== String(state.completedId)), zoeker);
+      const eerder = metBekendeIds(historie, zoeker);
       const records = recordsVanWorkout(eerder, saved).slice(0, 3).map(({ naam, regels }) => ({ naam, tekst: bijeen(regels[0].tekst) }));
       if (records.length) sessionStorage.setItem('mdk2-workout-records', JSON.stringify(records));
       else sessionStorage.removeItem('mdk2-workout-records');
     } catch { /* de melding is extra: mislukt het rekenen, dan is de training toch bewaard */ }
-    noteer(sessionId, { completedId: saved.id, opgeslagen: setsVingerafdruk(saved.data.sets), afgerond: undefined });
-    meldOk(meervoud(saved.data.sets.length, 'Training opgeslagen: 1 set.', 'Training opgeslagen: {n} sets.'));
     // Eerst de figuur met de getrainde spieren; sluiten gaat naar het beginscherm.
-    if (!(await toonKlaar(saved))) naarBeginscherm();
+    if (!toonKlaar(saved, figuur)) naarBeginscherm();
   } catch (err) {
     // Staat de training in de wachtrij en is er geen verbinding, dan is er niets kwijt: ze gaat vanzelf mee zodra de
-    // klant de app opnieuw opent met verbinding. Dat zegt de melding dan, in plaats van een foutmelding.
+    // klant de app opnieuw opent met verbinding. Dat zegt de melding dan, in plaats van een foutmelding. Staat er op het toestel
+    // iets anders dan wat er wacht, dan gaat dat niet vanzelf mee, en is dit niet gelukt. Nakijken of er verbinding is, kan even
+    // duren: wat er daarna staat, telt.
     let wacht = false;
-    try { wacht = wachtenden(outbox, sessie.user.id, { tabel: 'workout_logs' }).some((entry) => entry.key === outbox.key(sessie.user.id, operationKey)) && await geenVerbinding(); } catch { wacht = false; }
+    try {
+      const poging = wachtenden(outbox, sessie.user.id, { tabel: 'workout_logs' }).find((entry) => entry.key === inWachtrij(sessionId));
+      if (poging && await geenVerbinding()) {
+        toestel.kijk();
+        const nu = state.sessionId === sessionId ? logRij() : rij;
+        wacht = zelfdeVingerafdruk(setsVingerafdruk(poging.row.data.sets), setsVingerafdruk(nu.data.sets));
+      }
+    } catch { wacht = false; }
     if (wacht) { noteer(sessionId, { afgerond }); meldOk(t('Geen verbinding. Je training staat op dit toestel en wordt verstuurd zodra je de app opent met verbinding.')); }
     else meldFout(t('Opslaan is niet gelukt. {reden}', { reden: err.message }));
   } finally { bezig = false; render(); }
@@ -787,7 +806,7 @@ document.getElementById('knop-verder').addEventListener('click', () => { const e
 // De app bleef openstaan en het werd een andere dag. Staan er sets die nog niet bewaard zijn, dan blijft dit de training van
 // die dag, onder haar eigen datum. Vernieuwt de pagina daarna, dan blijft dat zo tot 24 uur na de laatste wijziging. Anders
 // begint hier de training van vandaag, met wat de klant al klaarzette. Wordt er op dat moment bewaard, dan verandert er niets:
-// lukt het bewaren van een nieuwe training, dan gaat hij daarna toch naar het beginscherm.
+// daarna gaat hij naar het beginscherm, of blijft deze training staan, met haar eigen dag erbij.
 volgDag(today(), (nu) => {
   if (bezig || modalStack.includes('modal-klaar')) return;
   if (workout && (nietBewaard(state) || heeftWijzigingen())) {

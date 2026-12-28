@@ -47,7 +47,7 @@ html.vraag-vast body{position:fixed;top:0;right:0;bottom:0;left:0;width:100%;min
 .vraag-voorstel-ja,.vraag-voorstel-nee{min-height:44px;padding:0 16px;border-radius:10px;font:inherit;font-size:15px;cursor:pointer}
 .vraag-voorstel-ja{flex:1 1 auto;border:0;background:var(--accent);color:#0f0f0f;font-weight:600}
 .vraag-voorstel-nee{flex:0 0 auto;border:1px solid var(--line);background:transparent;color:var(--text)}
-.vraag-voorstel-ja:disabled,.vraag-voorstel-nee:disabled{opacity:.5;cursor:default}
+.vraag-voorstel-ja:disabled,.vraag-voorstel-nee:disabled,.vraag-actie-stil:disabled{opacity:.5;cursor:default}
 .vraag-voorstel-stand{margin:8px 0 0;font-size:13px;line-height:1.4;color:var(--text-dim)}
 .vraag-voorstel-stand:empty{display:none}
 .vraag-voorstel-stand--fout{color:#ffb8ad}
