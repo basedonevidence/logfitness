@@ -27,11 +27,12 @@ import { trainingSleutel, leesTrainingStaat, raakAan, ontbreekt, voegExtraToe, v
 import { oefeningenInTraining, slotOefening, trainingRij } from '/assets/features/client/mdktje-actie.js';
 import { dagVoorTraining, neemVoorbereidingMee, nietBewaard, trainingAdres, PROGRAMMA_SLEUTEL } from '/assets/features/client/open-training-model.js';
 import { volgDag } from '/assets/features/client/dagwissel.js';
+import { volgTraining } from '/assets/features/client/training-volgen.js';
 import { ruimTrainingenOp } from '/assets/features/client/training-opruimen.js';
 import { maakOefenzoeker, laadOefeningExtra, vorigeVan, metBekendeIds } from '/assets/features/client/oefening-op-naam.js';
 import { onvolledigeSets, zelfdeInvullen, voorbeeldVoor, setsInRegel, zwaarteInRegel, doelZin, spierenZin, kortTip, naarVak, uitVak, setsTotaal, setsGedaan, setsBegonnen, isBegonnen, isKlaar, verderMet, bijeen } from '/assets/features/client/set-regels.js';
 import { dagTekst, trainingZin } from '/assets/features/client/volgende-training.js';
-import { vraagOntbrekend } from '/assets/features/client/set-vraag.js';
+import { vraagOntbrekend, kijkVraagNa } from '/assets/features/client/set-vraag.js';
 import { beeldAdres, beeldjeHtml, volgBeeldjes } from '/assets/features/client/oefening-beeldje.js';
 import { volgToetsenbord } from '/assets/features/client/sheet-keyboard.js';
 import { volgZoekBladen } from '/assets/features/client/zoek-blad.js';
@@ -85,25 +86,51 @@ function leesVanToestel(sleutel) {
   try { ruw = localStorage.getItem(sleutel); } catch { /* geen opslag: dan begint de training leeg */ }
   return leesTrainingStaat(ruw);
 }
-function bewaarState() {
-  try { localStorage.setItem(STATE_KEY, JSON.stringify(state)); } catch { /* opslag vol */ }
-}
+function bewaarState() { toestel.schrijf(state); }
 // De klant vulde iets in of haalde iets weg: onthoud ook wanneer, want het beginscherm toont een training als bezig. Een
 // melding die er nog stond ("Deze training is bewaard."), klopt dan niet meer en gaat weg.
 function gewijzigd() {
   raakAan(state); bewaarState();
   if (document.getElementById('melding').textContent) toonMelding('');
 }
-let state = leesVanToestel(STATE_KEY);
-state.sessionId ||= crypto.randomUUID();
-bewaarState();
+const inWachtrij = (sessionId) => outbox.key(sessie.user.id, `workout-${datum}-${programId}-${workoutId}-${sessionId}`);
+function leesState() {
+  state = toestel.lees();
+  state.sessionId ||= crypto.randomUUID();
+  // Raakte de training al bij de server, dan is ze bewaard, ook als dat nog niet op het toestel staat.
+  const bewaard = outbox.pending(sessie.user.id).find((entry) => entry.key === inWachtrij(state.sessionId) && entry.saved);
+  if (bewaard) state.completedId = bewaard.saved.id;
+}
+// Dezelfde training staat ook open in de chat, in een ander venster of op een pagina die de klant later opende, en daar kwam
+// iets bij (training-volgen.js, 27/12/2026). Dat is het nieuwste: het overzicht toont het, en ook het blad dat openligt, want
+// dat vult anders de sets van toen in. Een vraag bij het afronden kijkt haar set na. Hier schrijft de pagina niets: dat doet
+// enkel de klant.
+function neemOver() {
+  const sleutel = rijen[openIdx]?.sleutel;
+  leesState();
+  if (!schema) return;             // de pagina laadt nog
+  workout = volgSchema(schema, state, opzoek);
+  toonMelding(''); render(); kijkVraagNa();
+  if (!modalStack.includes('modal-oefening')) return;
+  const idx = rijen.findIndex((rij) => rij.sleutel === sleutel), blad = document.querySelector('#modal-oefening .modal'), hoogte = blad.scrollTop;
+  if (idx < 0) { sluitModal('modal-oefening'); return; }
+  openOefening(idx); blad.scrollTop = hoogte;
+}
+// Bewaren duurt even. Kwam er intussen elders iets bij, dan blijft dat staan als nog niet bewaard: het antwoord van de server
+// hoort bij de training, niet bij de sets van toen. En nooit bij een volgende sessie.
+function noteer(sessionId, velden) {
+  toestel.kijk();
+  if (state.sessionId !== sessionId) return;
+  Object.assign(state, velden); bewaarState();
+}
 
-const dezeTraining = outbox.key(sessie.user.id, `workout-${datum}-${programId}-${workoutId}-${state.sessionId}`);
 // Een andere training die niet bij de server raakte (de verbinding viel weg bij het afronden), gaat nu mee. De training
 // van deze pagina niet: de klant kan er nog aan gewerkt hebben, dat regelt de knop Training afronden.
+const dezeTraining = inWachtrij(leesVanToestel(STATE_KEY).sessionId);
 try { await verstuurWachtende(outbox, sessie.user.id, { tabel: 'workout_logs', zonder: [dezeTraining] }); } catch { /* blijft in de wachtrij */ }
-const confirmed = outbox.pending(sessie.user.id).find((entry) => entry.key === dezeTraining && entry.saved);
-if (confirmed) state.completedId = confirmed.saved.id;
+const toestel = volgTraining(STATE_KEY, neemOver);
+let state;
+leesState(); bewaarState();
 
 // --- laden --------------------------------------------------------------------------------------------------------------
 let alleOefeningen = [];           // de volledige lijst, met de eigen oefeningen van de coach
@@ -119,13 +146,14 @@ async function laadHistorie() {
 async function laadBibliotheek() {
   const extra = laadOefeningExtra();
   try {
-    const [res, index] = await Promise.all([fetch('/data/exercises.json'), laadIndex()]);
+    const [vast, index] = await Promise.all([fetch('/data/exercises.json').then(async (res) => (res.ok ? (await res.json()).exercises : [])).catch(() => []), laadIndex()]);
     videoIndex = index;
-    if (!res.ok) return;
-    const data = await res.json();
-    // Eigen oefeningen van de coach horen er ook bij; lukt die lezing niet, dan volstaat de vaste lijst.
-    alleOefeningen = voegCatalogusSamen(data.exercises, await listCustomExercises().catch(() => []));
-    zoeker = maakOefenzoeker(alleOefeningen, await extra);
+    // Eigen oefeningen van de coach horen er ook bij; lukt die lezing niet, dan volstaat de vaste lijst. Laadt de vaste lijst niet, dan
+    // vindt de pagina de eigen nog, zoals de chat: anders krijgt een getypte eigen oefening op elk scherm een ander nummer.
+    const alle = voegCatalogusSamen(vast, await listCustomExercises().catch(() => [])), zonderLijst = !vast?.length;
+    zoeker = maakOefenzoeker(alle, await extra, { zonderLijst });
+    if (zonderLijst) return;
+    alleOefeningen = alle;
     bibliotheek = teKiezen(alleOefeningen, index)
       .sort((a, b) => (a.spiergroep || '').localeCompare(b.spiergroep || '') || a.name_nl.localeCompare(b.name_nl));
   } catch { /* stil: de namen uit het schema volstaan als terugval */ }
@@ -245,7 +273,7 @@ function openOefening(idx, { schuif = false } = {}) {
   const sleutel = rijen[idx].sleutel;
   if (!Array.isArray(state.sets[sleutel])) {
     state.sets[sleutel] = Array.from({ length: Math.max(1, Number(rijen[idx].slot?.sets) || 1) }, legeSet);
-    bewaarState(); herlees();
+    herlees();
   }
   const rij = rijen[idx], { oefening: ex, slot, wissel, extra, cardio, sets } = rij, naam = ex.name_nl, volgende = rijen[idx + 1];
   const { notes: tip } = slot ? prescriptionDetails(slot) : { notes: '' }, spieren = spierenZin(ex);
@@ -553,6 +581,8 @@ function focusModal(modal) {
 }
 function openModal(id) {
   const modal=document.getElementById(id);
+  // Al open en er ligt een ander blad bovenop (neemOver): dat houdt de aandacht, en het vak waarin de klant zoekt blijft actief.
+  if(modalStack.includes(id)&&modalStack.at(-1)!==id)return;
   if(!modalStack.includes(id)) {
     if(!modalStack.length)previousOverflow=document.body.style.overflow;
     const trigger=document.activeElement;
@@ -677,24 +707,26 @@ document.getElementById('klaar-body').addEventListener('click', async (event) =>
 
 // --- afronden --------------------------------------------------------------------------------------------------------------
 async function rondAf() {
+  toestel.kijk();
   if (bezig || (state.completedId && !heeftWijzigingen())) return;
   toonMelding('');
   // Eerst wat er ontbreekt: een set met herhalingen en zonder gewicht (of omgekeerd) verdwijnt nooit stil. De app vraagt
-  // ernaar, één set per keer (set-vraag.js). Sluit de klant die vraag, dan is er niets afgerond en niets weg.
-  const open = onvolledigeSets(herlees());
-  if (open.length) {
-    const beantwoord = await vraagOntbrekend(open, {
-      bewaar: gewijzigd, isLichaamsgewicht: (id) => zoeker.isLichaamsgewicht(id),
+  // ernaar, één set per keer (set-vraag.js). Sluit de klant die vraag, of veranderde hij die set intussen elders, dan is er niets
+  // afgerond en niets weg.
+  if (onvolledigeSets(herlees()).length) {
+    const volledig = await vraagOntbrekend({
+      oefeningen: herlees, sessie: () => state.sessionId, bewaar: gewijzigd, isLichaamsgewicht: (id) => zoeker.isLichaamsgewicht(id),
       laatsteKnop: state.completedId ? t('Wijzigingen bewaren') : t('Bewaren en afronden'),
     });
     render();
-    if (!beantwoord) return;
+    if (!volledig) return;
   }
   let rij;
   try { rij = logRij(); } catch (error) { meldFout(error.message); return; }
   if (!rij.data.sets.length) { meldFout(t('Vul eerst minstens één set in.')); return; }
   const bijwerken = Boolean(state.completedId);
   const operationKey = `workout-${datum}-${programId}-${workoutId}-${state.sessionId}`;
+  const { sessionId } = state, afgerond = Date.now();
   bezig = true; toonKnoppen();
   try {
     let saved;
@@ -702,9 +734,8 @@ async function rondAf() {
       // De training stond al bewaard: dezelfde training bijwerken, geen tweede erbij. Rechtstreeks en niet via de
       // wachtrij: die kent alleen nieuwe trainingen, en een keer extra versturen verandert hier niets.
       saved = await saveRecord('workout_logs', { ...rij, id: state.completedId });
-      state.opgeslagen = setsVingerafdruk(saved.data.sets);
+      noteer(sessionId, { opgeslagen: setsVingerafdruk(saved.data.sets) });
       historie = [...historie.filter((r) => String(r.id) !== String(saved.id)), saved];
-      bewaarState();
       meldOk(meervoud(saved.data.sets.length, 'Training bijgewerkt: 1 set.', 'Training bijgewerkt: {n} sets.'));
       return;
     }
@@ -713,8 +744,19 @@ async function rondAf() {
     } catch (fout) {
       if (fout?.code !== 'PENDING_WRITE') throw fout;
       // De vorige poging bleef hangen (de verbinding viel weg) en staat nog in de wachtrij: eerst die bevestigen, dan
-      // bijwerken met wat er intussen bij kwam. Zo blijft het één training.
+      // bijwerken met wat er intussen bij kwam. Zo blijft het één training. Wat die poging was, zegt de wachtrij: kwam ze al
+      // eens aan, dan geeft de server terug wat er intussen van gemaakt is.
+      const poging = outbox.pending(sessie.user.id).find((entry) => entry.key === inWachtrij(sessionId));
       const eerste = await outbox.retry(sessie.user.id, outbox.key(sessie.user.id, operationKey));
+      // Dat kan even duren. Bijwerken gebeurt met wat er nu op het toestel staat. Is dat leeg of niet af, dan met wat er daarnet stond,
+      // behalve als de klant intussen op een ander scherm iets anders bewaarde dan die eerste poging: dat is nieuwer, en dan gaat er
+      // niets. Ook na het begin van een nieuwe sessie gaat er niets.
+      toestel.kijk();
+      const nieuwer = state.opgeslagen && !zelfdeVingerafdruk(state.opgeslagen, setsVingerafdruk(poging?.row.data.sets));
+      let nu = null;
+      if (state.sessionId === sessionId) try { nu = logRij(); } catch { /* een set die niet af is: daar vraagt de pagina straks naar */ }
+      if (nu?.data.sets.length) rij = nu;
+      else if (state.sessionId !== sessionId || nieuwer) return;
       saved = await saveRecord('workout_logs', { ...rij, id: eerste.id });
     }
     // De records van deze training worden na het opslaan klaargezet voor de felicitatie op het beginscherm: per oefening
@@ -725,8 +767,7 @@ async function rondAf() {
       if (records.length) sessionStorage.setItem('mdk2-workout-records', JSON.stringify(records));
       else sessionStorage.removeItem('mdk2-workout-records');
     } catch { /* de melding is extra: mislukt het rekenen, dan is de training toch bewaard */ }
-    state.completedId = saved.id; state.opgeslagen = setsVingerafdruk(saved.data.sets); delete state.afgerond;
-    bewaarState();
+    noteer(sessionId, { completedId: saved.id, opgeslagen: setsVingerafdruk(saved.data.sets), afgerond: undefined });
     meldOk(meervoud(saved.data.sets.length, 'Training opgeslagen: 1 set.', 'Training opgeslagen: {n} sets.'));
     // Eerst de figuur met de getrainde spieren; sluiten gaat naar het beginscherm.
     if (!(await toonKlaar(saved))) naarBeginscherm();
@@ -735,7 +776,7 @@ async function rondAf() {
     // klant de app opnieuw opent met verbinding. Dat zegt de melding dan, in plaats van een foutmelding.
     let wacht = false;
     try { wacht = wachtenden(outbox, sessie.user.id, { tabel: 'workout_logs' }).some((entry) => entry.key === outbox.key(sessie.user.id, operationKey)) && await geenVerbinding(); } catch { wacht = false; }
-    if (wacht) { state.afgerond = Date.now(); bewaarState(); meldOk(t('Geen verbinding. Je training staat op dit toestel en wordt verstuurd zodra je de app opent met verbinding.')); }
+    if (wacht) { noteer(sessionId, { afgerond }); meldOk(t('Geen verbinding. Je training staat op dit toestel en wordt verstuurd zodra je de app opent met verbinding.')); }
     else meldFout(t('Opslaan is niet gelukt. {reden}', { reden: err.message }));
   } finally { bezig = false; render(); }
 }
@@ -746,7 +787,7 @@ document.getElementById('knop-verder').addEventListener('click', () => { const e
 // De app bleef openstaan en het werd een andere dag. Staan er sets die nog niet bewaard zijn, dan blijft dit de training van
 // die dag, onder haar eigen datum. Vernieuwt de pagina daarna, dan blijft dat zo tot 24 uur na de laatste wijziging. Anders
 // begint hier de training van vandaag, met wat de klant al klaarzette. Wordt er op dat moment bewaard, dan verandert er niets:
-// na een nieuwe training gaat hij daarna toch naar het beginscherm.
+// lukt het bewaren van een nieuwe training, dan gaat hij daarna toch naar het beginscherm.
 volgDag(today(), (nu) => {
   if (bezig || modalStack.includes('modal-klaar')) return;
   if (workout && (nietBewaard(state) || heeftWijzigingen())) {

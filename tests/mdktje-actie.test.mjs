@@ -12,6 +12,7 @@ import {createVraagHandler,zonderNagemaakteNotitie,NOTITIE_WEG} from '../lib/ser
 import {systeemprompt} from '../lib/server/vraag-masterprompt.mjs';
 import {HULPMIDDELEN} from '../assets/features/client/mdktje-voorstel.js';
 import {readFileSync} from 'node:fs';
+import {maakOefenzoeker} from '../assets/features/client/oefening-op-naam.js';
 import {metScript} from './helpers/pagina-met-script.mjs';
 
 // Loggen en trainen via de chat van het MDK’tje (24/11/2026).
@@ -109,6 +110,45 @@ test('de training uit de chat levert dezelfde rij op als de workoutpagina, met d
  // Een set met een onmogelijk getal noemt de oefening en de set.
  sets[1].reps='acht';
  assert.throws(()=>trainingRij({gebruiker:'u1',datum:'2026-11-24',programId:'p1',workout,staat,opzoek,valideer:validateWorkoutSet,valideerCardio:validateCardioSet}),/^Error: Bench Press \(Barbell\), set 2: Typ de herhalingen als een heel getal/);
+});
+const zoekIn=lijst=>{const zoeker=maakOefenzoeker(lijst,null);return (id,slot)=>zoeker.vind(slot);};
+const bewaardeSets=(workout,staat,opzoek)=>trainingRij({gebruiker:'u1',datum:'2026-11-24',programId:'p1',workout,staat,opzoek,valideer:validateWorkoutSet,valideerCardio:validateCardioSet}).data.sets
+ .map(set=>[set.exercise_id,set.reps,set.weight_kg,set.duration_min,set.distance_km]);
+test('laadde de oefenlijst niet, dan ziet de app aan de minuten of kilometers dat een oefening cardio is, en valt zo een set niet stil weg',()=>{
+ const workout=schema().workouts[0],staat=leesTrainingStaat(JSON.stringify({sets:{'1_ex_c01':[{min:'20',km:'4'},{min:'',km:'2'}]}})),opzoek=zoekIn([]);
+ assert.deepEqual(oefeningenInTraining(workout,staat,opzoek).map(rij=>rij.cardio),[false,true]);
+ assert.throws(()=>bewaardeSets(workout,staat,opzoek),/, set 2: .*minuten/);
+ staat.sets['1_ex_c01'].pop();
+ assert.deepEqual(bewaardeSets(workout,staat,opzoek),[['ex_c01',undefined,undefined,20,4]]);
+});
+test('laadde de oefenlijst niet, dan beslissen de minuten en kilometers in de sets, samen met de spiergroep van het schema, of een oefening cardio is',()=>{
+ const workout=schema().workouts[0],zonder=zoekIn([]),kent=cardio=>zoekIn([{id:'ex_c01',name_nl:'Lopen',cardio}]),andere=zoekIn([{id:'ex_999',name_nl:'Iets anders'}]);
+ for(const [sets,opzoek,cardio,spiergroep] of [
+  [[{min:'20'}],zonder,true],[[{},{km:'2'}],zonder,true],[[{min:' ',km:''}],zonder,false],[[{reps:'8',kg:'60'}],zonder,false],
+  [[{reps:'8',kg:'60'},{min:'20'}],zonder,false],[[{kg:'60',min:'20'}],zonder,false],[[{reps:'8',min:'20'}],zonder,false],
+  // Staan er ook herhalingen of kilo's bij, van voor een wissel, dan zegt het schema welke van de twee tellen.
+  [[{reps:'8',kg:'60',min:'20'}],zonder,true,'cardio'],[[{reps:'8',kg:'60',min:'20'}],zonder,false,'borst'],[[{reps:'8',kg:'60'}],zonder,false,'cardio'],
+  // In de vaste lijst staat cardio enkel onder de groep cardio. Zegt het schema borst, dan zijn minuten een rest van een wissel.
+  [[{min:'20'}],zonder,false,'borst'],[[{},{km:'2'}],zonder,false,'benen'],[[{min:'20'}],zonder,true,'overig'],
+  [[{}],kent(true),true],[[{min:'20',km:'4'}],kent(undefined),false,'cardio'],[[{min:'20'}],kent(false),false],[[{min:'20'}],andere,false,'cardio']]){
+  workout.exercises[1].spiergroep=spiergroep;
+  assert.equal(oefeningenInTraining(workout,leesTrainingStaat(JSON.stringify({sets:{'1_ex_c01':sets}})),opzoek)[1].cardio,cardio,JSON.stringify([sets,spiergroep]));
+ }
+ // Een naam die de coach typte, zonder nummer: kent de lijst ze niet, dan is het geen cardio, en zonder lijst weet de app dat niet.
+ // Een andere groep dan cardio sluit cardio hier niet uit: die koos de coach zelf.
+ const getypt={workout_id:'w1',exercises:[{exercise_id:'',exercise_name:'Lopen',spiergroep:'benen',sets:1}]};
+ for(const [opzoek,cardio] of [[zonder,true],[andere,false],[zoekIn([{id:'ex_c01',name_nl:'Lopen',cardio:true}]),true]])
+  assert.equal(oefeningenInTraining(getypt,leesTrainingStaat(JSON.stringify({sets:{'0_':[{min:'20'}]}})),opzoek)[0].cardio,cardio);
+ // Bij een wissel verhuizen de sets mee. Terug bij de oefening van het schema staan de minuten er nog in, en gaan de krachtsets mee.
+ const terug=leesTrainingStaat(JSON.stringify({sets:{'0_ex_001':[{reps:'8',kg:'80',min:'30'},{reps:'7',kg:'80'}]}}));
+ for(const opzoek of [zoekIn([{id:'ex_001',name_nl:'Bench Press'}]),zonder])
+  assert.deepEqual(bewaardeSets(workout,terug,opzoek),[['ex_001',8,80,undefined,undefined],['ex_001',7,80,undefined,undefined]]);
+ // Ook als hij de krachtoefening daarna niet deed: de minuten van de wissel komen niet in het logboek.
+ const nietGedaan=leesTrainingStaat(JSON.stringify({sets:{'0_ex_001':[{reps:'',kg:'',min:'20'}],'1_ex_c01':[{min:'15'}]}}));workout.exercises[0].spiergroep='borst';
+ for(const opzoek of [zoekIn([{id:'ex_001',name_nl:'Bench Press'},{id:'ex_c01',name_nl:'Lopen',cardio:true}]),zonder])assert.deepEqual(bewaardeSets(workout,nietGedaan,opzoek),[['ex_c01',undefined,undefined,15,null]]);
+ // Zo ook andersom: van cardio naar kracht en terug, en dan de minuten.
+ const looptWeer=leesTrainingStaat(JSON.stringify({sets:{'1_ex_c01':[{reps:'8',kg:'100',min:'20',km:'4'}]}}));workout.exercises[1].spiergroep='cardio';
+ for(const opzoek of [zoekIn([{id:'ex_c01',name_nl:'Lopen',cardio:true}]),zonder])assert.deepEqual(bewaardeSets(workout,looptWeer,opzoek),[['ex_c01',undefined,undefined,20,4]]);
 });
 
 // --- de serverroute ------------------------------------------------------------------------------------------------
