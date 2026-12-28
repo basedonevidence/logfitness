@@ -139,6 +139,15 @@ test('elke tekst van de telefoonversie is er ook in het Engels',async()=>{
  for(const {nl,en} of [...Object.values(JSON.parse(lees('gsm/hulp.json')).anders),...JSON.parse(lees('gsm/hulp.json')).erbij])assert.ok(nl.v&&nl.a&&en.v&&en.a);
 });
 
+test('de toestemming voor de AI noemt geen coach: die is er op de telefoon niet, en wat je leest is ook wat er bewaard wordt',async()=>{
+ const pad='assets/features/client/consent-model.js',bron=maakVervanger().script(pad,lees(pad));
+ const {AI_SCOPES,aiKeuze}=await import(`data:text/javascript,${encodeURIComponent(bron)}`),{title}=AI_SCOPES.find(scope=>scope.key==='ai_vraag');
+ assert.equal(title,'MDK’tje en AI-advies gebruiken mijn logboek (Anthropic, VS)');
+ assert.equal(ENGELS[title],'MDK’tje and AI advice use my logbook (Anthropic, US)');
+ assert.deepEqual(aiKeuze('ai_vraag',true,'proef').scope_text,{ai_vraag:title});
+ for(const scope of AI_SCOPES)assert.doesNotMatch(scope.title,/coach/i,scope.key);
+});
+
 test('de teksten zijn gewone taal: geen lange streepjes en geen emoji, en geen knop zonder tekst',()=>{
  const alles=[...TEKSTEN.flatMap(([,nl,en])=>[nl,en]),...Object.entries(EIGEN_ENGELS).flat(),lees('gsm/hulp.json'),...eigen(/\.html$/).map(lees)];
  for(const tekst of alles)assert.doesNotMatch(tekst,/\u2014|\p{Extended_Pictographic}/u,tekst.slice(0,80));
