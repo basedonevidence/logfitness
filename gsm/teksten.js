@@ -30,6 +30,8 @@ export const TEKSTEN = Object.freeze([
   ['Op deze vraag kan ik hier geen antwoord geven. Stel ze gerust aan je coach.', 'Op deze vraag kan ik geen antwoord geven.', 'I cannot answer this question.'],
   ['Je hebt nog geen actief schema. Je coach zet er een voor je klaar.', 'Je hebt nog geen actief schema.', 'You do not have an active programme yet.'],
   ['Vraag het opnieuw of bespreek het met Max.', 'Vraag het opnieuw.', 'Ask again.'],
+  // De toestemming voor de AI. Hier is geen coach die het MDK’tje iets over je logboek vraagt.
+  ['MDK’tje (ook voor mijn coach) en AI-advies gebruiken mijn logboek (Anthropic, VS)', 'MDK’tje en AI-advies gebruiken mijn logboek (Anthropic, VS)', 'MDK’tje and AI advice use my logbook (Anthropic, US)'],
   // Lukt het bewaren niet, dan ligt dat hier nooit aan de verbinding. En wie de opslag van de browser leegmaakt, is alles kwijt.
   ['Je browser kan de registratie niet veilig bewaren. Maak browseropslag vrij en probeer opnieuw.', 'Er is geen plaats om dit te bewaren. Maak eerst een back-up bij Meer, Mijn gegevens.', 'There is no room to save this. First save a back-up under More, My data.'],
   ['1 registratie wacht op verbinding.', '1 registratie is nog niet bewaard.', '1 entry is not saved yet.'],
