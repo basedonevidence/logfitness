@@ -143,7 +143,8 @@ test('wat de klant de avond ervoor klaarzette zonder een set te doen, gaat mee n
  assert.deepEqual(ochtendInTraining(KLAARGEZET),{adres:VANDAAG,getekend:0,toestel:{'2027-01-15':KLAARGEZET}});
 });
 // De pagina stond al open, en de klant ging intussen verder in de chat of in een ander venster: dat schrijft onder dezelfde
-// sleutel. Wat er nu op het toestel staat, telt dus, en niet wat deze pagina zich herinnert (`state`).
+// sleutel. Wat er nu op het toestel staat, telt dus, en niet wat deze pagina zich herinnert (`state`). Hier kreeg de pagina geen teken; nam
+// ze het wel over (training-volgen.js), dan blijft ze bij gisteren: trainingspagina.test.mjs.
 test('sets die intussen in de chat of een ander venster ingevuld zijn, blijven bij gisteren staan',()=>{
  for(const toestel of [GEDAAN,{...GEDAAN,completedId:'w1'},{...GEDAAN,afgerond:9}])for(const state of [TRAINING,KLAARGEZET])
   assert.deepEqual(ochtendInTraining(toestel,{state}),{adres:VANDAAG,getekend:0,toestel:{'2027-01-14':toestel}});

@@ -159,14 +159,25 @@ export function setsVoor(workout,staat,idx,oefening){
  return staat.sets[sleutel];
 }
 const setsBij=(staat,sleutel)=>Array.isArray(staat?.sets?.[sleutel])?staat.sets[sleutel]:[];
+// Gaat een oefening van het schema in minuten en kilometers? Dat zegt de oefenlijst, en dan tellen de sets niet mee: bij een wissel
+// verhuizen ze mee naar de andere oefening, dus in een krachtoefening kunnen nog minuten staan en in cardio nog herhalingen.
+// Laadde de lijst niet, dan is een oefening met minuten of kilometers cardio als het schema dat zegt (de spiergroep), en anders enkel
+// als er geen herhalingen of kilo's bij staan. Zonder dit viel zo'n set bij het afronden stil weg, ook uit een training die al bewaard
+// was (27/12/2026). In de vaste lijst (ex_...) staat cardio enkel onder de groep cardio: zegt het schema een andere, dan is ze het niet.
+export function isCardioOefening(oefening,sets){
+ if(!oefening.zonderLijst)return Boolean(oefening.cardio);
+ if(String(oefening.id).startsWith('ex_')&&!['cardio','overig'].includes(oefening.spiergroep))return false;
+ const staat=velden=>sets.some(set=>velden.some(veld=>String(set?.[veld]??'').trim()));
+ return staat(['min','km'])&&(oefening.spiergroep==='cardio'||!staat(['reps','kg']));
+}
 // Alle oefeningen van een training zoals de klant ze ziet: die van het schema, en daarna wat hij er zelf bijzette. De
 // trainingspagina, de chat en de rij voor het logboek lezen deze ene lijst.
 export function oefeningenInTraining(workout,staat,opzoek){
  const vast=Array.isArray(workout?.exercises)?workout.exercises:[];
  return [
   ...vast.map((_,idx)=>{
-   const oefening=slotOefening(workout,staat,idx,opzoek),sleutel=setSleutel(idx,oefening);
-   return {idx,slot:slotVoor(workout,staat,idx),oefening,cardio:Boolean(oefening.cardio),sleutel,wissel:staat?.swaps?.[idx]||null,extra:null,sets:setsBij(staat,sleutel)};
+   const oefening=slotOefening(workout,staat,idx,opzoek),sleutel=setSleutel(idx,oefening),sets=setsBij(staat,sleutel);
+   return {idx,slot:slotVoor(workout,staat,idx),oefening,cardio:isCardioOefening(oefening,sets),sleutel,wissel:staat?.swaps?.[idx]||null,extra:null,sets};
   }),
   ...extraOefeningen(staat).map((extra,i)=>{
    const sleutel=extraSleutel(extra);

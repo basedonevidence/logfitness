@@ -22,7 +22,8 @@ export function leesOefeningExtra(ruw){
 }
 
 // `catalogus` is de volledige oefenlijst met de eigen oefeningen erbij; `extra` de inhoud van data/oefening-extra.json.
-export function maakOefenzoeker(catalogus,extra){
+// `zonderLijst`: de vaste lijst laadde niet, en dan staan er hooguit eigen oefeningen in.
+export function maakOefenzoeker(catalogus,extra,{zonderLijst=!catalogus?.length}={}){
  const lijst=(Array.isArray(catalogus)?catalogus:[]).filter(o=>o&&String(o.id??'')!==''),{namen,lichaamsgewicht,gelijk}=leesOefeningExtra(extra);
  const perId=new Map(),perNaam=new Map();
  for(const o of lijst)if(!perId.has(String(o.id)))perId.set(String(o.id),o);
@@ -30,20 +31,25 @@ export function maakOefenzoeker(catalogus,extra){
  for(const veld of ['name_nl','name_en'])for(const o of lijst){const naam=normaalNaam(o[veld]);if(naam&&!perNaam.has(naam))perNaam.set(naam,o);}
  const opEigen=new Set(lichaamsgewicht.map(String));
  const opId=id=>perId.get(String(id??'').trim())||null;
+ // Een id uit de vaste lijst (ex_...) dat nu niet te vinden is omdat die lijst niet laadde. Op naam zoeken mag dan niet: een eigen
+ // oefening die ook zo heet, is een andere.
+ const vastZonderLijst=id=>zonderLijst&&String(id??'').trim().startsWith('ex_');
  const opNaam=naam=>{
   const sleutel=normaalNaam(naam);if(!sleutel)return null;
   return (heeft(namen,sleutel)?opId(namen[sleutel]):null)||perNaam.get(sleutel)||null;
  };
  return {
-  opId,opNaam,
+  opId,opNaam,vastZonderLijst,
   // De oefening van een plaats in het schema, of null als niemand ze kent. Op naam gevonden: `sleutelId` is het id zoals
   // het in het schema staat (de sets op het toestel blijven daaronder staan) en `naamInSchema` de getypte naam.
-  // Zonder oefenlijst (ze laadde niet) weet de app niet of een id gekend is: dan geldt het zoals het er staat.
+  // Zonder de vaste lijst weet de app niet of een andere oefening gekend is: dan geldt ze zoals ze in het schema staat. Of het cardio
+  // is, weet ze dan evenmin: dat zegt `zonderLijst` (isCardioOefening in mdktje-actie.js). Een getypte oefening kan met de lijst onder een
+  // ander nummer gelogd zijn: ook dan draagt ze `naamInSchema`, zodat "Vorige keer" vindt wat onder die naam gelogd is.
   vind(slot){
-   if(!lijst.length)return String(slot?.exercise_id??'').trim()?{id:slot.exercise_id,name_nl:slot.exercise_name||slot.exercise_id,spiergroep:slot.spiergroep||'overig',cardio:false}:null;
-   const bekend=opId(slot?.exercise_id);if(bekend)return bekend;
-   const naam=String(slot?.exercise_name||slot?.exercise_id||'').trim(),gevonden=opNaam(naam);
-   return gevonden?{...gevonden,sleutelId:slot?.exercise_id,naamInSchema:naam}:null;
+   const id=String(slot?.exercise_id??'').trim(),naam=String(slot?.exercise_name||id).trim(),bekend=opId(id);if(bekend)return bekend;
+   const gevonden=vastZonderLijst(id)?null:opNaam(naam);
+   if(gevonden)return {...gevonden,sleutelId:slot?.exercise_id,naamInSchema:naam};
+   return zonderLijst&&naam?{id:slot.exercise_id,name_nl:naam,spiergroep:slot.spiergroep||'overig',cardio:false,zonderLijst,...(!id?{onbekend:true}:/^[ec]x_/.test(id)?{}:{naamInSchema:naam})}:null;
   },
   gelijkaardige:(id,max=5)=>(Array.isArray(gelijk[String(id??'')])?gelijk[String(id??'')]:[]).map(opId).filter(Boolean).slice(0,max),
   isLichaamsgewicht:id=>opEigen.has(String(id??'')),
@@ -61,7 +67,7 @@ export function metBekendeIds(rijen,zoeker){
   const sets=rij?.data?.sets;if(!Array.isArray(sets))return rij;
   let anders=false;
   const nieuw=sets.map(set=>{
-   if(!set||zoeker.opId(set.exercise_id))return set;
+   if(!set||zoeker.opId(set.exercise_id)||zoeker.vastZonderLijst(set.exercise_id))return set;
    const gevonden=zoeker.opNaam(set.exercise_name);if(!gevonden)return set;
    anders=true;return {...set,exercise_id:String(gevonden.id)};
   });

@@ -6,7 +6,7 @@ import {t} from '../../ui/taal.js';
 import {escapeHtml as e} from '../../ui/shell.js';
 import {mdktjeHtml} from '../../ui/mdktje.js';
 import {volgToetsenbord} from './sheet-keyboard.js';
-import {vraagTekst,bijeen} from './set-regels.js';
+import {vraagTekst,bijeen,onvolledigeSets} from './set-regels.js';
 import {leesVeld} from './workout-validation.js';
 
 // De pagina's hoeven de stijl niet zelf te laden: dit venster staat ook in de chat en in het coachportaal.
@@ -35,40 +35,60 @@ export function vraagHtml(rij,{knop,lichaamsgewicht=false}={}){
  </form>`;
 }
 
-// Vraagt elke onvolledige set (de lijst van onvolledigeSets) en zet het antwoord meteen in de set. `bewaar` schrijft de
-// training op het toestel na elk antwoord, zodat er niets verloren gaat als de klant halverwege stopt. Geeft true als
-// alles beantwoord is, en false als de klant het venster sluit: dan rondt de training niet af, en gaat een getal dat al in
-// het vak stond toch mee naar de set. `laatsteKnop` staat op de knop bij de laatste vraag; is de training al bewaard, dan is
-// dat "Wijzigingen bewaren".
-export function vraagOntbrekend(lijst,{bewaar=()=>{},isLichaamsgewicht=()=>false,laatsteKnop=t('Bewaren en afronden')}={}){
- if(!lijst.length)return Promise.resolve(true);
+// De vraag die openstaat, volgt de training (27/12/2026). Nam het scherm dat ze stelt over wat er elders veranderde
+// (training-volgen.js), dan roept het dit op. Staat er op die plaats nog net zo een set, dan blijft de vraag staan, met wat de klant al
+// typte. Vulde hij ze elders in, wijzigde hij ze of haalde hij ze weg, dan gaat de vraag dicht. Toont het gesprek intussen een nieuwe
+// kaart, dan blijkt dat pas bij het antwoord. Een antwoord komt zo enkel in een set waar de vraag nog voor klopt.
+let volgVraag=null;
+export const kijkVraagNa=()=>volgVraag?.();
+
+// Vraagt elke onvolledige set, één per keer, en zet het antwoord meteen in de set. `oefeningen` geeft de training zoals ze nu is
+// (oefeningenInTraining) en `sessie` haar nummer: een nieuwe sessie krijgt nooit het antwoord op een vraag over de vorige. `bewaar`
+// schrijft ze op het toestel na elk antwoord, zodat er niets verloren gaat als de klant halverwege stopt. Geeft true als er niets meer
+// ontbreekt. Sluit de klant het venster, of gaat de vraag vanzelf dicht, dan is het false en rondt de training niet af; sluit de klant
+// het zelf, dan gaat een getal dat al in het vak stond toch mee naar de set. `laatsteKnop` staat op de knop bij de laatste vraag: op de
+// trainingspagina "Wijzigingen bewaren" als de training al bewaard is.
+export function vraagOntbrekend({oefeningen,sessie=()=>null,bewaar=()=>{},isLichaamsgewicht=()=>false,laatsteKnop=t('Bewaren en afronden')}){
+ const open=()=>onvolledigeSets(oefeningen()),begonnen=sessie();
+ if(!open().length)return Promise.resolve(true);
  return new Promise(klaar=>{
   const venster=document.createElement('dialog');
   venster.className='set-vraag';venster.setAttribute('aria-labelledby','set-vraag-titel');
   document.body.append(venster);volgToetsenbord(venster);
-  let plaats=0,uitslag=false;
+  let rij,gevraagd,uitslag=null;    // de set van de vraag, wat er toen in stond, en de afloop (null: de klant sluit zelf)
+  const sluit=afloop=>{uitslag=afloop;venster.close();};
   // Onder deze hoogte (kleine telefoon, of het toetsenbord staat open) maakt het figuurtje plaats voor het vak.
   const zicht=window.visualViewport,meet=()=>venster.classList.toggle('krap',(zicht?.height??window.innerHeight)<470);
   zicht?.addEventListener('resize',meet);meet();
-  const verder=()=>{bewaar();plaats++;if(plaats>=lijst.length){uitslag=true;venster.close();}else teken();};
+  const knop=()=>open().length>1?t('Bewaren'):laatsteKnop;
+  const volg=volgVraag=()=>{
+   // Is de vraag al afgelopen, of nam enkel een ander scherm iets over (een tweede kaart in de chat), dan verandert hier niets.
+   if(uitslag!==null||oefeningen().some(({sets})=>sets.includes(rij.set)))return;
+   const nu=sessie()===begonnen&&open().find(({sleutel,nummer,set})=>sleutel===rij.sleutel&&nummer===rij.nummer&&JSON.stringify(set)===gevraagd);
+   if(!nu){sluit(false);return;}
+   rij=nu;venster.querySelector('[type="submit"]').textContent=knop();
+  };
+  // Nam `bewaar` eerst nog iets over van elders, dan staat het antwoord nog niet in die nieuwste stand: nog eens.
+  const zet=doe=>{const {set}=rij;doe(set);bewaar();if(uitslag===null&&rij.set!==set)zet(doe);};
+  const verder=doe=>{zet(doe);if(uitslag!==null)return;if(open().length)teken();else sluit(true);};
   function teken(){
-   const rij=lijst[plaats];
-   venster.innerHTML=vraagHtml(rij,{knop:plaats===lijst.length-1?laatsteKnop:t('Bewaren'),lichaamsgewicht:isLichaamsgewicht(rij.oefening.id)});
+   [rij]=open();gevraagd=JSON.stringify(rij.set);
+   venster.innerHTML=vraagHtml(rij,{knop:knop(),lichaamsgewicht:isLichaamsgewicht(rij.oefening.id)});
    const vak=venster.querySelector('input'),fout=venster.querySelector('.set-vraag-fout');
    vak.oninput=()=>{vak.removeAttribute('aria-invalid');fout.textContent='';};
    venster.querySelector('form').onsubmit=event=>{
     event.preventDefault();
     let waarde;try{waarde=leesVeld(rij.veld,vak.value);}catch(error){vak.setAttribute('aria-invalid','true');fout.textContent=error.message;vak.focus();return;}
-    rij.set[rij.veld]=String(waarde);verder();
+    verder(set=>{set[rij.veld]=String(waarde);});
    };
    venster.querySelector('[data-sluit]').onclick=()=>venster.close();
-   venster.querySelector('.set-vraag-weg').onclick=()=>{for(const veld of ['reps','kg','min','km','rpe'])if(veld in rij.set)rij.set[veld]='';verder();};
+   venster.querySelector('.set-vraag-weg').onclick=()=>verder(set=>{for(const veld of ['reps','kg','min','km','rpe'])if(veld in set)set[veld]='';});
    vak.focus({preventScroll:true});
   }
   // Naast het blad tikken, Escape of een veeg: terug naar de training, zonder iets te verliezen.
-  const hou=()=>{const rij=lijst[plaats];try{rij.set[rij.veld]=String(leesVeld(rij.veld,venster.querySelector('input').value));bewaar();}catch{/* nog geen geldig getal */}};
+  const hou=()=>{try{const waarde=String(leesVeld(rij.veld,venster.querySelector('input').value));zet(set=>{set[rij.veld]=waarde;});}catch{/* nog geen geldig getal */}};
   venster.addEventListener('click',event=>{if(event.target===venster)venster.close();});
-  venster.addEventListener('close',()=>{zicht?.removeEventListener('resize',meet);if(!uitslag)hou();venster.remove();klaar(uitslag);});
+  venster.addEventListener('close',()=>{zicht?.removeEventListener('resize',meet);if(uitslag===null)hou();if(volgVraag===volg)volgVraag=null;venster.remove();klaar(uitslag===true);});
   venster.showModal();teken();
  });
 }

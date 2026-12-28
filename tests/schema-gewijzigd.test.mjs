@@ -177,5 +177,5 @@ test('de trainingspagina en de chat leggen de training naast het schema voor ze 
  // Een nieuwe sessie begint met het schema van nu, zonder wat er in de vorige onderaan bleef staan.
  assert.match(pagina,/sessionId: crypto\.randomUUID\(\) \};\n\s+volg\(\); toonMelding\(''\); render\(\);/);
  assert.match(pagina,/!zelfdeVingerafdruk\(nu, oud\)/);
- assert.match(chat,/const workout=volgSchema\(gekozen\.workout,staat,opzoek\);/);
+ assert.match(chat,/ workout=volgSchema\(gekozen\.workout,staat,opzoek\);/);
 });

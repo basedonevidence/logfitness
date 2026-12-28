@@ -6,19 +6,20 @@
 // Het rekenwerk staat in mdktje-actie.js en set-regels.js; hier staat alleen het scherm.
 import {outbox,saveRecord,listPrograms,listAllRecords,listCustomExercises,today} from '../../services/index.js';
 import {voegCatalogusSamen} from '../catalog-items.js';
-import {previousPerformance,cardioTekst} from './training-helpers.js';
+import {previousPerformance,setsVingerafdruk,zelfdeVingerafdruk} from './training-helpers.js';
 import {validateWorkoutSet,validateCardioSet} from './workout-validation.js';
 import {spierenVanWorkout,klaarHtml,recordsVanWorkout,oefeningenVanWorkout} from './workout-klaar.js';
 import {geldigeKaart} from './spieren-model.js';
 import {lokaalLichaam,leesLichaam,bewaarLichaam} from './lichaam.js';
-import {nl,setTekst} from './records-model.js';
+import {nl} from './records-model.js';
 import {t,meervoud} from '../../ui/taal.js';
-import {beschikbareWorkouts,sorteerOpNaam,trainingSleutel,leesTrainingStaat,slotOefening,slotVoor,setIngevuld,setsVoor,oefeningenInTraining,trainingRij,volumeTotNu,volumeVan} from './mdktje-actie.js';
+import {beschikbareWorkouts,sorteerOpNaam,trainingSleutel,slotOefening,slotVoor,setIngevuld,setsVoor,isCardioOefening,oefeningenInTraining,trainingRij,volumeTotNu,volumeVan} from './mdktje-actie.js';
 import {raakAan,ontbreekt,volgSchema} from './training-staat.js';
 import {ruimTrainingenOp} from './training-opruimen.js';
+import {volgTraining} from './training-volgen.js';
 import {maakOefenzoeker,laadOefeningExtra,vorigeVan,metBekendeIds} from './oefening-op-naam.js';
-import {onvolledigeSets,zelfdeInvullen,voorbeeldVoor,doelZin,naarVak,uitVak} from './set-regels.js';
-import {vraagOntbrekend} from './set-vraag.js';
+import {onvolledigeSets,zelfdeInvullen,voorbeeldVoor,doelZin,naarVak,uitVak,setInWoorden} from './set-regels.js';
+import {vraagOntbrekend,kijkVraagNa} from './set-vraag.js';
 
 const opslag=()=>{try{return window.localStorage;}catch{return null;}};
 function el(tag,klasse,tekst){const n=document.createElement(tag);if(klasse)n.className=klasse;if(tekst!==undefined)n.textContent=tekst;return n;}
@@ -39,7 +40,7 @@ function laadBron(gebruiker){
    listCustomExercises().catch(()=>[]),
    laadOefeningExtra(),
   ]);
-  const alle=voegCatalogusSamen(lijst.exercises||[],eigen),zoeker=maakOefenzoeker(alle,extra);
+  const alle=voegCatalogusSamen(lijst.exercises||[],eigen),zoeker=maakOefenzoeker(alle,extra,{zonderLijst:!lijst.exercises?.length});
   // Bewaarde trainingen van meer dan vier weken geleden gaan van het toestel, ook wat een coach voor zijn klant invulde.
   for(const wie of [gebruiker,`coach-${gebruiker}`])try{ruimTrainingenOp({opslag:opslag(),wachtrij:outbox,gebruiker:wie,historie,opzoek:(id,slot)=>zoeker.vind(slot)});}catch{/* een volgende keer */}
   return {programmas,historie,perId:new Map(alle.map(o=>[o.id,o])),zoeker};
@@ -126,26 +127,39 @@ export function trainingKaart(actie,{gebruiker,bewaar=()=>{},gebaar=()=>{},coach
   kaart.replaceChildren(kop(coach?`Welke training doet ${coach.naam}?`:t('Welke training doe je?')),lijst,nee);
  }
 
- // Stap 2: één oefening per keer.
+ // Stap 2: één oefening per keer. De kaart houdt één stand van de training bij, bij welke oefening de klant ook is. Vult hij
+ // dezelfde training intussen op de trainingspagina of op een andere kaart in, dan neemt ze dat over (training-volgen.js).
+ let toestel=null,staat,workout,bezig=false,toonBezig;
  function tekenOefening(gegevens){
   const gekozen=beschikbareWorkouts(gegevens.programmas).find(w=>w.programId===actie.programId&&w.workoutId===actie.workoutId);
   if(!gekozen){kaart.replaceChildren(kop(t('Training')),el('p','vraag-actie-regel',coach?`Deze training staat niet meer in het schema van ${coach.naam}.`:t('Deze training staat niet meer in je schema.')));return;}
   // De coach houdt zijn invoer apart van wat de klant zelf op dit toestel zou invullen.
   const sleutel=trainingSleutel(coach?`coach-${gebruiker}`:gebruiker,actie.programId,actie.workoutId,actie.datum);
-  const staat=leesTrainingStaat(opslag()?.getItem(sleutel));staat.sessionId||=crypto.randomUUID();
-  const schrijf=()=>{try{opslag()?.setItem(sleutel,JSON.stringify(staat));}catch{/* opslag vol: de sets blijven dan alleen in beeld */}};
+  const lees=()=>{staat=toestel.lees();staat.sessionId||=crypto.randomUUID();};
+  if(!toestel){toestel=volgTraining(sleutel,()=>{lees();tekenOefening(gegevens);kijkVraagNa();},{leeft:()=>kaart.isConnected&&actie.stand==='bezig'});lees();}
+  const schrijf=()=>toestel.schrijf(staat);
   const zoeker=gegevens.zoeker,opzoek=(id,slot)=>zoeker.vind(slot);
-  const workout=volgSchema(gekozen.workout,staat,opzoek);
+  workout=volgSchema(gekozen.workout,staat,opzoek);
   const pagina=`/app/workout.html?program=${encodeURIComponent(actie.programId)}&workout=${encodeURIComponent(actie.workoutId)}`;
-  // Op de trainingspagina al afgerond: dan is er hier niets meer te doen.
-  if(staat.completedId){
+  const logRij=()=>trainingRij({gebruiker,datum:actie.datum,programId:actie.programId,workout,staat,opzoek,valideer:validateWorkoutSet,valideerCardio:validateCardioSet});
+  // De bewaarde training, als deze kaart ze kent uit het logboek.
+  const inLogboek=()=>gegevens.historie.find(r=>String(r.id)===String(staat.completedId));
+  // Al afgerond, met alles erin: dan is er hier niets meer te doen. Staat er op het toestel nog iets dat niet in die training zit,
+  // zoals een set die de klant invulde terwijl deze kaart of de trainingspagina bewaarde, dan blijft de kaart staan en gaat het bij
+  // het afronden mee, zoals op de trainingspagina (heeftWijzigingen). Weet het toestel niet wat er bewaard is, dan zegt het logboek
+  // het; kent de kaart ze ook daar niet, dan zegt ze nooit dat alles erin zit.
+  const allesMee=()=>{
+   const bewaard=typeof staat.opgeslagen==='string'?staat.opgeslagen:inLogboek()&&setsVingerafdruk(inLogboek().data?.sets);
+   try{return Boolean(bewaard)&&zelfdeVingerafdruk(setsVingerafdruk(logRij().data.sets),bewaard);}catch{return false;}   // een set die niet af is of niet klopt
+  };
+  if(staat.completedId&&allesMee()){
    if(coach){const sluit=knop('vraag-actie-nee','Sluiten');sluit.onclick=()=>{actie.stand='gesloten';bewaar();};kaart.replaceChildren(kop(gekozen.naam),el('p','vraag-actie-regel',`Je rondde deze training vandaag al af voor ${coach.naam}.`),sluit);return;}
    const link=el('a','vraag-actie-link',t('Open de training'));link.href=pagina;
    kaart.replaceChildren(kop(gekozen.naam),el('p','vraag-actie-regel',t('Deze training is vandaag al afgerond.')),link);return;
   }
   const aantal=workout.exercises.length,idx=Math.min(Math.max(0,Number(actie.idx)||0),aantal-1);actie.idx=idx;
-  const slot=slotVoor(workout,staat,idx),oefening=slotOefening(workout,staat,idx,opzoek),cardio=Boolean(oefening.cardio),sets=setsVoor(workout,staat,idx,oefening);
-  const vorige=previousPerformance(gegevens.historie,vorigeVan(oefening)),laatste=idx===aantal-1;
+  const slot=slotVoor(workout,staat,idx),oefening=slotOefening(workout,staat,idx,opzoek),sets=setsVoor(workout,staat,idx,oefening),cardio=isCardioOefening(oefening,sets);
+  const vorige=previousPerformance(gegevens.historie,vorigeVan(oefening),{excludeId:staat.completedId}),laatste=idx===aantal-1;
   const doel=doelZin(slot,{cardio});
   const volume=el('p','vraag-actie-volume');volume.setAttribute('role','status');
   const tekenVolume=()=>{const v=volumeTotNu(workout,staat,opzoek);volume.textContent=v>0?t('Volume tot nu: {volume}',{volume:volumeTekst(v)}):'';};
@@ -185,6 +199,10 @@ export function trainingKaart(actie,{gebruiker,bewaar=()=>{},gebaar=()=>{},coach
   if(idx>0){const terug=knop('vraag-voorstel-nee',t('Vorige'));terug.onclick=()=>naar(idx-1);knoppen.append(terug);}
   const verder=knop('vraag-voorstel-ja',laatste?t('Training afronden'):t('Volgende oefening'));verder.dataset.verder=laatste?'afronden':'volgende';
   verder.onclick=laatste?()=>rondAf():()=>naar(idx+1);
+  // Tijdens het bewaren staat deze knop stil. Begint of mislukt het, dan wijzigt enkel de knop: de kaart opnieuw tekenen zou het
+  // vak wegnemen waarin de klant intussen typt.
+  const opKnop=verder.textContent;
+  toonBezig=()=>{verder.disabled=bezig;verder.textContent=bezig?t('Bezig…'):opKnop;};toonBezig();
   knoppen.append(verder);
   const onder=el('div','vraag-actie-onder');
   if(!laatste){const stop=knop('vraag-actie-stil',t('Nu al afronden'));stop.dataset.verder='afronden';stop.onclick=()=>rondAf();onder.append(stop);}
@@ -195,47 +213,78 @@ export function trainingKaart(actie,{gebruiker,bewaar=()=>{},gebaar=()=>{},coach
    el('strong','vraag-oefening-naam',oefening.name_nl||slot.exercise_name||''),
    ...(doel?[el('p','vraag-actie-regel',t('Doel: {doel}',{doel}))]:[]),
    ...(slot.notes?[el('p','vraag-actie-notitie',String(slot.notes))]:[]),
-   el('p','vraag-actie-regel vraag-actie-vorige',vorige?t('Vorige keer: {sets}',{sets:vorige.sets.map(s=>cardio?cardioTekst(s):setTekst({kg:Number(s.weight_kg)||0,reps:Number(s.reps)||0})).join(' / ')}):t('Nog geen registratie')),
+   el('p','vraag-actie-regel vraag-actie-vorige',vorige?t('Vorige keer: {sets}',{sets:vorige.sets.map(setInWoorden).join(' / ')}):t('Nog geen registratie')),
    rijen,hulp,volume,melding,knoppen,onder);
 
+  // De volgende kaart in dit bezoek kent deze training als "vorige keer". Geeft terug wat er zonder haar gelogd is.
+  const onthoud=bewaard=>{const eerder=gegevens.historie.filter(r=>String(r.id)!==String(bewaard.id));gegevens.historie=[...eerder,bewaard];return eerder;};
+  // De training zit volledig in het logboek.
+  async function toonGelogd(bewaard){
+   const eerder=onthoud(bewaard);
+   Object.assign(actie,{stand:'klaar',resultaat:{naam:String(bewaard.data.workout_name||gekozen.naam),sets:bewaard.data.sets.length,volume:volumeVan(bewaard.data.sets)}});
+   bewaar();gebaar('toegepast');
+   kaart.replaceWith(trainingKaart(actie,opties));
+   await toonKlaar(bewaard,{historie:eerder,perId:gegevens.perId,zoeker,coach}).catch(()=>false);
+  }
+  // Ze is nog niet klaar. De kaart blijft zoals ze is, met het vak waarin de klant typt. Enkel als ze intussen zei dat de training al
+  // afgerond is, staan er geen sets en geen knop meer: dan komen die terug.
+  const nogNietKlaar=()=>{bezig=false;if(kaart.querySelector('.vraag-set'))toonBezig();else tekenOefening(gegevens);};
+
+  // Afronden kan even duren, en intussen kan deze kaart zichzelf opnieuw tekenen: haar knoppen en haar melding zijn dan nieuw.
   async function rondAf(){
-   if(verder.disabled)return;
+   if(bezig)return;
+   toestel.kijk();
+   if(staat.completedId&&allesMee()){await toonGelogd({...inLogboek(),...logRij(),id:staat.completedId});return;}   // alles is al bewaard
+   const meld=tekst=>{const vak=kaart.querySelector('.vraag-actie-fout');if(vak)vak.textContent=tekst;};
+   meld('');
    // Een begonnen set waar het gewicht of de herhalingen nog ontbreken, gaat pas mee als de klant ze invult of weglaat.
-   const open=onvolledigeSets(oefeningenInTraining(workout,staat,opzoek));
-   if(open.length){
-    melding.textContent='';
-    const beantwoord=await vraagOntbrekend(open,{bewaar:()=>{raakAan(staat);schrijf();},isLichaamsgewicht:id=>zoeker.isLichaamsgewicht(id)});
-    tekenRijen();tekenVolume();
-    if(!beantwoord||!kaart.isConnected)return;
+   const oefeningen=()=>oefeningenInTraining(workout,staat,opzoek);
+   if(onvolledigeSets(oefeningen()).length){
+    const volledig=await vraagOntbrekend({oefeningen,sessie:()=>staat.sessionId,bewaar:()=>{raakAan(staat);schrijf();},isLichaamsgewicht:id=>zoeker.isLichaamsgewicht(id)});
+    tekenOefening(gegevens);
+    // De knop waarop de klant tikte, is opnieuw getekend. Wie met het toetsenbord werkt, staat er zo weer op, behalve als de kaart
+    // intussen zegt dat de training al afgerond is, of als het gesprek een nieuwe kaart toont.
+    if(!volledig){kaart.querySelector('[data-verder="afronden"]')?.focus({preventScroll:true});return;}
    }
    let rij;
-   try{rij=trainingRij({gebruiker,datum:actie.datum,programId:actie.programId,workout,staat,opzoek,valideer:validateWorkoutSet,valideerCardio:validateCardioSet});}
-   catch(error){melding.textContent=error.message;return;}
-   if(!rij.data.sets.length){melding.textContent=t('Vul eerst minstens één set in.');return;}
-   verder.disabled=true;const tekst=verder.textContent;verder.textContent=t('Bezig…');melding.textContent='';
+   try{rij=logRij();if(coach)rij.data.logged_by='coach';}
+   catch(error){meld(error.message);return;}
+   if(!rij.data.sets.length){meld(t('Vul eerst minstens één set in.'));return;}
+   const {sessionId}=staat;
+   bezig=true;toonBezig();
    try{
     const code=`workout-${actie.datum}-${actie.programId}-${actie.workoutId}-${staat.sessionId}`;
     let bewaard;
+    if(staat.completedId)bewaard=await saveRecord('workout_logs',{...rij,id:staat.completedId});
     // De coach bewaart rechtstreeks, zoals zijn eigen invulformulier: dezelfde aanvraagcode bij een herhaalde
     // poging geeft geen tweede training.
-    if(coach)bewaard=await saveRecord('workout_logs',{...rij,request_id:staat.sessionId,data:{...rij.data,logged_by:'coach'}});
+    else if(coach)bewaard=await saveRecord('workout_logs',{...rij,request_id:staat.sessionId});
     else try{bewaard=await outbox.submit('workout_logs',rij,code);}
     catch(error){
      if(error?.code!=='PENDING_WRITE')throw error;
-     // Een eerdere poging van deze training wacht nog: eerst die afleveren, dan bijwerken (zoals de trainingspagina).
-     const eerste=await outbox.retry(gebruiker,outbox.key(gebruiker,code));
+     // Een eerdere poging van deze training wacht nog: eerst die afleveren, dan bijwerken (zoals de trainingspagina). Wat die poging
+     // was, zegt de wachtrij: kwam ze al eens aan, dan geeft de server terug wat er intussen van gemaakt is.
+     const plek=outbox.key(gebruiker,code),poging=outbox.pending(gebruiker).find(({key})=>key===plek),eerste=await outbox.retry(gebruiker,plek);
+     // Dat kan even duren. Bijwerken gebeurt met wat er nu op het toestel staat. Is dat leeg of niet af, dan met wat er daarnet stond,
+     // behalve als de klant intussen op een ander scherm iets anders bewaarde dan die eerste poging: dat is nieuwer, en dan gaat er
+     // niets. Ook na het begin van een nieuwe sessie gaat er niets.
+     toestel.kijk();
+     const nieuwer=staat.opgeslagen&&!zelfdeVingerafdruk(staat.opgeslagen,setsVingerafdruk(poging?.row.data.sets));
+     let nu=null;
+     if(staat.sessionId===sessionId)try{nu=logRij();}catch{/* een set die niet af is: daar vraagt de kaart straks naar */}
+     if(nu?.data.sets.length)rij=nu;
+     else if(staat.sessionId!==sessionId||nieuwer){nogNietKlaar();return;}
      bewaard=await saveRecord('workout_logs',{...rij,id:eerste.id});
     }
-    staat.completedId=bewaard.id;schrijf();
-    Object.assign(actie,{stand:'klaar',resultaat:{naam:String(bewaard.data.workout_name||gekozen.naam),sets:bewaard.data.sets.length,volume:volumeVan(bewaard.data.sets)}});
-    bewaar();gebaar('toegepast');
-    const nieuw=trainingKaart(actie,opties);kaart.replaceWith(nieuw);
-    const eerder=gegevens.historie.filter(r=>String(r.id)!==String(bewaard.id));
-    // De volgende kaart in dit bezoek kent deze training als "vorige keer".
-    gegevens.historie=[...eerder,bewaard];
-    await toonKlaar(bewaard,{historie:eerder,perId:gegevens.perId,zoeker,coach}).catch(()=>false);
+    // Kwam er intussen een set bij, hier of elders, dan blijft die staan als nog niet bewaard, zoals op de trainingspagina.
+    toestel.kijk();
+    const dezelfde=staat.sessionId===sessionId;
+    if(dezelfde){Object.assign(staat,{completedId:bewaard.id,opgeslagen:setsVingerafdruk(bewaard.data.sets)});schrijf();}
+    // Dan is de training nog niet klaar, en nog eens afronden neemt de rest mee.
+    if(dezelfde&&!allesMee()){onthoud(bewaard);nogNietKlaar();return;}
+    await toonGelogd(bewaard);
    }catch(error){
-    verder.disabled=false;verder.textContent=tekst;melding.textContent=t('Opslaan mislukt: {fout}',{fout:error.message});
+    bezig=false;toonBezig();meld(t('Opslaan mislukt: {fout}',{fout:error.message}));
    }
   }
  }

@@ -67,8 +67,25 @@ test('zonder het extra bestand werkt alles verder: geen gelijkaardige oefeningen
  // Laadde de oefenlijst zelf niet, dan geldt een id zoals het in het schema staat (de sets van vorige keer blijven
  // vindbaar); een getypte naam zonder id blijft onbekend.
  const zonder=maakOefenzoeker(null,null);
- assert.deepEqual(zonder.vind({exercise_id:'ex_010',exercise_name:'Shrug'}),{id:'ex_010',name_nl:'Shrug',spiergroep:'overig',cardio:false});
- assert.equal(zonder.vind({exercise_id:'',exercise_name:'Shrug'}),null);
+ assert.deepEqual(zonder.vind({exercise_id:'ex_010',exercise_name:'Shrug'}),{id:'ex_010',name_nl:'Shrug',spiergroep:'overig',cardio:false,zonderLijst:true});
+ assert.deepEqual(zonder.vind({exercise_id:'',exercise_name:'Shrug'}),{id:'',name_nl:'Shrug',spiergroep:'overig',cardio:false,zonderLijst:true,onbekend:true});
+ assert.equal(zonder.vind({exercise_id:'',exercise_name:''}),null);assert.equal(zonder.vind(null),null);
+});
+test('laadde enkel de vaste lijst niet, dan vindt de zoeker de eigen oefeningen van de coach nog, en geldt de rest zoals ze in het schema staat',()=>{
+ const eigen={id:'cx_1',name_nl:'Mijn fietsproef',name_en:'Assault Bike',spiergroep:'benen'},zoeker=maakOefenzoeker([eigen],null,{zonderLijst:true});
+ assert.equal(zoeker.vind({exercise_id:'cx_1',exercise_name:'Oude naam'}),eigen);
+ for(const id of ['','Mijn fietsproef'])assert.deepEqual(zoeker.vind({exercise_id:id,exercise_name:'Mijn fietsproef'}),{...eigen,sleutelId:id,naamInSchema:'Mijn fietsproef'});
+ // Een id uit de vaste lijst is een andere oefening, ook al heet ze zoals een eigen oefening. Of ze cardio is, weet de app dan niet.
+ assert.deepEqual(zoeker.vind({exercise_id:'ex_010',exercise_name:'Assault Bike',spiergroep:'cardio'}),{id:'ex_010',name_nl:'Assault Bike',spiergroep:'cardio',cardio:false,zonderLijst:true});
+ assert.deepEqual(zoeker.vind({exercise_id:'',exercise_name:'Shrug'}),{id:'',name_nl:'Shrug',spiergroep:'overig',cardio:false,zonderLijst:true,onbekend:true});
+ // Een getypte oefening kan met de lijst onder een ander nummer gelogd zijn: "Vorige keer" vindt dan ook wat onder haar getypte naam gelogd is. Bij een vaste oefening niet.
+ const eerder=[log(1,'2026-12-05',[getypt('Assault Bike',8,60,'ex_011')])],vorige=id=>previousPerformance(eerder,vorigeVan(maakOefenzoeker([],null).vind({exercise_id:id,exercise_name:'Assault Bike'})))?.sets[0].weight_kg??null;
+ assert.deepEqual(['','custom:1','Assault Bike','ex_011','ex_010','cx_9'].map(vorige),[60,60,60,60,null,null]);
+ // En wat onder een nummer van de vaste lijst gelogd is, telt voor de records niet mee bij een eigen oefening die ook zo heet.
+ assert.deepEqual(metBekendeIds([log(1,'2026-12-05',[getypt('Assault Bike',8,60,'ex_010'),getypt('Assault Bike',8,60),getypt('Mijn fietsproef',8,60,'custom:1')])],zoeker)[0].data.sets.map(set=>set.exercise_id),['ex_010','cx_1','cx_1']);
+ // Met de vaste lijst erbij blijft het zoals het was: op naam, en anders kent niemand ze.
+ const met=maakOefenzoeker([...catalogus,eigen],null);
+ assert.equal(met.vind({exercise_id:'ex_oud',exercise_name:'Assault Bike'}).id,'cx_1');assert.equal(met.vind({exercise_id:'ex_oud',exercise_name:'Onbekend'}),null);
 });
 
 test('"Vorige keer" telt wat onder de getypte naam gelogd is en wat onder het id gelogd is',()=>{
