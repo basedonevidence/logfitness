@@ -78,14 +78,15 @@ test('de workoutpagina toont het blad na het afronden en gaat bij het sluiten na
  assert.match(pagina,/<div class="modal-achtergrond" id="modal-klaar" aria-hidden="true">\n    <div class="modal klaar-blad">\n      <button class="modal-sluit" data-sluit aria-label="Sluiten">×<\/button>\n      <div id="klaar-body"><\/div>/);
  assert.match(pagina,/'modal-klaar': 'Training afgerond'\};/);
  assert.match(pagina,/<link rel="stylesheet" href="\/assets\/features\/client\/spierkaart\.css">/);
- // Na het bewaren: eerst het blad; valt er niets te tonen, dan meteen naar het beginscherm, zoals voorheen.
- assert.match(pagina,/meldOk\(meervoud\(saved\.data\.sets\.length, 'Training opgeslagen: 1 set\.', 'Training opgeslagen: \{n\} sets\.'\)\);\n(?:    \/\/[^\n]*\n)?    if \(!\(await toonKlaar\(saved\)\)\) naarBeginscherm\(\);/);
+ // Na het bewaren: eerst het blad; valt er niets te tonen, dan meteen naar het beginscherm, zoals voorheen. Dat ze wacht zolang er nog
+ // iets te bewaren is, staat in trainingspagina.test.mjs.
+ assert.match(pagina,/    const figuur = await wachtOpFiguur\(\);\n[\s\S]{0,1200}\n    if \(!toonKlaar\(saved, figuur\)\) naarBeginscherm\(\);\n/);
  assert.match(pagina,/const naarBeginscherm = \(\) => location\.replace\('\/app\/\?workout=opgeslagen'\);/);
  assert.equal(pagina.match(/location\.replace\('\/app\/\?workout=opgeslagen'\)/g).length,1,'één weg naar het beginscherm');
  // Elke manier van sluiten gaat langs sluitModal: de knop, het kruisje, ernaast tikken en Escape.
  assert.match(pagina,/if\(closing\.includes\('modal-klaar'\)\)naarBeginscherm\(\);/);
  // Geen figuur (geen verbinding, te traag) of geen krachtsets: geen leeg blad.
- assert.match(pagina,/const kaart = await Promise\.race\(\[laadSpierkaart\(\), new Promise\(\(klaar\) => setTimeout\(\(\) => klaar\(null\), 2500\)\)\]\);/);
+ assert.match(pagina,/const wachtOpFiguur = \(\) => Promise\.race\(\[laadSpierkaart\(\), new Promise\(\(klaar\) => setTimeout\(\(\) => klaar\(null\), 2500\)\)\]\);/);
  assert.match(pagina,/if \(!kaart \|\| !stand\.getraind\.length\) return false;/);
  // Het lichaam volgt de gedeelde regel van lichaam-model.js (19/11/2026); zie tests/lichaam-model.test.mjs.
  assert.doesNotMatch(pagina,/mdk2-spierkaart-lichaam/);

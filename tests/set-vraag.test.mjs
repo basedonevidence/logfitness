@@ -12,7 +12,7 @@ const set=(reps,kg='')=>({reps,kg}),rust=()=>new Promise(klaar=>setTimeout(klaar
 const vraag=(sets,{elders,teken=true},doe)=>metVragen(async({open})=>{
  let staat={sets,sessionId:'s1'},toestel=structuredClone(staat),anders=false;const bewaard=[];
  const neemOver=()=>{staat=structuredClone(toestel);anders=false;kijkVraagNa();};
- const klaar=vraagOntbrekend({oefeningen:()=>oefeningenInTraining(TRAINING,staat,()=>null),sessie:()=>staat.sessionId,bewaar:()=>{if(anders)neemOver();else{toestel=structuredClone(staat);bewaard.push(toestel.sets);}}});
+ const klaar=vraagOntbrekend({oefeningen:()=>oefeningenInTraining(TRAINING,staat,()=>null),sessie:()=>staat.sessionId,bewaard:()=>Boolean(staat.completedId),bewaar:()=>{if(anders)neemOver();else{toestel=structuredClone(staat);bewaard.push(toestel.sets);}}});
  doe(open,()=>{elders(toestel.sets,toestel);anders=true;if(teken)neemOver();});
  return {uitslag:await Promise.race([klaar,rust()]),sets:toestel.sets,bewaard};
 });
@@ -42,6 +42,26 @@ for(const teken of [true,false]){
   assert.deepEqual([na.uitslag,na.sets],[true,{[BENCH]:[set('8','80')],[LAT]:[set('10','50')]}]);
  });
 }
+test('raakt de training elders bewaard terwijl de vraag openstaat, dan zegt de knop dat het om een wijziging gaat',async()=>{
+ const na=await vraag({[BENCH]:[set('8')]},{elders:(_,training)=>{training.completedId='rij-1';}},(open,elders)=>{
+  assert.equal(open().knop,'Bewaren en afronden');elders();assert.equal(open().knop,'Wijzigingen bewaren');open().antwoord('80');
+ });
+ assert.deepEqual([na.uitslag,na.sets],[true,{[BENCH]:[set('8','80')]}]);
+});
+test('een dubbele tik telt één keer: wat er net op die plaats kwam, heeft de klant nog niet gezien',async()=>{
+ const na=await vraag({[BENCH]:[set('8'),set('7'),set('6')]},{elders:()=>{}},open=>{
+  // Twee keer op afronden: de tweede tik raakt de knop van de vraag, of de rand ernaast.
+  open().antwoord('',{meteen:true});assert.equal(open().fout,'');open().naast({meteen:true});assert.ok(open());
+  open().laatWeg();open().laatWeg({meteen:true});assert.equal(open().titel,'Set 2 heeft nog geen gewicht');
+  open().antwoord('80');open().antwoord('',{meteen:true});assert.deepEqual([open().titel,open().fout],['Set 3 heeft nog geen gewicht','']);
+  open().antwoord('');assert.notEqual(open().fout,'','wie er later op tikt, krijgt de uitleg wel');
+  open().naast();assert.ok(!open());
+ });
+ assert.deepEqual([na.uitslag,na.sets],[false,{[BENCH]:[set(''),set('7','80'),set('6')]}]);
+ // Wie snel typt, moet niet wachten: hij zag de vraag al.
+ const snel=await vraag({[BENCH]:[set('8'),set('7')]},{elders:()=>{}},open=>{open().antwoord('80',{meteen:true});open().antwoord('75',{meteen:true});});
+ assert.deepEqual([snel.uitslag,snel.sets],[true,{[BENCH]:[set('8','80'),set('7','75')]}]);
+});
 test('is alles beantwoord en komt er net daarna elders iets bij, dan blijft het zo dat er niets meer ontbreekt',async()=>{
  const na=await vraag({[BENCH]:[set('8')]},{elders:sets=>{sets[LAT]=[set('10','50')];}},(open,elders)=>{open().antwoord('80');elders();});
  assert.deepEqual([na.uitslag,na.sets],[true,{[BENCH]:[set('8','80')],[LAT]:[set('10','50')]}]);

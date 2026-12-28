@@ -116,7 +116,8 @@ test('een training die gewijzigd is na een mislukte poging: eerst de poging afle
  assert.equal(srv.rijen.size,1,'één training, niet twee');
  const workout=lees('app/workout.html');
  assert.match(workout,/try \{\n      saved = await outbox\.submit\('workout_logs', rij, operationKey\);\n    \} catch \(fout\) \{\n      if \(fout\?\.code !== 'PENDING_WRITE'\) throw fout;/);
- assert.match(workout,/const eerste = await outbox\.retry\(sessie\.user\.id, outbox\.key\(sessie\.user\.id, operationKey\)\);\n(?: {6}\S.*\n){0,9} {6}saved = await saveRecord\('workout_logs', \{ \.\.\.rij, id: eerste\.id \}\);/);
+ assert.match(workout,/const eerste = await outbox\.retry\(sessie\.user\.id, outbox\.key\(sessie\.user\.id, operationKey\)\);\n(?: {6}\S.*\n){0,9} {6}saved = await werkBij\(eerste\.id\);/);
+ assert.match(workout,/const werkBij = \(id\) => \{[^\n]*return saveRecord\('workout_logs', \{ \.\.\.rij, id \}\); \};/);
  // De training van de pagina zelf gaat bij het openen niet vanzelf mee; de andere wel.
  assert.match(workout,/await verstuurWachtende\(outbox, sessie\.user\.id, \{ tabel: 'workout_logs', zonder: \[dezeTraining\] \}\);/);
 });

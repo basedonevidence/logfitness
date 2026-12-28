@@ -71,10 +71,10 @@ test('de notitie van een extra oefening',()=>{
 test('de workoutpagina: een echte knop onder de oefeningen, kiezen in het zoekvenster, weghalen in het oefenvenster',()=>{
  // De gedeelde toestand en de gedeelde rij voor het logboek: afronden in de chat of op de pagina geeft dezelfde training.
  // Sinds 22/12/2026 maakt de pagina die rij niet meer zelf, maar met trainingRij (mdktje-actie.js), notitie inbegrepen.
- assert.match(pagina,/import \{ trainingSleutel, leesTrainingStaat, raakAan, ontbreekt, voegExtraToe, verwijderExtra, volgSchema \} from '\/assets\/features\/client\/training-staat\.js';/);
+ assert.match(pagina,/import \{ trainingSleutel, leesTrainingStaat, raakAan, ontbreekt, voegExtraToe, verwijderExtra, volgSchema, ONBEKEND \} from '\/assets\/features\/client\/training-staat\.js';/);
  assert.match(pagina,/import \{ oefeningenInTraining, slotOefening, trainingRij \} from '\/assets\/features\/client\/mdktje-actie\.js';/);
  assert.match(pagina,/return leesTrainingStaat\(ruw\);/);
- assert.match(pagina,/const logRij = \(\) => trainingRij\(\{ gebruiker: sessie\.user\.id, datum, programId, workout, staat: state, opzoek,/);
+ assert.match(pagina,/const logRij = \(enkelAf = false\) => trainingRij\(\{ gebruiker: sessie\.user\.id, datum, programId, workout, staat: state, opzoek,/);
  // De knop: een echte button, alleen zolang de training niet bewaard is.
  assert.match(pagina,/if \(!state\.completedId\) \{\n    const erbij = document\.createElement\('button'\);\n    erbij\.type = 'button'; erbij\.id = 'knop-oefening-erbij'; erbij\.className = 'training-link oefening-erbij';/);
  assert.match(pagina,/erbij\.addEventListener\('click', \(\) => openWissel\(null\)\);/);

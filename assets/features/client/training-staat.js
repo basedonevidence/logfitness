@@ -7,7 +7,8 @@
 // De vorm: sets (sleutel -> [{reps, kg, rpe}], cardio: {min, km, rpe}), swaps (plaats -> {exercise, original_id,
 // original_name}), notes (zelfde sleutel -> tekst), extra ([{id, exercise}]), sessionId, completedId (de bewaarde
 // training), gewijzigd (wanneer de klant laatst iets invulde), afgerond (wanneer hij op afronden tikte terwijl er geen
-// verbinding was: de training wacht dan in de wachtrij) en plaatsen (welke oefening van het schema op welke plaats staat).
+// verbinding was: de training wacht dan in de wachtrij), opgeslagen (de vingerafdruk van wat er van die training in het logboek
+// staat, setsVingerafdruk in training-helpers.js) en plaatsen (welke oefening van het schema op welke plaats staat).
 const VOORVOEGSEL='mdk2-wo-';
 export const trainingSleutel=(gebruiker,programId,workoutId,datum)=>`${VOORVOEGSEL}${gebruiker}-${programId}-${workoutId}-${datum}`;
 export function leesTrainingStaat(ruw){
@@ -18,6 +19,9 @@ export function leesTrainingStaat(ruw){
  if(!Array.isArray(s.plaatsen)||!s.plaatsen.every(plek=>plek&&typeof plek==='object'))delete s.plaatsen;
  return s;
 }
+// Zolang een bijwerking onderweg is, en ook als haar antwoord wegvalt, weet het toestel niet wat er op de server staat. Dan staat dit
+// in `opgeslagen`: geen enkele training is eraan gelijk, dus er is altijd nog iets te bewaren (28/12/2026).
+export const ONBEKEND=JSON.stringify(['onbekend']);
 // De klant vulde iets in of haalde iets weg: onthoud wanneer. Het beginscherm toont een training als "Bezig" zolang
 // dat minder dan 24 uur geleden is.
 export function raakAan(staat,nu=Date.now()){staat.gewijzigd=nu;return staat;}

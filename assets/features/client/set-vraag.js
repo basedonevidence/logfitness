@@ -37,8 +37,8 @@ export function vraagHtml(rij,{knop,lichaamsgewicht=false}={}){
 
 // De vraag die openstaat, volgt de training (27/12/2026). Nam het scherm dat ze stelt over wat er elders veranderde
 // (training-volgen.js), dan roept het dit op. Staat er op die plaats nog net zo een set, dan blijft de vraag staan, met wat de klant al
-// typte. Vulde hij ze elders in, wijzigde hij ze of haalde hij ze weg, dan gaat de vraag dicht. Toont het gesprek intussen een nieuwe
-// kaart, dan blijkt dat pas bij het antwoord. Een antwoord komt zo enkel in een set waar de vraag nog voor klopt.
+// typte. Vulde hij ze elders in, wijzigde hij ze of haalde hij ze weg, dan gaat de vraag dicht. Is het scherm dat ze stelt
+// intussen van de pagina, dan blijkt dat pas bij het antwoord. Een antwoord komt zo enkel in een set waar de vraag nog voor klopt.
 let volgVraag=null;
 export const kijkVraagNa=()=>volgVraag?.();
 
@@ -46,21 +46,24 @@ export const kijkVraagNa=()=>volgVraag?.();
 // (oefeningenInTraining) en `sessie` haar nummer: een nieuwe sessie krijgt nooit het antwoord op een vraag over de vorige. `bewaar`
 // schrijft ze op het toestel na elk antwoord, zodat er niets verloren gaat als de klant halverwege stopt. Geeft true als er niets meer
 // ontbreekt. Sluit de klant het venster, of gaat de vraag vanzelf dicht, dan is het false en rondt de training niet af; sluit de klant
-// het zelf, dan gaat een getal dat al in het vak stond toch mee naar de set. `laatsteKnop` staat op de knop bij de laatste vraag: op de
-// trainingspagina "Wijzigingen bewaren" als de training al bewaard is.
-export function vraagOntbrekend({oefeningen,sessie=()=>null,bewaar=()=>{},isLichaamsgewicht=()=>false,laatsteKnop=t('Bewaren en afronden')}){
+// het zelf, dan gaat een getal dat al in het vak stond toch mee naar de set. `bewaard`: de training zit al in het logboek, en
+// dan zegt de knop bij de laatste vraag dat de klant wijzigingen bewaart.
+export function vraagOntbrekend({oefeningen,sessie=()=>null,bewaar=()=>{},isLichaamsgewicht=()=>false,bewaard=()=>false}){
  const open=()=>onvolledigeSets(oefeningen()),begonnen=sessie();
  if(!open().length)return Promise.resolve(true);
  return new Promise(klaar=>{
   const venster=document.createElement('dialog');
   venster.className='set-vraag';venster.setAttribute('aria-labelledby','set-vraag-titel');
   document.body.append(venster);volgToetsenbord(venster);
+  // Een dubbele tik telt één keer (28/12/2026): de tweede tik was voor wat hier daarnet stond, niet voor deze vraag. Wie al typt, zag ze wel.
+  let rustTot=0;
+  venster.addEventListener('click',event=>{if(performance.now()<rustTot){event.preventDefault();event.stopImmediatePropagation();}},true);
   let rij,gevraagd,uitslag=null;    // de set van de vraag, wat er toen in stond, en de afloop (null: de klant sluit zelf)
   const sluit=afloop=>{uitslag=afloop;venster.close();};
   // Onder deze hoogte (kleine telefoon, of het toetsenbord staat open) maakt het figuurtje plaats voor het vak.
   const zicht=window.visualViewport,meet=()=>venster.classList.toggle('krap',(zicht?.height??window.innerHeight)<470);
   zicht?.addEventListener('resize',meet);meet();
-  const knop=()=>open().length>1?t('Bewaren'):laatsteKnop;
+  const knop=()=>open().length>1?t('Bewaren'):bewaard()?t('Wijzigingen bewaren'):t('Bewaren en afronden');
   const volg=volgVraag=()=>{
    // Is de vraag al afgelopen, of nam enkel een ander scherm iets over (een tweede kaart in de chat), dan verandert hier niets.
    if(uitslag!==null||oefeningen().some(({sets})=>sets.includes(rij.set)))return;
@@ -75,7 +78,8 @@ export function vraagOntbrekend({oefeningen,sessie=()=>null,bewaar=()=>{},isLich
    [rij]=open();gevraagd=JSON.stringify(rij.set);
    venster.innerHTML=vraagHtml(rij,{knop:knop(),lichaamsgewicht:isLichaamsgewicht(rij.oefening.id)});
    const vak=venster.querySelector('input'),fout=venster.querySelector('.set-vraag-fout');
-   vak.oninput=()=>{vak.removeAttribute('aria-invalid');fout.textContent='';};
+   rustTot=performance.now()+350;
+   vak.oninput=()=>{rustTot=0;vak.removeAttribute('aria-invalid');fout.textContent='';};
    venster.querySelector('form').onsubmit=event=>{
     event.preventDefault();
     let waarde;try{waarde=leesVeld(rij.veld,vak.value);}catch(error){vak.setAttribute('aria-invalid','true');fout.textContent=error.message;vak.focus();return;}

@@ -13,7 +13,7 @@ import {leesVraag,knipGesprek,leesBewaard,leesBewaardId,bewaarbaar,vraagPlaats,v
 import {doelenInvoer,doelenOngewijzigd,geldigVoorstel} from './mdktje-voorstel.js';
 import {mdktjeSpeler,mdktjeHtml,kleinStand} from '../../ui/mdktje.js';
 import {geldigeActie,ACTIE_ZIN} from './mdktje-actie.js';
-import {trainingKaart} from './mdktje-training.js';
+import {kaartVan} from './mdktje-training.js';
 import {overnameKaart} from './mdktje-overname.js';
 import {createMealTextFlow} from './meal-text-flow.js';
 import {MEAL_LABELS} from './meal-review-model.js';
@@ -252,7 +252,7 @@ function voedingKaart(actie){
  knoppen.append(ja,nee);kaart.append(knoppen);
  return kaart;
 }
-const actieKaart=actie=>actie.soort==='overname'?overnameKaart(actie,{gebruiker,bewaar,gebaar:naam=>kopBotje.speel(naam),hertekend:()=>teken()}):actie.soort==='voeding'?voedingKaart(actie):trainingKaart(actie,{gebruiker,bewaar,gebaar:naam=>kopBotje.speel(naam)});
+const actieKaart=actie=>actie.soort==='overname'?overnameKaart(actie,{gebruiker,bewaar,gebaar:naam=>kopBotje.speel(naam),hertekend:()=>teken()}):actie.soort==='voeding'?voedingKaart(actie):kaartVan(actie,{gebruiker,bewaar,gebaar:naam=>kopBotje.speel(naam)});
 // De twee suggesties in het lege invoerveld bij een nieuw gesprek (27/11/2026: tot dan twee knoppen boven de chat).
 // Een tik start hetzelfde als wanneer de klant het vraagt, zonder dat er een vraag naar de assistent gaat.
 function snelStart(soort){
@@ -264,23 +264,33 @@ function snelStart(soort){
  if(soort==='voeding')openVoeding(actie);
 }
 
+// Elk bericht houdt zijn vak, en daarin blijft de kaart van een training die loopt gewoon staan (28/12/2026). De rest wordt opnieuw gemaakt.
+const vakVan=new WeakMap();
 function bericht(b,wacht=false,erbij=false,nr=0){
- const {role,content,voorstellen,acties}=b;
- const a=el('article',`vraag-bericht vraag-bericht--${role}${wacht?' vraag-bericht--wacht':''}${erbij?' vraag-bericht--nieuw':''}`);
+ const {role,content,voorstellen,acties}=b,delen=[];
  if(role==='assistant'){
   // Het botje staat bij elk antwoord; bij "Even denken…" denkt het na. Sinds 26/11/2026 wisselen twee figuurtjes
   // elkaar af (`nr` = het hoeveelste antwoord in het gesprek).
-  const wie=el('span','vraag-wie');wie.innerHTML=mdktjeHtml({grootte:22,stand:kleinStand(wacht?'wipt':'kalm',nr)});wie.append(el('span','','MDK’tje'));a.append(wie);
+  const wie=el('span','vraag-wie');wie.innerHTML=mdktjeHtml({grootte:22,stand:kleinStand(wacht?'wipt':'kalm',nr)});wie.append(el('span','','MDK’tje'));delen.push(wie);
  }
  // Een foto van de klant: het beeld zolang de pagina open is, anders alleen het woord. Stuurde hij er geen
  // vraag bij, dan staat het beeld er alleen.
  const metFoto=role==='user'&&Boolean(b.foto),beeldUrl=metFoto?fotoBeelden.get(b):null;
- if(beeldUrl){const beeld=el('img','vraag-foto-beeld');beeld.src=beeldUrl;beeld.alt=t('Je foto');beeld.onload=naarOnder;a.append(beeld);}
- else if(metFoto&&content!==t(FOTO_TEKST)&&content!==FOTO_TEKST)a.append(el('span','vraag-foto-merk',t(FOTO_TEKST)));
- if(!(beeldUrl&&(content===t(FOTO_TEKST)||content===FOTO_TEKST)))a.append(el('span','vraag-tekst',content));
- for(const voorstel of Array.isArray(voorstellen)?voorstellen:[])a.append(voorstelKaart(voorstel));
- for(const actie of Array.isArray(acties)?acties:[])a.append(actieKaart(actie));
- return a;
+ if(beeldUrl){const beeld=el('img','vraag-foto-beeld');beeld.src=beeldUrl;beeld.alt=t('Je foto');beeld.onload=naarOnder;delen.push(beeld);}
+ else if(metFoto&&content!==t(FOTO_TEKST)&&content!==FOTO_TEKST)delen.push(el('span','vraag-foto-merk',t(FOTO_TEKST)));
+ if(!(beeldUrl&&(content===t(FOTO_TEKST)||content===FOTO_TEKST)))delen.push(el('span','vraag-tekst',content));
+ for(const voorstel of Array.isArray(voorstellen)?voorstellen:[])delen.push(voorstelKaart(voorstel));
+ for(const actie of Array.isArray(acties)?acties:[])delen.push(actieKaart(actie));
+ const vak=vakVan.get(b)??el('article');vakVan.set(b,vak);
+ vak.className=`vraag-bericht vraag-bericht--${role}${wacht?' vraag-bericht--wacht':''}${erbij?' vraag-bericht--nieuw':''}`;
+ zetKinderen(vak,delen);
+ return vak;
+}
+// Wat blijft, blijft op zijn plaats. replaceChildren haalt ook dat even van de pagina, en dan is de klant die een set invult zijn vak en
+// zijn toetsenbord kwijt.
+function zetKinderen(ouder,kinderen){
+ for(const kind of [...ouder.childNodes])if(!kinderen.includes(kind))kind.remove();
+ kinderen.forEach((kind,i)=>{if(ouder.childNodes[i]!==kind)ouder.insertBefore(kind,ouder.childNodes[i]??null);});
 }
 
 // De knoppen naast de titel: met de lijst uit de databank staat daar Gesprekken (Nieuw gesprek zit dan in de lijst);
@@ -295,9 +305,11 @@ function nieuwGesprek(){berichten=[];gesprek={id:null};sinds=Date.now();getoond=
 // Gesprekken is een eigen pagina bovenop de chat, zoals in de apps (23/12/2026): "‹ Jouw MDK’tje", de titel, Nieuw gesprek,
 // en de gesprekken met hun eerste vraag als titel en wanneer ze laatst gewijzigd zijn. Verwijderen vraagt een tweede tik.
 // De pagina is een stap in de geschiedenis: ook de terugknop van de telefoon gaat eerst terug naar de chat.
+// `gesprekBeurt` telt elke keer dat ze open- of dichtgaat en elke tik op een gesprek: wat daarna pas laadt, komt te laat (28/12/2026).
+let gesprekBeurt=0;
 function toonPaneel(open){
  if(open===paneelOpen)return;
- paneelOpen=open;toonFout('');teken();
+ gesprekBeurt++;paneelOpen=open;toonFout('');teken();
  if(open&&!history.state?.gesprekken)history.pushState({...history.state,gesprekken:true},'');
  if(!open&&history.state?.gesprekken)history.back();
  vloeiWissel(root.querySelector(open?'#vraag-paneel':'#vraag-lijst'),open?1:-1);
@@ -328,9 +340,9 @@ function tekenPaneel(){
   vraagWeg(false);
   weg.onclick=async()=>{
    if(weg.dataset.zeker!=='ja'){vraagWeg(true);setTimeout(()=>{if(weg.isConnected)vraagWeg(false);},4000);return;}
-   weg.disabled=true;
+   weg.disabled=g.weg=true;
    try{await deleteChat(g.id);gesprekken=gesprekken.filter(x=>x.id!==g.id);if(g.id===gesprek.id)nieuwGesprek();toonFout('');}
-   catch(error){toonFout(t(error.message));}
+   catch(error){g.weg=false;toonFout(t(error.message));}
    teken();root.querySelector('#vraag-paneel h1')?.focus({preventScroll:true});
   };
   vak.append(open,weg);return vak;
@@ -339,18 +351,20 @@ function tekenPaneel(){
 }
 async function openGesprek(id){
  if(id===gesprek.id){naarChat();return;}
+ const beurt=++gesprekBeurt;
  try{
   const bewaard=await getChat(id),inhoud=uitOpslag(bewaard?.berichten);
+  if(beurt!==gesprekBeurt||!gesprekken.some(g=>g.id===id&&!g.weg))return;   // of de klant verwijderde het intussen
   if(!inhoud.length){gesprekken=gesprekken.filter(g=>g.id!==id);throw Error(t('Dit gesprek bestaat niet meer.'));}
   berichten=inhoud;gesprek={id};sinds=Date.now();getoond=berichten.length;bewaarHier();naarChat();
- }catch(error){teken();toonFout(t(error.message)||t('Dit gesprek laadt niet. Probeer het zo opnieuw.'));}
+ }catch(error){if(beurt!==gesprekBeurt)return;teken();toonFout(t(error.message)||t('Dit gesprek laadt niet. Probeer het zo opnieuw.'));}
 }
 
 function teken(){
  const lijst=root.querySelector('#vraag-lijst'),stuur=root.querySelector('#vraag-verstuur');
  // Het gesprek wordt telkens opnieuw getekend; alleen wat er sinds de vorige keer bij kwam, komt met een korte beweging in beeld.
  const nrVan=tot=>berichten.slice(0,tot).filter(x=>x.role==='assistant').length;
- lijst.replaceChildren(...berichten.map((b,i)=>bericht(b,false,i>=getoond,nrVan(i))),...(bezig?[bericht({role:'assistant',content:berichten.at(-1)?.foto===true?t('Ik bekijk je foto…'):t('Even denken…')},true,!wachtGetoond,nrVan(berichten.length))]:[]));
+ zetKinderen(lijst,[...berichten.map((b,i)=>bericht(b,false,i>=getoond,nrVan(i))),...(bezig?[bericht({role:'assistant',content:berichten.at(-1)?.foto===true?t('Ik bekijk je foto…'):t('Even denken…')},true,!wachtGetoond,nrVan(berichten.length))]:[])]);
  getoond=berichten.length;wachtGetoond=bezig;kopBotje.zetBasis(botjeBasis());
  lijst.setAttribute('aria-busy',String(bezig));
  if(bezig&&paneelOpen){toonPaneel(false);return;}

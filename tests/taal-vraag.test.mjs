@@ -323,7 +323,7 @@ test('de chatpagina: vertaald voor ze iets tekent, getallen en datums via taal.j
  assert.match(pagina,/el\('span','vraag-voorstel-naam',regel\.vervangen_door\?`\$\{regel\.oefening\} → \$\{regel\.vervangen_door\}`:regel\.oefening\)/);
  assert.match(pagina,/if\(voorstel\.reden\)kaart\.append\(el\('p','vraag-voorstel-reden',voorstel\.reden\)\);/);
  // Het gesprek: de tekst van een bericht en de titel van een gesprek gaan nooit door t().
- assert.match(pagina,/a\.append\(el\('span','vraag-tekst',content\)\);/);
+ assert.match(pagina,/delen\.push\(el\('span','vraag-tekst',content\)\);/);
  assert.match(pagina,/open\.append\(el\('strong','',g\.titel\),/);
  assert.doesNotMatch(pagina,/\bt\(\s*(?:content|g\.titel|voorstel\.reden|regel\.oefening|voorstel\.schema|vraag\.tekst|antwoord)\s*[,)]/);
  // Het antwoord: alleen de vaste zinnen van de server krijgen hun vertaling, op het moment dat het binnenkomt.

@@ -201,7 +201,7 @@ test('de workoutpagina: het lichaam wordt bij het laden gelezen, zonder het blad
  assert.match(pagina,/\n    render\(\);\n(?:    \/\/[^\n]*\n)+    leesLichaam\(\)\.then\(\(model\) => \{ if \(!lichaamGekozen\) lichaam = model; laadSpierkaart\(\); \}\);\n/);
  assert.doesNotMatch(pagina,/await leesLichaam\(\)/,'het laden van de workout en het blad wachten er niet op');
  // Het blad zelf wacht alleen op de figuur, hoogstens 2,5 seconden, zoals voorheen.
- assert.match(pagina,/const kaart = await Promise\.race\(\[laadSpierkaart\(\), new Promise\(\(klaar\) => setTimeout\(\(\) => klaar\(null\), 2500\)\)\]\);/);
+ assert.match(pagina,/const wachtOpFiguur = \(\) => Promise\.race\(\[laadSpierkaart\(\), new Promise\(\(klaar\) => setTimeout\(\(\) => klaar\(null\), 2500\)\)\]\);/);
  // Wisselen: de keuze wordt bewaard en het blad hertekend zonder opkomst en zonder confetti.
  assert.match(pagina,/lichaam = gekozen; lichaamGekozen = true;\n  bewaarLichaam\(gekozen\);\n  tekenKlaar\(kaart, true\);/);
  assert.match(pagina,/body\.classList\.toggle\('klaar-venster--stil', stil\);/);

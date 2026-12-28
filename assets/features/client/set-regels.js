@@ -32,8 +32,9 @@ export const setsTotaal=rij=>Math.max(rij.extra?1:Number(rij.slot?.sets)||1,rij.
 export const setsGedaan=rij=>rij.sets.filter(set=>setIngevuld(set,rij.cardio)).length;
 export const isBegonnen=rij=>rij.sets.some(setBegonnen);
 export const isKlaar=rij=>setsGedaan(rij)>=setsTotaal(rij);
-// Hoeveel sets er begonnen zijn: dat aantal gaat mee bij het afronden, want wat ontbreekt, vraagt de app eerst.
-export const setsBegonnen=oefeningen=>(oefeningen||[]).reduce((n,rij)=>n+rij.sets.filter(setBegonnen).length,0);
+// Hoeveel sets er begonnen zijn: dat aantal gaat mee bij het afronden, want wat ontbreekt, vraagt de app eerst. De kilo's die na een
+// wissel naar cardio nog in een set staan, of omgekeerd de minuten, gaan niet mee en tellen dus niet.
+export const setsBegonnen=oefeningen=>(oefeningen||[]).reduce((n,rij)=>n+rij.sets.filter(set=>setIngevuld(set,rij.cardio)||ontbreekt(set,rij.cardio)).length,0);
 // Waar de klant verdergaat: de oefening waar hij het laatst iets bij invulde, als die niet af is; anders de volgende die
 // niet af is, en dan pas wat hij oversloeg. Alles af: null.
 export function verderMet(oefeningen){
