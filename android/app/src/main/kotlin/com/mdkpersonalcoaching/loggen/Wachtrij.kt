@@ -113,16 +113,16 @@ class Wachtrij(private val sessie: Sessie, private val map: File, private val pl
     /**
      * Bewaren via de wachtrij. Met verbinding: meteen naar de server. Zonder: [Uitkomst.Wacht], en de rij gaat later
      * vanzelf mee. Een weigering van de server blijft een fout (de oproeper toont ze). Niet af te breken: verdwijnt het
-     * scherm onderweg, dan loopt het bewaren door.
+     * scherm onderweg, dan loopt het bewaren door. `gewijzigd`: er vertrok al een andere versie van deze rij.
      */
-    suspend fun bewaar(tabel: String, rij: JsonObject): Uitkomst = withContext(NonCancellable) {
+    suspend fun bewaar(tabel: String, rij: JsonObject, gewijzigd: Boolean = false): Uitkomst = withContext(NonCancellable) {
         slot.withLock {
             zorg()
             val klaar = bereid(tabel, rij)
             val plaats = plaats(tabel, klaar)?.takeIf { voor != null && klaar["user_id"].tekst == voor }
             val vorige = plaats?.let { p -> _items.value.firstOrNull { it.plaats == p } }
             // Eerst op het toestel: stopt de app onderweg, dan gaat de registratie de volgende keer mee.
-            val item = plaats?.let { WachtItem(it, tabel, klaar, vorige?.sinds ?: nu(), UUID.randomUUID().toString(), gewijzigd = vorige != null && (vorige.gewijzigd || vorige.rij["data"] != klaar["data"])) }
+            val item = plaats?.let { WachtItem(it, tabel, klaar, vorige?.sinds ?: nu(), UUID.randomUUID().toString(), gewijzigd = gewijzigd || vorige != null && (vorige.gewijzigd || vorige.rij["data"] != klaar["data"])) }
             val opgeslagen = item?.let(::zet) == true
             try {
                 val bewaard = stuur(tabel, klaar)
@@ -257,6 +257,9 @@ class Wachtrij(private val sessie: Sessie, private val map: File, private val pl
 
     /** Het id van de rij die de server maakte voor dit aanvraag-id, als de wachtrij ze verstuurde. */
     fun bewijs(requestId: String): String? = bewijzen[requestId]?.id?.id
+
+    /** Wacht deze registratie nog, of verstuurde de wachtrij ze al? */
+    fun kent(aanvraag: String) = bewijzen[aanvraag] != null || _items.value.any { it.requestId == aanvraag }
 
     /** Bij uitloggen: alles weg, van iedereen. Wat nog wachtte, is daarna verloren. */
     fun wis() {

@@ -22,6 +22,7 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -45,6 +46,8 @@ class Kern(val sessie: Sessie, val geheugen: Geheugen, val statisch: Statisch, v
     val online = MutableStateFlow(true)
     /** De klant tikte op "Je hebt weer verbinding. Tik om te verversen.": een scherm leest opnieuw. */
     val ververs = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    /** Per training op het toestel: het scherm dat het laatst openging (TrainingModel). */
+    val laatsteScherm = HashMap<String, Any>()
     /** Voor wat blijft lopen als een scherm verdwijnt: versturen, uitloggen. */
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     val gezondheid = GezondheidKoppeling(this, bron)
@@ -122,7 +125,7 @@ class Oefenlijst(private val kern: Kern) {
         val index = films(); val naam = OefenVideo.naam(index, oefening) ?: return null
         if (Taal.engels && engels == null) engels = json("data/exercise-video/tekst-en.json")
         val video = index["videos"][naam]
-        return OefenVideo(naam, video["uitleg"].waar == true, (if (Taal.engels) engels["videos"][naam] else null) ?: video["tekst"])
+        return OefenVideo(naam, video["uitleg"].waar == true, video["uitleg"].waar == true && video["hoog"].waar == true, video["van"].tekst == oefening, (if (Taal.engels) engels["videos"][naam] else null) ?: video["tekst"])
     }
 
     /** Het figuur dat een oefening zonder eigen video voordoet. Laadt het niet: niets, en een volgende keer opnieuw. */
@@ -192,6 +195,7 @@ class WorkoutsModel(private val kern: Kern) : ViewModel() {
 class TrainingModel(private val kern: Kern, val workout: Workout, val datum: String) : ViewModel() {
     private val wie = kern.sessie.tokens?.userId.orEmpty()
     private val sleutel = Concept.sleutel(wie, workout, datum)
+    private val dit = Any().also { kern.laatsteScherm[sleutel] = it }
 
     var concept by mutableStateOf(Concept.lees(kern.geheugen.lees(sleutel)) ?: Concept()); private set
     var slots by mutableStateOf<List<Slot>>(emptyList()); private set
@@ -205,8 +209,9 @@ class TrainingModel(private val kern: Kern, val workout: Workout, val datum: Str
     var melding by mutableStateOf<String?>(null); private set
     /** De sets waar het blad bij het afronden naar vraagt, zoals ze waren toen het openging. Leeg: er is niets te vragen. */
     var vraag by mutableStateOf<List<HalveSet>>(emptyList())
-    /** De net afgeronde training, voor het blad erna. */
+    /** De net afgeronde training, voor het blad erna. Kwam er iets bij terwijl ze bewaard werd, dan volgt dat blad pas als ook dat bewaard is. */
     var klaar by mutableStateOf<JsonElement?>(null)
+    private fun toonBlad(rij: JsonElement) { if (concept.bladVolgt && !heeftWijzigingen) { zet(concept.copy(bladVolgt = false)); klaar = rij } }
 
     init {
         viewModelScope.launch { laad() }
@@ -217,8 +222,8 @@ class TrainingModel(private val kern: Kern, val workout: Workout, val datum: Str
     }
 
     val wachtrij get() = kern.wachtrij.items
-    /** Deze training staat nog op het toestel en wacht op verbinding. */
-    fun wacht(items: List<WachtItem>) = !afgerond && items.any { it.plaats == "workout_logs|${concept.aanvraag}" }
+    /** Deze training staat nog op het toestel en wacht op verbinding, zoals ze nu is. Terwijl er bewaard wordt, is dat nog niet geweten. */
+    fun wacht(items: List<WachtItem>) = !bezig && !afgerond && items.any { it.plaats == "workout_logs|${concept.aanvraag}" && isDit(TrainingRegels.vinger(it.rij["data"]["sets"].lijst)) }
 
     val afgerond get() = concept.afgerondId != null
     /** Bewaard: op de server, of zonder verbinding in de wachtrij van dit toestel. */
@@ -228,12 +233,10 @@ class TrainingModel(private val kern: Kern, val workout: Workout, val datum: Str
     val begonnen get() = slots.any(::isBegonnen)
     /** De sets waar nog een vak van ontbreekt. */
     val halve get() = TrainingRegels.halve(slots, concept)
-    /** Staan er sets op het toestel die nog niet in de bewaarde training zitten? Een set met een vak te weinig is ook een wijziging. */
-    val heeftWijzigingen: Boolean get() = when {
-        !afgerond -> concept.ingediend?.let { (concept.gewijzigd ?: 0) > it } == true
-        halve.isNotEmpty() -> true
-        else -> try { TrainingRegels.vinger(TrainingRegels.bouw(slots, concept)) != concept.opgeslagen } catch (_: AppFout) { true }
-    }
+    /** Staan precies deze sets op het toestel? Een set met een vak te weinig is ook een wijziging. */
+    private fun isDit(vinger: String?) = halve.isEmpty() && try { TrainingRegels.zelfdeSets(TrainingRegels.bouw(slots, concept), vinger) } catch (_: AppFout) { false }
+    /** Staan er sets op het toestel die nog niet in de bewaarde training zitten? */
+    val heeftWijzigingen: Boolean get() = if (afgerond) !isDit(concept.opgeslagen) else concept.ingediend?.let { (concept.gewijzigd ?: 0) > it } == true
     /**
      * Waar je verdergaat: de oefening waar je het laatst iets bij invulde, als die nog niet af is; anders de eerstvolgende
      * die niet af is. Is alles af, dan is er geen.
@@ -270,6 +273,9 @@ class TrainingModel(private val kern: Kern, val workout: Workout, val datum: Str
      */
     private fun zet(nieuw: Concept) {
         if (nieuw == concept) return
+        // Ging dit scherm dicht terwijl het bewaarde, dan krijgt het zijn antwoord nog. Staat de training intussen op een nieuw scherm
+        // open, dan gaat voor wat de klant daar doet.
+        if (!viewModelScope.isActive && kern.laatsteScherm[sleutel] !== dit) return
         if (nieuw.zelfdeInvoer(concept)) concept = nieuw
         else { concept = nieuw.copy(gewijzigd = System.currentTimeMillis()); melding = null; fout = null }
         kern.geheugen.schrijf(sleutel, concept.alsJson())
@@ -297,7 +303,10 @@ class TrainingModel(private val kern: Kern, val workout: Workout, val datum: Str
             // Kwam de vorige poging toch aan terwijl de verbinding wegviel, of verstuurde de wachtrij ze, dan is deze
             // training al afgerond.
             if (!afgerond) historie.firstOrNull { it["request_id"].tekst == concept.aanvraag }?.let { rij ->
-                zet(concept.copy(afgerondId = rij["id"].id, opgeslagen = TrainingRegels.vinger(rij["data"]["sets"].lijst)))
+                val sets = rij["data"]["sets"].lijst
+                // Staat er iets anders dan wat er het laatst vertrok, dan kan deze historie van ervoor zijn: wat er bewaard is, blijft onbekend.
+                val klopt = concept.opgeslagen == null || TrainingRegels.zelfdeSets(sets, concept.opgeslagen)
+                zet(concept.copy(afgerondId = rij["id"].id, opgeslagen = if (klopt) TrainingRegels.vinger(sets) else TrainingRegels.ONBEKEND))
                 if (melding == Wachtrij.wachtTekst("workout_logs")) melding = null
             }
         } catch (f: AppFout) {
@@ -308,9 +317,11 @@ class TrainingModel(private val kern: Kern, val workout: Workout, val datum: Str
     private suspend fun herken() { if (!afgerond && geladen) leesHistorie() }
 
     private fun bouwSlots() {
-        slots = TrainingRegels.slots(workout, boek, concept)
+        // Wijzigde de coach het schema intussen, dan staat eerst alles weer bij zijn oefening.
+        val nu = TrainingRegels.volg(workout, concept, boek)
+        slots = TrainingRegels.slots(workout, boek, nu)
         // Velden starten leeg: de vorige sessie (of het doel) staat als grijze voorbeeldwaarde in het vak.
-        zet(concept.copy(sets = slots.filter { it.sleutel !in concept.sets }.associate { it.sleutel to List(it.sets) { SetInvoer() } } + concept.sets))
+        zet(nu.copy(sets = slots.filter { it.sleutel !in nu.sets }.associate { it.sleutel to List(it.sets) { SetInvoer() } } + nu.sets))
     }
 
     /** Laadde de oefenlijst eerst niet volledig en nu wel, dan krijgen de oefeningen hun naam, uitleg en beeld alsnog. */
@@ -350,7 +361,7 @@ class TrainingModel(private val kern: Kern, val workout: Workout, val datum: Str
 
     /** Wisselen voor vandaag: de sets en de notitie blijven bij de plaats in het schema staan. `null` zet terug. */
     fun wissel(slot: Slot, naar: Oefening?) {
-        val schema = TrainingRegels.uitSchema(workout.oefeningen.getOrNull(slot.sleutel.toIntOrNull() ?: return) ?: return, boek).oefening
+        val schema = TrainingRegels.uitSchema(TrainingRegels.oefeningen(workout, concept).getOrNull(slot.sleutel.toIntOrNull() ?: return) ?: return, boek).oefening
         val wissels = if (naar == null || naar.id == schema.id) concept.wissels - slot.sleutel
         else concept.wissels + (slot.sleutel to Wissel(naar.id, naar.naam, naar.cardio, schema.id, schema.naam))
         zet(concept.copy(wissels = wissels))
@@ -382,25 +393,35 @@ class TrainingModel(private val kern: Kern, val workout: Workout, val datum: Str
             putJsonObject("data") { put("datum", datum); put("program_id", workout.programmaId); put("workout_id", workout.id); put("workout_name", workout.naam); put("sets", JsonArray(sets)) }
             if (eerder == null) put("request_id", concept.aanvraag) else eerder.toLongOrNull()?.let { put("id", it) } ?: put("id", eerder)
         }
+        // Vertrok er al een andere versie, dan heeft de server die misschien, ook al kwam er geen antwoord: dat moet de wachtrij weten.
+        val gewijzigd = concept.opgeslagen?.let { !TrainingRegels.zelfdeSets(sets, it) } == true
+        // Pas het antwoord zegt wat er bewaard is. Is dit de enige versie die ooit vertrok, dan kan ook de historie later nog bevestigen
+        // dat ze aankwam (`leesHistorie`). Anders niet: een oudere kan er nog overheen gaan.
+        val vinger = TrainingRegels.vinger(sets)
+        zet(concept.copy(opgeslagen = if (eerder != null || gewijzigd || kern.wachtrij.kent(concept.aanvraag)) TrainingRegels.ONBEKEND else vinger, bladVolgt = eerder == null || concept.bladVolgt))
+        val vertrokken = System.currentTimeMillis()
         viewModelScope.launch {
             try {
-                val bewaard = when (val uit = kern.wachtrij.bewaar("workout_logs", rij)) {
+                val bewaard = when (val uit = kern.wachtrij.bewaar("workout_logs", rij, gewijzigd)) {
                     is Uitkomst.Bewaard -> uit.rij
                     is Uitkomst.Wacht -> {
                         // Geen verbinding: geen fout. De training staat in de wachtrij (met hetzelfde aanvraag-id) en gaat
                         // vanzelf mee. Tot dan kan de klant nog sets bijwerken; opnieuw afronden vervangt wat wacht. Het
-                        // blad toont wat de app zelf weet, zonder records.
-                        zet(concept.copy(ingediend = System.currentTimeMillis()))
-                        melding = Wachtrij.wachtTekst("workout_logs")
-                        klaar = uit.item.rij
+                        // blad toont wat de app zelf weet, zonder records. Kwam er iets bij terwijl het bewaren bleef hangen, dan zit
+                        // dat er niet in: daarom telt het moment waarop ze vertrok.
+                        zet(concept.copy(ingediend = vertrokken, opgeslagen = vinger))
+                        if (!heeftWijzigingen) melding = Wachtrij.wachtTekst("workout_logs")
+                        toonBlad(uit.item.rij)
                         return@launch
                     }
                 }
                 val id = bewaard["id"].id ?: throw AppFout(t("Opslaan werd niet bevestigd. Probeer opnieuw."), 502)
-                zet(concept.copy(afgerondId = id, opgeslagen = TrainingRegels.vinger(sets)))
+                zet(concept.copy(afgerondId = id, opgeslagen = vinger))
+                // Staat de klant intussen op het beginscherm, dan ziet hij daar meteen dat het gelukt is.
+                kern.wachtrij.meldVerstuurd("workout_logs")
                 historie = listOf(bewaard) + historie.filter { it["id"].id != id }
                 melding = if (eerder == null) meervoud(sets.size, "Training opgeslagen: 1 set.", "Training opgeslagen: {n} sets.") else meervoud(sets.size, "Training bijgewerkt: 1 set.", "Training bijgewerkt: {n} sets.")
-                if (eerder == null) klaar = bewaard
+                toonBlad(bewaard)
             } catch (f: AppFout) {
                 // Zonder verbinding is er niets kwijt: de sets staan op het toestel en het aanvraag-id blijft hetzelfde.
                 fout = if (f.status == null) t("Geen verbinding. Je training staat veilig op dit toestel. Tik opnieuw op de knop zodra je verbinding hebt.") else t("Opslaan is niet gelukt. {reden}", "reden" to f.tekst)

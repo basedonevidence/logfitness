@@ -13,7 +13,7 @@ import { toonPdf } from './pdf-viewer.js';
 import { phases } from './target-fields.js';
 import {
   reportPeriod, controleerPeriode, beschikbareGrafieken, kiesHoogtepunten, pasSelectieAan,
-  TEMPLATES, templateVan, RAPPORT_GRAFIEKEN,
+  TEMPLATES, templateVan, RAPPORT_GRAFIEKEN, bestandsnaamUitKop,
 } from './report-model.js';
 
 const container = document.getElementById('rapport-inhoud');
@@ -36,7 +36,7 @@ async function sessieToken() {
   return data.session.access_token;
 }
 
-/** Vraagt een PDF op en geeft hem terug als blob. Gebruikt voor de rechtstreekse download,
+/** Vraagt een PDF op en geeft hem terug als blob, met de bestandsnaam van de server. Gebruikt voor de rechtstreekse download,
  *  die geen database nodig heeft en dus ook werkt voor de rapporttabel bestaat. */
 async function haalPdf(actie, body) {
   const antwoord = await fetch(`/api/v2/coach/report/${actie}`, {
@@ -50,7 +50,7 @@ async function haalPdf(actie, body) {
     fout.code = inhoud?.error?.code;
     throw fout;
   }
-  return antwoord.blob();
+  return { blob: await antwoord.blob(), naam: bestandsnaamUitKop(antwoord.headers.get('Content-Disposition')) };
 }
 
 const api = async (actie, { methode = 'POST', body = null, query = '' } = {}) => {
@@ -76,6 +76,7 @@ async function laad() {
   if (!klant) throw new Error('Deze klant bestaat niet of je hebt geen toegang.');
   state.klant = klant;
   document.getElementById('klant-naam').textContent = klant.voornaam || 'Klant';
+  document.getElementById('klant-regel').textContent = klant.email || 'geen e-mailadres';
   document.getElementById('terug-klant').href = `/coach/klant.html?id=${encodeURIComponent(klant.id)}`;
   document.title = `Voortgangsrapport ${klant.voornaam || ''} — MDK Coaching`;
 
@@ -144,8 +145,8 @@ async function hervatConcept() {
     if (!antwoord.ok) throw new Error('De bewaarde PDF van dit concept kon niet worden geopend.');
     const blob = await antwoord.blob();
     state.verouderd = false;
-    state.voorvertoning = { id: c.id, paginas: c.paginas, bytes: c.pdf_bytes || blob.size, sha256: c.pdf_sha256, bewaard: true, url: URL.createObjectURL(blob), blob, bestandsnaam: `mdk-voortgangsrapport-${(state.klant.voornaam || 'klant').toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${c.period_from}-tot-${c.period_to}.pdf` };
-    meld(`Concept van ${datumNL(String(c.created_at).slice(0, 10))} hervat. De bewaarde voorvertoning staat onderaan; wijzig je iets, dan maak je een nieuwe.`, 'ok');
+    state.voorvertoning = { id: c.id, paginas: c.paginas, bytes: c.pdf_bytes || blob.size, sha256: c.pdf_sha256, bewaard: true, url: URL.createObjectURL(blob), blob, bestandsnaam: bestandsnaamUitKop(antwoord.headers.get('Content-Disposition')) };
+    meld(`Concept van ${datumNL(String(c.created_at).slice(0, 10))} hervat.`, 'ok');
   } catch (probleem) {
     state.voorvertoning = null;
     meld(`Concept hervat, maar ${probleem.message.charAt(0).toLowerCase()}${probleem.message.slice(1)} Maak een nieuwe voorvertoning.`, 'fout');
@@ -184,55 +185,58 @@ const datumNL = datum => {
   return `${Number(d)}/${Number(m)}/${j}`;
 };
 const bruikbaar = () => state.beschikbaar.filter(g => g.beschikbaar);
+const nl = waarde => Number(waarde).toLocaleString('nl-BE', { maximumFractionDigits: 1 });
+const korteDatum = datum => { const [, m, d] = datum.split('-'); return `${Number(d)}/${Number(m)}`; };
+// Hoe een telling heet, hangt af van wat er geteld wordt.
+const telwoord = (g, aantal) => g.bron === 'workouts' ? (aantal === 1 ? 'training' : 'trainingen') : g.bron === 'metingen' ? (aantal === 1 ? 'meting' : 'metingen') : (aantal === 1 ? 'dag gelogd' : 'dagen gelogd');
+const aantalPunten = g => g.punten.filter(p => typeof p.value === 'number').length;
+const totaalSessies = g => g.punten.reduce((som, p) => som + (p.value || 0), 0);
+/** Eén regel die zegt wat er vergeleken wordt: van, naar en het verschil. */
+function vanNaar(g) {
+  const v = g.vergelijking;
+  if (g.key === 'sessies') { const t = totaalSessies(g); return { groot: `${t} ${t === 1 ? 'training' : 'trainingen'}`, klein: `in ${g.punten.length} ${g.punten.length === 1 ? 'week' : 'weken'}` }; }
+  const tel = `${aantalPunten(g)} ${telwoord(g, aantalPunten(g))}`;
+  if (!v.betrouwbaar) return { groot: '—', klein: tel };
+  const eenheid = g.eenheid && g.eenheid !== 'stappen' ? ` ${g.eenheid}` : '';
+  const verschil = `${v.verschil > 0 ? '+' : v.verschil < 0 ? '−' : ''}${nl(Math.abs(v.verschil))}`;
+  const waar = v.perWeek ? 'eerste week → laatste week' : `${korteDatum(v.start.datum)} → ${korteDatum(v.eind.datum)}`;
+  return { groot: `${nl(v.start.waarde)} → ${nl(v.eind.waarde)}${eenheid}`, klein: `${verschil} · ${waar}`, tel };
+}
 
 function kopblok() {
   const dagen = state.periode.dagen;
   const tekort = bruikbaar().length < templateVan(state.template).grafieken;
+  const weken = [4, 8, 12].map(w => `<button type="button" class="knop knop--stil${dagen === w * 7 && state.periode.tot === reportPeriod(vandaag).tot ? ' gekozen' : ''}" data-weken="${w}">${w} weken</button>`).join('');
   return `<section class="rapport-blok">
-    <div class="rapport-kop">
-      <div>
-        <h2>Periode</h2>
-        <p class="stil">Beide datums tellen mee. Standaard staan hier de laatste 28 volledig afgeronde dagen; vandaag telt nog niet mee omdat die dag nog loopt.</p>
-      </div>
-      <p class="rapport-ontvanger"><span class="lbl">Rapport voor</span>${e(state.klant.voornaam || 'Klant')}<br><span class="adres">${e(state.klant.email || 'geen e-mailadres')}</span></p>
-    </div>
+    <h2>Periode</h2>
     <div class="rapport-periode">
       <label for="periode-van">Van<input type="date" id="periode-van" value="${state.periode.van}" max="${vandaag}"></label>
       <label for="periode-tot">Tot en met<input type="date" id="periode-tot" value="${state.periode.tot}" max="${vandaag}"></label>
-      <button type="button" class="knop knop--stil" id="periode-standaard">Laatste 28 dagen</button>
-      <p class="rapport-periode-uitkomst">${dagen} ${dagen === 1 ? 'dag' : 'dagen'}, van ${datumNL(state.periode.van)} tot en met ${datumNL(state.periode.tot)}</p>
+      ${weken}
+      <p class="rapport-periode-uitkomst">${dagen} ${dagen === 1 ? 'dag' : 'dagen'}</p>
     </div>
     ${state.melding ? `<p class="melding melding--${state.melding.soort}">${e(state.melding.tekst)}</p>` : ''}
     ${doelRegel()}
-    ${state.concept ? `<div class="rapport-hervat" role="status"><span>Er staat nog een concept klaar van ${e(datumNL(String(state.concept.created_at).slice(0, 10)))} (${e(templateVan(state.concept.template)?.naam || state.concept.template)}, ${e(datumNL(state.concept.period_from))} tot en met ${e(datumNL(state.concept.period_to))}).</span><button type="button" class="knop" id="hervat-concept">Concept hervatten</button><button type="button" class="knop knop--stil" id="nieuw-beginnen">Nieuw beginnen</button></div>` : ''}
-    ${tekort ? `<p class="rapport-waarschuwing">Er zijn ${bruikbaar().length} bruikbare grafieken in deze periode en dit sjabloon draagt er ${templateVan(state.template).grafieken}. Kies een kleiner sjabloon of een ruimere periode. Het rapport wordt niet opgevuld met verzonnen gegevens.</p>` : ''}
+    ${state.concept ? `<div class="rapport-hervat" role="status"><span>Concept van ${e(datumNL(String(state.concept.created_at).slice(0, 10)))}: ${e(templateVan(state.concept.template)?.naam || state.concept.template)}, ${e(datumNL(state.concept.period_from))} tot en met ${e(datumNL(state.concept.period_to))}</span><button type="button" class="knop" id="hervat-concept">Concept hervatten</button><button type="button" class="knop knop--stil" id="nieuw-beginnen">Nieuw beginnen</button></div>` : ''}
+    ${tekort ? `<p class="rapport-waarschuwing">${bruikbaar().length} bruikbare grafieken, dit sjabloon vraagt er ${templateVan(state.template).grafieken}.</p>` : ''}
   </section>`;
 }
 
 function overzichtblok() {
   const kaarten = bruikbaar().map(g => {
-    const v = g.vergelijking;
-    // Bij trainingen zegt een verschil tussen weken weinig; het totaal in de periode wel.
-    const totaalSessies = g.key === 'sessies' ? g.punten.reduce((som, p) => som + (p.value || 0), 0) : null;
-    const waarde = totaalSessies !== null
-      ? `${totaalSessies} ${totaalSessies === 1 ? 'training' : 'trainingen'}`
-      : v.betrouwbaar
-        ? `${v.verschil > 0 ? '+' : ''}${String(v.verschil).replace('.', ',')}${g.eenheid ? ' ' + g.eenheid : ''}`
-        : '—';
-    const punten = g.punten.filter(p => typeof p.value === 'number').length;
+    const r = vanNaar(g);
     return `<article class="rapport-kengetal">
       <h3>${e(g.label || g.kop)}</h3>
-      <strong>${e(waarde)}</strong>
+      <strong>${e(r.groot)}</strong>
       ${vonkje(g)}
-      <p class="stil">${totaalSessies !== null ? `verdeeld over ${g.punten.length} ${g.punten.length === 1 ? 'week' : 'weken'}` : v.betrouwbaar ? `${v.metingen} metingen, ${e(datumNL(v.start.datum))} naar ${e(datumNL(v.eind.datum))}` : e(v.reden)}</p>
+      <p class="rapport-verschil">${e(r.klein)}</p>
       ${['volgens plan', 'tegen de richting in'].includes(g.duiding?.oordeel) ? `<span class="rapport-richting" data-oordeel="${e(g.duiding.oordeel)}">${e(g.duiding.oordeel)}</span>` : ''}
-      <p class="rapport-bron">${punten} ${punten === 1 ? 'meting' : 'metingen'} in deze periode</p>
+      ${r.tel ? `<p class="rapport-bron">${e(r.tel)}</p>` : ''}
     </article>`;
   }).join('');
   return `<section class="rapport-blok">
-    <h2>Wat er in deze periode gemeten is</h2>
-    <p class="stil">Alleen echte registraties. Een lege plek betekent dat er niets gelogd is, niet dat er nul gemeten is.</p>
-    <div class="rapport-kengetallen">${kaarten || '<p class="empty-state">Geen enkele bruikbare meting in deze periode.</p>'}</div>
+    <h2>Gemeten</h2>
+    <div class="rapport-kengetallen">${kaarten || '<p class="empty-state">Niets gelogd in deze periode</p>'}</div>
   </section>`;
 }
 
@@ -275,7 +279,6 @@ function sjabloonblok() {
       ${miniatuur(t.grafieken)}
       <span class="naam">${e(t.naam)}</span>
       <span class="maat">${t.grafieken} grafieken · ${e(t.paginas)} ${t.paginas === '1' ? 'pagina' : "pagina's"}</span>
-      <span class="uitleg">${e(t.uitleg)}</span>
       ${genoeg ? '' : `<span class="krap">Nu ${bruikbaar().length} bruikbaar</span>`}
     </button>`;
   }).join('');
@@ -290,7 +293,6 @@ function miniatuur(aantal) {
 
 function grafiekenblok() {
   const aantal = templateVan(state.template).grafieken;
-  const oefeningen = state.voortgang.exercises || [];
   const rijen = state.selectie.map((key, index) => {
     const g = state.beschikbaar.find(item => item.key === key);
     if (!g) return '';
@@ -305,65 +307,81 @@ function grafiekenblok() {
           <button type="button" data-omlaag="${e(key)}" aria-label="${e(g.label)} omlaag" ${index === state.selectie.length - 1 ? 'disabled' : ''}>▼</button>
         </span>
       </div>
-      ${['strength', 'e1rm'].includes(g.key) && oefeningen.length > 1 ? `<label class="rapport-oefening">Oefening<select data-oefening>${oefeningen.map(o => `<option value="${e(o.id)}" ${o.id === (g.oefening?.id) ? 'selected' : ''}>${e(o.name)}</option>`).join('')}</select></label>` : ''}
-      ${buiten ? '<p class="rapport-valt-weg">Valt buiten dit sjabloon. Vink deze of een andere grafiek uit.</p>' : ''}
-      <p class="rapport-grafiek-feit">${g.vergelijking.betrouwbaar ? `${g.vergelijking.metingen} metingen · ${String(g.vergelijking.start.waarde).replace('.', ',')} naar ${String(g.vergelijking.eind.waarde).replace('.', ',')} ${e(g.eenheid)}${g.vergelijking.herhalingen ? ` · ${g.vergelijking.herhalingen.start} herhalingen` : ''}` : e(g.vergelijking.reden)}</p>
-      <label class="rapport-toelichting">Toelichting voor de klant<input type="text" maxlength="240" data-toelichting="${e(key)}" value="${e(state.toelichting[key] || '')}" placeholder="Bijvoorbeeld: meer gewicht bij hetzelfde aantal herhalingen."></label>
+      ${oefeningKeuze(g)}
+      ${buiten ? '<p class="rapport-valt-weg">Buiten dit sjabloon</p>' : ''}
+      <p class="rapport-grafiek-feit">${e(feit(g))}</p>
+      <label class="rapport-toelichting">Toelichting voor de klant<input type="text" maxlength="240" data-toelichting="${e(key)}" value="${e(state.toelichting[key] || '')}"></label>
     </li>`;
   }).join('');
 
-  const rest = state.beschikbaar.filter(g => !state.selectie.includes(g.key)).map(g => `<li class="rapport-grafiek${g.beschikbaar ? '' : ' onbruikbaar'}" data-key="${e(g.key)}">
+  const rest = bruikbaar().filter(g => !state.selectie.includes(g.key)).map(g => `<li class="rapport-grafiek${g.beschikbaar ? '' : ' onbruikbaar'}" data-key="${e(g.key)}">
       <div class="rapport-grafiek-kop">
-        <label class="rapport-vink"><input type="checkbox" data-kies="${e(g.key)}" ${g.beschikbaar ? '' : 'disabled'} aria-label="${e(g.label || g.kop)} in het rapport"><span>${e(g.label || g.kop)}</span></label>
+        <label class="rapport-vink"><input type="checkbox" data-kies="${e(g.key)}" aria-label="${e(g.label || g.kop)} in het rapport"><span>${e(g.label || g.kop)}</span></label>
         <span class="rapport-grafiek-maat">${e(g.eenheid)}</span>
       </div>
-      <p class="rapport-grafiek-feit">${g.beschikbaar ? (g.vergelijking.betrouwbaar ? `${g.vergelijking.metingen} metingen` : e(g.vergelijking.reden)) : e(g.reden)}</p>
+      ${oefeningKeuze(g)}
+      <p class="rapport-grafiek-feit">${e(feit(g))}</p>
     </li>`).join('');
 
   return `<section class="rapport-blok">
     <div class="rapport-blok-kop"><h2>Grafieken</h2><p class="rapport-teller${state.teveel ? ' teveel' : ''}" role="status">${state.selectie.length} van ${aantal} geselecteerd${state.teveel ? ` · vink er ${state.teveel} uit` : ''}</p></div>
-    <p class="stil">Vink aan, sleep of gebruik de pijltjes om te ordenen. De volgorde hier is de volgorde in de PDF.</p>
-    ${state.teveel ? `<p class="rapport-waarschuwing">Dit sjabloon draagt ${aantal} grafieken en er staan er ${state.selectie.length} aangevinkt. Er wordt niets vanzelf geschrapt: kies zelf welke ${state.teveel === 1 ? 'grafiek' : `${state.teveel} grafieken`} je uitvinkt. Nu buiten het sjabloon: ${state.vervalt.map(k => e((state.beschikbaar.find(g => g.key === k) || {}).label || k)).join(', ')}.</p>` : ''}
+    ${state.teveel ? `<p class="rapport-waarschuwing">Vink ${state.teveel === 1 ? 'één grafiek' : `${state.teveel} grafieken`} uit. Buiten het sjabloon: ${state.vervalt.map(k => e((state.beschikbaar.find(g => g.key === k) || {}).label || k)).join(', ')}.</p>` : ''}
     <ol class="rapport-grafieken gekozen-lijst">${rijen}</ol>
     <h3 class="rapport-subkop">Niet gekozen</h3>
     <ul class="rapport-grafieken">${rest || '<li class="empty-state">Alles staat al in het rapport.</li>'}</ul>
   </section>`;
 }
 
+/** De keuze van de oefening: enkel wat de klant in deze periode deed. */
+function oefeningKeuze(g) {
+  if (!g.oefeningen || g.oefeningen.length < 2) return '';
+  return `<label class="rapport-oefening">Oefening<select class="mdk-dp-select" data-oefening>${g.oefeningen.map(o => `<option value="${e(o.id)}" ${o.id === g.oefening?.id ? 'selected' : ''}>${e(o.name)} (${o.sessies}×)</option>`).join('')}</select></label>`;
+}
+function feit(g) {
+  const r = vanNaar(g);
+  if (g.key === 'sessies') return `${r.groot} ${r.klein}`;
+  return g.vergelijking.betrouwbaar ? `${r.groot} · ${r.klein} · ${r.tel}` : r.klein;
+}
+
 function tekstenblok() {
   return `<section class="rapport-blok">
     <h2>Jouw boodschap</h2>
     <label class="rapport-veld">Persoonlijke boodschap in het rapport
-      <textarea id="boodschap" rows="4" maxlength="1200" placeholder="Wat wil je dat deze klant onthoudt van deze periode?">${e(state.boodschap)}</textarea></label>
+      <textarea id="boodschap" rows="4" maxlength="1200">${e(state.boodschap)}</textarea></label>
     <label class="rapport-veld">Volgende focus
-      <textarea id="focus" rows="2" maxlength="300" placeholder="Waar gaan jullie de komende weken op letten?">${e(state.focus)}</textarea></label>
+      <textarea id="focus" rows="2" maxlength="300">${e(state.focus)}</textarea></label>
     <label class="rapport-veld">Korte tekst in de e-mail
-      <textarea id="mailbericht" rows="3" maxlength="2000" placeholder="Hierbij je voortgangsrapport. Je vindt het als PDF in bijlage.">${e(state.mailBericht)}</textarea></label>
+      <textarea id="mailbericht" rows="3" maxlength="2000">${e(state.mailBericht)}</textarea></label>
   </section>`;
+}
+
+/** Eén waarschuwing als versturen niet kan: waarom, en wat de coach dan wel kan doen. */
+function nietVersturen(v) {
+  const redenen = [];
+  if (state.database && !state.database.klaar) redenen.push(/nog niet/.test(state.database.reden || '') ? 'de rapporttabel ontbreekt in de databank' : 'de rapporttabel is niet bereikbaar');
+  if (!state.mail) redenen.push('de mailinstellingen zijn niet op te halen');
+  else if (!state.mail.klaar) redenen.push(`de mailinstelling ontbreekt (${(state.mail.ontbreekt || []).map(e).join(', ')})`);
+  if (!redenen.length) return '';
+  const zelf = v ? ` Download de PDF en mail hem zelf${state.klant.email ? ` naar <strong>${e(state.klant.email)}</strong>` : ''}.` : '';
+  return `<p class="rapport-waarschuwing" id="niet-versturen">Versturen kan nog niet: ${redenen.join(' en ')}.${zelf}</p>`;
 }
 
 function voorvertoningblok() {
   const v = state.voorvertoning;
-  const mailKlaar = state.mail?.klaar === true;
   return `<section class="rapport-blok rapport-voorvertoning">
     <div class="rapport-blok-kop"><h2>Voorvertoning</h2>${v ? `<p class="stil">${v.paginas ? `${v.paginas} ${v.paginas === 1 ? 'pagina' : "pagina's"} · ` : ''}${Math.round(v.bytes / 1024)} kB${v.bewaard ? '' : ' · niet bewaard'}</p>` : ''}</div>
     ${v
       ? `<div class="rapport-pdf-viewer" id="rapport-pdf" data-bewaard="${v.bewaard ? 'ja' : 'nee'}"><p class="rapport-pdf-laden">PDF tekenen…</p></div>
-         <p class="rapport-pdf-acties"><a class="knop knop--stil" href="${e(v.url)}" download="${e(v.bestandsnaam)}">PDF downloaden</a><a class="action-link" href="${e(v.url)}" target="_blank" rel="noopener">In een nieuw tabblad openen ↗</a></p>
-         <p class="stil">Dit is het bestand zelf, pagina voor pagina getekend. Wat je hier ziet, is wat je klant krijgt.</p>`
-      : `<p class="empty-state">Nog geen voorvertoning voor deze samenstelling. Maak er een om het rapport te zien.</p>`}
-    ${state.database && !state.database.klaar ? `<p class="rapport-waarschuwing">${e(state.database.reden)} Het rapport maken en downloaden werkt gewoon; alleen bewaren, versturen en de geschiedenis wachten daarop.</p>` : ''}
+         <p class="rapport-pdf-acties"><a class="knop knop--stil" href="${e(v.url)}" target="_blank" rel="noopener">In nieuw tabblad</a></p>`
+      : ''}
     <div class="rapport-acties">
       <button type="button" class="knop" id="maak-voorvertoning" ${state.bezig || state.teveel ? 'disabled' : ''}>${v ? 'Voorvertoning vernieuwen' : 'Maak voorvertoning'}</button>
       <button type="button" class="knop" id="download-pdf" ${state.bezig || state.teveel ? 'disabled' : ''}>PDF downloaden</button>
       <button type="button" class="knop" id="akkoord-versturen" ${v?.bewaard && !state.bezig && !state.verouderd && state.mail?.klaar ? '' : 'disabled'}>Akkoord &amp; versturen</button>
     </div>
-    <p class="rapport-verouderd" id="voorvertoning-verouderd" ${state.verouderd && v ? '' : 'hidden'}>Je hebt iets gewijzigd sinds deze voorvertoning. Wat hier staat is dus niet meer wat je zou versturen. Maak een nieuwe voorvertoning.</p>
+    <p class="rapport-verouderd" id="voorvertoning-verouderd" ${state.verouderd && v ? '' : 'hidden'}>Gewijzigd sinds deze voorvertoning. Maak een nieuwe voor je verstuurt.</p>
     ${v?.bewaard ? `<p class="rapport-bevestiging">Gaat naar <strong>${e(state.klant.voornaam || 'deze klant')}</strong> op <strong>${e(state.klant.email || 'geen adres')}</strong>, periode ${datumNL(state.periode.van)} tot en met ${datumNL(state.periode.tot)}, sjabloon ${e(templateVan(state.template).naam)}.</p>` : ''}
-    ${v && !v.bewaard ? `<p class="rapport-bevestiging">Deze PDF is niet bewaard en er is niets verstuurd. Download hem en stuur hem zelf naar <strong>${e(state.klant.email || 'je klant')}</strong>.</p>` : ''}
-    ${mailKlaar ? '' : `<p class="rapport-waarschuwing">${state.mail
-        ? `Versturen kan nog niet: de mailinstellingen ontbreken (${(state.mail.ontbreekt || []).map(e).join(', ')}). Bekijken, opslaan en downloaden werkt wel.`
-        : 'De stand van de mailinstellingen kon niet worden opgehaald.'}</p>`}
+    ${nietVersturen(v)}
   </section>`;
 }
 
@@ -372,14 +390,13 @@ function geschiedenisblok() {
   const label = { concept: 'Concept', verzenden: 'Bezig met verzenden', geaccepteerd: 'Aanvaard door de mailserver', mislukt: 'Mislukt', onzeker: 'Onzeker' };
   return `<section class="rapport-blok">
     <h2>Eerdere rapporten</h2>
-    <p class="stil">Een aanvaard rapport betekent dat de mailserver het bericht heeft aangenomen. Dat is niet hetzelfde als bezorgd in de inbox; daar krijgen we geen bevestiging van.</p>
     <ul class="rapport-geschiedenis">${state.geschiedenis.map(r => `<li>
       <span class="datum">${e(datumNL(String(r.created_at).slice(0, 10)))}</span>
       <span class="periode">${e(datumNL(r.period_from))} – ${e(datumNL(r.period_to))}</span>
       <span class="sjabloon">${e(templateVan(r.template)?.naam || r.template)}</span>
       <span class="stand stand--${e(r.status)}">${e(label[r.status] || r.status)}${r.superseded_at && r.status === 'concept' ? ' (vervangen)' : ''}</span>
       ${r.send_error ? `<span class="fout">${e(r.send_error)}</span>` : ''}
-      <button type="button" class="action-link rapport-pdf-knop" data-pdf="${e(r.id)}">PDF openen ↗</button>
+      <button type="button" class="knop knop--stil" data-pdf="${e(r.id)}">PDF openen</button>
     </li>`).join('')}</ul>
   </section>`;
 }
@@ -401,7 +418,9 @@ async function tekenViewer() {
     state.viewer = await toonPdf(wortel, bytes, { titel: 'Voorvertoning van het rapport' });
     if (!v.paginas && state.viewer?.paginas) { v.paginas = state.viewer.paginas; const stand = container.querySelector('.rapport-voorvertoning .rapport-blok-kop .stil'); if (stand) stand.textContent = `${v.paginas} ${v.paginas === 1 ? 'pagina' : "pagina's"} · ${Math.round(v.bytes / 1024)} kB${v.bewaard ? '' : ' · niet bewaard'}`; }
   } catch (probleem) {
-    wortel.innerHTML = `<p class="rapport-pdf-laden">De PDF kon niet in de pagina worden getekend (${e(probleem.message)}). Open hem in een nieuw tabblad of download hem.</p>`;
+    // De ruwe fout is niets voor de coach; ze staat in het logboek van de browser. De knop eronder opent de PDF apart.
+    console.error('Voorvertoning niet getekend:', probleem);
+    wortel.innerHTML = '<p class="rapport-pdf-laden">De voorvertoning kan hier niet getoond worden</p>';
   }
 }
 
@@ -430,8 +449,8 @@ function bedraadSlepen() {
  *  zich niet uit over de richting, en dat staat er dan ook bij. */
 function doelRegel() {
   const fase = phases.find(([key]) => key === state.doel)?.[1] || null;
-  if (!fase && !state.doelTekst) return '<p class="rapport-doel">Geen doel of fase vastgelegd bij Doelen en afspraken. Het rapport toont de cijfers zonder te zeggen of een richting goed of slecht is.</p>';
-  return `<p class="rapport-doel"><strong>Doel van ${e(state.klant.voornaam || 'de klant')}:</strong> ${fase ? e(fase) : ''}${fase && state.doelTekst ? ' · ' : ''}${e(state.doelTekst)}. ${fase ? 'Gewicht en vetpercentage worden tegen deze fase gelegd.' : 'Zonder fase wordt de richting van gewicht en vetpercentage niet geduid.'}</p>`;
+  if (!fase && !state.doelTekst) return '';
+  return `<p class="rapport-doel"><strong>Doel</strong> ${fase ? e(fase) : ''}${fase && state.doelTekst ? ' · ' : ''}${e(state.doelTekst)}</p>`;
 }
 
 // --- bediening ---------------------------------------------------------------------------
@@ -449,7 +468,7 @@ function bedraad() {
   };
   q('#periode-van').onchange = wijzigPeriode;
   q('#periode-tot').onchange = wijzigPeriode;
-  q('#periode-standaard').onclick = () => { state.periode = reportPeriod(vandaag); meld(null); herbereken(); };
+  container.querySelectorAll('[data-weken]').forEach(knop => knop.onclick = () => { state.periode = reportPeriod(vandaag, Number(knop.dataset.weken) * 7); meld(null); herbereken(); });
 
   container.querySelectorAll('[data-template]').forEach(knop => knop.onclick = () => {
     state.template = knop.dataset.template;
@@ -489,8 +508,7 @@ function bedraad() {
     state.toelichting[veld.dataset.toelichting] = veld.value;
     verouder();
   });
-  const oefening = container.querySelector('[data-oefening]');
-  if (oefening) oefening.onchange = () => { state.oefeningId = oefening.value; herbereken(); };
+  container.querySelectorAll('[data-oefening]').forEach(oefening => oefening.onchange = () => { state.oefeningId = oefening.value; herbereken(); });
 
   for (const [id, sleutel] of [['boodschap', 'boodschap'], ['focus', 'focus']]) {
     const veld = q(`#${id}`);
@@ -540,12 +558,12 @@ async function maakVoorvertoning() {
     // wel: die komt dan rechtstreeks terug. Bekijken en downloaden werkt zo gewoon; alleen
     // versturen en de geschiedenis wachten op de database.
     if (state.database && !state.database.klaar) {
-      const blob = await haalPdf('download', verzoekLichaam());
+      const { blob, naam } = await haalPdf('download', verzoekLichaam());
       if (state.voorvertoning?.url) URL.revokeObjectURL(state.voorvertoning.url);
       state.verouderd = false;
       state.voorvertoning = {
         url: URL.createObjectURL(blob), blob, bytes: blob.size, paginas: null, bewaard: false,
-        bestandsnaam: `mdk-voortgangsrapport-${(state.klant.voornaam || 'klant').toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${state.periode.van}-tot-${state.periode.tot}.pdf`,
+        bestandsnaam: naam,
       };
       meld(null); state.bezig = false; teken(); return;
     }
@@ -571,8 +589,7 @@ async function downloadPdf() {
   if (state.teveel) { meld(`Vink eerst ${state.teveel} ${state.teveel === 1 ? 'grafiek' : 'grafieken'} uit; dit sjabloon draagt er ${templateVan(state.template).grafieken}.`, 'fout'); teken(); return; }
   state.bezig = true; meld('PDF maken…', 'info'); teken();
   try {
-    const blob = await haalPdf('download', verzoekLichaam());
-    const naam = `mdk-voortgangsrapport-${(state.klant.voornaam || 'klant').toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${state.periode.van}-tot-${state.periode.tot}.pdf`;
+    const { blob, naam } = await haalPdf('download', verzoekLichaam());
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url; link.download = naam; document.body.append(link); link.click(); link.remove();

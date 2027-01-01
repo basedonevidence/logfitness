@@ -63,7 +63,7 @@ export function keuzeLaag(gegevens,i){
 // eronder. Een schermlezer en het toetsenbord stappen met de pijltjes van waarde naar waarde, te beginnen bij de laatste.
 function figuur(soort,tekening,{gegevens,label,links,rechts,kleur=''}){
  const laatste=kiesbaar(gegevens).at(-1);
- return `<figure class="prog-grafiek prog-grafiek--${soort}" data-punten="${e(JSON.stringify(gegevens))}"${kleur?` style="--kleur:${kleur};--gedempt:${kleur}80"`:''}><div class="prog-plaat">${tekening}<span class="prog-stap" role="slider" tabindex="0" aria-label="${e(label)}" aria-valuemin="1" aria-valuemax="${gegevens.bij.length}" aria-valuenow="${laatste+1}" aria-valuetext="${e(leesPunt(gegevens,laatste))}"></span></div><figcaption aria-hidden="true"><span>${e(links)}</span><span>${e(rechts)}</span></figcaption></figure>`;
+ return `<figure class="prog-grafiek prog-grafiek--${soort}" data-punten="${e(JSON.stringify(gegevens))}"${kleur?` style="--kleur:${kleur};--gedempt:${kleur}80"`:''}><div class="prog-plaat" data-schuif>${tekening}<span class="prog-stap" role="slider" tabindex="0" aria-label="${e(label)}" aria-valuemin="1" aria-valuemax="${gegevens.bij.length}" aria-valuenow="${laatste+1}" aria-valuetext="${e(leesPunt(gegevens,laatste))}"></span></div><figcaption aria-hidden="true"><span>${e(links)}</span><span>${e(rechts)}</span></figcaption></figure>`;
 }
 
 // ---- groot: een lijn ---------------------------------------------------------------------------------------------

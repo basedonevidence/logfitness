@@ -35,8 +35,8 @@ struct API {
     }
 
     /// Zoals `bewaar`, maar zegt het zonder fout wanneer de rij in de wachtrij staat. Een weigering van de server
-    /// (400, 403, ...) blijft een fout en komt de wachtrij niet in.
-    func bewaarOfWacht(tabel: String, rij: JSON) async throws -> BewaarUitkomst {
+    /// (400, 403, ...) blijft een fout en komt de wachtrij niet in. `gewijzigd`: er vertrok al een andere versie van deze rij.
+    func bewaarOfWacht(tabel: String, rij: JSON, gewijzigd: Bool = false) async throws -> BewaarUitkomst {
         let wachtrij = Wachtrij.gedeeld
         wachtrij.koppel(sessie)
         let klaar = wachtrij.bereid(tabel: tabel, rij: rij)
@@ -46,7 +46,7 @@ struct API {
             wachtrij.bevestigd(tabel: tabel, rij: klaar, bewaard: bewaard)
             return .bewaard(bewaard)
         } catch {
-            if let item = wachtrij.neemOp(tabel: tabel, rij: klaar, fout: error) { return .wacht(item) }
+            if let item = wachtrij.neemOp(tabel: tabel, rij: klaar, fout: error, gewijzigd: gewijzigd) { return .wacht(item) }
             throw error
         }
     }

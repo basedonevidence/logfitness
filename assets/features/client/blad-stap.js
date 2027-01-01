@@ -42,6 +42,8 @@ export function sluitBlad(dialog,{terug=false}={}){
 // als het blad vanaf een andere pagina opent, tekent de browser die anders rond het kruisje.
 export const focusInBlad=element=>element?.focus({preventScroll:true,focusVisible:matchMedia('(hover:none)').matches?false:undefined});
 // Een tik naast het blad. Een tik op een lege plek van het blad zelf komt ook op de <dialog> uit: die telt niet.
+// De bladen gebruiken sinds 28/12/2026 bijTikNaast (assets/ui/tik-naast.js). Deze functie blijft staan voor een pagina van de vorige
+// versie die zonder verbinding uit het geheugen van het toestel komt: die vraagt ernaar, en start anders niet.
 export function naastBlad(dialog,event){
  if(event.target!==dialog)return false;
  const vak=dialog.getBoundingClientRect();

@@ -12,10 +12,17 @@ function userClient({role='client',tabellen={},fouten=[]}={}){
    maybeSingle:async()=>({data:tabel==='profiles'?{id:KLANT.id,role}:null,error:null}),
    range:async(van,tot)=>{gelezen.push({tabel,kolom:q.kolom,waarde:q.waarde,van,tot});if(fouten.includes(tabel))return {data:null,error:{message:'rls'}};return {data:(tabellen[tabel]||[]).slice(van,tot+1),error:null};}};return q;}};
 }
-function serverClient({bestanden=['a.jpg','b.jpg'],lijstFout=false,verwijderFout=false}={}){
- const log={verwijderd:[],gebruikers:[]};let rest=[...bestanden];
- return {log,storage:{from:bucket=>({list:async map=>{log.bucket=bucket;log.map=map;return lijstFout?{data:null,error:{message:'x'}}:{data:rest.map(name=>({name})),error:null};},remove:async paden=>{log.verwijderd.push(...paden);rest=[];return {data:[],error:null};}})},
-  auth:{admin:{deleteUser:async id=>{log.gebruikers.push(id);return verwijderFout?{data:null,error:{message:'fk'}}:{data:{},error:null};}}}};
+// `lijstFout`: de map die niet te lezen is. `zonderRapportmap`: een databank waar de rapporttabel nog niet op staat.
+function serverClient({bestanden=['a.jpg','b.jpg'],rapporten=[],lijstFout=null,zonderRapportmap=false,verwijderFout=false}={}){
+ const log={gelezen:[],stappen:[],gebruikers:[]},rest={'nutrition-photos':[...bestanden],'client-reports':[...rapporten]};
+ const lijst=(bucket,map)=>{
+  log.gelezen.push([bucket,map]);
+  if(bucket===lijstFout)return {data:null,error:{message:'x'}};
+  if(bucket==='client-reports'&&zonderRapportmap)return {data:null,error:{message:'Bucket not found',status:400,statusCode:'404'}};
+  return {data:rest[bucket].map(name=>({name})),error:null};
+ };
+ return {log,storage:{from:bucket=>({list:async map=>lijst(bucket,map),remove:async paden=>{log.stappen.push([bucket,...paden]);rest[bucket]=[];return {data:[],error:null};}})},
+  auth:{admin:{deleteUser:async id=>{log.stappen.push(['account',id]);log.gebruikers.push(id);return verwijderFout?{data:null,error:{message:'fk'}}:{data:{},error:null};}}}};
 }
 async function roep(handler,{actie='export',token='goed',methode='POST',body={}}={}){
  const req=Readable.from(body===undefined?[]:[Buffer.from(JSON.stringify(body))]);
@@ -46,19 +53,38 @@ test('verwijder: alleen een klant, alleen met het woord VERWIJDER, eerst de foto
  assert.deepEqual(server.log.gebruikers,[],'nog niets verwijderd');
  const ok=await roep(maak(),{actie:'verwijder',body:{bevestig:'VERWIJDER'}});
  assert.equal(ok.status,200);assert.deepEqual(ok.body.data,{verwijderd:true});
- assert.equal(server.log.bucket,'nutrition-photos');assert.equal(server.log.map,KLANT.id);
- assert.deepEqual(server.log.verwijderd,[`${KLANT.id}/a.jpg`,`${KLANT.id}/b.jpg`]);
- assert.deepEqual(server.log.gebruikers,[KLANT.id]);
+ assert.ok(server.log.gelezen.every(([,map])=>map===KLANT.id),'enkel in zijn eigen map');
+ assert.deepEqual(server.log.stappen,[['nutrition-photos',`${KLANT.id}/a.jpg`,`${KLANT.id}/b.jpg`],['account',KLANT.id]]);
 });
 
 test('verwijder: lukt het opruimen van de foto\'s niet, dan blijft het account; mislukt het account, dan zegt de app het',async()=>{
- const lijstKapot=serverClient({lijstFout:true});
+ const lijstKapot=serverClient({lijstFout:'nutrition-photos'});
  let r=await roep(createAccountHandler({userClientForToken:async()=>userClient(),serverClient:lijstKapot}),{actie:'verwijder',body:{bevestig:'VERWIJDER'}});
  assert.equal(r.status,503);assert.equal(r.body.error.code,'ACCOUNT_FOTOS');assert.deepEqual(lijstKapot.log.gebruikers,[]);
  const fk=serverClient({verwijderFout:true});
  r=await roep(createAccountHandler({userClientForToken:async()=>userClient(),serverClient:fk}),{actie:'verwijder',body:{bevestig:'VERWIJDER'}});
  assert.equal(r.status,503);assert.equal(r.body.error.code,'ACCOUNT_VERWIJDEREN');
 });
+
+// Een rapport is een PDF met zijn naam, bewaard in een eigen map (28/12/2026). De databank ruimt bestanden niet zelf op.
+test('verwijder: ook de bewaarde rapporten gaan weg, voor het account',async()=>{
+ const server=serverClient({rapporten:['r1.pdf','r2.pdf']});
+ const r=await roep(createAccountHandler({userClientForToken:async()=>userClient(),serverClient:server}),{actie:'verwijder',body:{bevestig:'VERWIJDER'}});
+ assert.equal(r.status,200);
+ assert.deepEqual(server.log.stappen,[['nutrition-photos',`${KLANT.id}/a.jpg`,`${KLANT.id}/b.jpg`],['client-reports',`${KLANT.id}/r1.pdf`,`${KLANT.id}/r2.pdf`],['account',KLANT.id]]);
+});
+
+test('verwijder: zijn de rapporten niet te lezen, dan blijft het account; bestaat hun map nog niet, dan is er niets te wissen',async()=>{
+ const kapot=serverClient({lijstFout:'client-reports'});
+ let r=await roep(createAccountHandler({userClientForToken:async()=>userClient(),serverClient:kapot}),{actie:'verwijder',body:{bevestig:'VERWIJDER'}});
+ assert.equal(r.status,503);assert.deepEqual(kapot.log.gebruikers,[]);
+ const zonder=serverClient({zonderRapportmap:true});
+ r=await roep(createAccountHandler({userClientForToken:async()=>userClient(),serverClient:zonder}),{actie:'verwijder',body:{bevestig:'VERWIJDER'}});
+ assert.equal(r.status,200);assert.deepEqual(zonder.log.gebruikers,[KLANT.id]);
+ assert.ok(zonder.log.gelezen.some(([bucket])=>bucket==='client-reports'),'er is wel gekeken');
+});
+
+test('export: ook de rapporten die de klant kreeg',()=>assert.ok(EXPORT_TABELLEN.some(([tabel,kolom])=>tabel==='client_reports'&&kolom==='user_id')));
 
 test('de route: aanmelden verplicht, alleen POST, alleen de twee acties; de app, het menu en de functielijst zijn aangesloten',async()=>{
  const h=createAccountHandler({userClientForToken:async()=>userClient(),serverClient:serverClient()});

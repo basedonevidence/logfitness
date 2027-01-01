@@ -46,6 +46,10 @@ struct MeerScherm: View {
         // Terug van een van de schermen: wat daar gewijzigd is, staat meteen in de regel eronder.
         .onChange(of: navigatie.paden[.meer]?.count ?? 0) { if navigatie.paden[.meer]?.isEmpty ?? true { Task { await laad() } } }
         .onChange(of: navigatie.tab) { if navigatie.tab == .meer { Task { await laad() } } }
+        // De app komt terug: een bericht dat de coach intussen stuurde, staat dan meteen in de eerste rij.
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)) { _ in
+            if navigatie.tab == .meer, navigatie.paden[.meer]?.isEmpty ?? true { Task { await laad() } }
+        }
     }
 
     private var coachTekst: String {

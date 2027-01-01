@@ -92,8 +92,9 @@ test('zonder verbinding: Progressie toont de kaarten uit de kopie, en ook de pag
  const gewicht=page.locator('[data-kaart="gewicht"] strong');
  await expect(gewicht).toHaveText('82,6 kg');await expect(page.locator('.prog-kaart-naam')).toHaveText(['Gewicht','Kracht','Training']);
  await expect(page.locator('.offline-balk')).toHaveCount(0);
- // Onder de kaarten komen de spieren en de deelkaarten erbij, elk apart. Eén training is nog geen lijn van begin tot nu.
- await expect(page.locator('.prog-onder h2')).toHaveText(['Spieren','Delen']);
+ // Onder de kaarten komen de spieren en de deelkaarten erbij, elk apart. Eén training is nog geen lijn van begin tot nu, maar
+ // zoeken kan al.
+ await expect(page.locator('.prog-onder h2')).toHaveText(['Van begin tot nu','Spieren','Delen']);await expect(page.locator('[data-onder="begin"] .prog-grafiek')).toHaveCount(0);
  const metVerbinding=await page.locator('#content').innerText();
  // Eén bezoek met verbinding volstaat voor alles achter de kaarten: dat haalt de pagina daarna stil op.
  await page.waitForLoadState('networkidle');
@@ -101,7 +102,7 @@ test('zonder verbinding: Progressie toont de kaarten uit de kopie, en ook de pag
  await page.goto(`${origin}/app/progressie.html`);
  await expect(gewicht).toHaveText('82,6 kg',{timeout:20000});
  await expect(page.locator('.offline-balk')).toContainText('Geen verbinding. Je ziet de stand van');
- await expect(page.locator('.prog-onder h2')).toHaveText(['Spieren','Delen']);
+ await expect(page.locator('.prog-onder h2')).toHaveText(['Van begin tot nu','Spieren','Delen']);
  expect(await page.locator('#content').innerText()).toBe(metVerbinding);
  await page.screenshot({path:'.local/ui-proof/offline-progressie.png',fullPage:true});
  await page.locator('[data-kaart="gewicht"]').click();

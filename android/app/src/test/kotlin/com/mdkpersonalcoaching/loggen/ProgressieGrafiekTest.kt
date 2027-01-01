@@ -11,7 +11,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -26,7 +25,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Tikken op een grafiek kiest, nog eens tikken wist, en een veeg doet geen van beide. Alle cijfers zijn verzonnen. */
+/** Tikken op een grafiek kiest, nog eens tikken wist, en wie met zijn vinger schuift, kiest wat eronder ligt. Alle cijfers zijn verzonnen. */
 class ProgressieGrafiekTest : SchermProef() {
     private var waarden by mutableStateOf(listOf(120.0, 0.0, 180.0, 140.0)); private var dagen by mutableStateOf(listOf("maandag", "dinsdag", "woensdag", "donderdag"))
     private var geveegd = 0f
@@ -48,14 +47,13 @@ class ProgressieGrafiekTest : SchermProef() {
 
     @Test fun `nog eens tikken op dezelfde staaf, en het vakje is weg`() { staven(); raak { click(percentOffset(0.6f, 0.5f)) }; assertEquals("180 g, woensdag", vakje()); raak { click(percentOffset(0.7f, 0.2f)) }; assertEquals("", vakje()) }
 
-    @Test fun `een veeg kiest niets, opzij niet en omlaag niet`() {
+    @Test fun `met je vinger opzij schuiven kiest wat eronder ligt, en omlaag kiest niets`() {
         staven()
-        raak { swipe(percentOffset(0.1f, 0.5f), percentOffset(0.8f, 0.5f), 200) }; assertEquals("", vakje()); assertTrue("de grafiek eet de veeg op", geveegd > 400)
         raak { swipe(percentOffset(0.3f, 0.2f), percentOffset(0.3f, 0.9f), 200) }; assertEquals("", vakje())
-        // Ook niet als de veeg halfweg terugkomt tot waar ze begon.
-        raak { down(percentOffset(0.6f, 0.5f)); moveBy(Offset(200f, 0f)); moveBy(Offset(-190f, 0f)); up() }; assertEquals("", vakje())
-        // Wat gekozen is, blijft staan tijdens een veeg.
-        raak { click(percentOffset(0.1f, 0.5f)) }; raak { swipe(percentOffset(0.6f, 0.5f), percentOffset(0.9f, 0.5f), 200) }; assertEquals("120 g, maandag", vakje())
+        raak { swipe(percentOffset(0.1f, 0.5f), percentOffset(0.8f, 0.5f), 200) }; assertEquals("140 g, donderdag", vakje()); assertEquals("de pagina schuift mee", 0f, geveegd, 0f)
+        // Loslaten telt niet als een tik: de keuze blijft staan. Een tik erna wist ze wel.
+        raak { swipe(percentOffset(0.9f, 0.5f), percentOffset(0.6f, 0.5f), 200) }; assertEquals("180 g, woensdag", vakje())
+        raak { click(percentOffset(0.6f, 0.5f)) }; assertEquals("", vakje())
     }
 
     @Test fun `andere waarden bij dezelfde dagen laten de keuze staan, andere dagen niet`() {

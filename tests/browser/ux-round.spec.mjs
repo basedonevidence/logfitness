@@ -270,6 +270,12 @@ test('exercise sheet keeps the first set in view with the explanation behind one
  // De uitleg opent boven op het blad; daarna staat het blad er weer.
  await page.locator('#knop-oefenbeeld').click();
  await expect(page.locator('#modal-oefenbeeld .titel')).toContainText('Bench Press (Barbell)');
+ // Een telefoon rechtop krijgt de hoge uitlegvideo, een breed scherm de brede; kantelen wisselt mee (wens Max 26/12/2026).
+ const uitleg=page.locator('#modal-oefenbeeld video.oefenvideo--uitleg'),telefoon=page.viewportSize();
+ const stand=()=>uitleg.evaluate(v=>{const r=v.getBoundingClientRect();return [new URL(v.src).pathname.split('/').at(-2),v.videoHeight>v.videoWidth,r.height>r.width,r.top>=0&&r.bottom<=innerHeight];});
+ await expect.poll(stand,{timeout:10000}).toEqual(['uitleg-hoog',true,true,true]);
+ await page.setViewportSize({width:1280,height:800});await expect.poll(stand,{timeout:10000}).toEqual(['uitleg',false,false,true]);expect((await uitleg.boundingBox()).width).toBeGreaterThan(700);
+ await page.setViewportSize(telefoon);await expect.poll(stand,{timeout:10000}).toEqual(['uitleg-hoog',true,true,true]);
  await page.locator('#modal-oefenbeeld [data-sluit]').click();
  await expect(page.locator('#modal-oefening .modal')).toHaveAttribute('aria-modal','true');
  await page.getByLabel('Set 1 herhalingen',{exact:true}).fill('8');await page.getByLabel('Set 1 gewicht in kilogram',{exact:true}).fill('60');

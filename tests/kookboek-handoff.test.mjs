@@ -6,12 +6,15 @@ import {KOOKBOEK_URL,handoffAdresGeldig,handoffMelding} from '../assets/features
 
 const kookboek={url:'https://kookboek.example.test',supabaseUrl:'https://kb.supabase.test',serviceKey:'service-geheim'};
 const klant={id:'u1',email:'Sam@Example.test',user_metadata:{voornaam:'Sam'}};
+// Nep-JWT's met alleen de aal-claim; auth.getUser is hierboven gestubd, de handtekening telt dus niet.
+const jwt=aal=>`x.${Buffer.from(JSON.stringify({aal})).toString('base64url')}.y`;
+const AAL1=jwt('aal1'),AAL2=jwt('aal2');
 
 // Een nep-kookboek-Supabase: `gotrue(pad, body)` bepaalt het antwoord, elke oproep wordt bewaard.
-function omgeving({profiel={id:'u1',role:'client',voornaam:'Sam'},user=klant,gotrue=pad=>pad==='/auth/v1/admin/users'?{status:422,json:{error_code:'email_exists',msg:'A user with this email address has already been registered'}}:{status:200,json:{hashed_token:'hash-1',verification_type:'magiclink'}},stuk=false}={}){
+function omgeving({profiel={id:'u1',role:'client',voornaam:'Sam'},user=klant,gotrue=pad=>pad==='/auth/v1/admin/users'?{status:422,json:{error_code:'email_exists',msg:'A user with this email address has already been registered'}}:{status:200,json:{hashed_token:'hash-1',verification_type:'magiclink'}},stuk=false,factoren=[]}={}){
  const oproepen=[];
- const userClientForToken=token=>({auth:{getUser:async()=>token==='goed'?{data:{user}}:{data:{user:null},error:{message:'bad'}}}});
- const serverClient={from:()=>({select:()=>({eq:()=>({maybeSingle:async()=>({data:profiel})})})})};
+ const userClientForToken=token=>({auth:{getUser:async()=>token==='goed'||token===AAL2||token===AAL1?{data:{user}}:{data:{user:null},error:{message:'bad'}}}});
+ const serverClient={from:()=>({select:()=>({eq:()=>({maybeSingle:async()=>({data:profiel})})})}),auth:{admin:{mfa:{listFactors:async()=>({data:{factors:factoren}})}}}};
  const fetchImpl=async(url,opties)=>{
   if(stuk)throw new TypeError('fetch failed');
   const u=new URL(url),body=JSON.parse(opties.body);
@@ -158,6 +161,19 @@ test('status: alleen de coach, en nooit de sleutel',async()=>{
  assert.equal(ok.body.data.klaar,true);assert.equal(ok.body.data.kookboek,'https://kookboek.example.test');
  assert.ok(!ok.tekst.includes('service-geheim'));
  assert.equal((await roep(createKookboekHandler({...coachKant,kookboek}),{methode:'GET',actie:'onzin'})).status,404);
+});
+
+test('status: een coach met een code uit de app komt alleen door met een aal2-sessie',async()=>{
+ const metCode=omgeving({profiel:{id:'c1',role:'coach',voornaam:'Max'},factoren:[{id:'f1',status:'verified'}]});
+ const zonder=await roep(createKookboekHandler({...metCode,kookboek}),{methode:'GET',actie:'status',token:AAL1});
+ assert.equal(zonder.status,403);assert.equal(zonder.body.error.code,'MFA_REQUIRED');
+ assert.equal((await roep(createKookboekHandler({...metCode,kookboek}),{methode:'GET',actie:'status',token:AAL2})).status,200);
+ // Kan de server de factoren niet lezen, dan gaat de deur dicht.
+ const stuk=omgeving({profiel:{id:'c1',role:'coach',voornaam:'Max'}});
+ stuk.serverClient.auth.admin.mfa.listFactors=async()=>({data:null,error:{message:'down'}});
+ assert.equal((await roep(createKookboekHandler({...stuk,kookboek}),{methode:'GET',actie:'status',token:AAL1})).status,403);
+ // De klantroutes vragen geen tweede factor: een klant met aal1 krijgt gewoon de receptenlijst.
+ assert.equal((await roep(createKookboekHandler({...omgeving(),kookboek:null}),{methode:'GET',actie:'recepten',token:AAL1})).status,200);
 });
 
 // --- de brug in de browser (zuivere delen) ----------------------------------------------------

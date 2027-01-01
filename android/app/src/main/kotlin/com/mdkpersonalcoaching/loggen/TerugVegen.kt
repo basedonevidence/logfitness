@@ -3,7 +3,7 @@
 //
 //     TerugVegen(plek, vorige, open, terug) { ... }   de pagina's (Schil.kt) en de stappen in een blad (VoedingZoekBlad.kt)
 //     rememberVeeg + Modifier.vegen                   een heel blad (Blad.kt)
-//     Modifier.eigenVeeg(), Modifier.typVeeg(vol)     hier begint geen terugveeg: een schuif, een veld waarin je typt
+//     Modifier.eigenVeeg(), Modifier.typVeeg(vol)     hier begint geen terugveeg: een schuif, een grafiek, een veld waarin je typt
 //
 // Het bovenste scherm volgt de vinger en het vorige ligt er al onder. De systeemknop en de systeemveeg vanaf de rand gaan
 // langs dezelfde weg, dus altijd evenveel stappen. Wie animaties uitzette op zijn toestel, gaat terug zonder schuiven.
@@ -171,7 +171,7 @@ fun rememberVeeg(van: Any?, kan: Boolean, glijdt: Boolean = true, landt: (Boolea
 /** Van wie de aanraking is die nu bezig is: het binnenste scherm dat terug kan. `dicht`: ze begon op iets met een eigen beweging. */
 private object Beurt { var van: Veeg? = null; var dicht = false }
 
-/** Luistert op dit hele vlak naar een veeg naar rechts, ook als ze op een knop of een grafiek begint. */
+/** Luistert op dit hele vlak naar een veeg naar rechts, ook als ze op een knop begint. */
 fun Modifier.vegen(veeg: Veeg): Modifier = onSizeChanged { veeg.breed = it.width.coerceAtLeast(1).toFloat() }.pointerInput(veeg) {
     veeg.punt = density
     awaitEachGesture {

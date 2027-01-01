@@ -16,6 +16,7 @@ export const VEEG=Object.freeze({
  donker:.45,   // en zo donker is het dan
  venster:100,  // ms waarover de snelheid gemeten wordt
  meteen:150,   // ms: wie in een tekst waarin hij typt later begint te schuiven, versleept het streepje
+ speler:60,    // px onderaan een video met bediening: daar ligt de tijdsbalk (op een iPhone van 6 tot 37 px boven de onderkant)
 });
 
 // Wat doet de vinger? 'wacht' = nog te weinig om te weten, 'veeg' = naar rechts, 'anders' = schuiven of iets anders.
@@ -23,6 +24,8 @@ export function richting(dx,dy){
  if(Math.hypot(dx,dy)<VEEG.beslis)return 'wacht';
  return dx>0&&dx>VEEG.schuin*Math.abs(dy)?'veeg':'anders';
 }
+// Begint de vinger op de tijdsbalk van een video? onderkant = de onderkant van die video op het scherm.
+export const opSpelerbalk=(y,onderkant)=>y>=onderkant-VEEG.speler;
 // Snelheid in px per seconde over het laatste stukje. punten: [tijd in ms, x]. Hield de vinger stil voor hij losliet, dan 0.
 export function snelheid(punten,nu=punten.at(-1)?.[0]??0){
  const laatste=punten.filter(([tijd])=>nu-tijd<=VEEG.venster);

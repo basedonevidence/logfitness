@@ -19,7 +19,7 @@ import {maakPortieKiezer} from './portie-blad.js';
 import {haalWeg,plaatsInWachtrij} from './terugzetten.js';
 import {maakTerugzetBalk} from './terugzet-balk.js';
 import {vraagStoppen} from './stop-vraag.js';
-import {naastBlad} from './blad-stap.js';
+import {bijTikNaast} from '../../ui/tik-naast.js';
 // Taalkeuze (fase 2): alle tekst van deze pagina gaat door t(); in het Nederlands geeft die exact dezelfde tekst
 // terug. De namen van de maaltijden en hun ingrediënten zijn van de klant en worden niet vertaald; de maaltijd
 // wordt met haar Nederlandse sleutel (ontbijt, lunch, ...) bewaard.
@@ -316,7 +316,7 @@ function compose(){
  };
  if(gekozen.length||begin)tekenItems();
 }
-dialog.addEventListener('click',event=>{if(naastBlad(dialog,event))weg();});
+bijTikNaast(dialog,weg);
 dialog.addEventListener('cancel',event=>{if(event.target===dialog){event.preventDefault();weg();}});
 // Een browser kan een venster ook zelf sluiten (twee keer na elkaar Escape, of de terugknop van een telefoon). Staat er dan
 // nog iets wat niet bewaard is, dan komt het terug, met de vraag.

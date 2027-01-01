@@ -5,6 +5,7 @@ import {naarBuiten} from '../gsm/scherm/buiten.js';
 import {zetAiSleutel} from '../gsm/scherm/sleutel.js';
 import {ENGELS} from '../gsm/teksten.js';
 import {maakToestel} from './helpers/gsm-toestel.mjs';
+import {MASTERPROMPT,systeemprompt} from '../lib/server/vraag-masterprompt.mjs';
 import {ALLE_AI_JA} from './toestemming-hulp.mjs';
 
 const SLEUTEL='sk-ant-TEST-GEEN-ECHTE-SLEUTEL';
@@ -65,4 +66,13 @@ test('een sleutel nakijken: goed, fout, voor de hele organisatie of geen verbind
 
 test('wat er met je eigen sleutel misgaat, zegt de app in gewone taal',()=>{
  for(const melding of Object.values(PROBLEMEN))assert.ok(ENGELS[melding],melding);
+});
+
+// De vaste regels onder de voorbeeldtekst verwijzen op nummer naar haar harde regels. Zo'n nummer moet kloppen: bij pijn of
+// medicatie zoekt de AI anders de verkeerde regel op.
+test('de verwijzingen naar een harde regel kloppen met de voorbeeldtekst',()=>{
+ const regel=nummer=>new RegExp(`^${nummer}\\. (.+)$`,'m').exec(MASTERPROMPT)?.[1]||'';
+ const nummers=[...systeemprompt(MASTERPROMPT,null,{voorstellen:true}).matchAll(/harde regel (\d+)/gi)].map(m=>Number(m[1]));
+ assert.deepEqual([...new Set(nummers)].filter(n=>!regel(n)),[],'elk nummer bestaat');
+ assert.match(regel(3),/medisch/i);assert.match(regel(3),/pijn/i);assert.match(regel(1),/klant beslist/i);
 });

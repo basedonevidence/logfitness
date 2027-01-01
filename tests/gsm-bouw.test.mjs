@@ -5,7 +5,7 @@ import {existsSync,mkdirSync,mkdtempSync,readFileSync,readdirSync,rmSync,writeFi
 import {tmpdir} from 'node:os';
 import path from 'node:path';
 import {handlers,scriptblokken,vingerafdruk} from '../scripts/sync-csp.mjs';
-import {BOVENAAN,bouwGsm,root,VERVANGERS} from '../gsm/bouw.mjs';
+import {BOVENAAN,bouwGsm,root,VERVANGERS,videoReeks} from '../gsm/bouw.mjs';
 import {EIGEN_ENGELS,ENGELS,TEKSTEN} from '../gsm/teksten.js';
 import {maakVervanger,STUKKEN} from '../gsm/vervangen.mjs';
 import {sleutelsUitPagina,sleutelsUitScript} from './helpers/taal-sleutels.mjs';
@@ -56,13 +56,14 @@ test('de service worker krijgt van elk bestand de vingerafdruk mee, en de scherm
  assert.deepEqual(aanmeldingen,['{scope:"/",updateViaCache:"none"}'],'enkel gsm/scherm/verbinding.js');
 });
 
-// De gebouwde service worker, echt gedraaid in een nagemaakte browser. `net` geeft een bestand, `vol` maakt de telefoon vol.
-function dienst({net=pad=>new Response(readFileSync(path.join(doel,pad))),kasten=new Map(),registratie={}}={}){
+// De gebouwde service worker, echt gedraaid in een nagemaakte browser. `net` geeft een bestand (en krijgt ook het volledige
+// adres), `vol` maakt de telefoon vol.
+function dienst({net=pad=>new Response(readFileSync(path.join(doel,pad))),kasten=new Map(),registratie={},werker=gebouwd('/sw.js')}={}){
  const d={kasten,registratie,berichten:[],overgenomen:0,vol:false},luister={},padVan=wat=>new URL(wat.url||wat,'https://jij.github.io').pathname;
  const maakKast=(inhoud=new Map())=>({inhoud,keys:async()=>[...inhoud.keys()].map(pad=>({url:`https://jij.github.io${pad}`})),match:async wat=>inhoud.get(padVan(wat))?.clone(),put:async(wat,antwoord)=>{if(d.vol)throw new DOMException('Quota exceeded.','QuotaExceededError');inhoud.set(padVan(wat),antwoord);}});
  const caches={open:async naam=>kasten.get(naam)||kasten.set(naam,maakKast()).get(naam),keys:async()=>[...kasten.keys()],delete:async naam=>kasten.delete(naam),match:async wat=>{for(const kast of kasten.values()){const er=await kast.match(wat);if(er)return er;}}};
  const self={location:{origin:'https://jij.github.io'},registration:registratie,addEventListener:(soort,werk)=>{luister[soort]=werk;},clients:{matchAll:async()=>[{postMessage:bericht=>d.berichten.push(bericht)}],claim:async()=>{d.overgenomen++;}}};
- new Function('self','caches','fetch',gebouwd('/sw.js'))(self,caches,async wat=>net(padVan(wat)));
+ new Function('self','caches','fetch',werker)(self,caches,async wat=>net(padVan(wat),String(wat.url||wat)));
  d.gebeurt=async(soort,data)=>{const wacht=[];let antwoord;luister[soort]({data,request:data,waitUntil:werk=>wacht.push(werk),respondWith:werk=>{antwoord=werk;}});await Promise.all(wacht);return antwoord;};
  return d;
 }
@@ -79,17 +80,62 @@ test('is de telefoon vol tijdens het klaarzetten, dan zegt de service worker dat
 });
 
 test('de service worker ruimt een vorige versie op, bij het starten en ook later, en neemt een scherm over dat het vraagt',async()=>{
- const oud=()=>new Map([['logfit-kern-oud',{}],['logfit-beeld-oud',{}],['logfit-fotos',{}],['van-een-andere-app',{}]]),blijft=['logfit-fotos','van-een-andere-app'];
+ const oud=()=>new Map([['logfit-kern-oud',{}],['logfit-beeld-oud',{}],['logfit-video',{}],['logfit-fotos',{}],['van-een-andere-app',{}]]),blijft=['logfit-fotos','van-een-andere-app'];
  const nieuw=dienst({kasten:oud()});await nieuw.gebeurt('activate');assert.deepEqual([...nieuw.kasten.keys()],blijft);assert.equal(nieuw.overgenomen,1);
  // Safari slaat `activate` soms over. Dan gebeurt het als er een scherm open staat.
  const later=dienst({kasten:oud(),net:()=>new Response('',{status:503})});await later.gebeurt('message','haal-oefeningen');assert.deepEqual([...later.kasten.keys()].filter(naam=>!naam.startsWith('logfit-beeld-')),blijft);assert.equal(later.kasten.has('logfit-beeld-oud'),false);
  await later.gebeurt('message','neem-over');assert.equal(later.overgenomen,1);
 });
 
+// Tot 31/12/2026 bleef een bekeken video voorgoed op het toestel staan. Werd ze opnieuw gemaakt onder dezelfde naam, dan
+// zag je ook na een bijwerking nog de vorige.
+test('is er een video opnieuw gemaakt, dan toont een telefoon die de vorige al bekeek na de bijwerking de nieuwe',async()=>{
+ const vraag=()=>new Request('https://jij.github.io/data/exercise-video/uitleg-hoog/mdk-leg-lift.mp4'),kijk=async d=>(await d.gebeurt('fetch',vraag())).text();
+ const gevraagd=new Set(['/data/exercise-video/uitleg-hoog/mdk-leg-lift.mp4']);
+ const vorige=dienst({werker:gebouwd('/sw.js').replace(`"video":"${uit.video}"`,'"video":"vorigereeks"'),net:(pad,adres)=>{gevraagd.add(adres);return new Response('vorige opname');}});
+ assert.equal(await kijk(vorige),'vorige opname');
+ // De browser en de servers tussen de website en de telefoon onthouden een bestand ook nog even (op GitHub Pages tien
+ // minuten). Wie net keek, zijn app bijwerkt en opnieuw kijkt, krijgt op hetzelfde adres dus de vorige.
+ const nu=dienst({kasten:vorige.kasten,net:(pad,adres)=>new Response(gevraagd.has(adres)?'vorige opname':'nieuwe opname')});await nu.gebeurt('activate');
+ assert.equal(await kijk(nu),'nieuwe opname');
+ // Kwam er een nieuwe versie zonder andere video's, dan blijft een bekeken video staan, ook zonder internet.
+ const later=dienst({kasten:nu.kasten,werker:gebouwd('/sw.js').replace(`"versie":"${uit.versie}"`,'"versie":"volgende"'),net:()=>{throw new TypeError('Failed to fetch');}});await later.gebeurt('activate');
+ assert.equal(await kijk(later),'nieuwe opname');
+});
+
+test('de reeks video’s krijgt een andere vingerafdruk zodra er één wijzigt, bij komt of weggaat',()=>{
+ const map=mkdtempSync(path.join(tmpdir(),'logfit-video-')),zet=(naam,inhoud)=>{mkdirSync(path.dirname(path.join(map,naam)),{recursive:true});writeFileSync(path.join(map,naam),inhoud);};
+ try{
+  zet('a.mp4','een');zet('uitleg/a.mp4','twee');const eerst=videoReeks(map);assert.equal(videoReeks(map),eerst);
+  zet('index.json','{}');assert.equal(videoReeks(map),eerst,'enkel de video’s tellen: de lijst gaat al mee met de versie');
+  zet('uitleg/a.mp4','drie');const gewijzigd=videoReeks(map);assert.notEqual(gewijzigd,eerst);
+  zet('uitleg-hoog/a.mp4','drie');const erbij=videoReeks(map);assert.notEqual(erbij,gewijzigd);
+  rmSync(path.join(map,'uitleg-hoog/a.mp4'));assert.equal(videoReeks(map),gewijzigd);
+ }finally{rmSync(map,{recursive:true,force:true});}
+ assert.equal(uit.video,videoReeks(path.join(root,'data/exercise-video')));
+});
+
+test('een uitlegvideo die je rechtop bekeek, speelt zonder internet ook met de telefoon gekanteld',async()=>{
+ let internet=true;const d=dienst({net:pad=>{if(!internet)throw new TypeError('Failed to fetch');return new Response(pad);}});
+ const vraag=(vorm,opties)=>d.gebeurt('fetch',new Request(`https://jij.github.io/data/exercise-video/${vorm}mdk-leg-lift.mp4`,opties)),tekst=async vorm=>(await vraag(vorm)).text();
+ assert.equal(await tekst('uitleg-hoog/'),'/data/exercise-video/uitleg-hoog/mdk-leg-lift.mp4');
+ // Met internet krijgt elke stand haar eigen vorm, en komt de korte video nooit in de plaats.
+ assert.equal((await vraag('uitleg/',{method:'HEAD'})).status,200);internet=false;
+ assert.equal(await tekst('uitleg/'),'/data/exercise-video/uitleg-hoog/mdk-leg-lift.mp4');await assert.rejects(tekst(''));
+ // Draait iemand de telefoon terug, dan vraagt het scherm eerst met HEAD of die vorm er is (oefenvideo.js).
+ assert.equal((await vraag('uitleg-hoog/',{method:'HEAD'})).status,200);await assert.rejects(vraag('uitleg/',{method:'HEAD'}));
+ internet=true;assert.equal(await tekst('uitleg/'),'/data/exercise-video/uitleg/mdk-leg-lift.mp4');
+});
+
 test('het beginscherm: van taal wisselen en beginnen lopen nooit door elkaar, en wie lang wacht krijgt een melding',()=>{
  const start=lees('gsm/scherm/start.js');
  assert.match(start,/herlaad: \(\) => \{ \$\('stap-begin'\)\.inert = true; void magWeg\(\)\.then\(\(\) => location\.reload\(\)\); \}/);
  assert.match(start,/talen\.inert = true;[^}]*await wachtOpDienst\(\(\) => meld\(t\('Dit duurt lang\. Sluit de app en open ze opnieuw\.'\)\)\)/);assert.match(start,/catch \(fout\) \{[^\n]*talen\.inert = false;/);
+ // Is de browser de app vergeten maar staan de gegevens er nog, dan kijkt dit scherm opnieuw zodra de app klaarstaat. Tikte
+ // iemand intussen op Beginnen, dan gaat dat voor.
+ assert.match(start,/const klaarzetten = \(\) => \{ dienstKlaar\(\)\.then\(async \(\) => \{ if \(await toestel\.gebruiker\(\) && !\$\('knop-begin'\)\.disabled\) location\.replace\('\/app\/'\); \}\)\.catch\(/);
+ // Koos iemand net dan zijn back-up, dan zegt de databank dat er al gegevens staan. Ook dan gaat het scherm naar de app.
+ assert.match(start,/catch \(fout\) \{ if \(await toestel\.gebruiker\(\)\.catch\(\(\) => null\)\) return location\.replace\('\/app\/'\);/);
  // Safari zegt niets als iemand hetzelfde bestand nog eens kiest. Het veld is dus altijd leeg voor de kiezer opengaat.
  assert.match(start,/\$\('knop-terugzetten'\)\.onclick = \(\) => \{ \$\('bestand'\)\.value = ''; \$\('bestand'\)\.click\(\); \};/);
 });

@@ -6,6 +6,7 @@ export class Blok{
  static actief=null;
  constructor(soort){Object.assign(this,{soort,className:'',value:'',disabled:false,weg:false,ouder:null,dataset:{},childNodes:[],classList:{toggle(){}}});}
  setAttribute(){}
+ addEventListener(){}
  remove(){
   const {ouder}=this;if(!ouder)return;
   if(this.isConnected)for(const blok of [this,...this.alle])blok.weg=true;

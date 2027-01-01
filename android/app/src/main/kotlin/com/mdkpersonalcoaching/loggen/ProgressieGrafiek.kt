@@ -1,7 +1,7 @@
 // De grafieken van Progressie: de kleine op een kaart en de grote op de detailpagina's. Geel is wat telt: de lijn, en de staaf
 // die je aantikte (anders de laatste). Gedempt is wat voorbij is, roze enkel voor calorieën boven je doel. Elke macro heeft
-// overal haar eigen kleur. Een doel is altijd een stippellijn. Tik op een grafiek en je leest de waarde en de dag; nog eens
-// tikken en het vakje is weg. Zelfde maten als ProgressieGrafiek.swift van de iPhone-app. Een schermlezer hoort één zin die
+// overal haar eigen kleur. Een doel is altijd een stippellijn. Tik op een grafiek, of schuif erover met je vinger, en je leest
+// de waarde en de dag; nog eens tikken en het vakje is weg. Zelfde maten als ProgressieGrafiek.swift van de iPhone-app. Een schermlezer hoort één zin die
 // zegt wat erop staat, en stapt dan van waarde naar waarde.
 package com.mdkpersonalcoaching.loggen
 
@@ -10,6 +10,7 @@ import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -145,8 +146,8 @@ private class Keuze(private val scope: CoroutineScope, private val tril: HapticF
         vorige = nu; nu = punt; deel = 0f; tril.performHapticFeedback(HapticFeedbackType.TextHandleMove); bezig?.cancel()
         bezig = scope.launch { animate(0f, 1f, animationSpec = tween(180, easing = LinearOutSlowInEasing)) { v, _ -> deel = v } }
     }
-    /** Nog eens tikken op hetzelfde, en het vakje is weg. */
-    fun tik(punt: Int?) { if (punt != null) kies(if (punt == nu) null else punt) }
+    /** Nog eens tikken op hetzelfde, en het vakje is weg. Wie schuift, houdt wat onder zijn vinger ligt. */
+    fun raak(punt: Int?, tik: Boolean) { if (punt != null) kies(if (tik && punt == nu) null else punt) }
 
     /** Tekent wat gekozen is, en tijdens de wissel ook nog wat het was. */
     fun toon(teken: (Int, Float) -> Unit) { vorige?.let { if (deel < 1f) teken(it, 1 - deel) }; nu?.let { teken(it, deel) } }
@@ -164,6 +165,15 @@ private fun rememberKeuze(dagen: List<String>): Keuze { val scope = rememberCoro
 fun Modifier.tikOp(vararg sleutels: Any?, tik: PointerInputScope.(Offset) -> Unit) = pointerInput(*sleutels) {
     var neer = Offset.Zero
     detectTapGestures(onPress = { neer = it }, onTap = { if ((it - neer).getDistance() <= viewConfiguration.touchSlop) tik(it) })
+}
+
+/**
+ * Een tik, of een vinger die opzij schuift: `raak` krijgt waar hij staat, en of het een tik was. De veeg naar het vorige scherm
+ * begint hier niet (Max, 26/12/2026): anders veegde je het scherm weg terwijl je over de lijn schoof. Op en neer rolt de pagina.
+ */
+@Composable
+private fun Modifier.schuifOp(vararg sleutels: Any?, raak: PointerInputScope.(Offset, Boolean) -> Unit) = eigenVeeg().tikOp(*sleutels) { raak(it, true) }.pointerInput(*sleutels) {
+    detectHorizontalDragGestures(onDragStart = { raak(it, false) }) { vinger, _ -> vinger.consume(); raak(vinger.position, false) }
 }
 
 /** Wat een schermlezer hoort: eerst de zin, en dan van punt naar punt (omhoog is later, omlaag is vroeger). */
@@ -225,9 +235,9 @@ fun GroteLijn(
         val dichtheid = LocalDensity.current; val ruimte = constraints.maxWidth - with(dichtheid) { 13.dp.toPx() }
         val hoofd = remember(lees, ruimte, dichtheid) { dichtheid.hoofd(meter, lees, ruimte) }
         Column {
-            Canvas(Modifier.fillMaxWidth().height(with(dichtheid) { hoofd.toDp() } + 174.dp).tikOp(vlak, keuze) { plek ->
+            Canvas(Modifier.fillMaxWidth().height(with(dichtheid) { hoofd.toDp() } + 174.dp).schuifOp(vlak, keuze) { plek, tik ->
                 val x = 100 * (plek.x - 5.dp.toPx()) / max(1f, size.width - 13.dp.toPx())
-                keuze.tik(vlak.lijn.indices.minByOrNull { abs(vlak.lijn[it].x - x) })
+                keuze.raak(vlak.lijn.indices.minByOrNull { abs(vlak.lijn[it].x - x) }, tik)
             }) {
                 val b = size.width - 13.dp.toPx(); val h = 174.dp.toPx()
                 fun plek(p: Plek) = Offset(b * (p.x / 100).toFloat(), h * (p.y / 100).toFloat())
@@ -297,7 +307,7 @@ fun GroteStaven(
         val gat = with(dichtheid) { 2.dp.toPx() }; val kolom = (breed - gat * (staven.size - 1)) / staven.size
         val hoofd = remember(breed, dichtheid, staven.map { it.lees }) { dichtheid.hoofd(meter, lees, breed) }
         Column {
-            Canvas(Modifier.fillMaxWidth().height(with(dichtheid) { hoofd.toDp() } + 138.dp).tikOp(staven.size, kolom, keuze) { plek -> keuze.tik((plek.x / (kolom + gat)).toInt().coerceIn(0, staven.lastIndex)) }) {
+            Canvas(Modifier.fillMaxWidth().height(with(dichtheid) { hoofd.toDp() } + 138.dp).schuifOp(staven.size, kolom, keuze) { plek, tik -> keuze.raak((plek.x / (kolom + gat)).toInt().coerceIn(0, staven.lastIndex), tik) }) {
                 // Een getal boven een smalle staaf krimpt mee tot het in zijn kolom past.
                 val stijl = letters(Kleur.tekst, 13, FontWeight.SemiBold)
                 val getallen = staven.map { s ->
@@ -377,8 +387,8 @@ fun GroteLijnen(
         val van = cijfers.maxOf { it.size.width } + with(dichtheid) { 8.dp.toPx() }; val vak = breed - van - with(dichtheid) { 6.dp.toPx() }
         fun x(i: Int) = vak * i / (bij.size - 1)
         Column {
-            Canvas(Modifier.fillMaxWidth().height(with(dichtheid) { hoofd.toDp() } + 190.dp).tikOp(reeksen, van, vak, keuze) { plek ->
-                keuze.tik(bij.indices.filter { i -> reeksen.any { it.waarden[i] != null } }.minByOrNull { abs(x(it) + van - plek.x) })
+            Canvas(Modifier.fillMaxWidth().height(with(dichtheid) { hoofd.toDp() } + 190.dp).schuifOp(reeksen, van, vak, keuze) { plek, tik ->
+                keuze.raak(bij.indices.filter { i -> reeksen.any { it.waarden[i] != null } }.minByOrNull { abs(x(it) + van - plek.x) }, tik)
             }) {
                 val h = 190.dp.toPx(); fun y(w: Double) = h * (1 - ((w - schaal.first()) / max(0.0001, schaal.last() - schaal.first())).toFloat())
                 translate(0f, hoofd) {

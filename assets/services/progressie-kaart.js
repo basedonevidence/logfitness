@@ -10,7 +10,8 @@
 import {dagTerug,dagenTussen,maandagVan,reeksVan,voedingDagenVan,wekenVan} from '../features/client/progressie-model.js';
 import {VERLOOP,nieuweRecords,sessiesPerOefening,verloopVan} from './training-rekenen.js';
 import {doelenVan} from './doelen-rekenen.js';
-import {doelenVan as voedingDoelenVan} from './voeding-rekenen.js';
+import {MACROS,doelenVan as voedingDoelenVan} from './voeding-rekenen.js';
+import {voedingGemiddeld} from '../features/client/progressie-grafiek-model.js';
 import {workoutsPerWeek} from './beginscherm-doelen.js';
 import {datumTekst,getalTekst,isMeervoud,kap,oefenNaam,periodeTekst,zeg} from './kaart-tekst.js';
 
@@ -171,7 +172,12 @@ function trainingKaart(rijen,afspraak,vandaag,taal){
 // ---- voeding -------------------------------------------------------------------------------------------------------
 // Het gemiddelde van de dagen waarop iets gelogd is. Vandaag telt niet mee, want de dag is nog niet om, tenzij het de
 // enige dag is. Wie enkel calorieën logt, krijgt calorieën.
-function voedingKaart(rijen,doelData,vandaag,taal){
+// Wat je gemiddeld per dag eet, per stof naast je doel (26/12/2026, schets van Max). Zonder doel is `doel` null.
+function innameVan(rijen,doelen,vandaag){
+ const {gemiddeld}=voedingGemiddeld(rijen,vandaag,PROGRESSIE_DAGEN);
+ return MACROS.map(stof=>({stof,gemiddeld:gemiddeld[stof],doel:doelen[stof]===null?null:Math.round(doelen[stof])}));
+}
+export function voedingKaart(rijen,doelData,vandaag,taal){
  const gelogd=voedingDagenVan(rijen,vandaag,{dagen:PROGRESSIE_DAGEN}).dagen.filter(dag=>dag.gelogd),om=gelogd.filter(dag=>!dag.vandaag),dagen=om.length?om:gelogd;
  if(!dagen.length)return null;
  const doelen=voedingDoelenVan(doelData),soort=dagen.some(dag=>dag.eiwit>0)?'eiwit':'kcal',doel=doelen[soort]===null?null:Math.round(doelen[soort]);
@@ -183,7 +189,7 @@ function voedingKaart(rijen,doelData,vandaag,taal){
  punten=punten.slice(punten.findIndex(p=>p>0));if(punten.at(-1)===0)punten=punten.slice(0,-1);
  const waarde=getalTekst(gemiddelde(dagen.map(dag=>dag[soort])),taal,0);
  return {getal:soort==='eiwit'?zeg(taal,`${waarde} g eiwit`,`${waarde} g protein`):`${waarde} kcal`,
-  zin:zeg(taal,'gemiddeld per dag','average per day')+(doel===null?'':`, ${zeg(taal,'doel','goal')} ${getalTekst(doel,taal,0)}`),grafiek:{vorm:'staaf',punten,doel}};
+  zin:zeg(taal,'gemiddeld per dag','average per day')+(doel===null?'':`, ${zeg(taal,'doel','goal')} ${getalTekst(doel,taal,0)}`),inname:innameVan(rijen,doelen,vandaag),grafiek:{vorm:'staaf',punten,doel}};
 }
 
 // ---- de zin over jou -------------------------------------------------------------------------------------------------

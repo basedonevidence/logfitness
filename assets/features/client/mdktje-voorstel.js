@@ -22,7 +22,8 @@ export const VOORSTEL_GRENZEN=Object.freeze({
 export const VOORSTEL_SLOT='Kijk het na en tik op Toepassen als het klopt.';
 export const VOORSTEL_ZONDER_TEKST=`Dit is mijn voorstel. ${VOORSTEL_SLOT}`;
 export const VOORSTEL_AFGEWEZEN='Dat kan ik hier niet voorstellen.';
-export const VOORSTEL_AFGEWEZEN_ZONDER_REDEN='Vraag het opnieuw of bespreek het met Max.';
+// Vier zinnen noemen de coach van de klant. De server geeft zijn voornaam mee, of "je coach" als er geen naam is.
+export const afgewezenZonderReden=(coach='Max')=>`Vraag het opnieuw of bespreek het met ${coach}.`;
 export const VOORSTEL_NIET_GELEZEN='Je doelen en schema’s kon ik net niet lezen. Probeer het zo opnieuw.';
 
 // De hulpmiddelen die het model krijgt (function calling). Namen en velden in gewoon Nederlands, zodat het model
@@ -66,7 +67,7 @@ export function huidigeDoelen(data){
 }
 
 // Een voorstel voor de voedingsdoelen, nagekeken tegen de huidige doelen van de klant.
-export function voorstelDoelen(args,huidigData){
+export function voorstelDoelen(args,huidigData,{coach='Max'}={}){
  if(!args||typeof args!=='object'||Array.isArray(args))return fout('Het voorstel is niet leesbaar.');
  const basis=huidigeDoelen(huidigData),waarden={},regels=[];
  for(const [naam,key] of Object.entries(DOEL_VELD)){
@@ -81,8 +82,8 @@ export function voorstelDoelen(args,huidigData){
  const G=VOORSTEL_GRENZEN,na={...basis,...waarden};
  if(Object.hasOwn(waarden,'target_kcal')){
   const kcal=waarden.target_kcal;
-  if(kcal<G.kcalMin||kcal>G.kcalMax)return fout(`Een doel onder ${G.kcalMin} of boven ${G.kcalMax} kcal stel ik hier niet voor. Bespreek dat met Max.`);
-  if(basis.target_kcal!==null&&Math.abs(kcal-basis.target_kcal)>G.kcalStap)return fout(`Meer dan ${G.kcalStap} kcal verschil in één keer stel ik hier niet voor. Bespreek dat met Max.`);
+  if(kcal<G.kcalMin||kcal>G.kcalMax)return fout(`Een doel onder ${G.kcalMin} of boven ${G.kcalMax} kcal stel ik hier niet voor. Bespreek dat met ${coach}.`);
+  if(basis.target_kcal!==null&&Math.abs(kcal-basis.target_kcal)>G.kcalStap)return fout(`Meer dan ${G.kcalStap} kcal verschil in één keer stel ik hier niet voor. Bespreek dat met ${coach}.`);
  }
  // Alleen een volledig voorstel wordt op samenhang nagekeken; een losse aanpassing van één doel niet, want
  // bestaande doelen kloppen niet altijd op de calorie.
@@ -137,7 +138,7 @@ export function zoekOefening(catalogus,naam){
 
 // Een voorstel voor een eigen Kompas-schema, nagekeken tegen de schema's van de klant en de oefenlijst.
 // rijen: de programmarijen van de klant, nieuwste eerst. catalogus: de oefenlijst.
-export function voorstelSchema(args,rijen,catalogus){
+export function voorstelSchema(args,rijen,catalogus,{coach='Max'}={}){
  if(!args||typeof args!=='object'||Array.isArray(args)||!Array.isArray(args.wijzigingen))return fout('Het voorstel is niet leesbaar.');
  const G=VOORSTEL_GRENZEN;
  if(!args.wijzigingen.length||args.wijzigingen.length>G.wijzigingen)return fout(`Een voorstel bevat 1 tot ${G.wijzigingen} aanpassingen.`);
@@ -146,7 +147,7 @@ export function voorstelSchema(args,rijen,catalogus){
  if(!schemas.length)return fout('Dat schema vind ik niet bij je actieve schema’s.');
  if(schemas.length>1)return fout('Die naam past bij meer dan één schema. Zeg welk schema je bedoelt.');
  const rij=schemas[0];
- if(String(rij.data?.source||'')!=='kompas')return fout('Dat schema komt van je coach. Een aanpassing daaraan bespreek je met Max.');
+ if(String(rij.data?.source||'')!=='kompas')return fout(`Dat schema komt van je coach. Een aanpassing daaraan bespreek je met ${coach}.`);
  const programma=structuredClone(rij.data),workouts=Array.isArray(programma.workouts)?programma.workouts:[];
  const gevonden=norm(args.workout)?zoek(workouts,args.workout,w=>w.workout_name).treffers:(workouts.length===1?workouts:[]);
  if(!gevonden.length)return fout('Die training vind ik niet in dat schema.');

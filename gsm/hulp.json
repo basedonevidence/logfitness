@@ -2,8 +2,8 @@
  "weg": ["Hoe komen mijn stappen en mijn slaap vanzelf in de app?", "Wat ziet mijn coach?", "Ik kreeg geen mail met een code. Wat nu?"],
  "anders": {
   "Werkt de app zonder internet?": {
-   "nl": {"v": "Werkt de app zonder internet?", "a": "Ja, alles staat op je telefoon. Enkel voor de AI, een merkproduct, een streepjescode en een filmpje dat je nog niet bekeek heb je verbinding nodig."},
-   "en": {"v": "Does the app work without internet?", "a": "Yes, everything is on your phone. You only need a connection for the AI, a branded product, a barcode and a video you haven’t watched yet."}
+   "nl": {"v": "Werkt de app zonder internet?", "a": "Ja, alles staat op je telefoon. Enkel voor de AI, een merkproduct, een streepjescode en een filmpje dat je nog niet bekeek, of nog niet sinds de laatste update, heb je verbinding nodig."},
+   "en": {"v": "Does the app work without internet?", "a": "Yes, everything is on your phone. You only need a connection for the AI, a branded product, a barcode and a video you haven’t watched yet, or not since the last update."}
   },
   "Wat mag het MDK’tje zien, en hoe zet ik dat uit?": {
    "nl": {"v": "Wat mag het MDK’tje zien, en hoe zet ik dat uit?", "a": "Enkel wat jij aanzet: je logboek en je foto’s. Die gaan van je telefoon rechtstreeks naar Anthropic, in de VS. Aan- en uitzetten doe je bij Meer, onder Wat het MDK’tje mag zien. Haal je je sleutel weg bij Meer, onder AI, dan gaat er niets meer naar Anthropic."},

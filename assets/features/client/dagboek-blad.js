@@ -3,6 +3,7 @@
 // het toestel. Een tik telt direct; tekst en cijfers tellen na 0,8 seconde stilte, bij het verlaten van het vak en bij
 // het sluiten. Er is dus nergens een knop Versturen.
 import {t,getal} from '../../ui/taal.js';
+import {bijTikNaast} from '../../ui/tik-naast.js';
 import {volgToetsenbord} from './sheet-keyboard.js';
 import {bladTitel,geldtVeld,leesGetal,leesSlaap,toonDatum,toonGetal,toonKeuze,waardeUitInvoer} from './dagboek-kaart-model.js';
 
@@ -43,11 +44,7 @@ export function maakBladen({bewaar,bijDicht=()=>{}}){
  const probeerDicht=({dring=true}={})=>{if(spoel()||(!dring&&aangedrongen)){dicht();return;}aangedrongen=true;vakken.find(vak=>vak.fout)?.focus();};
  formulier.addEventListener('submit',gebeurtenis=>{gebeurtenis.preventDefault();probeerDicht();});
  dialoog.addEventListener('cancel',gebeurtenis=>{gebeurtenis.preventDefault();probeerDicht({dring:false});});
- dialoog.addEventListener('click',gebeurtenis=>{
-  if(gebeurtenis.target!==dialoog)return;
-  const vlak=dialoog.getBoundingClientRect();
-  if(gebeurtenis.clientX<vlak.left||gebeurtenis.clientX>vlak.right||gebeurtenis.clientY<vlak.top||gebeurtenis.clientY>vlak.bottom)probeerDicht({dring:false});
- });
+ bijTikNaast(dialoog,()=>probeerDicht({dring:false}));
  dialoog.addEventListener('close',()=>{const van=id;vakken=[];id=null;inhoud.replaceChildren();meld();bijDicht(van);});
 
  function open(naam,kop){

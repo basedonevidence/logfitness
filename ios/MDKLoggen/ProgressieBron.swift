@@ -3,27 +3,28 @@
 // één keer gehaald en daarna onthouden, en het laatste antwoord blijft op het toestel voor als er geen verbinding is.
 import SwiftUI
 
-/// Wat de server over jou zegt: de regel van je coach, één zin en vier kaarten (contract C4).
+/// Wat de server over jou zegt: de regel van je coach en vier kaarten (contract C4).
 struct ProgressieStand: Equatable {
     struct Grafiek: Equatable { let staaf: Bool; let punten: [Double]; let doel: Double? }
-    struct Kaart: Equatable { let getal: String; let zin: String; let grafiek: Grafiek? }
+    /// Hoeveel je gemiddeld per dag eet van één stof (kcal, eiwit, kh, vet, vezels), en je doel als dat er is.
+    struct Inname: Equatable { let stof: String; let gemiddeld: Double; let doel: Double? }
+    struct Kaart: Equatable { let getal: String; let zin: String; let grafiek: Grafiek?; var inname: [Inname] = [] }
     struct Coach: Equatable { let datum: String; let regel: String }
     var nieuw = false
     var coach: Coach?
-    var zin = ""
     var gewicht: Kaart?, kracht: Kaart?, training: Kaart?, voeding: Kaart?
     var gewichtVerborgen = false
 
     init(_ j: JSON) {
         nieuw = j["nieuw"].bool == true
         if let regel = j["coach"]["regel"].tekst, !regel.isEmpty { coach = Coach(datum: j["coach"]["datum"].tekst ?? "", regel: regel) }
-        zin = j["zin"]["tekst"].tekst ?? ""
         gewichtVerborgen = j["gewicht_verborgen"].bool == true
         func kaart(_ naam: String) -> Kaart? {
             let k = j["kaarten"][naam]
             guard let getal = k["getal"].tekst, !getal.isEmpty else { return nil }
             let g = k["grafiek"], punten = g["punten"].lijst.compactMap(\.getal)
-            return Kaart(getal: getal, zin: k["zin"].tekst ?? "", grafiek: punten.isEmpty ? nil : Grafiek(staaf: g["vorm"].tekst == "staaf", punten: punten, doel: g["doel"].getal.flatMap { $0 > 0 ? $0 : nil }))
+            return Kaart(getal: getal, zin: k["zin"].tekst ?? "", grafiek: punten.isEmpty ? nil : Grafiek(staaf: g["vorm"].tekst == "staaf", punten: punten, doel: g["doel"].getal.flatMap { $0 > 0 ? $0 : nil }),
+                         inname: k["inname"].lijst.compactMap { rij in rij["stof"].tekst.flatMap { stof in rij["gemiddeld"].getal.map { Inname(stof: stof, gemiddeld: $0, doel: rij["doel"].getal) } } })
         }
         gewicht = kaart("gewicht"); kracht = kaart("kracht"); training = kaart("training"); voeding = kaart("voeding")
     }
@@ -117,6 +118,7 @@ final class ProgressieBron: ObservableObject {
         guard !opgewarmd, standVan == nil, stand?.nieuw == false else { return }
         opgewarmd = true
         _ = try? await kracht(); _ = try? await gewicht(); _ = try? await trainingen(); _ = try? await metingen(); _ = try? await dagboek()
+        _ = try? await dagboek(heel: true); _ = try? await programmas()
         _ = try? await voeding(); _ = try? await catalogus()
         if let lichaam = try? await lichaam() { _ = try? await spierkaart(lichaam) }
     }
@@ -182,6 +184,13 @@ final class ProgressieBron: ObservableObject {
         }
     }
     func trainingen() async throws -> [JSON] { try await metKopie("trainingen") { [self] in try await alles("workout_logs") } }
+    /// Enkel voor de naam van het programma bij een training.
+    func programmas() async throws -> [JSON] {
+        try await metKopie("programmas") { [self] in
+            guard let sessie, let wie else { throw CancellationError() }
+            return try await Rest(sessie: sessie).lees("programs", ["select": "id,data", "user_id": "eq.\(wie)", "order": "id.desc", "limit": "500"])
+        }
+    }
     func metingen() async throws -> [JSON] { try await metKopie("metingen") { [self] in try await alles("body_metrics") } }
     func dagboek(heel: Bool = false) async throws -> [JSON] {
         try await metKopie(heel ? "dagboek-heel" : "dagboek") { [self] in try await alles("daily_logs", vanaf: heel ? nil : PDag.terug(vandaag, Self.dagboekDagen - 1)) }

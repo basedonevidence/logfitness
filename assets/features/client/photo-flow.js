@@ -9,7 +9,8 @@ import {eisMaaltijdAi} from './ai-toestemming.js';
 import {ingredientCards,mealChooser,macroRegel,ingredientKnop,kiesNaastBlad,toonLijstTerug} from './meal-review.js';
 import {kcalTekst} from './macro-tekst.js';
 import {volgToetsenbord} from './sheet-keyboard.js';
-import {terugKnop,openBlad,sluitBlad,naastBlad,focusInBlad} from './blad-stap.js';
+import {terugKnop,openBlad,sluitBlad,focusInBlad} from './blad-stap.js';
+import {bijTikNaast} from '../../ui/tik-naast.js';
 // Taalkeuze (fase 2): alle tekst van dit blad gaat door t(); in het Nederlands geeft die exact dezelfde tekst terug.
 // De stap (`stage`) houdt de tekst in de gekozen taal bij en wordt ook zo vergeleken: de taal ligt vast per pagina.
 import {t,meervoud} from '../../ui/taal.js';
@@ -72,7 +73,8 @@ export function createPhotoFlow({session,trigger,datum=null,maaltijd=null,onSave
  const kruis=()=>{close();vorig?.sluit();};
  dialog.addEventListener('close',()=>{/* Maakte het blad alleen plaats voor het zoekvenster (ingredientErbij), dan is het niet echt gesloten. */if(plaats){plaats=false;return;}geefVrij();confirmingDelete=false;syncTrigger();notifyPaused();if(!trigger.closest('.modal-achter:not(.actief)'))trigger.focus({preventScroll:true});});
  dialog.addEventListener('cancel',event=>{if(event.target===dialog){event.preventDefault();stapTerug();}});
- dialog.addEventListener('click',event=>{if(naastBlad(dialog,event)||event.target.closest('.blad-terug'))stapTerug();});
+ bijTikNaast(dialog,stapTerug);
+ dialog.addEventListener('click',event=>{if(event.target.closest('.blad-terug'))stapTerug();});
  function sums(){const totalen=mealTotals(state.ai);Object.assign(state.form,totalen);return totalen;}
  function updateItem(index,key,value){
   // Dezelfde herberekening als de tekstinvoer; in plaats van vervangen werken we het

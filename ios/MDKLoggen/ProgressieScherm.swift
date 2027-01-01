@@ -1,5 +1,5 @@
-// Progressie (nr. 16, schets progressie-a): de laatste regel van je coach, één zin over jou en vier kaarten met elk één
-// getal, één korte zin en een kleine lijn, altijd over 90 dagen. Een tik op een kaart opent de rest. Wat op de kaarten staat,
+// Progressie (nr. 16, schets progressie-a): de laatste regel van je coach, een kalender (ProgressieKalender, schets van
+// Max van 26/12/2026) en vier kaarten met een kleine lijn, altijd over 90 dagen. Een tik op een kaart opent de rest. Wat op de kaarten staat,
 // rekent de server uit; de detailpagina's staan in ProgressieGewicht, -Kracht, -Training, -Voeding en -DoelenScherm.
 // Eronder: je lijn van begin tot nu, je spieren en je deelkaarten (ProgressieOnder).
 import SwiftUI
@@ -8,6 +8,8 @@ import SwiftUI
 enum ProgressiePagina: Hashable {
     case gewicht, kracht, training, voeding, dagboek, doelen
     case oefeningen, records, spieren(terug: String), trainingen, eenTraining(String)
+    /// Het aparte scherm met de kalender en alles van één dag (JJJJ-MM-DD).
+    case dag(String)
 }
 
 struct ProgressieScherm: View {
@@ -18,12 +20,14 @@ struct ProgressieScherm: View {
     @State private var delen: ProgressieDeelSoort?
     @State private var fout: String?
 
-    var body: some View {
+    var body: some View { ScrollViewReader { rol in pagina(rol) } }
+
+    private func pagina(_ rol: ScrollViewProxy) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 PaginaKop(titel: t("Progressie"), terug: nil) { if let stand = bron.stand, !stand.nieuw { deelKnop } }
                 AansluitenStand(standVan: bron.standVan).padding(.top, 6)
-                if let stand = bron.stand { if stand.nieuw { nieuw } else { inhoud(stand) } }
+                if let stand = bron.stand { if stand.nieuw { nieuw } else { inhoud(stand, rol) } }
                 else if let fout = bron.fout { ProgressieFout(tekst: fout) { Task { await bron.laad(sessie) } } }
                 else { ProgressieLadend() }
             }
@@ -48,12 +52,9 @@ struct ProgressieScherm: View {
 
     // MARK: de kaarten
 
-    @ViewBuilder private func inhoud(_ stand: ProgressieStand) -> some View {
+    @ViewBuilder private func inhoud(_ stand: ProgressieStand, _ rol: ScrollViewProxy) -> some View {
         if let coach = stand.coach { coachRij(coach).padding(.top, 8) }
-        if !stand.zin.isEmpty {
-            Text(stand.zin).font(.tekst(21, .semibold)).foregroundStyle(Kleur.tekst).lineSpacing(3).fixedSize(horizontal: false, vertical: true)
-                .padding(.top, 14).padding(.bottom, 4).padding(.horizontal, 2)
-        }
+        ProgressieKalenderBlok(bron: bron).padding(.top, 10)
         VStack(spacing: 8) {
             if !bron.verborgen { kaart(t("Gewicht"), stand.gewicht, .gewicht) }
             kaart(t("Kracht"), stand.kracht, .kracht)
@@ -61,7 +62,7 @@ struct ProgressieScherm: View {
             kaart(t("Voeding"), stand.voeding, .voeding)
         }
         .padding(.top, 8)
-        ProgressieVanBegin(bron: bron)
+        ProgressieVanBegin(bron: bron) { withAnimation(.easeOut(duration: 0.25)) { rol.scrollTo(ProgressieVanBegin.zoekPlek, anchor: .top) } }
         ProgressieSpierDeel(bron: bron)
         ProgressieDeelKaarten(bron: bron) { delen = $0 }
         // Wat maar enkelen nodig hebben, staat klein onderaan en blijft zo één tik ver.
@@ -98,6 +99,7 @@ struct ProgressieScherm: View {
         if let k {
             Button { navigatie.toon(pagina) } label: {
                 HStack(spacing: 8) {
+                    if !k.inname.isEmpty { ProgressieInname(naam: naam, kaart: k) } else {
                     VStack(alignment: .leading, spacing: 1) {
                         Text(naam).font(.tekst(14)).foregroundStyle(DagboekStijl.dim)
                         Text(k.getal).font(.tekst(23, .bold)).foregroundStyle(Kleur.tekst)
@@ -105,6 +107,7 @@ struct ProgressieScherm: View {
                     }
                     .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
                     if let grafiek = k.grafiek, ProgressieMini.kan(grafiek) { ProgressieMini(grafiek: grafiek) }
+                    }
                     pijl
                 }
                 .padding(.leading, 16).padding(.trailing, 14).padding(.vertical, 8).frame(minHeight: 92).contentShape(Rectangle()).kaart()
@@ -149,6 +152,46 @@ struct ProgressieScherm: View {
     }
 }
 
+/// Bij Voeding staat wat je gemiddeld per dag eet naast je doel, per stof: "1.300 / 2.000". De lijn staat ernaast als er plaats is.
+private struct ProgressieInname: View {
+    let naam: String
+    let kaart: ProgressieStand.Kaart
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            if let grafiek = kaart.grafiek, ProgressieMini.kan(grafiek) { HStack(spacing: 10) { tabel; Spacer(minLength: 0); ProgressieMini(grafiek: grafiek) } }
+            tabel
+            tabel.minimumScaleFactor(0.6)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+    private static func stof(_ id: String) -> String? {
+        switch id {
+        case "kcal": return t("Kcal")
+        case "eiwit": return t("Eiwitten")
+        case "kh": return t("Koolhydraten")
+        case "vet": return t("Vet")
+        case "vezels": return t("Vezels")
+        default: return nil
+        }
+    }
+    private var tabel: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: 1) { Text(naam); Text(t("Gem. inname per dag")) }.font(.tekst(14)).foregroundStyle(DagboekStijl.dim)
+            Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 3) {
+                ForEach(kaart.inname.filter { Self.stof($0.stof) != nil }, id: \.stof) { rij in
+                    GridRow {
+                        Text(Self.stof(rij.stof) ?? "")
+                        (Text(ProgressieTekst.heel(rij.gemiddeld)).fontWeight(.bold) + Text(rij.doel.map { " / \(ProgressieTekst.heel($0))" } ?? "").foregroundColor(DagboekStijl.dim)).monospacedDigit().gridColumnAlignment(.trailing)
+                    }
+                }
+            }
+            .font(.tekst(15)).foregroundStyle(Kleur.tekst)
+        }
+        .lineLimit(1)
+    }
+}
+
 /// De detailpagina's van Progressie. Ze delen één bron, zodat een tik op een kaart meteen opent.
 struct ProgressieDeelScherm: View {
     let pagina: ProgressiePagina
@@ -162,6 +205,7 @@ struct ProgressieDeelScherm: View {
         case .spieren(let terug): ProgressieSpierenScherm(terug: terug, bron: bron)
         case .trainingen: ProgressieTrainingenScherm(bron: bron)
         case .eenTraining(let id): ProgressieEenTrainingScherm(id: id, bron: bron)
+        case .dag(let dag): ProgressieDagScherm(dag: dag, bron: bron)
         case .training: ProgressieTrainingScherm(bron: bron)
         case .voeding: ProgressieVoedingScherm(bron: bron)
         case .dagboek: ProgressieDagboekScherm(bron: bron)

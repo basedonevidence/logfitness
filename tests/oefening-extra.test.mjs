@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {teKiezen,videoNaam} from '../assets/features/oefening-met-video.js';
-import {alsTekst,maakExtra,normNaam,verdeelGroepen,gelijkVoor,toestel,film,volId} from '../scripts/maak-oefening-extra.mjs';
+import {alsTekst,maakExtra,normNaam,verdeelGroepen,gelijkVoor,toestel,film,volId,LEENDE} from '../scripts/maak-oefening-extra.mjs';
 import {FAMILIES,EIGEN} from '../scripts/oefening-families.mjs';
 
 const lees=pad=>readFileSync(new URL(`../${pad}`,import.meta.url),'utf8'),json=pad=>JSON.parse(lees(pad));
@@ -109,4 +109,16 @@ test('de groepen: geen twee met dezelfde naam, en een eigen lijst is er een van 
   assert.ok(verdeling.groep.has(volId(van)),van);
   if(extra.gelijk[volId(van)])assert.deepEqual(extra.gelijk[volId(van)],lijstje.split(' ').map(volId).filter(id=>opId.has(id)).slice(0,5));
  }
+});
+
+// Sinds 26/12/2026 krijgt elke oefening haar eigen video. Haar groep blijft die van de video die ze eerst leende.
+test('een eigen video hoort bij dezelfde beweging als de video die de oefening eerst leende',()=>{
+ for(const [eigen,geleend] of Object.entries(LEENDE)){
+  assert.ok(Object.hasOwn(index.videos,eigen),`${eigen} staat in de index`);
+  assert.ok(!Object.hasOwn(LEENDE,geleend),`${geleend}: niet twee stappen na elkaar`);
+ }
+ const trx=opId.get('ex_10501');
+ assert.equal(videoNaam(index,trx.id),'mdk-trx-pistol-squat');
+ assert.equal(film(trx,index),'mdk-wg-assisted-pistol-squat');
+ assert.equal(verdeling.groep.get(trx.id).naam,'squat op één been');
 });

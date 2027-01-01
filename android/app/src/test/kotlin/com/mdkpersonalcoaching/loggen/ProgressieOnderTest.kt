@@ -13,6 +13,7 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isEnabled
+import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.core.content.FileProvider
@@ -33,6 +34,8 @@ import org.robolectric.annotation.Config
 /** Wat onder de vier kaarten van Progressie staat, en het blad om een kaart te delen. Alle gegevens zijn verzonnen. */
 class ProgressieOnderTest : ProgressieProef() {
     private val begin = "Van begin tot nu"
+    /** De keuze boven de lijn; de kaart Gewicht heet net zo. */
+    private fun kiesGewicht() = doe(hasText("Gewicht") and isSelectable()).performScrollTo().performClick()
 
     @Test @Config(qualifiers = LANG) fun `onder de kaarten staan je lijn, je spieren en je deelkaarten`() {
         start(); naarOnder(); wacht("142 g eiwit"); beeld("60-progressie-lang")
@@ -43,7 +46,7 @@ class ProgressieOnderTest : ProgressieProef() {
 
     @Test fun `van begin tot nu, met de waarde en de dag waar je tikt`() {
         // Een punt per week, met vandaag als laatste: de eerste weging, 200 dagen geleden, hoort bij het punt van 196 dagen geleden.
-        start(); naarProgressie(); wacht(begin); tikGrafiek("Gewicht, $begin", 0.13f); wachtVakje("Gewicht, $begin", "${ProgressieDetail.kort(dag(196))}, 85,2 kg"); beeld("60-begin-gewicht")
+        start(); naarOnder(); tot("eerst je volume") { staat(hasContentDescription("Volume, $begin")) }; kiesGewicht(); tikGrafiek("Gewicht, $begin", 0.13f); wachtVakje("Gewicht, $begin", "${ProgressieDetail.kort(dag(196))}, 85,2 kg"); beeld("60-begin-gewicht")
         tikGrafiek("Gewicht, $begin", 0.13f); wachtVakje("Gewicht, $begin", "")
         tik("Volume"); tikGrafiek("Volume, $begin", 0.7f); tot("het volume van die week") { regel.onNode(hasContentDescription("Volume, $begin")).fetchSemanticsNode().config.toString().contains("kg per week") }; beeld("60-begin-volume")
         tik("Trainingen"); tikGrafiek("Trainingen, $begin", 0.7f); tot("de trainingen van die week") { regel.onNode(hasContentDescription("Trainingen, $begin")).fetchSemanticsNode().config.toString().contains("3 per week") }; beeld("60-begin-trainingen")
@@ -55,7 +58,8 @@ class ProgressieOnderTest : ProgressieProef() {
 
     @Test fun `twee trainingen en twee wegingen zijn nog geen lijn`() {
         val kern = server(); tabel("workout_logs") { rijen(listOf(0, 2).map(::training)) }; tabel("daily_logs") { "[]" }; tabel("body_metrics") { """[{"id":1,"log_date":"${dag(2)}","data":{"weight":81.1}},{"id":2,"log_date":"${dag(9)}","data":{"weight":81.6}}]""" }
-        toon(kern); naarProgressie(); wacht("Alle spieren"); tot("de deelkaarten") { staat(hasContentDescription("Mijn maand delen")) }; assertFalse(staat(begin))
+        toon(kern); naarProgressie(); wacht("Alle spieren"); tot("de deelkaarten") { staat(hasContentDescription("Mijn maand delen")) }; // Zoeken kan al wel.
+        assertFalse(staat(hasContentDescription(begin, substring = true))); assertTrue(staat(begin))
     }
 
     @Test fun `je spieren, met de oefeningen achter een tik en de hele lijst op haar pagina`() {
@@ -76,7 +80,7 @@ class ProgressieOnderTest : ProgressieProef() {
     }
 
     @Test @Config(qualifiers = SMAL, fontScale = 2f) fun `met letters van 200 procent op een smal toestel staat er niets over elkaar`() {
-        zetApp(INSTAGRAM); zetApp("com.zhiliaoapp.musically"); start(); naarOnder()
+        zetApp(INSTAGRAM); zetApp("com.zhiliaoapp.musically"); start(); naarOnder(); kiesGewicht()
         tikGrafiek("Gewicht, $begin", 0.13f); wachtVakje("Gewicht, $begin", "${ProgressieDetail.kort(dag(196))}, 85,2 kg"); beeld("60-heel-groot-begin")
         tik("Quadriceps"); wacht("in 7 dagen"); beeld("60-heel-groot-spier"); dicht(); wachtWeg("in 7 dagen"); beeld("60-heel-groot-spieren")
         doe(hasContentDescription("Spieren delen")).performScrollTo(); regel.waitForIdle(); beeld("60-heel-groot-delen"); tikNaam("Records delen"); tot("het blad") { staat(hasContentDescription("Nieuwe records, ", substring = true)) }; knop("Meer").assertIsDisplayed(); beeld("74-heel-groot")

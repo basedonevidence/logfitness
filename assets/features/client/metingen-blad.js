@@ -2,6 +2,7 @@
 // blad vanzelf; hier hoort alles bij één meting en bewaart de knop. Sluit je zonder te bewaren, dan blijft wat je typte
 // staan: de rij op de pagina zegt dan dat het nog niet bewaard is.
 import {t} from '../../ui/taal.js';
+import {bijTikNaast} from '../../ui/tik-naast.js';
 import {volgToetsenbord} from './sheet-keyboard.js';
 import {getalVak,pasMaat} from './dagboek-blad.js';
 
@@ -53,11 +54,7 @@ export function maakMetingBlad({id,titel,velden,bijTyp,bewaar,bijDicht=()=>{}}){
   dicht();
  });
  sluit.addEventListener('click',dicht);
- dialoog.addEventListener('click',gebeurtenis=>{
-  if(gebeurtenis.target!==dialoog)return;
-  const vlak=dialoog.getBoundingClientRect();
-  if(gebeurtenis.clientX<vlak.left||gebeurtenis.clientX>vlak.right||gebeurtenis.clientY<vlak.top||gebeurtenis.clientY>vlak.bottom)dicht();
- });
+ bijTikNaast(dialoog,dicht);
  dialoog.addEventListener('close',bijDicht);
 
  return {

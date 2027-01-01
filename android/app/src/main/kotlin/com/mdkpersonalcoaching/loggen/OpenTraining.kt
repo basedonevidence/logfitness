@@ -1,7 +1,8 @@
 // De training die op dit toestel bezig is, voor de tegel Training op het beginscherm. Zelfde regel als op web
 // (open-training-model.js) en iPhone (OpenTraining.swift): minstens één ingevuld vak (herhalingen, kg, minuten of
 // kilometers), laatst gewijzigd minder dan 24 uur geleden en nog niet bewaard. Een training die zonder verbinding
-// afgerond is, staat in de wachtrij en is dus niet meer bezig, tenzij de klant er daarna nog iets aan wijzigde.
+// afgerond is, staat in de wachtrij en is dus niet meer bezig, tenzij de klant er daarna nog iets aan wijzigde. Viel het
+// antwoord op een bijwerking weg, dan weet het toestel niet wat er bewaard is, en staat ze weer als bezig.
 //
 //     val bezig = OpenTraining.zoek(kern)
 //     if (bezig != null) tegel(bezig.naam, bezig.regel) { naar de plek bezig.pad op het tabblad Training }
@@ -38,10 +39,10 @@ data class OpenTraining(
         suspend fun zoek(kern: Kern, nu: Long = System.currentTimeMillis()): OpenTraining? {
             val wie = kern.sessie.tokens?.userId?.ifEmpty { null } ?: return null
             // Van voor versie 1.1 weet een concept niet dat het zonder verbinding afgerond is: dan zegt de wachtrij het
-            // zelf, zolang het wacht en ook nadat ze het verstuurde.
-            val wacht = kern.wachtrij.items.value.map { it.plaats }.toSet()
-            fun afgerond(aanvraag: String) = "workout_logs|$aanvraag" in wacht || kern.wachtrij.bewijs(aanvraag) != null
-            val open = concepten(kern.geheugen, wie).filter { isOpen(it, nu) && (it.concept.ingediend != null || !afgerond(it.concept.aanvraag)) }
+            // zelf, zolang het wacht en ook nadat ze het verstuurde. Ook een training die nu voor het eerst vertrekt, staat er al in.
+            val open = concepten(kern.geheugen, wie).filter {
+                isOpen(it, nu) && (it.concept.ingediend != null || it.concept.opgeslagen == TrainingRegels.ONBEKEND || !kern.wachtrij.kent(it.concept.aanvraag))
+            }
             // Geen begonnen training: de programma's hoeven niet gelezen te worden.
             if (open.isEmpty()) return null
             return kies(open, Programma.lijst(kern.kopie.lees(wie, "programmas")?.waarde.lijst), nu)
@@ -62,8 +63,9 @@ data class OpenTraining(
          */
         fun isOpen(g: Gevonden, nu: Long): Boolean {
             val c = g.concept
-            if (!c.begonnen || c.afgerondId != null) return false
-            if (c.ingediend != null && (c.gewijzigd ?: 0) <= c.ingediend) return false
+            if (!c.begonnen) return false
+            if (c.afgerondId != null) { if (c.opgeslagen != TrainingRegels.ONBEKEND) return false }
+            else if (c.ingediend != null && (c.gewijzigd ?: 0) <= c.ingediend) return false
             return if (c.gewijzigd != null) nu - c.gewijzigd < DUUR else g.datum == "${Instant.ofEpochMilli(nu).atZone(ZoneId.of("Europe/Brussels")).toLocalDate()}"
         }
 
@@ -79,7 +81,9 @@ data class OpenTraining(
 
         /** Hoeveel sets er staan, en hoeveel er in de training zitten: die van het schema, wat de klant er zelf bij zette en zijn extra oefeningen. */
         fun tel(workout: Workout, concept: Concept): Pair<Int, Int> {
-            val rijen = workout.oefeningen.mapIndexed { i, o -> concept.sets["$i"].orEmpty() to TrainingRegels.aantalSets(o) } + concept.extra.map { concept.sets["x-${it.id}"].orEmpty() to 1 }
+            // Wijzigde de coach het schema intussen, dan tellen de sets bij hun oefening, zoals op het scherm van de training zelf.
+            val nu = TrainingRegels.volg(workout, concept)
+            val rijen = TrainingRegels.oefeningen(workout, nu).mapIndexed { i, o -> nu.sets["$i"].orEmpty() to TrainingRegels.aantalSets(o) } + nu.extra.map { nu.sets["x-${it.id}"].orEmpty() to 1 }
             return rijen.sumOf { (sets, _) -> sets.count(SetInvoer::volledig) } to rijen.sumOf { (sets, schema) -> maxOf(schema, sets.size) }
         }
     }

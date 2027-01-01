@@ -1,8 +1,9 @@
 // De grafieken van Progressie: de kleine op de vier kaarten en de grote op de detailpagina's (progressie-grafiek.js).
 // Geel is wat telt: de lijn, en de staaf die je aantikte (anders de laatste). Gedempt is wat voorbij is, roze enkel voor
 // voeding boven je doel. Elke macro heeft overal haar eigen kleur. Een doel is altijd een stippellijn.
-// Tik op een grafiek en je leest de waarde en de dag; nog eens tikken en het vakje is weg.
+// Tik op een grafiek, of schuif erover met je vinger, en je leest de waarde en de dag; nog eens tikken en het vakje is weg.
 import SwiftUI
+import UIKit
 
 // MARK: klein, op een kaart
 
@@ -138,8 +139,7 @@ struct ProgressieLijn: View {
                     }
                 }
                 .frame(width: b, height: hoogte, alignment: .topLeading)
-                .contentShape(Rectangle().inset(by: -8))
-                .gesture(SpatialTapGesture().onEnded { tik in kies(tik.location.x / max(1, b)) }, including: lees.isEmpty ? .subviews : .all)
+                .overlay { if !lees.isEmpty { ProgressieVinger { x, schuift in kies((x - 8) / max(1, b), schuift: schuift) }.padding(-8) } }
             }
             .frame(height: hoogte).padding(.top, hoofd).padding(.leading, 5).padding(.trailing, 8)
             ProgressieOnderschrift(links: links, rechts: rechts)
@@ -151,9 +151,9 @@ struct ProgressieLijn: View {
         .progressieStap(aantal: lees.count, keuze: $keuze) { "\(lees[$0].waarde), \(lees[$0].bij)" }
     }
     /// Het punt dat het dichtst bij je vinger ligt; nog eens tikken en het vakje is weg.
-    private func kies(_ x: CGFloat) {
+    private func kies(_ x: CGFloat, schuift: Bool) {
         guard let raak = vlak.lijn.indices.min(by: { abs(vlak.lijn[$0].x - x) < abs(vlak.lijn[$1].x - x) }) else { return }
-        keuze = keuze == raak ? nil : raak
+        keuze = !schuift && keuze == raak ? nil : raak
     }
     /// Het doel staat aan de kant waar de lijn niet loopt, zodat tekst en lijn elkaar niet raken.
     private func doelRegel(_ y: Double, eind: Double, breed: CGFloat) -> some View {
@@ -222,11 +222,12 @@ struct ProgressieStaven: View {
                         if let gekozen, !staven[gekozen].lees.isEmpty { ProgressieWolk(waarde: staven[gekozen].lees, bij: staven[gekozen].bij, x: midden(gekozen), breed: b) }
                     }
                     .frame(width: b, height: hoofd + hoogte, alignment: .topLeading)
-                    .contentShape(Rectangle())
-                    .gesture(SpatialTapGesture().onEnded { tik in
-                        let raak = min(staven.count - 1, max(0, Int(tik.location.x / (kolom + 2))))
-                        keuze = keuze == raak ? nil : raak
-                    })
+                    .overlay {
+                        ProgressieVinger { x, schuift in
+                            let raak = min(staven.count - 1, max(0, Int(x / (kolom + 2))))
+                            keuze = !schuift && keuze == raak ? nil : raak
+                        }
+                    }
                 }
                 .frame(height: hoofd + hoogte)
                 ProgressieOnderschrift(links: links, rechts: rechts)
@@ -324,12 +325,14 @@ struct ProgressieLijnen: View {
             }
         }
         .frame(width: b, height: hoogte, alignment: .topLeading)
-        .contentShape(Rectangle().inset(by: -8))
-        .gesture(SpatialTapGesture().onEnded { tik in
-            let ver: (Int) -> CGFloat = { abs(x($0) - tik.location.x) }
-            guard let raak = bij.indices.filter({ i in reeksen.contains { $0.waarden[i] != nil } }).min(by: { ver($0) < ver($1) }) else { return }
-            keuze = keuze == raak ? nil : raak
-        })
+        .overlay {
+            ProgressieVinger { plek, schuift in
+                let ver: (Int) -> CGFloat = { abs(x($0) - (plek - 8)) }
+                guard let raak = bij.indices.filter({ i in reeksen.contains { $0.waarden[i] != nil } }).min(by: { ver($0) < ver($1) }) else { return }
+                keuze = !schuift && keuze == raak ? nil : raak
+            }
+            .padding(-8)
+        }
     }
 
     @ViewBuilder private func lijn(_ r: Reeks, x: @escaping (Int) -> CGFloat, y: @escaping (Double) -> CGFloat) -> some View {
@@ -368,6 +371,41 @@ struct ProgressieLijnen: View {
         .alignmentGuide(.leading) { d in -min(max(0, x > b / 2 ? x - d.width - 14 : x + 14), max(0, b - d.width)) }
         .transition(.opacity).allowsHitTesting(false)
     }
+}
+
+// MARK: je vinger over een grafiek
+
+/// Waar een vinger tikt of opzij schuift. De veeg terug blijft hier af (`TerugVeeg.eigenBeweging` kent dit vlak): anders veegde je
+/// het scherm weg terwijl je over de lijn schoof. Op en neer rolt de pagina gewoon.
+struct ProgressieVinger: UIViewRepresentable {
+    /// Waar de vinger staat, van links, en of hij schuift (dan blijft wat je koos staan) of tikte.
+    let raak: (CGFloat, Bool) -> Void
+    func makeUIView(context: Context) -> ProgressieSchuifVlak { ProgressieSchuifVlak() }
+    func updateUIView(_ vlak: ProgressieSchuifVlak, context: Context) { vlak.raak = raak }
+}
+final class ProgressieSchuifVlak: UIView, UIGestureRecognizerDelegate {
+    var raak: (CGFloat, Bool) -> Void = { _, _ in }
+    private let schuif = UIPanGestureRecognizer()
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        backgroundColor = .clear; isAccessibilityElement = false
+        schuif.maximumNumberOfTouches = 1; schuif.delegate = self; schuif.addTarget(self, action: #selector(schuift))
+        addGestureRecognizer(schuif); addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(tikt)))
+    }
+    @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
+
+    @objc private func tikt(_ tik: UITapGestureRecognizer) { raak(tik.location(in: self).x, false) }
+    @objc private func schuift(_ schuif: UIPanGestureRecognizer) { if schuif.state == .began || schuif.state == .changed { raak(schuif.location(in: self).x, true) } }
+
+    /// Enkel opzij: anders beslist de pagina.
+    override func gestureRecognizerShouldBegin(_ gebaar: UIGestureRecognizer) -> Bool {
+        guard gebaar === schuif else { return true }
+        let snelheid = schuif.velocity(in: self), weg = schuif.translation(in: self), richting = snelheid == .zero ? weg : snelheid
+        return abs(richting.x) > abs(richting.y)
+    }
+    /// Rollen, een blad wegtrekken of de pagina terugvegen wacht tot duidelijk is dat je niet opzij schuift.
+    func gestureRecognizer(_ gebaar: UIGestureRecognizer, shouldBeRequiredToFailBy ander: UIGestureRecognizer) -> Bool { gebaar === schuif && ander is UIPanGestureRecognizer }
 }
 
 private extension View {

@@ -152,6 +152,18 @@ test('zette de klant het uit, of is zijn keuze niet te lezen, dan gaat er voor h
  assert.equal(await leesKlantToestemming(kladClient({toestemmingen:{data:'geen lijst',error:null}}),KLANT.id),'onbekend');
 });
 
+test('de melding voor de coach klopt ook bij een klant die het nooit aanzette: standaard staat het uit',async()=>{
+ const zin='Deze klant heeft niet aanstaan dat het MDK’tje zijn doelen en logboek gebruikt. Zijn gegevens bekijk je in het dashboard.';
+ const pad=`/api/v2/vraag/coach-overzicht?klant=${KLANT.id}`;
+ const aanEnUit=[rij(aiKeuze('ai_vraag',true,'a'),'2026-11-27T08:00:00Z'),rij(aiKeuze('ai_vraag',false,'b'),'2026-11-28T08:00:00Z')];
+ for(const [wie,toestemmingen] of [['koos nooit',[]],['zette het weer uit',aanEnUit]]){
+  const o=opstelling({client:kladClient({toestemmingen})});
+  assert.equal((await o.roep({methode:'GET',pad})).body.data.melding,zin,wie);
+  const vraag=await o.roep();assert.equal(vraag.status,403,wie);assert.equal(vraag.body.error.message,zin,wie);
+  assert.equal(o.verstuurd.length,0,wie);
+ }
+});
+
 test('het overzicht werkt zonder de AI-dienst en zegt of er voor deze klant gevraagd mag worden',async()=>{
  const pad=`/api/v2/vraag/coach-overzicht?klant=${KLANT.id}`;
  // kompasChatFacts leest met de client; de kladclient geeft lege tabellen terug, dus elk blok is "Niets gelogd".

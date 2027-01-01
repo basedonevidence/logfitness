@@ -98,29 +98,33 @@ struct ProgressieOefeningenScherm: View {
 
 // MARK: het blad van één oefening
 
+/// Boven de grafiek kies je je zwaarste set of je volume (schets van Max, 26/12/2026). Je beste sets en elke keer dat je de
+/// oefening deed, zitten achter de knop "Volledige historiek".
 struct ProgressieOefenBlad: View {
     @Environment(\.dismiss) private var sluit
+    @State private var opVolume = false
+    @State private var historiek = false
     let oefening: ProgressieOefening
     @ObservedObject var bron: ProgressieBron
 
     var body: some View {
         DagboekBlad(titel: oefening.naam, klaar: { sluit() }) {
             ProgressieLader(bron, haal: haal) { stand in
-                if let o = stand.0 { inhoud(o, stand.1) } else { ProgressieStil(tekst: t("Van deze oefening staan er nog geen sets.")).padding(.bottom, 10) }
+                if let o = stand.0 { inhoud(o, stand.1, stand.2) } else { ProgressieStil(tekst: t("Van deze oefening staan er nog geen sets.")).padding(.bottom, 10) }
             }
         }
     }
 
-    private func haal() async throws -> (POverzicht?, ProgressieDoelen?) {
+    private func haal() async throws -> (POverzicht?, ProgressieDoelen?, [PKalender.Keer]) {
         let rijen = try await bron.trainingen(), doelen = try? await bron.doelen()
-        return (PRekenen.overzicht(PRekenen.sessiesPerOefening(rijen), vandaag: bron.vandaag).first { $0.sleutel == oefening.id }, doelen)
+        return (PRekenen.overzicht(PRekenen.sessiesPerOefening(rijen), vandaag: bron.vandaag).first { $0.sleutel == oefening.id }, doelen, PKalender.historiek(rijen, sleutel: oefening.id))
     }
     private static func zelfde(_ a: String, _ b: String) -> Bool {
         func plat(_ s: String) -> String { s.precomposedStringWithCompatibilityMapping.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() }
         return plat(a) == plat(b)
     }
 
-    @ViewBuilder private func inhoud(_ o: POverzicht, _ doelen: ProgressieDoelen?) -> some View {
+    @ViewBuilder private func inhoud(_ o: POverzicht, _ doelen: ProgressieDoelen?, _ keren: [PKalender.Keer]) -> some View {
         if let v = o.verloop {
             let eerder = PRekenen.setTekst(kg: v.eerderKg, reps: v.eerderReps), recent = PRekenen.setTekst(kg: v.recentKg, reps: v.recentReps)
             VStack(alignment: .leading, spacing: 2) {
@@ -129,18 +133,44 @@ struct ProgressieOefenBlad: View {
             }
             .fixedSize(horizontal: false, vertical: true)
         }
-        let punten = o.reeks.map { (datum: $0.datum, waarde: o.gewogen ? $0.kg : Double($0.reps), kg: $0.kg, reps: $0.reps) }.filter { $0.waarde > 0 }
-        let doel = doelen?.oefening.flatMap { o.gewogen && Self.zelfde(o.naam, $0.naam) ? $0.kg : nil }
-        if let vlak = PRekenen.waardeVlak(punten.map(\.waarde), doel: doel), let eerste = punten.first, let laatste = punten.last {
-            ProgressieUitleg(tekst: o.gewogen ? t("Je zwaarste set, elke keer.") : t("Je beste set, elke keer.")).padding(.top, 14)
-            ProgressieLijn(vlak: vlak, label: t("{naam}: van {eerste} op {van} naar {laatste} op {tot}", ["naam": o.naam, "eerste": PRekenen.setTekst(kg: eerste.kg, reps: eerste.reps), "laatste": PRekenen.setTekst(kg: laatste.kg, reps: laatste.reps), "van": ProgressieTekst.datum(eerste.datum), "tot": ProgressieTekst.datum(laatste.datum)]),
-                           doelTekst: doel.map { t("doel {doel}", ["doel": ProgressieTekst.cijfer($0)]) } ?? "", links: ProgressieTekst.datum(eerste.datum), rechts: ProgressieTekst.datum(laatste.datum),
-                           waarden: (waarde(o, eerste.kg, eerste.reps), waarde(o, laatste.kg, laatste.reps)), lees: punten.map { (PRekenen.setTekst(kg: $0.kg, reps: $0.reps), ProgressieTekst.kort($0.datum)) })
+        let sets = o.reeks.map { Punt(datum: $0.datum, waarde: o.gewogen ? $0.kg : Double($0.reps), lees: PRekenen.setTekst(kg: $0.kg, reps: $0.reps), kort: waarde(o, $0.kg, $0.reps)) }.filter { $0.waarde > 0 }
+        let dagen = Set(o.reeks.map(\.datum)), volume = keren.reversed().filter { dagen.contains($0.datum) && $0.volume > 0 }.map { keer in
+            let tekst = "\(ProgressieTekst.heel(keer.volume)) kg"
+            return Punt(datum: keer.datum, waarde: keer.volume, lees: tekst, kort: tekst)
         }
-        ForEach(o.soorten.filter { o.ooit[$0] != nil }, id: \.self) { soort in
-            ProgressieKopje(PRekenen.soortLabel(soort))
-            beste(t("Ooit"), soort, o.ooit[soort])
-            beste(t("30 dagen"), soort, o.recent[soort], laatste: true)
+        // Zonder kilo's is er geen volume: dan valt er niets te kiezen.
+        let kiezen = volume.count > 1 && sets.count > 1
+        if kiezen { ProgressieKeuzes(opties: [(false, t("Gewicht")), (true, t("Volume"))], keuze: opVolume, label: t("Wat je wil zien")) { opVolume = $0 }.padding(.top, 14) }
+        if kiezen && opVolume { lijn(o, volume, zin: t("Alles wat je optilde, elke keer."), doel: nil).id("volume") }
+        else { lijn(o, sets, zin: o.gewogen ? t("Je zwaarste set, elke keer.") : t("Je beste set, elke keer."), doel: doelen?.oefening.flatMap { o.gewogen && Self.zelfde(o.naam, $0.naam) ? $0.kg : nil }).id("gewicht") }
+        Button { withAnimation(.easeOut(duration: 0.25)) { historiek.toggle() } } label: { Text(t("Volledige historiek")) }
+            .buttonStyle(DagboekStilleKnop(maat: 17)).padding(.top, 16).padding(.bottom, historiek ? 0 : 10).accessibilityValue(historiek ? t("Open") : t("Dicht"))
+        if historiek {
+            ForEach(o.soorten.filter { o.ooit[$0] != nil }, id: \.self) { soort in
+                ProgressieKopje(PRekenen.soortLabel(soort))
+                beste(t("Ooit"), soort, o.ooit[soort])
+                beste(t("30 dagen"), soort, o.recent[soort], laatste: true)
+            }
+            LazyVStack(alignment: .leading, spacing: 0) {
+                ForEach(keren) { keer in
+                    Rectangle().fill(DagboekStijl.lijn).frame(height: 1)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(ProgressieTekst.datumVooraan(keer.datum)).font(.tekst(15, .semibold)).foregroundStyle(Kleur.tekst)
+                        Text(keer.sets.map { PRekenen.setTekst(kg: $0.kg, reps: $0.reps) }.joined(separator: ", ")).font(.tekst(15)).foregroundStyle(DagboekStijl.dim).lineSpacing(2)
+                    }
+                    .fixedSize(horizontal: false, vertical: true).padding(.vertical, 10).accessibilityElement(children: .combine)
+                }
+            }
+            .padding(.top, 14)
+        }
+    }
+    private struct Punt { let datum: String; let waarde: Double; let lees: String; let kort: String }
+    @ViewBuilder private func lijn(_ o: POverzicht, _ punten: [Punt], zin: String, doel: Double?) -> some View {
+        if let vlak = PRekenen.waardeVlak(punten.map(\.waarde), doel: doel), let eerste = punten.first, let laatste = punten.last {
+            ProgressieUitleg(tekst: zin).padding(.top, 14)
+            ProgressieLijn(vlak: vlak, label: t("{naam}: van {eerste} op {van} naar {laatste} op {tot}", ["naam": o.naam, "eerste": eerste.lees, "laatste": laatste.lees, "van": ProgressieTekst.datum(eerste.datum), "tot": ProgressieTekst.datum(laatste.datum)]),
+                           doelTekst: doel.map { t("doel {doel}", ["doel": ProgressieTekst.cijfer($0)]) } ?? "", links: ProgressieTekst.datum(eerste.datum), rechts: ProgressieTekst.datum(laatste.datum),
+                           waarden: (eerste.kort, laatste.kort), lees: punten.map { ($0.lees, ProgressieTekst.kort($0.datum)) })
         }
     }
     private func waarde(_ o: POverzicht, _ kg: Double, _ reps: Int) -> String { o.gewogen ? "\(PRekenen.nl(kg)) kg" : PRekenen.recordTekst("reps", PWaarde(waarde: Double(reps))) }

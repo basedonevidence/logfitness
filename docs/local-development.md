@@ -26,7 +26,7 @@ Integration tests need access to the local Docker socket, HTTP services and temp
 
 `dist/` is a static artifact only. Private media also needs `lib/server`, the authenticated `/api/v2/media/*` routes and Sharp on a Node backend. `scripts/serve.mjs` is a loopback development host, not an internet deployment setup. Restart it after server-module changes; reload the browser after frontend changes.
 
-Only five public offline assets are cached by the serviceworker. No logged-in HTML, API data, runtime config, photos or signed URLs are put in that cache. Pending registrations are separate per-user local drafts and are sent only through explicit retry actions.
+The service worker caches five public files when it installs. After that it goes to the network first and keeps a copy for offline use of the static files under `/assets/` and `/data/` (not the exercise videos), of `/runtime-config.json` and of the pages under `/app` and `/coach` that were opened. Those files are the same for everyone. API data, photos and signed URLs are never put in that cache. Registrations that could not be sent are separate per-user local drafts; the app sends them when the connection is back.
 
 If stopping the local stack, target this project alone and keep its backup:
 

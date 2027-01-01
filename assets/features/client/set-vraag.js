@@ -5,6 +5,7 @@
 import {t} from '../../ui/taal.js';
 import {escapeHtml as e} from '../../ui/shell.js';
 import {mdktjeHtml} from '../../ui/mdktje.js';
+import {bijTikNaast} from '../../ui/tik-naast.js';
 import {volgToetsenbord} from './sheet-keyboard.js';
 import {vraagTekst,bijeen,onvolledigeSets} from './set-regels.js';
 import {leesVeld} from './workout-validation.js';
@@ -91,7 +92,7 @@ export function vraagOntbrekend({oefeningen,sessie=()=>null,bewaar=()=>{},isLich
   }
   // Naast het blad tikken, Escape of een veeg: terug naar de training, zonder iets te verliezen.
   const hou=()=>{try{const waarde=String(leesVeld(rij.veld,venster.querySelector('input').value));zet(set=>{set[rij.veld]=waarde;});}catch{/* nog geen geldig getal */}};
-  venster.addEventListener('click',event=>{if(event.target===venster)venster.close();});
+  bijTikNaast(venster,()=>venster.close());
   venster.addEventListener('close',()=>{zicht?.removeEventListener('resize',meet);if(uitslag===null)hou();if(volgVraag===volg)volgVraag=null;venster.remove();klaar(uitslag===true);});
   venster.showModal();teken();
  });

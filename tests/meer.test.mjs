@@ -83,6 +83,18 @@ test('het privacybeleid opent in de taal van de app, overal langs hetzelfde adre
  for(const [pad,andere] of [['privacy.html','/privacy-en.html'],['privacy-en.html','/privacy.html']]){assert.ok(lees(pad).includes(`href="${andere}"`),pad);assert.ok(lees('scripts/build.mjs').includes(`'${pad}'`),pad);}
 });
 
+test('onderaan het privacybeleid staat van wie de oefenvideo’s zijn, in beide talen',()=>{
+ for(const [pad,kop,zin] of [['privacy.html','<h2>Leeftijd</h2>','Oefenvideo\'s: MDK Personal Coaching'],['privacy-en.html','<h2>Age</h2>','Exercise videos: MDK Personal Coaching']]){
+  const html=lees(pad),plek=html.indexOf(zin);
+  assert.ok(plek>html.indexOf(kop)&&plek<html.indexOf('class="terug"'),pad);assert.equal(html.split(zin).length,2,pad);
+  // Alleen de bron. Onder welke licentie je de video's mag gebruiken, staat in de README.
+  assert.doesNotMatch(html,/CC BY|creativecommons/i,pad);
+ }
+ // De zin klopt zolang elke video van MDK is. Een video van een ander heeft een eigen bronvermelding nodig.
+ const videos=Object.keys(JSON.parse(lees('data/exercise-video/index.json')).videos);
+ assert.ok(videos.length>=797);assert.deepEqual(videos.filter(naam=>!naam.startsWith('mdk-')),[]);
+});
+
 test('een datum zoals je ze zegt: vandaag, gisteren, 20 december, en het jaar als het een ander is',async()=>{
  assert.equal(dagTekst('2026-12-22',VANDAAG),'vandaag');assert.equal(dagTekst('2026-12-21',VANDAAG),'gisteren');
  assert.equal(dagTekst('2026-12-20',VANDAAG),'20 december');assert.equal(datumTekst('2026-12-22',VANDAAG),'22 december');

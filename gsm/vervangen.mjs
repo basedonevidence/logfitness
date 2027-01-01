@@ -29,8 +29,9 @@ export const STUKKEN = Object.freeze([
   { bestand: 'assets/features/client/account.js', oud: "const a=document.createElement('a');a.href=url;a.download=`mdk-gegevens-${data.gemaakt.slice(0,10)}.json`;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),10000);", nieuw: '' },
   // MDK bewaart hier geen gesprekken.
   { bestand: 'assets/features/client/more.js', oud: "<p>${t('Bewaart MDK je gesprekken, dan staat daar ook bij wat je bij Over jou invulde, en je gewicht.')}</p>", nieuw: '' },
-  { bestand: 'assets/features/client/mdktje-voorstel.js', oud: 'kcal stel ik hier niet voor. Bespreek dat met Max.`', nieuw: 'kcal stel ik hier niet voor.`' },
-  { bestand: 'assets/features/client/mdktje-voorstel.js', oud: 'kcal verschil in één keer stel ik hier niet voor. Bespreek dat met Max.`', nieuw: 'kcal verschil in één keer stel ik hier niet voor.`' },
+  { bestand: 'assets/features/client/mdktje-voorstel.js', oud: 'kcal stel ik hier niet voor. Bespreek dat met ${coach}.`', nieuw: 'kcal stel ik hier niet voor.`' },
+  { bestand: 'assets/features/client/mdktje-voorstel.js', oud: 'kcal verschil in één keer stel ik hier niet voor. Bespreek dat met ${coach}.`', nieuw: 'kcal verschil in één keer stel ik hier niet voor.`' },
+  { bestand: 'assets/features/client/mdktje-voorstel.js', oud: 'Vraag het opnieuw of bespreek het met ${coach}.`', nieuw: 'Vraag het opnieuw.`' },
   // De regels voor de AI: geen coach om naar door te verwijzen.
   { bestand: 'lib/server/vraag-masterprompt.mjs', oud: 'wie ze kan lezen, of Max meeleest of wat ermee gebeurt', nieuw: 'wie ze kan lezen of wat ermee gebeurt' },
   { bestand: 'lib/server/vraag-masterprompt.mjs', oud: 'naar zijn doelen in de app of naar Max.', nieuw: 'naar zijn doelen in de app.' },

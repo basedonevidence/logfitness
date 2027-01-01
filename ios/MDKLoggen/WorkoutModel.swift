@@ -183,24 +183,36 @@ struct SetInvoer: Codable, Equatable {
 struct Concept: Codable {
     struct Extra: Codable, Equatable { let id: String; let naam: String; let cardio: Bool }
     struct Wissel: Codable, Equatable { let id: String; let naam: String; let cardio: Bool; let origineelId: String; let origineelNaam: String }
+    /// De oefening op een plaats, zoals ze in het schema geschreven staat. `sets` staat er enkel bij een oefening die de coach er
+    /// intussen uithaalde: zoveel sets had de klant er al van.
+    struct Plaats: Codable, Equatable { let id: String; let naam: String; var sets: Int? }
     var sets: [String: [SetInvoer]] = [:]
     var notities: [String: String] = [:]
     var extra: [Extra] = []
     /// Eén aanvraag-id per training: opnieuw proberen na een mislukte verbinding maakt geen dubbele rij.
     var aanvraag = UUID().uuidString.lowercased()
     var afgerondId: String?
+    /// De vingerafdruk van wat er van deze training in het logboek staat, of `TrainingRegels.onbekend`. Zolang ze nog geen
+    /// `afgerondId` heeft: van wat er het laatst vertrok.
     var opgeslagen: String?
     /// Per plaats in het schema de oefening die de klant er vandaag voor in de plaats doet.
     var wissels: [String: Wissel]?
+    /// Welke oefening op welke plaats staat (`volg` in TrainingRegels.swift). Ontbreekt bij een concept van voor 27/12/2026.
+    var plaatsen: [Plaats]?
     /// Wanneer de klant laatst iets invulde of weghaalde (OpenTraining). Ontbreekt bij een concept van voor versie 1.1.
     var gewijzigd: Date?
     /// Wanneer hij afrondde terwijl er geen verbinding was: de training wacht dan in de wachtrij, met `aanvraag`.
     var ingediend: Date?
+    /// Het blad na de training moet nog komen. Kwam er iets bij terwijl ze voor het eerst bewaard werd, dan komt het pas als ook dat
+    /// bewaard is, waar de klant dat ook doet.
+    var bladVolgt: Bool?
 
     /// Er staat minstens één ingevuld vak.
     var begonnen: Bool { sets.values.contains { $0.contains(where: \.begonnen) } }
-    /// Wat de klant zelf invulde; lege sets die het scherm klaarzet, tellen niet mee.
+    /// Wat de klant zelf invulde; lege sets die het scherm klaarzet, tellen niet mee. Zijn de plaatsen anders, dan verhuisde er
+    /// iets met het schema van de coach mee en vulde de klant niets in.
     func zelfdeInvoer(als ander: Concept) -> Bool {
+        if plaatsen != ander.plaatsen { return true }
         func gevuld(_ c: Concept) -> [String: [SetInvoer]] { c.sets.filter { $0.value.contains { $0 != SetInvoer() } } }
         return gevuld(self) == gevuld(ander) && notities == ander.notities && extra == ander.extra && (wissels ?? [:]) == (ander.wissels ?? [:])
     }
@@ -292,6 +304,20 @@ enum TrainingRegels {
         let encoder = JSONEncoder(); encoder.outputFormatting = .sortedKeys
         return (try? encoder.encode(sets)).flatMap { String(data: $0, encoding: .utf8) } ?? ""
     }
+
+    /// Zolang een bijwerking onderweg is, en ook als haar antwoord wegvalt, weet het toestel niet wat er op de server staat. Dan
+    /// staat dit in `opgeslagen`: geen enkele training is eraan gelijk, dus er is altijd nog iets te bewaren. Dezelfde tekst als op
+    /// web (ONBEKEND in training-staat.js).
+    static let onbekend = vingerafdruk([.tekst("onbekend")])
+
+    /// Zijn dit de sets van die vingerafdruk, in om het even welke volgorde? Zet de coach de oefeningen anders, dan is er aan de
+    /// sets niets gewijzigd.
+    static func zelfdeSets(_ sets: [JSON], _ afdruk: String?) -> Bool {
+        if vingerafdruk(sets) == afdruk { return true }
+        guard let afdruk, let toen = try? JSONDecoder().decode([JSON].self, from: Data(afdruk.utf8)) else { return false }
+        func los(_ lijst: [JSON]) -> [String] { lijst.map { vingerafdruk([$0]) }.sorted() }
+        return los(sets) == los(toen)
+    }
 }
 
 @MainActor
@@ -368,6 +394,7 @@ final class WorkoutsModel: ObservableObject {
 
 @MainActor
 final class TrainingModel: ObservableObject {
+    /// `nieuw`: de training is afgerond en alles is mee, dus het blad erna mag komen.
     enum Uitkomst { case nieuw(JSON), bijgewerkt }
 
     let workout: Workout
@@ -394,13 +421,13 @@ final class TrainingModel: ObservableObject {
 
     init(workout: Workout, datum: String = Opmaak.iso(Date())) {
         self.workout = workout; self.datum = datum
-        // Dezelfde training kan op twee plaatsen open staan: op het tabblad Training en in de chat van het MDK'tje. Wat
-        // je op de ene plaats invult, staat meteen op de andere; anders overschrijft de ene wat de andere bewaarde.
+        // Dezelfde training kan op twee plaatsen open staan: op het tabblad Training en in de chat van het MDK'tje. Wat je op de ene
+        // plaats invult, staat meteen op de andere, ook als die nog laadt; anders overschrijft de ene wat de andere bewaarde.
         meeluisteren = NotificationCenter.default.publisher(for: Self.gewijzigdElders).sink { [weak self] melding in
             let sleutel = melding.userInfo?["sleutel"] as? String, bron = melding.object as? TrainingModel
             MainActor.assumeIsolated {
-                guard let self, bron !== self, let sleutel, sleutel == self.sleutel, self.geladen else { return }
-                self.leesConcept(sleutel); self.bouwSlots()
+                guard let self, bron !== self, let sleutel, sleutel == self.sleutel else { return }
+                self.leesConcept(sleutel)
             }
         }
     }
@@ -417,7 +444,7 @@ final class TrainingModel: ObservableObject {
         // Een set met een vak te weinig is ook een wijziging: bij het bewaren vraagt de app ernaar.
         guard halve.isEmpty else { return true }
         guard let nu = try? TrainingRegels.bouw(slots, concept) else { return true }
-        return TrainingRegels.vingerafdruk(nu) != concept.opgeslagen
+        return !TrainingRegels.zelfdeSets(nu, concept.opgeslagen)
     }
     var allesVoltooid: Bool { !slots.isEmpty && slots.allSatisfy { klaar($0) } }
     /// Er staat iets in deze training: dan kan je ze afronden.
@@ -486,15 +513,20 @@ final class TrainingModel: ObservableObject {
     private func herkenAfgerond(_ rijen: [JSON]) {
         guard concept.afgerondId == nil, let rij = rijen.first(where: { $0["request_id"].tekst == concept.aanvraag }), let id = rij["id"].idTekst else { return }
         var c = concept
-        c.afgerondId = id; c.opgeslagen = TrainingRegels.vingerafdruk(rij["data"]["sets"].lijst)
+        let sets = rij["data"]["sets"].lijst
+        // Staat er iets anders dan wat er het laatst vertrok, dan kan deze historie van ervoor zijn: wat er bewaard is, blijft onbekend.
+        let klopt = c.opgeslagen == nil || TrainingRegels.zelfdeSets(sets, c.opgeslagen)
+        c.afgerondId = id; c.opgeslagen = klopt ? TrainingRegels.vingerafdruk(sets) : TrainingRegels.onbekend
         concept = c
         if melding == Wachtrij.wachtTekst("workout_logs") { melding = nil }
     }
 
     private func bouwSlots() {
         gezocht = [:]
-        var nieuw: [Slot] = workout.oefeningen.enumerated().map { i, o in
-            let sleutel = String(i), schema = inSchema(o), wissel = concept.wissels?[sleutel]
+        // Wijzigde de coach het schema intussen, dan staat eerst alles weer bij zijn oefening.
+        var c = concept.volg(workout) { inSchema($0).oefening.id }
+        var nieuw: [Slot] = c.oefeningen(workout).enumerated().map { i, o in
+            let sleutel = String(i), schema = inSchema(o), wissel = c.wissels?[sleutel]
             let nu = wissel.map { w in lijst[w.id] ?? Oefening(id: w.id, naam: w.naam, cardio: w.cardio) } ?? schema.oefening
             return Slot(sleutel: sleutel, oefening: nu, origineelId: wissel?.origineelId, origineelNaam: wissel?.origineelNaam,
                         sets: Slot.aantal(o), repsDoel: o["reps_target"].tekst ?? o["reps_target"].getal.map { TrainingTekst.js($0) },
@@ -503,15 +535,14 @@ final class TrainingModel: ObservableObject {
                         uitleg: o["notes"].tekst, extra: false,
                         bekend: wissel == nil ? schema.bekend : kent(nu.id), getypt: wissel == nil ? schema.getypt : nil)
         }
-        nieuw += concept.extra.map { e in
+        nieuw += c.extra.map { e in
             Slot(sleutel: "x-\(e.id)", oefening: lijst[e.id] ?? Oefening(id: e.id, naam: e.naam, cardio: e.cardio), origineelId: nil, origineelNaam: nil,
                  sets: 1, repsDoel: nil, kgDoel: nil, uitleg: nil, extra: true, bekend: kent(e.id))
         }
-        var c = concept
         // Velden starten leeg: de vorige sessie (of het doel) staat als grijze voorbeeldwaarde in het vak.
         for slot in nieuw where c.sets[slot.sleutel] == nil { c.sets[slot.sleutel] = Array(repeating: SetInvoer(), count: slot.sets) }
         slots = nieuw
-        if c.sets != concept.sets { concept = c }
+        if c.sets != concept.sets || c.plaatsen != concept.plaatsen { concept = c }
     }
 
     /// De oefening van één plaats in het schema: op haar id, anders op de naam die er getypt staat (D2).
@@ -589,8 +620,9 @@ final class TrainingModel: ObservableObject {
 
     /// Wisselen voor vandaag: de sets en de notitie blijven bij de plaats in het schema staan.
     func wissel(_ slot: Slot, naar o: Oefening) {
-        guard !slot.extra, let i = Int(slot.sleutel), workout.oefeningen.indices.contains(i) else { return }
-        let schema = inSchema(workout.oefeningen[i]).oefening
+        let oefeningen = concept.oefeningen(workout)
+        guard !slot.extra, let i = Int(slot.sleutel), oefeningen.indices.contains(i) else { return }
+        let schema = inSchema(oefeningen[i]).oefening
         var wissels = concept.wissels ?? [:]
         if o.id == schema.id { wissels[slot.sleutel] = nil }
         else { wissels[slot.sleutel] = .init(id: o.id, naam: o.name_nl, cardio: o.isCardio, origineelId: schema.id, origineelNaam: schema.name_nl) }
@@ -607,69 +639,105 @@ final class TrainingModel: ObservableObject {
     /// Na een afgeronde training: een tweede sessie van dezelfde workout op dezelfde dag.
     func nieuweSessie() {
         concept = Concept()
-        melding = nil; fout = nil
         bouwSlots()
     }
 
-    /// Afronden: de training bewaren. Na het afronden bewaart dezelfde actie de wijzigingen in dezelfde rij.
+    /// Afronden: de training bewaren. Na het afronden bewaart dezelfde actie de wijzigingen in dezelfde rij. Is ze al onderweg, dan
+    /// gaat die versie eerst: in het blad van de laatste oefening en in de chat blijft de knop staan terwijl er bewaard wordt, en ook
+    /// de wachtrij kan net een oudere versie versturen.
     func rondAf(_ sessie: Sessie) async -> Uitkomst? {
         guard let wie = sessie.tokens?.userId else { return nil }
+        let beurt = concept.aanvraag, wachtteAl = concept.ingediend
+        bezig = true
+        await Wachtrij.gedeeld.neemBeurt(beurt)
+        bezig = true // was het dit scherm dat bewaarde, dan staat het nu uit
+        defer { bezig = false; Wachtrij.gedeeld.geefBeurtDoor(beurt) }
+        // Nam die versie alles al mee, of begon de klant intussen een volgende sessie, dan is er niets meer te bewaren.
+        if concept.aanvraag != beurt || (!heeftWijzigingen && (afgerond || concept.ingediend != wachtteAl)) { return .bijgewerkt }
         melding = nil
         let sets: [JSON]
         do { sets = try TrainingRegels.bouw(slots, concept) } catch { fout = error.localizedDescription; return nil }
         // Een set verdwijnt nooit stil: het scherm vraagt eerst wat er ontbreekt (TrainingVraagBlad).
         if let half = halve.first, let slot = slots.first(where: { $0.sleutel == half.sleutel }) { fout = slot.naam + ". " + TrainingTekst.vraagTitel(half) + "."; return nil }
         guard !sets.isEmpty else { fout = t("Vul eerst minstens één set in."); return nil }
-        bezig = true; fout = nil
-        defer { bezig = false }
+        fout = nil
         let data: JSON = ["datum": .tekst(datum), "program_id": .tekst(workout.programId), "workout_id": .tekst(workout.workoutId), "workout_name": .tekst(workout.naam), "sets": .lijst(sets)]
         var rij: JSON = ["user_id": .tekst(wie), "log_date": .tekst(datum), "data": data]
         let bijwerken = concept.afgerondId != nil
         if let id = concept.afgerondId { rij["id"] = Double(id).map { .getal($0) } ?? .tekst(id) } else { rij["request_id"] = .tekst(concept.aanvraag) }
+        // Vertrok er al een andere versie, dan heeft de server die misschien, ook al kwam er geen antwoord: dat moet de wachtrij weten.
+        let gewijzigd = concept.opgeslagen.map { !TrainingRegels.zelfdeSets(sets, $0) } ?? false
+        // Pas het antwoord zegt wat er bewaard is. Is dit de enige versie die ooit vertrok, dan kan ook de historie later nog bevestigen
+        // dat ze aankwam (`herkenAfgerond`). Anders niet: een oudere kan er nog overheen gaan.
+        let vinger = TrainingRegels.vingerafdruk(sets)
+        var nu = concept
+        nu.opgeslagen = bijwerken || gewijzigd || Wachtrij.gedeeld.kent(beurt) ? TrainingRegels.onbekend : vinger
+        if !bijwerken { nu.bladVolgt = true }
+        concept = nu
+        let vertrokken = Date()
         do {
             let bewaard: JSON
-            switch try await API(sessie: sessie).bewaarOfWacht(tabel: "workout_logs", rij: rij) {
+            switch try await API(sessie: sessie).bewaarOfWacht(tabel: "workout_logs", rij: rij, gewijzigd: gewijzigd) {
             case .bewaard(let b): bewaard = b
             case .wacht(let item):
                 // Geen verbinding: geen fout. De training staat in de wachtrij op het toestel (met hetzelfde
                 // aanvraag-id, dat blijft) en gaat mee zodra er verbinding is. Tot dan kan de klant nog sets bijwerken;
-                // opnieuw afronden vervangt wat wacht. Het blad toont wat er lokaal is, zonder records.
-                concept.ingediend = Date()
+                // opnieuw afronden vervangt wat wacht. Het blad toont wat er lokaal is, zonder records. Kwam er iets bij terwijl
+                // het bewaren bleef hangen, dan zit dat er niet in: daarom telt het moment waarop ze vertrok.
                 WorkoutsModel.verouderd = true
-                melding = Wachtrij.wachtTekst("workout_logs")
-                return .nieuw(item.rij)
+                guard concept.aanvraag == beurt else { return .bijgewerkt }
+                var c = concept
+                c.ingediend = vertrokken; c.opgeslagen = vinger
+                concept = c
+                if !heeftWijzigingen { melding = Wachtrij.wachtTekst("workout_logs") }
+                return uitkomst(item.rij)
             }
             guard let id = bewaard["id"].idTekst else { throw AppFout(t("Opslaan werd niet bevestigd. Probeer opnieuw.")) }
-            var c = concept
-            c.afgerondId = id; c.opgeslagen = TrainingRegels.vingerafdruk(sets)
-            concept = c
             WorkoutsModel.verouderd = true
+            // Staat de klant intussen op het beginscherm, dan ziet hij daar meteen dat het gelukt is.
+            Wachtrij.gedeeld.zegVerstuurd("workout_logs")
             historie = [bewaard] + historie.filter { $0["id"].idTekst != id }
+            // Begon de klant op de andere plaats al een volgende sessie, dan hoort dit antwoord daar niet bij.
+            guard concept.aanvraag == beurt else { return .bijgewerkt }
+            var c = concept
+            c.afgerondId = id; c.opgeslagen = vinger
+            concept = c
             melding = bijwerken ? meervoud(sets.count, "Training bijgewerkt: 1 set.", "Training bijgewerkt: {n} sets.") : meervoud(sets.count, "Training opgeslagen: 1 set.", "Training opgeslagen: {n} sets.")
-            return bijwerken ? .bijgewerkt : .nieuw(bewaard)
+            return uitkomst(bewaard)
         } catch {
+            guard concept.aanvraag == beurt else { return .bijgewerkt }
             fout = t("Opslaan is niet gelukt. {reden}", ["reden": error.localizedDescription])
             return nil
         }
     }
 
-    /// Wat er van deze training al op het toestel staat. Zolang er gelezen wordt, wordt er niets bewaard.
+    private func uitkomst(_ rij: JSON) -> Uitkomst {
+        guard concept.bladVolgt == true, !heeftWijzigingen else { return .bijgewerkt }
+        concept.bladVolgt = nil
+        return .nieuw(rij)
+    }
+
+    /// Wat er van deze training al op het toestel staat. Zolang er gelezen wordt, wordt er niets bewaard. Staat de training al op
+    /// het scherm, dan volgen de oefeningen hier: heeft de andere plaats waar ze open staat nog een ouder schema, dan zouden de
+    /// twee elkaar anders eindeloos blijven rechtzetten.
     private func leesConcept(_ nieuw: String) {
         sleutel = ""
         if let data = UserDefaults.standard.data(forKey: nieuw), let oud = try? JSONDecoder().decode(Concept.self, from: data) { concept = oud; gewijzigd = oud.gewijzigd }
+        if geladen { bouwSlots() }
         sleutel = nieuw
     }
 
     /// Elke wijziging staat meteen op het toestel. Alleen wat de klant zelf invult, telt als wijziging (`gewijzigd`).
     private func bewaarConcept(_ oud: Concept) {
-        guard !sleutel.isEmpty else { return }
-        if !concept.zelfdeInvoer(als: oud) {
-            gewijzigd = Date()
-            // De melding ging over wat er stond: na een wijziging klopt ze niet meer. Wacht de training nog op verbinding,
-            // dan blijft dat staan.
+        let ingevuld = !concept.zelfdeInvoer(als: oud)
+        // De melding ging over wat er stond: na een wijziging of bij een volgende sessie klopt ze niet meer, ook als dat op de andere
+        // plaats gebeurde.
+        if ingevuld || concept.aanvraag != oud.aanvraag {
             if fout != nil { fout = nil }
-            if melding != nil, melding != Wachtrij.wachtTekst("workout_logs") { melding = nil }
+            if melding != nil { melding = nil }
         }
+        guard !sleutel.isEmpty else { return }
+        if ingevuld { gewijzigd = Date() }
         var nu = concept
         nu.gewijzigd = gewijzigd
         guard let data = try? JSONEncoder().encode(nu) else { return }

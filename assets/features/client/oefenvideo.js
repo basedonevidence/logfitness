@@ -10,7 +10,12 @@ import {INDEX_URL,geldigeIndex,laadIndex,vergeetIndex,videoNaam} from '../oefeni
 export {INDEX_URL,geldigeIndex,laadIndex,vergeetIndex};
 
 export const korteVideoUrl=video=>`/data/exercise-video/${video}.mp4`;
-export const uitlegVideoUrl=video=>`/data/exercise-video/uitleg/${video}.mp4`;
+// De uitlegvideo bestaat in twee vormen met hetzelfde verloop: breed (16:9) en hoog (9:16).
+export const uitlegVideoUrl=(video,vorm='breed')=>`/data/exercise-video/uitleg${vorm==='hoog'?'-hoog':''}/${video}.mp4`;
+// Een telefoon rechtop krijgt de hoge, elk ander scherm (computer, tablet, gekantelde telefoon) de brede (wens Maxime, 26/12/2026).
+// Ook een laag venster, zoals bij een gesplitst scherm: daar is de brede beter leesbaar.
+export const HOOG_SCHERM='(max-width: 599.98px) and (min-height: 500px) and (orientation: portrait)';
+export const schermVorm=(media=globalThis.matchMedia)=>typeof media==='function'&&media(HOOG_SCHERM).matches?'hoog':'breed';
 
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
@@ -18,19 +23,56 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 export function videoVoor(d,oefeningId){
  const video=videoNaam(d,oefeningId);if(video===null)return null;
  const v=d.videos[video]||{};
- return {video,uitleg:v.uitleg===true,tekst:v.tekst&&typeof v.tekst==='object'?v.tekst:null};
+ return {video,uitleg:v.uitleg===true,hoog:v.uitleg===true&&v.hoog===true,tekst:v.tekst&&typeof v.tekst==='object'?v.tekst:null};
 }
 
 const tekstLijst=v=>(Array.isArray(v)?v:[]).filter(x=>typeof x==='string'&&x.trim());
 
 const minderBeweging=()=>typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-// De video: de uitlegvideo met bediening (niet in een lus), of de korte video in een lus, zonder geluid. Vraagt
-// het toestel om minder beweging, dan start de korte video niet vanzelf maar met de bediening.
-export function videoHtml({video,uitleg},{rustig=minderBeweging()}={}){
+// De video: de uitlegvideo met bediening (niet in een lus), hoog of breed volgens het scherm, of de korte video in een lus,
+// zonder geluid. Vraagt het toestel om minder beweging, dan start de korte video niet vanzelf maar met de bediening.
+export function videoHtml({video,uitleg,hoog},{rustig=minderBeweging(),vorm=schermVorm()}={}){
+ const rechtop=hoog===true&&vorm==='hoog';
  return uitleg
-  ?`<video class="oefenvideo oefenvideo--uitleg" src="${uitlegVideoUrl(video)}" controls playsinline preload="metadata"></video>`
+  ?`<video class="oefenvideo oefenvideo--uitleg${rechtop?' oefenvideo--hoog':''}" src="${uitlegVideoUrl(video,rechtop?'hoog':'breed')}" controls playsinline preload="metadata"></video>`
   :`<span class="oefenbeeld-groot oefenvideo-kader"><video class="oefenvideo" src="${korteVideoUrl(video)}" muted loop playsinline ${rustig?'controls preload="metadata"':'autoplay preload="auto" aria-hidden="true"'}></video></span>`;
+}
+
+// Draait iemand de telefoon terwijl de uitlegvideo open staat, dan wisselt ze van vorm en speelt ze verder waar ze was.
+// Is de andere vorm niet bereikbaar (geen verbinding), dan blijft staan wat er staat. Schermvullend verandert er niets; bij
+// het sluiten daarvan klopt de vorm weer met het scherm. Is het venster dicht, dan volgt ze het scherm niet meer.
+const isSchermvullend=v=>Boolean(globalThis.document?.fullscreenElement||v.webkitDisplayingFullscreen);
+const isTeZien=v=>v.isConnected&&v.getClientRects().length>0;
+let volgtNietMeer=()=>{};
+export function volgScherm(v,video,{media=globalThis.matchMedia,schermvullend=isSchermvullend,haal=(...args)=>fetch(...args)}={}){
+ volgtNietMeer();
+ if(typeof media!=='function'||!v)return;
+ const scherm=media(HOOG_SCHERM);
+ // plek: waar ze was, tot de andere vorm geladen is. beurt: enkel de laatste draai telt.
+ let plek=null,beurt=0;
+ const zet=async()=>{
+  if(!isTeZien(v)){volgtNietMeer();return;}
+  const ik=++beurt;
+  if(scherm.matches===v.classList.contains('oefenvideo--hoog'))return;
+  const adres=uitlegVideoUrl(video,scherm.matches?'hoog':'breed');
+  const bereikbaar=await haal(adres,{method:'HEAD'}).then(r=>r.ok,()=>false);
+  if(!bereikbaar||ik!==beurt||schermvullend(v))return;
+  plek??={tijd:v.currentTime,speelt:!v.paused&&!v.ended};
+  v.classList.toggle('oefenvideo--hoog',scherm.matches);
+  v.src=adres;
+ };
+ const verder=()=>{
+  if(!plek)return;
+  const {tijd,speelt}=plek;plek=null;
+  v.currentTime=v.duration>0?Math.min(tijd,v.duration-.1):tijd; // voorbij het einde zou ze opnieuw beginnen
+  if(speelt&&isTeZien(v))v.play().catch(()=>{});
+ };
+ volgtNietMeer=()=>{volgtNietMeer=()=>{};scherm.removeEventListener('change',zet);globalThis.document?.removeEventListener('fullscreenchange',zet);};
+ scherm.addEventListener('change',zet);
+ globalThis.document?.addEventListener('fullscreenchange',zet);
+ v.addEventListener('webkitendfullscreen',zet);
+ v.addEventListener('loadedmetadata',verder);
 }
 
 // De korte video in het vakje van het oefenblad (23/12/2026): ze speelt vanzelf, in een lus en zonder geluid. Tot ze
@@ -86,5 +128,6 @@ export async function toonOefenvideo(element,oefeningId,{titel='',fetchImpl}={})
  const tekst=gevonden?.tekst&&taal()==='en'?await engelseTekst(gevonden.video,fetchImpl)||gevonden.tekst:gevonden?.tekst;
  if(!gevonden||!element?.isConnected)return false;
  element.innerHTML=videoHtml(gevonden)+uitlegHtml(tekst,titel);
+ volgScherm(gevonden.hoog?element.querySelector?.('.oefenvideo--uitleg'):null,gevonden.video);
  return gevonden.uitleg?'uitlegvideo':'video';
 }

@@ -5,23 +5,21 @@
 .rapport-blok-kop{display:flex;justify-content:space-between;align-items:baseline;gap:16px;flex-wrap:wrap;margin-bottom:10px}
 .rapport-blok-kop h2{margin:0}
 .rapport-subkop{font-size:13px;letter-spacing:.1em;text-transform:uppercase;color:var(--text-dim);margin:24px 0 8px;font-weight:500}
-.rapport-kop{display:flex;justify-content:space-between;gap:24px;flex-wrap:wrap}
-.rapport-ontvanger{margin:0;font-size:.9rem;text-align:right}
-.rapport-ontvanger .lbl{display:block;font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:var(--text-dim);margin-bottom:4px}
-.rapport-ontvanger .adres{color:var(--text-dim);font-size:14px;overflow-wrap:anywhere}
 .rapport-teller{margin:0;font-size:14px;color:var(--accent);font-variant-numeric:tabular-nums}
 
 .rapport-periode{display:flex;gap:14px;align-items:end;flex-wrap:wrap;margin-top:16px}
 .rapport-periode label{display:grid;gap:8px;font-size:14px;color:var(--text-dim)}
 .rapport-periode input{font-size:16px;min-height:44px}
 .rapport-periode .knop{width:auto;margin:0;min-height:44px}
-.rapport-periode-uitkomst{flex-basis:100%;margin:6px 0 0;font-size:14px;color:var(--accent)}
+.rapport-periode-uitkomst{margin:0 0 12px;font-size:14px;color:var(--accent)}
+.rapport-periode .knop.gekozen{border-color:var(--accent);background:#c8aa6710}
 .rapport-waarschuwing{margin:14px 0 0;padding:12px 14px;border:1px solid #6b5229;border-radius:10px;background:#c8aa670a;font-size:14px;line-height:1.6;color:#d9c9a4}
 
 .rapport-kengetallen{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:14px;margin-top:14px}
 .rapport-kengetal{padding:16px;border:1px solid var(--line);border-radius:12px;background:#151515;min-width:0}
 .rapport-kengetal h3{font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--text-dim);font-weight:500;margin:0 0 8px;line-height:1.4}
-.rapport-kengetal strong{display:block;font-size:1.5rem;letter-spacing:-.02em;line-height:1.1}
+.rapport-kengetal strong{display:block;font-size:1.25rem;letter-spacing:-.02em;line-height:1.15;overflow-wrap:anywhere}
+.rapport-verschil{color:var(--accent)}
 .rapport-kengetal p{margin:8px 0 0;font-size:14px;line-height:1.5}
 .rapport-bron{color:var(--text-dim)}
 .rapport-vonk{display:block;width:100%;height:26px;margin:10px 0 0;overflow:visible}
@@ -33,7 +31,6 @@
 .rapport-sjabloon.gekozen{border-color:var(--accent);background:#c8aa6710}
 .rapport-sjabloon .naam{font-size:1rem;font-weight:600}
 .rapport-sjabloon .maat{font-size:13px;color:var(--accent)}
-.rapport-sjabloon .uitleg{font-size:14px;color:var(--text-dim);line-height:1.6}
 .rapport-sjabloon .krap{font-size:13px;color:#e3c383}
 .rapport-miniatuur{display:grid;gap:3px;padding:7px;border:1px solid var(--line);border-radius:8px;background:#0e0e0e;margin-bottom:8px}
 .rapport-miniatuur b{display:block;height:15px;border-radius:2px;background:linear-gradient(100deg,#6b5229,#c8aa67)}
@@ -53,8 +50,8 @@
 .rapport-volgorde button:hover:not(:disabled){border-color:var(--accent);color:var(--accent)}
 .rapport-volgorde button:disabled{opacity:.35;cursor:not-allowed}
 .rapport-grafiek-feit{margin:8px 0 0;font-size:14px;color:var(--text-dim);line-height:1.6}
-.rapport-oefening{display:flex;align-items:center;gap:10px;margin-top:10px;font-size:14px;color:var(--text-dim)}
-.rapport-oefening select{font-size:16px;min-height:44px;width:auto;max-width:280px}
+.rapport-oefening{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin-top:10px;font-size:14px;color:var(--text-dim)}
+.rapport-oefening select{font-size:16px;min-height:44px;width:auto;min-width:240px;max-width:100%}
 .rapport-toelichting{display:grid;gap:7px;margin-top:10px;font-size:14px;color:var(--text-dim)}
 .rapport-toelichting input{font-size:16px;min-height:44px}
 
@@ -81,19 +78,18 @@
 .rapport-geschiedenis .stand--onzeker{color:#eac27b;border-color:#6b5229}
 .rapport-geschiedenis .fout{flex-basis:100%;font-size:14px;color:#ffada6}
 .rapport-geschiedenis a{min-height:44px;display:inline-flex;align-items:center;margin-left:auto}
+.rapport-geschiedenis .knop{width:auto;margin:0 0 0 auto}
 
 @media (max-width:700px){
   .rapport-blok{padding:18px;margin:18px 0}
-  .rapport-kop{flex-direction:column}
-  .rapport-ontvanger{text-align:left}
   .rapport-periode label{flex:1 1 140px}
   .rapport-pdf{height:60vh}
   .rapport-acties .knop{width:100%}
   .rapport-geschiedenis a{margin-left:0}
+  .rapport-geschiedenis .knop{margin-left:0}
 }
+/* Voor de rapportlijst in het klantdossier (report-history.js). */
 .rapport-pdf-knop{background:transparent;border:0;cursor:pointer;font:inherit;color:var(--accent);text-decoration:underline;text-underline-offset:4px;padding:0 4px}
-/* Het ontvangersblok blijft smal genoeg om rechts uitgelijnd te blijven, ook bij een lang adres. */
-.rapport-ontvanger{max-width:300px}
 
 /* PDF-viewer in de pagina: de echte PDF, pagina voor pagina, ook op een telefoon. */
 .rapport-pdf-viewer{margin-top:14px}

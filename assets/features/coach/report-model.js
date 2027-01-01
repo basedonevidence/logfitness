@@ -147,7 +147,9 @@ export const VERGELIJKREGELS = {
 
 const standaardRegel = { minPunten: 3, minWeken: 2, procent: false, richtingUitDoel: false };
 
-/** Vergelijkt begin en einde van een reeks. Gebruikt bewust het eerste en het laatste punt en
+/** Vergelijkt begin en einde van een reeks. Dit is de vergelijking voor losse trainingen; bij
+ *  weekgemiddelden vervangt `beschikbareGrafieken` begin en einde door de eerste en de laatste
+ *  gemeten week. Gebruikt bewust het eerste en het laatste punt en
  *  niet de laagste en hoogste waarde: dat laatste zou elke reeks groter laten lijken dan ze is.
  *  Geeft `betrouwbaar: false` met een reden zodra de reeks te dun is. */
 export function vergelijk(punten = [], metric = null, { weken = null } = {}) {
@@ -228,31 +230,48 @@ export const RAPPORT_GRAFIEKEN = [
   { key: 'kcal', soort: 'lijn', titel: 'Je calorieën.', kop: 'VOEDING', vorm: 'weekgemiddelde', bron: 'voeding' },
 ];
 
+/** De oefeningen die de klant in deze periode echt deed, de meest gelogde eerst. */
+export function oefeningenInPeriode(voortgang, periode) {
+  const binnen = punt => punt.date >= periode.van && punt.date <= periode.tot;
+  return (voortgang.exercises || []).map(oefening => {
+    const groep = voortgang.strength?.[oefening.id] || {};
+    const metKg = (groep.topSet || []).filter(punt => binnen(punt) && punt.value > 0).length;
+    const herh = (groep.herh || []).filter(binnen).length;
+    return { ...oefening, sessies: Math.max(metKg, herh), metKg };
+  }).filter(oefening => oefening.sessies > 0).sort((a, b) => b.sessies - a.sessies || a.name.localeCompare(b.name));
+}
+
 /** Bouwt per mogelijke grafiek de reeks binnen de periode, met de vergelijking en de reden
  *  waarom hij eventueel niet bruikbaar is. Toont nooit een grafiek zonder onderliggende punten. */
 export function beschikbareGrafieken(voortgang, periode, { oefeningId = null, doel = null, gepland = null } = {}) {
   const weken = weekBuckets(periode.van, periode.tot);
   const binnen = punten => (punten || []).filter(punt => punt.date >= periode.van && punt.date <= periode.tot);
   const lijst = [];
+  const inPeriode = oefeningenInPeriode(voortgang, periode);
 
   for (const grafiek of RAPPORT_GRAFIEKEN) {
     const meta = metaVan(grafiek.key);
     let punten = [], eenheid = meta?.unit || '', label = meta?.label || grafiek.kop, detail = null, oefening = null;
 
     if (grafiek.key === 'strength' || grafiek.key === 'e1rm') {
-      const oefeningen = voortgang.exercises || [];
-      oefening = oefeningen.find(item => item.id === oefeningId) || oefeningen[0] || null;
+      oefening = inPeriode.find(item => item.id === oefeningId) || inPeriode[0] || null;
       const groep = oefening ? voortgang.strength?.[oefening.id] : null;
-      punten = binnen(grafiek.key === 'strength' ? groep?.topSet : groep?.e1rm);
       eenheid = 'kg';
       if (grafiek.key === 'strength') {
-        // Alleen sets met hetzelfde aantal herhalingen zijn eerlijk te vergelijken. Staat het
-        // aantal bij elk punt, dan gaat dat mee in de kop; verschilt het, dan wordt dat verderop
-        // in de vergelijking benoemd in plaats van stilzwijgend "sterker" te noemen.
-        const herhalingen = [...new Set(punten.map(p => p.reps).filter(r => Number.isInteger(r)))];
+        const metKg = binnen(groep?.topSet).filter(p => p.value > 0);
         label = oefening ? oefening.name : 'Kracht';
-        detail = oefening ? `${oefening.name.toUpperCase()} / TOP-SET / KG${herhalingen.length === 1 ? ` / ${herhalingen[0]} HERH.` : ''}` : null;
+        if (metKg.length || !oefening) {
+          punten = metKg;
+          const herhalingen = [...new Set(punten.map(p => p.reps).filter(r => Number.isInteger(r)))];
+          detail = oefening ? `${oefening.name.toUpperCase()} / TOP-SET / KG${herhalingen.length === 1 ? ` / ${herhalingen[0]} HERH.` : ''}` : null;
+        } else {
+          // Een oefening zonder gewicht (lichaamsgewicht): de meeste herhalingen in één set.
+          punten = binnen(groep?.herh);
+          eenheid = 'herhalingen';
+          detail = `${oefening.name.toUpperCase()} / MEESTE HERHALINGEN IN ÉÉN SET`;
+        }
       } else {
+        punten = binnen(groep?.e1rm);
         label = oefening ? `${oefening.name} (geschatte 1RM)` : 'Geschatte 1RM';
         detail = oefening ? `${oefening.name.toUpperCase()} / GESCHATTE 1RM / SCHATTING` : null;
       }
@@ -267,11 +286,31 @@ export function beschikbareGrafieken(voortgang, periode, { oefeningId = null, do
       punten = binnen(voortgang.series?.[grafiek.key]);
     }
 
-    const vergelijking = herhalingenBewaakt(grafiek.key, punten, vergelijk(punten, grafiek.key, { weken }));
+    let vergelijking = herhalingenBewaakt(grafiek.key, punten, vergelijk(punten, grafiek.key, { weken }));
     // Stappen, calorieën en eiwit zijn hele getallen; een gemiddelde met een tiende erachter
     // suggereert een precisie die er niet is.
     const perWeek = grafiek.vorm === 'weekgemiddelde' ? weeklyAverage(punten, weken, { decimalen: ['steps', 'kcal', 'protein'].includes(grafiek.key) ? 0 : 1 }) : null;
     const gedeeltelijkeWeken = perWeek ? perWeek.filter(week => week.gedeeltelijk).length : 0;
+    // Dagcijfers schommelen: een vergelijking van de eerste met de laatste dag hangt af van
+    // twee losse logdagen. Bij weekgemiddelden staat de eerste gemeten week tegenover de laatste.
+    if (perWeek && vergelijking.betrouwbaar) {
+      // Een week met één gelogde dag is opnieuw één dag. Bij wat de klant elke dag logt, tellen
+      // daarom eerst de weken met minstens drie dagen; zijn er daar geen twee van, dan alle gemeten weken.
+      const gemeten = perWeek.filter(week => week.metingen > 0);
+      const dagelijks = ['daglogs', 'voeding'].includes(grafiek.bron) ? gemeten.filter(week => week.metingen >= 3) : gemeten;
+      const kandidaten = dagelijks.length >= 2 ? dagelijks : gemeten;
+      const start = kandidaten[0], eind = kandidaten.at(-1);
+      const verschil = afronden(eind.waarde - start.waarde, 1);
+      const regel = VERGELIJKREGELS[grafiek.key] || standaardRegel;
+      vergelijking = {
+        ...vergelijking, perWeek: true,
+        start: { datum: start.van, waarde: start.waarde, week: start.label },
+        eind: { datum: eind.van, waarde: eind.waarde, week: eind.label },
+        verschil,
+        procent: regel.procent && start.waarde !== 0 ? afronden(((eind.waarde - start.waarde) / Math.abs(start.waarde)) * 100, 1) : null,
+        richting: verschil > 0 ? 'omhoog' : verschil < 0 ? 'omlaag' : 'gelijk',
+      };
+    }
 
     lijst.push({
       ...grafiek,
@@ -279,6 +318,7 @@ export function beschikbareGrafieken(voortgang, periode, { oefeningId = null, do
       eenheid,
       detail,
       oefening,
+      oefeningen: ['strength', 'e1rm'].includes(grafiek.key) ? inPeriode : null,
       punten,
       perWeek,
       gedeeltelijkeWeken,
@@ -294,9 +334,9 @@ export function beschikbareGrafieken(voortgang, periode, { oefeningId = null, do
 }
 
 export const TEMPLATES = [
-  { key: 'highlights', naam: 'Highlights', grafieken: 3, paginas: '1', uitleg: 'Compact rapport op een pagina. De drie sterkste punten, groot gebracht.' },
-  { key: 'verdieping', naam: 'Verdieping', grafieken: 5, paginas: '2', uitleg: 'Ruimere analyse over twee pagina’s, met meer toelichting per grafiek.' },
-  { key: 'compleet', naam: 'Compleet', grafieken: 7, paginas: '2 tot 3', uitleg: 'Volledig overzicht. Het aantal pagina’s hangt af van hoeveel je schrijft.' },
+  { key: 'highlights', naam: 'Highlights', grafieken: 3, paginas: '1' },
+  { key: 'verdieping', naam: 'Verdieping', grafieken: 5, paginas: '2' },
+  { key: 'compleet', naam: 'Compleet', grafieken: 7, paginas: '2 tot 3' },
 ];
 
 export const templateVan = key => TEMPLATES.find(t => t.key === key) || null;
@@ -341,9 +381,14 @@ export function kernResultaten(grafieken, gekozen = []) {
     const teken = verschil > 0 ? '+' : '';
     // De absolute verandering is het hoofdgetal. Tien kilo zwaarder tillen is een feit; twaalf
     // procent is een verhouding, en die hoort erbij te staan, niet in de plaats ervan.
-    const getal = `${teken}${String(verschil).replace('.', ',')} ${item.eenheid}`.trim();
-    const naam = item.key === 'strength' ? `STERKER IN ${(item.label || '').toUpperCase()}` : item.key === 'e1rm' ? `GESCHATTE 1RM ${(item.oefening?.name || item.label || '').toUpperCase().replace(' (GESCHATTE 1RM)', '')}` : `${(item.label || '').toUpperCase()}`;
-    const bijschrift = procent !== null ? `${teken}${String(procent).replace('.', ',')}% · ${naam}` : naam;
+    // "Herhalingen" is te lang voor het grote getal; het woord gaat dan naar het bijschrift.
+    const zonderGewicht = item.eenheid === 'herhalingen';
+    const getal = `${teken}${String(verschil).replace('.', ',')} ${zonderGewicht ? '' : item.eenheid}`.trim();
+    const naam = zonderGewicht ? `HERHALINGEN ${(item.label || '').toUpperCase()}` : item.key === 'strength' ? `STERKER IN ${(item.label || '').toUpperCase()}` : item.key === 'e1rm' ? `GESCHATTE 1RM ${(item.oefening?.name || item.label || '').toUpperCase().replace(' (GESCHATTE 1RM)', '')}` : `${(item.label || '').toUpperCase()}`;
+    // Het getal is een verschil. Bij weekgemiddelden staat dat erbij, zodat niemand het leest
+    // als een totaal of als het verschil tussen twee losse dagen.
+    const metWeek = item.vergelijking.perWeek ? `${naam} · WEEKGEMIDDELDE` : naam;
+    const bijschrift = procent !== null ? `${teken}${String(procent).replace('.', ',')}% · ${metWeek}` : metWeek;
     cijfers.push({ key: item.key, getal, bijschrift });
     if (cijfers.length === 3) break;
   }
@@ -357,6 +402,8 @@ export function bouwRapport({ klant, periode, template, grafieken, selectie, tek
   if (!sjabloon) throw new Error('Kies een bekend sjabloon.');
   const gekozen = selectie.map(key => grafieken.find(item => item.key === key)).filter(Boolean);
   if (!gekozen.length) throw new Error('Kies minstens één grafiek voor dit rapport.');
+  // Zonder naam in het profiel "Je coach", nooit de naam van een andere coach.
+  const coachNaam = String(coach.naam || '').trim() || 'Je coach';
   return {
     klant: { naam: klant?.naam || '', email: klant?.email || '' },
     periode,
@@ -382,6 +429,12 @@ export function bouwRapport({ klant, periode, template, grafieken, selectie, tek
     })),
     boodschap: teksten.boodschap || '',
     focus: teksten.focus || '',
-    coach: { naam: coach.naam || 'Maxime', initiaal: (coach.naam || 'Maxime').trim().charAt(0).toUpperCase() || 'M' },
+    coach: { naam: coachNaam, initiaal: coachNaam.charAt(0).toUpperCase() },
   };
+}
+
+/** De naam van het PDF-bestand uit de kop `Content-Disposition` van de server. De server bepaalt die naam, want enkel die
+ *  weet of de zaak van de coach er MDK in wil. */
+export function bestandsnaamUitKop(kop) {
+  return /filename="([^"]+)"/.exec(String(kop || ''))?.[1] || 'voortgangsrapport.pdf';
 }

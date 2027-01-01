@@ -58,6 +58,12 @@ class OpenTrainingTest {
         assertNotNull(open(bij(c.copy(ingediend = nu - 2 * uur)))) // daarna nog iets gewijzigd: weer bezig
     }
 
+    @Test fun `weet het toestel niet of een bijwerking aankwam, dan is de training nog bezig`() {
+        val c = concept("0" to listOf(vol)).copy(afgerondId = "41", ingediend = nu, opgeslagen = TrainingRegels.ONBEKEND)
+        assertEquals("Bezig, 1 van 18 sets", open(bij(c))!!.regel); assertNull(open(bij(c.copy(gewijzigd = nu - 24 * uur))))
+        assertNull(open(bij(c.copy(opgeslagen = "{}")))); assertFalse(TrainingRegels.zelfdeSets(emptyList(), TrainingRegels.ONBEKEND))
+    }
+
     @Test fun `een concept van voor versie 1_1 heeft geen tijdstip, dan telt alleen dat van vandaag`() {
         val oud = concept("0" to listOf(vol), op = null)
         assertEquals(1, open(bij(oud))!!.gedaan); assertNull(open(bij(oud, datum = "2026-12-21")))

@@ -231,7 +231,7 @@ object Progressie {
     // Records en verloop
     private fun geschatte1RM(kg: Double, reps: Int): Double? = if (kg <= 0 || kg > 1500 || reps !in 1..10) null else rond2(if (reps == 1) kg else kg * (1 + reps / 30.0))
 
-    private fun sleutel(set: JsonElement): String? {
+    fun sleutel(set: JsonElement): String? {
         set["exercise_id"].id?.trim()?.ifEmpty { null }?.let { return it }
         return set["exercise_name"].tekst?.trim()?.ifEmpty { null }?.let { "naam:" + Normalizer.normalize(it, Normalizer.Form.NFKC).lowercase(Locale.ROOT) }
     }

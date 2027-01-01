@@ -94,6 +94,8 @@ abstract class ProgressieProef : SchermProef() {
         return kern
     }
     protected fun naarProgressie() { tik("Progressie") }
+    /** Wat de app vooraf ophaalt, is binnen en bewaard. Naar je doelen vraagt ze als laatste: pas als kracht, gewicht, trainingen en metingen er zijn. */
+    protected fun allesGelezen() = tot("alles gelezen") { nep.vragen.any { it.target.startsWith("/db/rest/v1/targets") } }
     /** Naar Progressie, tot ook alles onder de vier kaarten er staat. Eerder schuift wat daar staat nog weg onder de vinger. */
     protected fun naarOnder() { naarProgressie(); wacht("Van begin tot nu"); wacht("Alle spieren"); tot("de deelkaarten") { staat(hasContentDescription("Spieren delen")) } }
     /** Tikken op een grafiek, op een deel van haar breedte (van 0 tot 1). Nog eens op dezelfde plek, en het vakje is weg. */

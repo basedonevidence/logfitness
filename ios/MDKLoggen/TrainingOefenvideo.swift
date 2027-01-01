@@ -1,6 +1,6 @@
 // De eigen video's van de oefeningen (data/exercise-video, zoals assets/features/client/oefenvideo.js in de
 // web-app): een korte video van de beweging (vierkant, zwart op wit, zonder geluid, in een lus) en voor de meeste
-// oefeningen een uitlegvideo (liggend, met bediening), met daaronder de tekst. Eigen werk van MDK: er hoort geen
+// oefeningen een uitlegvideo (met bediening; hoog op de telefoon), met daaronder de tekst. Eigen werk van MDK: er hoort geen
 // bronvermelding bij. Een oefening die niet in de index staat, houdt haar animatie of tekening (TrainingTekening.swift).
 import SwiftUI
 import AVKit
@@ -18,10 +18,15 @@ struct OefenVideo: Equatable {
     }
     let video: String
     let uitleg: Bool
+    /// De uitlegvideo bestaat ook hoog (9:16). De app staat altijd rechtop, dus is de hoge er, dan speelt ze die; de
+    /// brede (16:9) is voor de computer en voor een video die nog geen hoge heeft.
+    let hoog: Bool
     let tekst: Tekst?
 
     var kortPad: String { "data/exercise-video/\(video).mp4" }
-    var uitlegAdres: URL { Omgeving.basis.appendingPathComponent("data/exercise-video/uitleg/\(video).mp4") }
+    var uitlegAdres: URL { Omgeving.basis.appendingPathComponent("data/exercise-video/uitleg\(hoog ? "-hoog" : "")/\(video).mp4") }
+    /// Breedte gedeeld door hoogte van de uitlegvideo.
+    var uitlegVorm: CGFloat { hoog ? 9.0 / 16.0 : 16.0 / 9.0 }
 }
 
 @MainActor
@@ -68,7 +73,7 @@ enum OefenVideos {
             naam: (t["naam"].tekst ?? "").trimmingCharacters(in: .whitespacesAndNewlines), intro: t["intro"].tekst ?? "",
             spieren: lijst(t["spieren"]), hulpspieren: lijst(t["hulpspieren"]), materiaal: t["materiaal"].tekst ?? "",
             cues: lijst(t["cues"]), fouten: lijst(t["fouten"]))
-        return OefenVideo(video: video, uitleg: v["uitleg"].bool == true, tekst: tekst)
+        return OefenVideo(video: video, uitleg: v["uitleg"].bool == true, hoog: v["uitleg"].bool == true && v["hoog"].bool == true, tekst: tekst)
     }
 
     /// De korte video als bestand op het toestel (zo speelt ze ook zonder verbinding en zonder te haperen).
@@ -134,12 +139,16 @@ struct OefenKorteVideo: View {
     }
 }
 
-/// De uitlegvideo met de gewone bediening van iOS. Start niet vanzelf en stopt als het blad sluit.
+/// De uitlegvideo met de gewone bediening van iOS. Start niet vanzelf en stopt als het blad sluit. `ruimte` is wat er van
+/// het blad vrij is onder de naam: daar past een hoge video in, met de bediening in beeld.
 struct OefenUitlegVideo: View {
-    let adres: URL
+    let video: OefenVideo
+    let ruimte: CGSize
     /// De video laadt niet, bijvoorbeeld zonder verbinding: het blad toont dan iets anders.
     var laadtNiet: () -> Void = {}
     @State private var speler: AVPlayer?
+
+    private var breedte: CGFloat { max(1, min(ruimte.width, max(240, ruimte.height) * video.uitlegVorm)) }
 
     var body: some View {
         Group {
@@ -147,9 +156,10 @@ struct OefenUitlegVideo: View {
                 VideoPlayer(player: speler).onReceive(film.publisher(for: \.status).receive(on: DispatchQueue.main)) { if $0 == .failed { laadtNiet() } }
             } else { Color.white }
         }
-        .aspectRatio(16.0 / 9.0, contentMode: .fit)
+        .frame(width: breedte, height: breedte / video.uitlegVorm)
         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .onAppear { if speler == nil { let nieuw = AVPlayer(url: adres); nieuw.isMuted = true; speler = nieuw } }
+        .frame(maxWidth: .infinity)
+        .onAppear { if speler == nil { let nieuw = AVPlayer(url: video.uitlegAdres); nieuw.isMuted = true; speler = nieuw } }
         .onDisappear { speler?.pause() }
         .accessibilityLabel(t("Uitlegvideo"))
     }

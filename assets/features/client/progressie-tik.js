@@ -1,8 +1,11 @@
 // Een grafiek van Progressie aantikken (23/12/2026): een tik op een staaf of een lijn toont de waarde en de dag, en nog eens
 // tikken haalt het vakje weg. Met het toetsenbord of een schermlezer stap je met de pijltjes van waarde naar waarde; Esc
-// haalt het vakje weg. Wat er te lezen valt, staat al bij de figuur (progressie-grafiek.js).
+// haalt het vakje weg. Schuif je met je duim opzij over een grafiek, dan volgt het vakje je duim (26/12/2026, schets van Max);
+// op en neer rolt de pagina gewoon. Wat er te lezen valt, staat al bij de figuur (progressie-grafiek.js).
 import {keuzeLaag,kiesbaar,leesPunt} from './progressie-grafiek.js';
 
+// Zoveel pixels moet een vinger bewegen voor het schuiven is en geen tik.
+const SLEEP=6;
 const bekend=new WeakMap();
 function gegevensVan(figuur){
  if(!bekend.has(figuur))bekend.set(figuur,JSON.parse(figuur.dataset.punten));
@@ -37,10 +40,29 @@ function raak(figuur,plek){
 
 // Eén keer koppelen volstaat voor elke grafiek op de pagina, ook die in een venster en die er later bij komen.
 export function koppelGrafieken(){
- let muis=false;
+ let muis=false,sleep=null,stil=false;
+ document.addEventListener('pointerdown',event=>{
+  const figuur=event.isPrimary&&!event.button&&event.target.closest?.('.prog-plaat')?.closest('.prog-grafiek');
+  stil=false;sleep=figuur?{figuur,id:event.pointerId,x:event.clientX,y:event.clientY,bezig:false}:null;
+ },{capture:true,passive:true});
+ document.addEventListener('pointermove',event=>{
+  if(!sleep||event.pointerId!==sleep.id)return;
+  if(!sleep.bezig){
+   const opzij=Math.abs(event.clientX-sleep.x),neer=Math.abs(event.clientY-sleep.y);
+   if(Math.max(opzij,neer)<SLEEP)return;
+   if(neer>opzij){sleep=null;return;}
+   sleep.bezig=true;
+  }
+  if(!sleep.figuur.isConnected){sleep=null;return;}
+  const i=raak(sleep.figuur,event.clientX);
+  if(i!==keuzeVan(sleep.figuur))kies(sleep.figuur,i);
+ },{passive:true});
+ // Na het schuiven blijft de waarde staan: de klik die de browser er nog achteraan stuurt, telt niet.
+ for(const soort of ['pointerup','pointercancel'])document.addEventListener(soort,()=>{stil=Boolean(sleep?.bezig);sleep=null;},{capture:true,passive:true});
  document.addEventListener('pointerdown',event=>{muis=event.pointerType==='mouse';},{capture:true,passive:true});
- // Een klik en niet het neerzetten van de vinger: wie over een grafiek veegt of rolt, kiest niets.
+ // Een klik en niet het neerzetten van de vinger: wie over een grafiek rolt, kiest niets.
  document.addEventListener('click',event=>{
+  if(stil){stil=false;if(event.target.closest?.('.prog-plaat'))return;}
   const figuur=event.target.closest?.('.prog-plaat')?.closest('.prog-grafiek');if(!figuur)return;
   const stap=event.target.closest('.prog-stap'),nu=keuzeVan(figuur);
   // Een schermlezer tikt op de stap zelf, zonder plaats op het scherm: dan gaat het over de waarde die hij net voorlas.

@@ -4,7 +4,8 @@
 //   naam    enkel om het hier leesbaar te houden
 //   kies    de oefeningen die we voorstellen, de meest gewone eerst; elk met een video. Een coach moet knikken bij deze lijst
 //   dan     lijkt er iets minder op: enkel om aan te vullen tot vier
-//   video   elke oefening met deze video hoort bij de groep (namen uit data/exercise-video/index.json, zonder "mdk-")
+//   video   elke oefening met deze video hoort bij de groep (namen uit data/exercise-video/index.json, zonder "mdk-"). Kreeg
+//           een oefening intussen een eigen video, dan telt de video die ze eerst leende (scripts/oefening-leende.json)
 //   gedeeld de video's in deze groep dienen voor oefeningen die echt verschillen (rekken, yoga, conditie): dezelfde video
 //           wil hier dus niet zeggen dat het dezelfde oefening is
 //   ook     losse oefeningen die er ook bij horen: de Workout Guide-oefeningen zonder video, en oefeningen waarvan de video

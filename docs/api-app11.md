@@ -94,7 +94,7 @@ Vaste velden: `energie` (1 tot 10), `slaap` (tekst, bijvoorbeeld `7u10`), `stapp
 - Een fout antwoord geeft 400 met `veld` en een zin die zegt wat je moet typen, in de taal van `taal` in het verzoek: "Typ je gewicht in kg, bijvoorbeeld 81,3." Er is dan niets bewaard, ook de andere velden niet.
 - Een dag later dan morgen, een onbekend veld en `_gezondheid` worden geweigerd.
 
-## Progressie: één zin en vier kaarten
+## Progressie: vier kaarten
 
 `GET progressie?vandaag=2026-12-22&taal=nl`
 
@@ -113,7 +113,16 @@ Vaste velden: `energie` (1 tot 10), `slaap` (tekst, bijvoorbeeld `7u10`), `stapp
     },
     "kracht": { "getal": "Gaat vooruit", "zin": "5 van je 9 oefeningen", "grafiek": { "vorm": "lijn", "punten": [75, 75, 75, 77.5, 77.5, 80, 80, 82.5, 82.5, 85, 85, 87.5, 87.5], "doel": null } },
     "training": { "getal": "3 per week", "zin": "zoals afgesproken", "grafiek": { "vorm": "staaf", "punten": [3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 1], "doel": 3 } },
-    "voeding": { "getal": "142 g eiwit", "zin": "gemiddeld per dag, doel 165", "grafiek": { "vorm": "staaf", "punten": [143, 143, 141, 145, 140, 144, 140, 144, 141, 144, 141, 154], "doel": 165 } }
+    "voeding": {
+      "getal": "142 g eiwit",
+      "zin": "gemiddeld per dag, doel 165",
+      "inname": [
+        { "stof": "kcal", "gemiddeld": 1386, "doel": 2300 },
+        { "stof": "eiwit", "gemiddeld": 142, "doel": 165 },
+        … nog 3
+      ],
+      "grafiek": { "vorm": "staaf", "punten": [143, 143, 141, 145, 140, 144, 140, 144, 141, 144, 141, 154], "doel": 165 }
+    }
   },
   "gewicht_verborgen": false
 }
@@ -121,8 +130,9 @@ Vaste velden: `energie` (1 tot 10), `slaap` (tekst, bijvoorbeeld `7u10`), `stapp
 
 - Altijd over 90 dagen. `getal`, `zin` en `coach.regel` toon je letterlijk.
 - `nieuw: true` (nog geen training, minder dan twee wegingen, nog nooit iets gegeten gelogd): toon enkel het lege scherm. De kaarten zijn dan `null`.
+- `kaarten.voeding.inname`: wat de klant gemiddeld per dag at naast zijn doel, altijd in de volgorde kcal, eiwit, koolhydraten (`kh`), vet, vezels. `doel` is `null` zonder doel. De apps tonen dit in plaats van `getal` en `zin`; staat het veld er niet, dan tonen ze die twee.
 - Een kaart die `null` is, toon je niet. Een grafiek met nul of één punt ook niet: dan staan enkel het getal en de zin er.
-- `zin` kan `null` zijn: dan klopt geen enkele zin die goed nieuws is. Toon niets. `soort` is `kracht`, `gewicht`, `training` of `niveau`.
+- `zin` komt sinds 26/12/2026 op geen enkel scherm meer; oudere versies van de apps tonen hem nog. Hij kan `null` zijn: dan klopt geen enkele zin die goed nieuws is. `soort` is `kracht`, `gewicht`, `training` of `niveau`.
 - `coach`: het begin van het laatste gedeelde bericht van de laatste 90 dagen, hoogstens 140 tekens. Een tik opent Van je coach.
 - `gewicht_verborgen`: de kaart Gewicht komt mee, maar de app toont ze niet en zet onderaan een kleine knop "Kaart Gewicht terugzetten". Een coach krijgt hier altijd `false`.
 - `grafiek.punten`: bij Gewicht het gemiddelde van zeven dagen, even ver uit elkaar in de tijd; bij Kracht de zwaarste set per training van de oefening die het meest vooruitging; bij Training het aantal per week, de laatste is deze week; bij Voeding het gemiddelde per week, met 0 voor een week zonder log.

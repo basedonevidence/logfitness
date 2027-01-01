@@ -51,6 +51,8 @@ create policy client_reports_read on public.client_reports for select to authent
 -- update-policy voor authenticated: de browser mag een rapport nooit rechtstreeks aanpassen.
 revoke all on public.client_reports from anon, authenticated;
 grant select on public.client_reports to authenticated;
+-- De server uitdrukkelijk: Supabase geeft een nieuwe tabel in public sinds 30/10/2026 niet meer vanzelf rechten.
+grant select, insert, update, delete on public.client_reports to service_role;
 
 create or replace function private.touch_client_report() returns trigger
 language plpgsql security definer set search_path='' as $$

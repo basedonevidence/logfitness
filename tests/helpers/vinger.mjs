@@ -20,6 +20,12 @@ export const veeg=(page,{x=190,y=420,dx=190,dy=0,ms=140,stappen=8,los=true}={})=
  if(los)stuur('touchend',x+dx,y+dy);
  return {neer,schuift};
 },{x,y,dx,dy,ms,stappen,los});
+// Een tik langs de linkerrand, met een blad open. Daar neemt de app de vinger over en stuurt ze de klik zelf (terugveeg.js): een
+// telefoon meldt eerst de vinger, en dan niets meer.
+export async function tikRand(page,punt){
+ await page.evaluate(({x,y})=>document.elementFromPoint(x,y).dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,pointerType:'touch',isPrimary:true,clientX:x,clientY:y})),punt);
+ await veeg(page,{...punt,dx:0,stappen:1});
+}
 export const laatLos=(page,soort='touchend')=>page.evaluate(soort=>{const {stuur,x,y}=window.testVinger;stuur(soort,x,y);},soort);
 // Een tweede vinger, terwijl de eerste er nog ligt.
 export const tweede=(page,soort,x,y)=>page.evaluate(([soort,x,y])=>window.testVinger.stuur(soort,x,y,8),[soort,x,y]);

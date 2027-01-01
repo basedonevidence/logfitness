@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';
-import {VEEG,VANDAAG,richting,snelheid,gaatWeg,duur,hoever,vorigeX,naarTab,vorigeTab,zelfdeScherm,vorigScherm} from '../assets/ui/terugveeg-model.js';
+import {VEEG,VANDAAG,opSpelerbalk,richting,snelheid,gaatWeg,duur,hoever,vorigeX,naarTab,vorigeTab,zelfdeScherm,vorigScherm} from '../assets/ui/terugveeg-model.js';
 
 // De veeg naar rechts in de web-app (23/12/2026). Wat hier vastligt, zijn de regels: wanneer is het een veeg, wanneer gaat
 // het scherm weg, en waar komt de klant dan uit. Hoe het op het scherm loopt, staat in tests/browser/terugveeg.spec.mjs.
@@ -9,6 +9,13 @@ test('een veeg is naar rechts en veel meer opzij dan op en neer',()=>{
  assert.equal(richting(10,0),'veeg');assert.equal(richting(10,-6),'veeg');
  // Schuin naar beneden is schuiven, en naar links is geen terug.
  assert.equal(richting(10,8),'anders');assert.equal(richting(0,12),'anders');assert.equal(richting(-12,0),'anders');
+});
+
+test('de onderste strook van een video met bediening is van de speler, de rest van de video niet',()=>{
+ // Op een iPhone ligt de balk met de tijdsbalk van 6 tot 37 px boven de onderkant (de broncode van Safari, 27/12/2026). Een duim
+ // mikt niet zo juist: 60 px telt mee.
+ for(const boven of [0,6,21,37,60])assert.equal(opSpelerbalk(700-boven,700),true,`${boven} px boven de onderkant`);
+ for(const boven of [61,120,585])assert.equal(opSpelerbalk(700-boven,700),false,`${boven} px boven de onderkant`);
 });
 
 test('de snelheid telt alleen het laatste stukje, en stilhouden voor je loslaat is stilstaan',()=>{

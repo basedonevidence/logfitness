@@ -98,7 +98,8 @@ private fun ColumnScope.Kiezen(model: ChatModel, plek: Kaartplek, workouts: List
 private fun ColumnScope.Oefening(training: TrainingModel, naam: String, idx: Int, naar: (Int) -> Unit, open: () -> Unit) {
     val slots = training.slots.filter { !it.extra }
     if (!training.geladen) return KaartTekst(t("Laden…"))
-    if (training.afgerond && training.klaar == null) { KaartKop(naam); KaartTekst(t("Deze training is vandaag al afgerond.")); KaartLink(t("Open de training"), open); return }
+    // Staat er nog iets op het toestel dat niet bewaard is, dan kan de klant het hier gewoon bewaren.
+    if (training.afgerond && !training.heeftWijzigingen && training.klaar == null) { KaartKop(naam); KaartTekst(t("Deze training is vandaag al afgerond.")); KaartLink(t("Open de training"), open); return }
     if (slots.isEmpty()) { KaartKop(t("Training")); KaartTekst(t("Deze training staat niet meer in je schema.")); return }
     val i = idx.coerceIn(slots.indices); val slot = slots[i]; val laatste = i == slots.lastIndex
     val vorige = training.vorige(slot); val sets = training.sets(slot)

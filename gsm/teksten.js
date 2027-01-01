@@ -29,7 +29,6 @@ export const TEKSTEN = Object.freeze([
   ['Je hebt vandaag veel vragen gesteld. Morgen kan je weer verder, of stel je vraag aan je coach.', 'Je hebt vandaag veel vragen gesteld. Morgen kan je weer verder.', 'You have asked a lot of questions today. You can continue tomorrow.'],
   ['Op deze vraag kan ik hier geen antwoord geven. Stel ze gerust aan je coach.', 'Op deze vraag kan ik geen antwoord geven.', 'I cannot answer this question.'],
   ['Je hebt nog geen actief schema. Je coach zet er een voor je klaar.', 'Je hebt nog geen actief schema.', 'You do not have an active programme yet.'],
-  ['Vraag het opnieuw of bespreek het met Max.', 'Vraag het opnieuw.', 'Ask again.'],
   // De toestemming voor de AI. Hier is geen coach die het MDK’tje iets over je logboek vraagt.
   ['MDK’tje (ook voor mijn coach) en AI-advies gebruiken mijn logboek (Anthropic, VS)', 'MDK’tje en AI-advies gebruiken mijn logboek (Anthropic, VS)', 'MDK’tje and AI advice use my logbook (Anthropic, US)'],
   // Lukt het bewaren niet, dan ligt dat hier nooit aan de verbinding. En wie de opslag van de browser leegmaakt, is alles kwijt.
@@ -114,6 +113,7 @@ export const EIGEN_ENGELS = Object.freeze({
   'Er is geen plaats meer op dit toestel.': 'There is no room left on this device.',
   'Deze foto staat niet op dit toestel.': 'This photo is not on this device.',
   // Redenen waarom een voorstel van de AI niet kan (assets/features/client/mdktje-voorstel.js, met de grenzen ingevuld)
+  'Vraag het opnieuw.': 'Ask again.',
   'Een doel onder 1200 of boven 6000 kcal stel ik hier niet voor.': 'I do not propose a target below 1200 or above 6000 kcal here.',
   'Meer dan 750 kcal verschil in één keer stel ik hier niet voor.': 'I do not propose a change of more than 750 kcal in one go here.',
 });

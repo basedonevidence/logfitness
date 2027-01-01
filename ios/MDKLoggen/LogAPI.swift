@@ -56,6 +56,11 @@ struct DoelenStand: Decodable {
         if let beginscherm { return beginscherm.hoofddoel }
         return doelen.first { ["gewicht", "vet", "spier", "oefening"].contains($0.soort) }
     }
+
+    /// Telt de stand van een klein doel nog op deze dag? Stappen en voeding zijn van één dag, training en dagboek van één week.
+    func telt(_ doel: KleinDoel, op dag: String) -> Bool {
+        ["workouts", "checkin"].contains(doel.soort) ? PDag.maandag(vandaag) == PDag.maandag(dag) : vandaag == dag
+    }
 }
 
 /// Wat de coach voor het beginscherm koos (assets/services/beginscherm-doelen.js op de server).

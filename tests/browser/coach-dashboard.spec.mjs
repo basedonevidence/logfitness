@@ -452,6 +452,8 @@ test('clicked client shows stable latest values above full historical metric and
   await page.getByRole('tab',{name:'Meer'}).click();await page.getByRole('link',{name:'Progressie',exact:true}).click();
   await expect(page.locator('#history-metric')).toHaveValue('strength');
   await expect(page.locator('#client-history-chart svg')).toHaveAttribute('viewBox','0 0 340 240');await noOverflow(page);
+  // Na een andere schermbreedte tekent client-progress.js de grafieken 80 ms later opnieuw: eerst laten uitkomen, dan meten en fotograferen.
+  await page.waitForTimeout(600);
   expect(await page.locator('#history-metric,#history-exercise').evaluateAll(nodes=>nodes.every(node=>parseFloat(getComputedStyle(node).fontSize)>=16&&node.getBoundingClientRect().height>=44))).toBe(true);
   await page.locator('#client-current-stats').screenshot({path:'.local/ui-proof/client-current-mobile.png'});await page.locator('#client-history-chart').screenshot({path:'.local/ui-proof/client-history-mobile.png'});
   expect(errors).toEqual([]);

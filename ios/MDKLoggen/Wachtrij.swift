@@ -106,6 +106,8 @@ final class Wachtrij: ObservableObject {
     private var lopend: Task<Int, Never>?
     /// Per dag van het Dagboek hoogstens één verzoek tegelijk: zo haalt een ouder antwoord een nieuwer nooit in.
     private var dagenOnderweg: [String: Task<Void, Error>] = [:]
+    /// Wat er nu onderweg is (`neemBeurt`), en wie daarop wacht.
+    private var beurten: [String: [CheckedContinuation<Void, Never>]] = [:]
     private var luisteraars: [AnyCancellable] = []
 
     private struct Bewijs: Codable { let id: JSON; let op: Date }
@@ -181,6 +183,11 @@ final class Wachtrij: ObservableObject {
     private func stuur(_ item: WachtrijItem) async throws {
         if item.tabel == Self.dagboek { try await stuurDagboek(item.id); return }
         guard let sessie else { throw AppFout("Log opnieuw in.", status: 401) }
+        let beurt = item.requestId ?? item.id
+        await neemBeurt(beurt)
+        defer { geefBeurtDoor(beurt) }
+        // Bewaarde de klant deze training intussen zelf, dan telt wat er nu nog wacht.
+        guard let item = items.first(where: { $0.id == item.id }) else { return }
         var rij = item.rij
         // Verstuurde de wachtrij deze registratie al eerder (een kopie die nog bleef staan), dan wordt het een aanpassing.
         if let aanvraag = item.requestId, let bewijs = bewijzen[aanvraag] { rij["id"] = bewijs.id; rij.wis("request_id") }
@@ -204,6 +211,16 @@ final class Wachtrij: ObservableObject {
             }
             throw error
         }
+    }
+
+    /// Per training één verzending tegelijk, van een scherm of van de wachtrij zelf: samen onderweg kan de server de oudste als laatste
+    /// verwerken, en dan staat die in het logboek. Wie een beurt neemt, geeft ze ook weer door.
+    func neemBeurt(_ aanvraag: String) async {
+        if beurten[aanvraag] == nil { beurten[aanvraag] = [] } else { await withCheckedContinuation { beurten[aanvraag]?.append($0) } }
+    }
+
+    func geefBeurtDoor(_ aanvraag: String) {
+        if beurten[aanvraag]?.isEmpty == false { beurten[aanvraag]?.removeFirst().resume() } else { beurten[aanvraag] = nil }
     }
 
     private func meld(_ tabellen: [String]) {
@@ -364,11 +381,11 @@ final class Wachtrij: ObservableObject {
 
     /// Bewaren mislukte. Was het geen verbinding en hoort de rij in de wachtrij, dan staat ze erin en komt het item
     /// terug; anders nil (de oproeper krijgt de fout zoals ze was).
-    func neemOp(tabel: String, rij: JSON, fout: Error) -> WachtrijItem? {
+    func neemOp(tabel: String, rij: JSON, fout: Error, gewijzigd: Bool) -> WachtrijItem? {
         guard Self.isGeenVerbinding(fout), let userId, let plaats = Self.plaats(tabel: tabel, rij: rij) else { return nil }
         if let voor = rij["user_id"].tekst, voor != userId { return nil }
         let vorig = items.first { $0.id == plaats }
-        let item = WachtrijItem(id: plaats, tabel: tabel, rij: rij, sinds: vorig?.sinds ?? Date(), laatsteFout: nil, gewijzigd: vorig.map { $0.gewijzigd == true || $0.rij["data"] != rij["data"] })
+        let item = WachtrijItem(id: plaats, tabel: tabel, rij: rij, sinds: vorig?.sinds ?? Date(), laatsteFout: nil, gewijzigd: gewijzigd ? true : vorig.map { $0.gewijzigd == true || $0.rij["data"] != rij["data"] })
         if let i = items.firstIndex(where: { $0.id == plaats }) { items[i] = item } else { items.append(item) }
         guard schrijf() else { items.removeAll { $0.id == plaats }; return nil }
         return item

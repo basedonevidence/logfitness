@@ -53,7 +53,11 @@ function maakLeeg(doel) {
   mkdirSync(doel, { recursive: true }); writeFileSync(path.join(doel, MERK), '');
 }
 
-// `videos: false` laat de 118 MB aan video's weg; dat is voor de test.
+// De vingerafdruk van alle video's samen. Een video houdt haar naam als ze opnieuw gemaakt wordt; hieraan ziet de telefoon
+// dat wat hij al bewaarde, niet meer klopt.
+export const videoReeks = map => existsSync(map) ? hash(...readdirSync(map, { recursive: true }).map(String).filter(naam => naam.endsWith('.mp4')).map(naam => naam.split(path.sep).join('/')).sort().flatMap(naam => [naam, hash(readFileSync(path.join(map, naam)))])) : '';
+
+// `videos: false` zet de video's niet in de doelmap; dat is voor de test.
 export async function bouwGsm({ doel = STANDAARD_DOEL, broncode = BRONCODE, aanbieder = AANBIEDER, videos = true } = {}) {
   const wie = leesAanbieder(aanbieder);
   doel = path.resolve(doel); maakLeeg(doel);
@@ -146,15 +150,15 @@ export async function bouwGsm({ doel = STANDAARD_DOEL, broncode = BRONCODE, aanb
     }
   }
   sluit();
-  const video = path.join(root, 'data/exercise-video'); if (videos && existsSync(video)) kopieer(video, path.join(doel, 'data/exercise-video'), { filter: p => !p.endsWith('.md') });
+  const video = path.join(root, 'data/exercise-video'), reeks = videoReeks(video); if (videos && existsSync(video)) kopieer(video, path.join(doel, 'data/exercise-video'), { filter: p => !p.endsWith('.md') });
 
   // 6. De service worker, met de lijst van wat er zonder internet moet zijn en de vingerafdruk van elk bestand. Verandert er
   // iets, dan verandert `versie`.
   const kern = [...schermen.values()].map(s => s.pad).concat([...Object.keys(js.metafile.outputs), ...Object.keys(css.metafile.outputs)].map(url), [...los], ['/manifest.json', '/runtime-config.json', '/index.html', '/app/login.html']).sort();
   const werker = dienst.outputFiles[0].text, versie = hash(...kern.map(pad => pad + hash(readFileSync(path.join(doel, pad)))), werker);
-  schrijf('/sw.js', `self.__BOUW__=${JSON.stringify({ versie, beeld: hash(pakken.join()), kern: Object.fromEntries(kern.map(pad => [pad, afdruk(readFileSync(path.join(doel, pad)))])), pakken })};\n${werker}`);
+  schrijf('/sw.js', `self.__BOUW__=${JSON.stringify({ versie, beeld: hash(pakken.join()), video: reeks, kern: Object.fromEntries(kern.map(pad => [pad, afdruk(readFileSync(path.join(doel, pad)))])), pakken })};\n${werker}`);
   const mb = lijst => Math.round(lijst.reduce((som, pad) => som + statSync(path.join(doel, pad)).size, 0) / 104857.6) / 10;
-  return { doel, versie, kern, pakken, beelden, aanbieder: Boolean(wie), kernMb: mb(kern), beeldMb: mb(pakken) };
+  return { doel, versie, video: reeks, kern, pakken, beelden, aanbieder: Boolean(wie), kernMb: mb(kern), beeldMb: mb(pakken) };
 }
 
 const rechtstreeks = (() => { try { return realpathSync(process.argv[1] || '') === realpathSync(fileURLToPath(import.meta.url)); } catch { return false; } })();

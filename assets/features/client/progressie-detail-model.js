@@ -13,7 +13,7 @@ const datumVan=rij=>String(rij?.log_date??rij?.data?.datum??'');
 // Eén pagina: het deel staat in de vraag van het adres. Zo werkt de terugknop van de browser en kan een andere pagina
 // rechtstreeks naar een deel verwijzen (progressie.html?deel=voeding).
 export const PAGINA='/app/progressie.html';
-export const DELEN=Object.freeze(['gewicht','kracht','training','voeding','dagboek','doelen']);
+export const DELEN=Object.freeze(['gewicht','kracht','training','voeding','dagboek','doelen','dag']);
 // Wat er binnen een deel achter een tweede tik zit.
 export const ONDERDELEN=Object.freeze({gewicht:Object.freeze(['metingen']),kracht:Object.freeze(['oefeningen','records','spieren','trainingen'])});
 // Opent Training of Voeding een deel (?van=training), dan brengt de knop terug de klant weer daarheen en niet bij
@@ -23,15 +23,18 @@ export function plaatsVan(zoek='',hash=''){
  const vraag=new URLSearchParams(zoek),deel=vraag.get('deel')||'';
  // Het oude adres van de doelen (progressie.html#doelen) blijft werken.
  if(!DELEN.includes(deel))return {deel:hash==='#doelen'?'doelen':''};
+ // De kalender opent op een dag (?deel=dag&dag=2026-12-25); zonder geldige dag op vandaag.
+ if(deel==='dag'){const dag=vraag.get('dag')||'';return DATUM.test(dag)&&!Number.isNaN(Date.parse(`${dag}T12:00:00Z`))?{deel,dag}:{deel};}
  const training=deel==='kracht'?vraag.get('training')||'':'',toon=vraag.get('toon')||'',van=vraag.get('van')||'',mee=Object.hasOwn(VAN,van)?{van}:{};
  if(training)return {deel,toon:'trainingen',training,...mee};
  return ONDERDELEN[deel]?.includes(toon)?{deel,toon,...mee}:{deel,...mee};
 }
-export function adresVan({deel='',toon='',training='',van='',pagina=''}={}){
+export function adresVan({deel='',toon='',training='',van='',pagina='',dag=''}={}){
  if(pagina)return pagina;
  const vraag=new URLSearchParams();
  if(deel)vraag.set('deel',deel);
  if(training)vraag.set('training',training);else if(toon)vraag.set('toon',toon);
+ if(deel==='dag'&&dag)vraag.set('dag',dag);
  if(deel&&van)vraag.set('van',van);
  const zoek=vraag.toString();
  return zoek?`${PAGINA}?${zoek}`:PAGINA;

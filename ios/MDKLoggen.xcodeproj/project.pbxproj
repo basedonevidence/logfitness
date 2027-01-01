@@ -17,6 +17,7 @@
 				Info.plist,
 				MDKLoggen.entitlements,
 				Fonts/BEBAS-LICENSE.txt,
+				Fonts/HANKEN-LICENSE.txt,
 			);
 			target = A10000000000000000000005 /* MDKLoggen */;
 		};

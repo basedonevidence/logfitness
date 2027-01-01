@@ -276,7 +276,7 @@ processing agreement, and this app is too big for it.
    | `MDK_SMTP_USER` | the user name from step 3 |
    | `MDK_SMTP_PASS` | the key from step 3. **Secret** |
    | `MDK_MAIL_FROM` | `Name of your business <app@yourdomain.com>` |
-   | `MDK_MAIL_REPLY_TO` | the address where replies arrive |
+   | `MDK_MAIL_REPLY_TO` | a fallback address for replies. Usually a reply goes to the coach who sent the mail |
    | `CRON_SECRET` | a random text of at least 16 characters from your password app. **Secret** |
    | `ANONIMISEREN` | `aan` (on): anyone who does not log in and logs nothing for two years is made anonymous |
 
@@ -429,7 +429,7 @@ Checked on 26 December 2026. Amounts in dollars, without tax. Check them before 
 | --- | --- | --- | --- |
 | GitHub | Public copies, the publishing step and a small website | Not needed | [actions](https://docs.github.com/en/billing/concepts/product-billing/github-actions), [websites](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits) |
 | Supabase | 2 projects, 500 MB database, 1 GB files, 50,000 users a month. Paused after 7 days with little activity, no back-ups | Pro from 25 a month: 8 GB, 100 GB files, back-ups of 7 days, no pause | [prices](https://supabase.com/pricing), [pause](https://supabase.com/docs/guides/platform/free-project-pausing), [back-ups](https://supabase.com/docs/guides/platform/backups) |
-| Vercel | For personal use only, at most 100 MB each time you put it online. This app is about 160 MB | Pro 20 a month, with 20 of usage included | [terms](https://vercel.com/legal/terms), [Pro](https://vercel.com/docs/plans/pro-plan), [limits](https://vercel.com/docs/limits) |
+| Vercel | For personal use only, at most 100 MB each time you put it online. This app is about 400 MB | Pro 20 a month, with 20 of usage included and at most 1 GB each time | [terms](https://vercel.com/legal/terms), [Pro](https://vercel.com/docs/plans/pro-plan), [limits](https://vercel.com/docs/limits) |
 | Resend | 3,000 mails a month, at most 100 a day | 20 a month for 50,000 mails | [prices](https://resend.com/pricing) |
 | Brevo | 300 mails a day | From 9 a month for 5,000 mails | [prices](https://www.brevo.com/pricing/) (only checked through a search engine) |
 | Claude, as a helper | Explanation in a conversation only | Pro 20 a month. You can stop when everything runs | [prices](https://claude.com/pricing), [requirements](https://code.claude.com/docs/en/setup) |
@@ -467,7 +467,7 @@ This is where things stood on 26 December 2026.
 | --- | --- |
 | A | The app itself was tested in Chrome and in Safari's engine, on a computer. Not on a real phone. The steps on GitHub come from their documentation. |
 | B1 | The tests run on every change on GitHub (Linux, Node 22) and on a Mac. On the Mac also in a copy with Git's setting for Windows, but not on Windows itself. |
-| B2 | All files in `supabase/migrations` were run on an empty database set up like a new Supabase project. That showed that in a new project the app had no access to three tables; the last file solves that. `db push` was also run on an empty test database on a computer. `login` and `link` were not: they need an account. |
+| B2 | All files in `supabase/migrations` were run on an empty database set up like a new Supabase project. That showed that in a new project the app had no access to three tables; `20261226200000_rechten_nieuw_project.sql` solves that. `db push` was also run on an empty test database on a computer. `login` and `link` were not: they need an account. On 31 December `20261231090000_log_inhoud_wacht.sql` was added: on a test database that was up to date, `db push` only added that file and the data stayed the same. |
 | B3, B4 | From the documentation of Supabase, Resend and Brevo. Not walked through. |
 | B5 | Walked through in a throwaway copy. Claude got the text of step 5 for a made-up business and changed 127 files, 22 of them tests. After that all tests passed. The login screen and the privacy page were looked at in a browser. What was missing in the text and the appendix was added afterwards; the trial was not repeated with that final text. The phone version of route A did not exist yet at that time. The same changes were later put on the code with that version: 13 more lines had to change there, as the appendix says. After that all tests passed, and an imitated new version (step 10) came in without conflicts. |
 | B6 | The app was built the way Vercel does it, with made-up settings. Nothing was put on Vercel itself. |
@@ -484,9 +484,9 @@ For step 5. Claude can use this list; you do not have to open the files yourself
 
 **Search widely first.** Search `app/`, `coach/`, `beheer/`, `assets/`, `lib/server/`, `supabase/templates/`, `index.html`,
 `manifest.json` and `data/hulp.json` for `MDK`, `Meer Dan Krachttraining` and `PERSONAL COACHING` (in the top bar). The name
-is in the title of almost every page, in texts about the MDK'tje and in mails. Also search for the first name of MDK's
-coach. You find it at the end of the mail in `lib/server/report-mail.mjs`, and shortened in other sentences. Leave names of
-settings (`MDK_MODE`) and names in the code (`mdktje`, `mdk-wordmark`) as they are: no client sees them.
+is in the title of almost every page, in texts about the MDK'tje and in mails. Leave names of settings (`MDK_MODE`) and
+names in the code (`mdktje`, `mdk-wordmark`) as they are: no client sees them. Also leave the name behind `EERSTE_ZAAK` in
+`lib/server/report-handler.mjs` as it is: that is how the app sees whether your business has its own name yet.
 
 **A new name is not enough here:**
 
@@ -494,7 +494,7 @@ settings (`MDK_MODE`) and names in the code (`mdktje`, `mdk-wordmark`) as they a
 | --- | --- |
 | Icons and logo | All files in `assets/icons/`. The turning logo is a drawn shape in `assets/ui/logo-vorm.js`. |
 | The yellow figure of the AI assistant | A drawing in `assets/ui/mdktje.js`. It is on the home screen, in the chat and on the coach side. Draw a figure of your own or show your logo instead. |
-| The first name of MDK's coach | `lib/server/report-mail.mjs`, `assets/features/coach/report-model.js`, `assets/features/client/mdktje-voorstel.js`, `assets/i18n/en-vraag.js` and `lib/server/vraag-masterprompt.mjs` |
+| The first name of the coach | The app fills it in: every client reads the name of their own coach. In `lib/server/vraag-masterprompt.mjs` it says `Max` in that place: leave that as it is. If you put your own first name there before, change it back to `Max`. If you put it in other files too, take over the new version of those files. Do replace `MDK`, there and in `lib/server/vraag-coach.mjs`, with the same name of your business in both: that is how the AI assistant says who can read a copy of the conversations. |
 | The slogan "Kleine stappen. Blijvend resultaat." (small steps, lasting results) | `assets/features/client/deelkaart.js`, `assets/features/client/today.js`, `assets/i18n/en-progressie.js` and `assets/i18n/en.js` |
 | The name in the app for login codes | `assets/services/tweede-factor-core.js` |
 | Skool and the email address | `assets/ui/adressen.js`, `app/login.html`, `data/hulp.json`, `assets/features/client/today.js` and `assets/features/client/more.js`. If you have no group, let that button go to your website. |
@@ -502,7 +502,7 @@ settings (`MDK_MODE`) and names in the code (`mdktje`, `mdk-wordmark`) as they a
 | Contact address for Open Food Facts | `lib/server/food-handler.mjs` |
 | The mail with the code | `supabase/templates/magic_link.html`, and the subject in `supabase/config.toml`. A test compares them with `docs/inlogmail-tweetalig-2026-11-19.md`: change that along with them. Then paste the text into Supabase again (step 4). |
 | The welcome mail | `lib/server/uitleg-mail.mjs` |
-| The report and its mail | `lib/server/report-mail.mjs`, `lib/server/report-handler.mjs`, `lib/server/report-draw.mjs`, `lib/server/report-pdf.mjs` and `lib/server/report-model-server.mjs` |
+| The report and its mail | `lib/server/report-mail.mjs`, `lib/server/report-handler.mjs`, `lib/server/report-draw.mjs`, `lib/server/report-pdf.mjs` and `lib/server/report-model-server.mjs`. After step 7 the name of your business is there by itself, without a logo. You change the slogan "Meer dan krachttraining" here. |
 | Company details in a client's download | `lib/server/account-handler.mjs` |
 | The approach of the AI assistant | `lib/server/vraag-masterprompt.mjs`: write your own approach here |
 | Consent for the AI | `assets/features/client/consent-model.js`, `assets/features/client/kompas-ai-aan.js` and `assets/ui/ai-keuze-eens.js` |

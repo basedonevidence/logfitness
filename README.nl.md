@@ -54,12 +54,12 @@ Goed om te weten:
   gebruikt.
 - Zoek je een merkproduct op of scan je een streepjescode, dan gaat je zoekwoord of die code naar Open Food Facts.
 - **Niet in de telefoonversie**: een coach die meekijkt, dezelfde gegevens op twee toestellen, en het kookboek.
-- De eerste keer haalt de app ongeveer 35 MB op. Een video laadt pas als je hem bekijkt.
+- De eerste keer haalt de app ongeveer 37 MB op. Een video laadt pas als je hem bekijkt.
 - Je kopie op GitHub is openbaar, maar daar staat enkel de app in. Wat je logt, komt daar nooit terecht.
 - Deze weg is voor jezelf. Een coach die de app voor klanten wil, volgt "Online zetten": GitHub laat deze gratis plek
   niet toe voor een zaak.
 
-Nagekeken op 27/12/2026 in Chrome en in de motor van Safari, op een computer. Nog niet op een echte iPhone of
+Nagekeken op 1/1/2027 in Chrome en in de motor van Safari, op een computer. Nog niet op een echte iPhone of
 Android-telefoon. De stappen op GitHub komen uit de uitleg van GitHub zelf en zijn nog niet van begin tot einde
 doorlopen.
 
@@ -118,12 +118,14 @@ app online te zetten zijn nog niet van begin tot einde doorlopen; het draaiboek 
 
 ## Wat anders is dan de app van MDK
 
-- **Oefeningen**: de open lijst van 1.615 oefeningen. Bij 1.613 hoort een eigen video van MDK. "Lijkt hierop" werkt
-  voor 1.555 ervan; de groepen in `scripts/oefening-families.mjs` zijn gemaakt voor een grotere lijst.
+- **Oefeningen**: de open lijst van 1.615 oefeningen. Bij 1.613 hoort een video van MDK. Bij 661 daarvan zie je die
+  oefening zelf; de andere tonen een oefening die erop lijkt, en bij Uitleg staat haar naam eronder. "Lijkt hierop"
+  werkt voor 1.555 oefeningen; de groepen in `scripts/oefening-families.mjs` zijn gemaakt voor een grotere lijst.
 - **Apps**: `ios/` (Swift) en `android/` (Kotlin) zijn de broncode van de iPhone- en Android-app. Voor een eigen app
   heb je een eigen app-nummer, eigen ontwikkelaarsaccounts en je eigen serveradres nodig; het lettertype van de koppen
   is hier Bebas Neue.
 - **AI-assistent**: `lib/server/vraag-masterprompt.mjs` bevat een korte voorbeeldtekst. Schrijf daar je eigen aanpak.
+  Noem je de coach, schrijf dan `Max`: de server zet er de voornaam van de eigen coach van de klant.
 - **Kookboek**: `lib/server/kookboek-recepten.mjs` is leeg.
 - **Lettertype**: Bebas Neue voor de koppen.
 
@@ -135,8 +137,9 @@ npm run check
 npm run build
 ```
 
-De browsertesten vragen eerst `npx playwright install webkit`. Van die testen (`npm run test:browser`) slaagden er 214 van de 221. De zeven andere verwachten een tekening waar nu een
-video staat, een oefening die niet in de open lijst zit, of een andere schrijfwijze of telling.
+De browsertesten (`npm run test:browser`) vragen eerst `npx playwright install webkit` en een lokale Supabase; zie
+[docs/local-development.md](docs/local-development.md). Op 1 januari 2027 slaagden ze alle 319, in Chromium en met een
+nagebootste Supabase. In WebKit, waarvoor ze ingesteld zijn, draaiden we deze versie nog niet.
 
 ## Meepraten
 
@@ -166,3 +169,4 @@ Onderdelen van anderen houden hun eigen licentie:
 - lijntekeningen: [data/exercise-art/ATTRIBUTION.md](data/exercise-art/ATTRIBUTION.md) (CC BY-SA 4.0)
 - spierkaart: [data/spierkaart/LICENSE.md](data/spierkaart/LICENSE.md)
 - Bebas Neue: [assets/fonts/BEBAS-LICENSE.txt](assets/fonts/BEBAS-LICENSE.txt)
+- Hanken Grotesk: [assets/fonts/HANKEN-LICENSE.txt](assets/fonts/HANKEN-LICENSE.txt)

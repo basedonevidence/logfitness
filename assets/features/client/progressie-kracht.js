@@ -10,8 +10,9 @@ import {oefenOverzicht,soortenVan,recordTekst,recordZin,setTekst,SOORT_LABEL,STA
 import {setsTekst} from './spieren-model.js';
 import {cardioTekst} from './training-helpers.js';
 import {GROEPEN,adresVan,recordsMetVorige,oefeningLijn,trainingenPerMaand,trainingInhoud,trainingNaam} from './progressie-detail-model.js';
+import {oefenHistoriek} from './progressie-kalender-model.js';
 import {groteLijn,waardeVlak} from './progressie-grafiek.js';
-import {cijfer,hoofdletter,kortDag,maandTekst,rij,kaart,leeg,pijl} from './progressie-tekst.js';
+import {cijfer,hoofdletter,keuzes,kortDag,maandTekst,rij,kaart,leeg,pijl} from './progressie-tekst.js';
 
 const EERSTE=5;
 // De groep van de server en de status van de rekenregels zeggen hetzelfde; de tekst staat op één plaats.
@@ -52,22 +53,44 @@ function koppelOefeningen(root,bron,venster,signal){
   if(knop)openOefening(knop.dataset.oefening,knop,bron,venster).catch(error=>toast(error.message,{error:true}));
  },{signal});
 }
-async function openOefening(sleutel,knop,bron,venster){
+// Boven de grafiek kies je je zwaarste set of je volume (schets van Max, 26/12/2026). Je beste sets en elke keer dat je de
+// oefening deed, zitten achter de knop "Volledige historiek".
+export async function openOefening(sleutel,knop,bron,venster){
  const vandaag=venster.vandaag(),[trainingen,rijDoelen]=await Promise.all([bron.trainingen(),bron.doelRij().catch(()=>null)]);
  const o=oefenOverzicht(trainingen,vandaag).find(item=>item.sleutel===sleutel);
  if(!o)return;
  const doelen=doelenVan(rijDoelen?.data),isDoel=doelen.oefening!==null&&o.gewogen&&gelijkeNaam(o.naam,doelen.oefeningNaam);
- const lijn=oefeningLijn(o),vlak=waardeVlak(lijn.map(p=>p.waarde),{doel:isDoel?doelen.oefening:null}),eerste=lijn[0],laatste=lijn.at(-1);
- const waardeVan=p=>o.gewogen?`${cijfer(p.kg,2)} kg`:recordTekst('reps',{waarde:p.reps});
- const label=()=>t('{naam}: van {eerste} ({van}) naar {laatste} ({tot})',{naam:o.naam,eerste:setTekst(eerste),laatste:setTekst(laatste),van:dagTekst(eerste.datum,vandaag),tot:dagTekst(laatste.datum,vandaag)});
- const beeld=vlak?`<p class="prog-uitleg prog-uitleg--boven">${e(o.gewogen?t('Je zwaarste set, elke keer.'):t('Je beste set, elke keer.'))}</p>${groteLijn(vlak,{label:label(),doelTekst:vlak.doel?t('doel {doel}',{doel:cijfer(vlak.doel.waarde)}):'',links:dagTekst(eerste.datum,vandaag),rechts:dagTekst(laatste.datum,vandaag),waarden:[waardeVan(eerste),waardeVan(laatste)],lees:lijn.map(p=>({lees:setTekst(p),bij:kortDag(p.datum,vandaag)}))})}`:'';
+ const lijn=oefeningLijn(o),historiek=oefenHistoriek(trainingen,sleutel),datums=new Set(o.reeks.map(p=>p.datum)),volume=historiek.filter(p=>datums.has(p.datum)&&p.volume>0).reverse();
+ const SOORTEN={
+  gewicht:{punten:lijn,waarde:p=>p.waarde,doel:isDoel?doelen.oefening:null,zin:o.gewogen?t('Je zwaarste set, elke keer.'):t('Je beste set, elke keer.'),kort:p=>o.gewogen?`${cijfer(p.kg,2)} kg`:recordTekst('reps',{waarde:p.reps}),lees:setTekst},
+  volume:{punten:volume,waarde:p=>p.volume,doel:null,zin:t('Alles wat je optilde, elke keer.'),kort:p=>`${cijfer(p.volume,0)} kg`,lees:p=>`${cijfer(p.volume,0)} kg`},
+ };
+ const beeldVan=soort=>{
+  const {punten,waarde,doel,zin,kort,lees}=SOORTEN[soort],vlak=waardeVlak(punten.map(waarde),{doel}),eerste=punten[0],laatste=punten.at(-1);
+  if(!vlak)return '';
+  const label=t('{naam}: van {eerste} ({van}) naar {laatste} ({tot})',{naam:o.naam,eerste:lees(eerste),laatste:lees(laatste),van:dagTekst(eerste.datum,vandaag),tot:dagTekst(laatste.datum,vandaag)});
+  return `<p class="prog-uitleg prog-uitleg--boven">${e(zin)}</p>${groteLijn(vlak,{label,doelTekst:vlak.doel?t('doel {doel}',{doel:cijfer(vlak.doel.waarde)}):'',links:dagTekst(eerste.datum,vandaag),rechts:dagTekst(laatste.datum,vandaag),waarden:[kort(eerste),kort(laatste)],lees:punten.map(p=>({lees:lees(p),bij:kortDag(p.datum,vandaag)}))})}`;
+ };
+ // Zonder kilo's is er geen volume: dan valt er niets te kiezen.
+ const kiezen=volume.length>1&&lijn.length>1,beeld=beeldVan('gewicht');
  // Een geschat maximum is een schatting: één cijfer na de komma volstaat.
  const waardeTekst=(soort,record)=>soort==='e1rm'?`${cijfer(record.waarde)} kg`:recordTekst(soort,record);
  const cel=(soort,record)=>record?`<td><strong>${e(waardeTekst(soort,record)).replace(' kg','&nbsp;kg')}</strong><small>${e(dagTekst(record.datum,vandaag))}</small></td>`:`<td class="prog-geen">${t('nog niets')}</td>`;
  const rijen=soortenVan(o).filter(soort=>o.ooit[soort]).map(soort=>`<tr><th scope="row">${e(t(SOORT_LABEL[soort]))}</th>${cel(soort,o.ooit[soort])}${cel(soort,o.recent[soort])}</tr>`).join('');
  const v=o.verloop;
- venster.open(`<h2 id="oefening-venster-titel">${e(o.naam)}</h2>${v?`<p class="prog-verloop prog-verloop--${v.status}"><b>${e(t(STATUS_LABEL[v.status]))}</b><span>${e(v.status==='plateau'?t('Je beste set blijft {recent}.',{recent:setTekst(v.recent)}):t('Van {eerder} naar {recent}.',{eerder:setTekst(v.eerder),recent:setTekst(v.recent)}))}</span></p>`:''}${beeld}
-  <table class="prog-tabel prog-tabel--beste"><thead><tr><td></td><th scope="col">${t('Ooit')}</th><th scope="col">${t('30 dagen')}</th></tr></thead><tbody>${rijen}</tbody></table>`,knop);
+ venster.open(`<h2 id="oefening-venster-titel">${e(o.naam)}</h2>${v?`<p class="prog-verloop prog-verloop--${v.status}"><b>${e(t(STATUS_LABEL[v.status]))}</b><span>${e(v.status==='plateau'?t('Je beste set blijft {recent}.',{recent:setTekst(v.recent)}):t('Van {eerder} naar {recent}.',{eerder:setTekst(v.eerder),recent:setTekst(v.recent)}))}</span></p>`:''}${kiezen?keuzes('grafiek',t('Wat je wil zien'),[['gewicht',t('Gewicht')],['volume',t('Volume')]],'gewicht'):''}<div class="prog-oefenlijn">${beeld}</div>
+  <button type="button" class="knop knop--stil prog-historiek-knop" aria-expanded="false" aria-controls="prog-historiek">${t('Volledige historiek')}</button><div class="prog-historiek" id="prog-historiek" hidden></div>`,knop);
+ const vak=document.getElementById('oefening-venster'),knoppen=vak.querySelectorAll('[data-grafiek]');
+ knoppen.forEach(keuze=>keuze.addEventListener('click',()=>{
+  knoppen.forEach(ander=>ander.setAttribute('aria-pressed',String(ander===keuze)));
+  vak.querySelector('.prog-oefenlijn').innerHTML=beeldVan(keuze.dataset.grafiek);
+ }));
+ vak.querySelector('.prog-historiek-knop').addEventListener('click',event=>{
+  const lijst=vak.querySelector('.prog-historiek'),open=lijst.hidden;
+  if(open&&!lijst.innerHTML)lijst.innerHTML=`<table class="prog-tabel prog-tabel--beste"><thead><tr><td></td><th scope="col">${t('Ooit')}</th><th scope="col">${t('30 dagen')}</th></tr></thead><tbody>${rijen}</tbody></table><ul class="prog-keren">${historiek.map(p=>`<li><b>${e(hoofdletter(dagTekst(p.datum,vandaag)))}</b><span>${e(p.sets.map(setTekst).join(', '))}</span></li>`).join('')}</ul>`;
+  lijst.hidden=!open;event.currentTarget.setAttribute('aria-expanded',String(open));
+  if(open)event.currentTarget.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});
+ });
 }
 const gelijkeNaam=(a,b)=>String(a).normalize('NFKC').trim().toLowerCase()===String(b).normalize('NFKC').trim().toLowerCase();
 

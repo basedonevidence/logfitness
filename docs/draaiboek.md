@@ -273,7 +273,7 @@ gebruik, heeft geen verwerkersovereenkomst, en deze app is er te groot voor.
    | `MDK_SMTP_USER` | de gebruikersnaam uit stap 3 |
    | `MDK_SMTP_PASS` | de sleutel uit stap 3. **Secret** |
    | `MDK_MAIL_FROM` | `Naam van je zaak <app@jouwdomein.be>` |
-   | `MDK_MAIL_REPLY_TO` | het adres waar antwoorden aankomen |
+   | `MDK_MAIL_REPLY_TO` | een reserveadres voor antwoorden. Meestal gaat een antwoord naar de coach die de mail verstuurde |
    | `CRON_SECRET` | een willekeurige tekst van minstens 16 tekens uit je wachtwoord-app. **Secret** |
    | `ANONIMISEREN` | `aan`: wie zich twee jaar niet aanmeldt en niets logt, wordt anoniem gemaakt |
 
@@ -427,7 +427,7 @@ Nagekeken op 26 december 2026. Bedragen in dollar, zonder btw. Kijk ze na voor j
 | --- | --- | --- | --- |
 | GitHub | Openbare kopieën, de publicatiestap en een kleine website | Niet nodig | [acties](https://docs.github.com/en/billing/concepts/product-billing/github-actions), [websites](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits) |
 | Supabase | 2 projecten, 500 MB databank, 1 GB bestanden, 50.000 gebruikers per maand. Pauze na 7 dagen met weinig activiteit, geen back-ups | Pro vanaf 25 per maand: 8 GB, 100 GB bestanden, back-ups van 7 dagen, geen pauze | [prijzen](https://supabase.com/pricing), [pauze](https://supabase.com/docs/guides/platform/free-project-pausing), [back-ups](https://supabase.com/docs/guides/platform/backups) |
-| Vercel | Enkel voor persoonlijk gebruik, hoogstens 100 MB per keer online zetten. Deze app is ongeveer 160 MB | Pro 20 per maand, met 20 aan verbruik inbegrepen | [voorwaarden](https://vercel.com/legal/terms), [Pro](https://vercel.com/docs/plans/pro-plan), [grenzen](https://vercel.com/docs/limits) |
+| Vercel | Enkel voor persoonlijk gebruik, hoogstens 100 MB per keer online zetten. Deze app is ongeveer 400 MB | Pro 20 per maand, met 20 aan verbruik inbegrepen en hoogstens 1 GB per keer | [voorwaarden](https://vercel.com/legal/terms), [Pro](https://vercel.com/docs/plans/pro-plan), [grenzen](https://vercel.com/docs/limits) |
 | Resend | 3.000 mails per maand, hoogstens 100 per dag | 20 per maand voor 50.000 mails | [prijzen](https://resend.com/pricing) |
 | Brevo | 300 mails per dag | Vanaf 9 per maand voor 5.000 mails | [prijzen](https://www.brevo.com/pricing/) (enkel via een zoekmachine nagekeken) |
 | Claude, als hulp | Enkel uitleg in een gesprek | Pro 20 per maand. Je kan stoppen als alles draait | [prijzen](https://claude.com/pricing), [vereisten](https://code.claude.com/docs/en/setup) |
@@ -465,7 +465,7 @@ gemaakt. Dit is de stand op 26 december 2026.
 | --- | --- |
 | A | De app zelf is getest in Chrome en in de motor van Safari, op een computer. Niet op een echte telefoon. De stappen op GitHub komen uit hun handleiding. |
 | B1 | De testen lopen bij elke wijziging op GitHub (Linux, Node 22) en op een Mac. Op de Mac ook in een kopie met de instelling van Git voor Windows, maar niet op Windows zelf. |
-| B2 | Alle bestanden uit `supabase/migrations` zijn uitgevoerd op een lege databank die ingesteld was zoals een nieuw Supabase-project. Zo kwam aan het licht dat drie tabellen in een nieuw project geen rechten kregen; het laatste bestand lost dat op. `db push` is ook uitgevoerd op een lege proefdatabank op een computer. `login` en `link` niet: daar is een account voor nodig. |
+| B2 | Alle bestanden uit `supabase/migrations` zijn uitgevoerd op een lege databank die ingesteld was zoals een nieuw Supabase-project. Zo kwam aan het licht dat drie tabellen in een nieuw project geen rechten kregen; `20261226200000_rechten_nieuw_project.sql` lost dat op. `db push` is ook uitgevoerd op een lege proefdatabank op een computer. `login` en `link` niet: daar is een account voor nodig. Op 31 december kwam `20261231090000_log_inhoud_wacht.sql` erbij: op een proefdatabank die al bij was, voegde `db push` enkel dat bestand toe en bleven de gegevens gelijk. |
 | B3, B4 | Uit de handleidingen van Supabase, Resend en Brevo. Niet doorlopen. |
 | B5 | Doorlopen in een wegwerpkopie. Claude kreeg de opdracht van stap 5 voor een verzonnen zaak en wijzigde 127 bestanden, waarvan 22 testen. Daarna slaagden alle testen. Het inlogscherm en de privacypagina zijn in een browser bekeken. Wat in de opdracht en de bijlage ontbrak, is daarna toegevoegd; met die laatste tekst is de proef niet herhaald. De telefoonversie van route A was er toen nog niet. Dezelfde wijzigingen zijn later op de code met die versie gezet: daar moesten nog 13 regels mee veranderen, zoals de bijlage zegt. Daarna slaagden alle testen, en kwam een nagebootste nieuwe versie (stap 10) er zonder botsing bij. |
 | B6 | De app is gebouwd zoals Vercel dat doet, met verzonnen instellingen. Bij Vercel zelf is niets gezet. |
@@ -482,9 +482,9 @@ Voor stap 5. Claude kan deze lijst gebruiken; je hoeft de bestanden zelf niet te
 
 **Zoek eerst breed.** Doorzoek `app/`, `coach/`, `beheer/`, `assets/`, `lib/server/`, `supabase/templates/`, `index.html`,
 `manifest.json` en `data/hulp.json` op `MDK`, `Meer Dan Krachttraining` en `PERSONAL COACHING` (in de bovenbalk). De naam
-staat in de titel van bijna elke pagina, in teksten over het MDK'tje en in mails. Zoek ook op de voornaam van de coach van
-MDK. Je vindt hem onderaan de mail in `lib/server/report-mail.mjs`, en in andere zinnen afgekort. Namen van instellingen
-(`MDK_MODE`) en namen in de code (`mdktje`, `mdk-wordmark`) laat je staan: geen klant ziet ze.
+staat in de titel van bijna elke pagina, in teksten over het MDK'tje en in mails. Namen van instellingen (`MDK_MODE`) en
+namen in de code (`mdktje`, `mdk-wordmark`) laat je staan: geen klant ziet ze. Laat ook de naam achter `EERSTE_ZAAK` in
+`lib/server/report-handler.mjs` staan: daaraan ziet de app of je zaak al een eigen naam heeft.
 
 **Hier is meer nodig dan een andere naam:**
 
@@ -492,7 +492,7 @@ MDK. Je vindt hem onderaan de mail in `lib/server/report-mail.mjs`, en in andere
 | --- | --- |
 | Iconen en logo | Alle bestanden in `assets/icons/`. Het draaiende logo is een getekende vorm in `assets/ui/logo-vorm.js`. |
 | Het gele figuurtje van de AI-hulp | Een tekening in `assets/ui/mdktje.js`. Ze staat op het beginscherm, in de chat en bij de coach. Teken een eigen figuurtje of toon je logo in de plaats. |
-| De voornaam van de coach van MDK | `lib/server/report-mail.mjs`, `assets/features/coach/report-model.js`, `assets/features/client/mdktje-voorstel.js`, `assets/i18n/en-vraag.js` en `lib/server/vraag-masterprompt.mjs` |
+| De voornaam van de coach | Die zet de app zelf in: elke klant leest de naam van zijn eigen coach. In `lib/server/vraag-masterprompt.mjs` staat op die plaats `Max`: laat dat staan. Zette je daar vroeger je eigen voornaam, maak er dan weer `Max` van. Zette je ze ook in andere bestanden, neem daar dan de nieuwe versie over. `MDK` vervang je wel, daar en in `lib/server/vraag-coach.mjs`, in beide door dezelfde naam van je zaak: zo zegt de AI-hulp wie een kopie van de gesprekken kan lezen. |
 | De slagzin "Kleine stappen. Blijvend resultaat." | `assets/features/client/deelkaart.js`, `assets/features/client/today.js`, `assets/i18n/en-progressie.js` en `assets/i18n/en.js` |
 | Naam in de app voor aanmeldcodes | `assets/services/tweede-factor-core.js` |
 | Skool en het mailadres | `assets/ui/adressen.js`, `app/login.html`, `data/hulp.json`, `assets/features/client/today.js` en `assets/features/client/more.js`. Heb je geen groep, laat die knop dan naar je website gaan. |
@@ -500,7 +500,7 @@ MDK. Je vindt hem onderaan de mail in `lib/server/report-mail.mjs`, en in andere
 | Contactadres voor Open Food Facts | `lib/server/food-handler.mjs` |
 | De mail met de code | `supabase/templates/magic_link.html`, en het onderwerp in `supabase/config.toml`. Een test vergelijkt ze met `docs/inlogmail-tweetalig-2026-11-19.md`: pas dat mee aan. Plak de tekst daarna opnieuw in Supabase (stap 4). |
 | De uitlegmail | `lib/server/uitleg-mail.mjs` |
-| Het rapport en de mail erbij | `lib/server/report-mail.mjs`, `lib/server/report-handler.mjs`, `lib/server/report-draw.mjs`, `lib/server/report-pdf.mjs` en `lib/server/report-model-server.mjs` |
+| Het rapport en de mail erbij | `lib/server/report-mail.mjs`, `lib/server/report-handler.mjs`, `lib/server/report-draw.mjs`, `lib/server/report-pdf.mjs` en `lib/server/report-model-server.mjs`. Na stap 7 staat de naam van je zaak er vanzelf in, zonder logo. De slagzin "Meer dan krachttraining" pas je hier aan. |
 | Bedrijfsgegevens in de download van een klant | `lib/server/account-handler.mjs` |
 | De aanpak van de AI-hulp | `lib/server/vraag-masterprompt.mjs`: schrijf hier je eigen aanpak |
 | Toestemming voor de AI | `assets/features/client/consent-model.js`, `assets/features/client/kompas-ai-aan.js` en `assets/ui/ai-keuze-eens.js` |

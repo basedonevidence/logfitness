@@ -166,3 +166,69 @@ test('de voetnoot zegt eerlijk dat het rapport een selectie is', { timeout: 6000
   const zonder = await maakRapportPdf({ ...rapportVoor('highlights', 3), selectieVan: 3 });
   assert.ok(bytes.length !== zonder.bytes.length, 'de extra zin verandert het bestand echt');
 });
+
+// --- de zaak van de coach (27/12/2026) --------------------------------------------------------------------------------
+
+/** De gewone tekst van elke pagina, met de plaats op het blad (y vanaf boven). De grote koppen zijn vormen, geen tekst. */
+async function leesPdf(bytes) {
+  const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
+  const doc = await pdfjs.getDocument({ data: new Uint8Array(bytes), verbosity: 0 }).promise;
+  const paginas = [];
+  for (let nummer = 1; nummer <= doc.numPages; nummer += 1) {
+    const pagina = await doc.getPage(nummer);
+    const hoogte = pagina.getViewport({ scale: 1 }).height;
+    const { items } = await pagina.getTextContent();
+    paginas.push(items.filter(item => item.str.trim()).map(item => ({ tekst: item.str, x: item.transform[4], y: hoogte - item.transform[5], breedte: item.width })));
+  }
+  const { info } = await doc.getMetadata();
+  return { paginas, auteur: info.Author, alles: paginas.flat().map(item => item.tekst).join(' ') };
+}
+const aaneen = tekst => tekst.replace(/\s+/g, '');
+
+test('het rapport van een andere zaak draagt haar naam, niets van MDK en geen logo', { timeout: 60000 }, async () => {
+  const { bytes } = await maakRapportPdf(rapportVoor('compleet', 7), { zaak: 'Testgym Noord' });
+  const { paginas, auteur, alles } = await leesPdf(bytes);
+  assert.equal(auteur, 'Testgym Noord');
+  assert.doesNotMatch(aaneen(alles), /MDK/i);
+  for (const [index, pagina] of paginas.entries()) {
+    const tekst = aaneen(pagina.map(item => item.tekst).join(' '));
+    assert.ok(tekst.includes('TESTGYMNOORD'), `pagina ${index + 1} draagt de naam van de zaak`);
+    assert.ok(tekst.includes('MEERDANKRACHTTRAINING'), 'de naam van de app blijft staan');
+    assert.ok(tekst.includes(`0${index + 1}VAN0${paginas.length}`), 'het paginanummer blijft staan');
+  }
+  assert.ok(!alsTekst(bytes).includes('/Subtype /Image'), 'geen logo');
+});
+
+test('zonder zaak blijft het rapport van MDK: logo, naam en paginanummer', { timeout: 60000 }, async () => {
+  const { bytes } = await maakRapportPdf(rapportVoor('compleet', 7), { zaak: null });
+  const { auteur, alles } = await leesPdf(bytes);
+  assert.equal(auteur, 'MDK Personal Coaching');
+  for (const stuk of ['MDKCOACHING', 'MDK/01VAN02', 'MDK/02VAN02']) assert.ok(aaneen(alles).includes(stuk), stuk);
+  assert.ok(alsTekst(bytes).includes('/Subtype /Image'), 'het logo staat erin');
+});
+
+test('een zaaknaam van 80 tekens staat er volledig in en raakt niets anders in de kop', { timeout: 60000 }, async () => {
+  const namen = [
+    'Testpraktijk voor Kracht, Beweging en Herstel van de Vereniging Noord-Vlaanderen'.padEnd(80, 'X'),
+    'W'.repeat(80),
+  ];
+  for (const naam of namen) {
+    assert.equal(naam.length, 80);
+    const { bytes } = await maakRapportPdf(rapportVoor('compleet', 7, { naam: 'Alexandra-Wilhelmina' }), { zaak: naam });
+    for (const pagina of (await leesPdf(bytes)).paginas) {
+      // Alles boven de lijn onder de kop (y = 82): links de zaak en de app, rechts de aanduiding.
+      const kop = pagina.filter(item => item.y < 82);
+      // Rechts is wat tegen de rechtermarge eindigt (595 - 35); de lezer knipt een regel soms in stukken.
+      const opDeRechtermarge = item => Math.abs(item.x + item.breedte - 560.28) < 3;
+      const rechtseHoogtes = new Set(kop.filter(opDeRechtermarge).map(item => item.y));
+      const rechts = kop.filter(item => rechtseHoogtes.has(item.y) && item.x > 300), links = kop.filter(item => !rechts.includes(item));
+      assert.ok(aaneen(links.map(item => item.tekst).join(' ')).includes(aaneen(naam.toUpperCase())), 'de naam staat er volledig');
+      const grens = Math.min(...rechts.map(item => item.x));
+      for (const item of links) {
+        assert.ok(item.x + item.breedte <= grens - 8, `"${item.tekst}" loopt tot ${Math.round(item.x + item.breedte)}, rechts begint op ${Math.round(grens)}`);
+        assert.ok(item.y - 7 >= 16, `"${item.tekst}" staat te hoog`);
+        assert.ok(item.y <= 76, `"${item.tekst}" raakt de lijn onder de kop`);
+      }
+    }
+  }
+});

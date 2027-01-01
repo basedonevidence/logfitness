@@ -3,6 +3,7 @@ import {teKiezen,laadIndex} from '../oefening-met-video.js';
 import {askAi} from '../../services/ai.js';
 import {mountShell,escapeHtml as e,renderError,toast} from '../../ui/shell.js';
 import {vloeiWissel} from '../../ui/vloei.js';
+import {bijTikNaast} from '../../ui/tik-naast.js';
 import {KOMPAS_AI_UIT,toonKompasAiAan} from './kompas-ai-aan.js';
 import {vraagStoppen} from './stop-vraag.js';
 import {newWorkout,prescribeExercise,filterExercises,moveItem,validateProgramDraft} from '../coach/program-domain.js';
@@ -43,6 +44,7 @@ const gsm=schemaGsm({
  laatLos:()=>{dirty=false;toonVraagt();},
  vraagStoppen:()=>vraagStoppen('schema'),
  sluitNaam:t('Sluiten'),
+ tikNaast:bijTikNaast,
  naamloos:()=>t('Nieuw schema'),
  onder:()=>draft.proposal==='ai'?t('Voorstel van Kompas'):'',
  bibliotheek:(wi,xi)=>openLibrary(wi,xi),

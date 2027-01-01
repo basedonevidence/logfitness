@@ -99,7 +99,9 @@ test('de coach: dashboard, klantdetail, rapport en het MDK’tje van de coach to
   await expect(page.locator('.roster-client')).toContainText(/Training\s*2 trainingen/);
   // Het klantdetail: het overzicht noemt de laatste training, het tabblad Training toont beide met hun sets.
   await page.goto(`${origin}/coach/klant.html?id=${klant.user.id}`);const hoofd=page.locator('main');
-  await expect(hoofd).toContainText(/Training\s*2 deze week\s*Hardlopen/i,{timeout:20000});
+  // De ene training is van vandaag, de andere van gisteren: op een maandag valt die van gisteren in de vorige week.
+  const dezeWeek=new Date(`${VANDAAG}T12:00:00Z`).getUTCDay()===1?1:2;
+  await expect(hoofd).toContainText(new RegExp(`Training\\s*${dezeWeek} deze week\\s*Hardlopen`,'i'),{timeout:20000});
   await page.locator('[data-tab="training"]').click();
   await expect(hoofd).toContainText('Nog geen programma.');
   await expect(hoofd).toContainText(/Hardlopen[\s\S]*42 min\s*7,5 km/);

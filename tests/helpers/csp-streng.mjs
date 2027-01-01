@@ -6,8 +6,9 @@
 import http from 'node:http';
 import {readFileSync} from 'node:fs';
 const vercel=JSON.parse(readFileSync(new URL('../../vercel.json',import.meta.url),'utf8'));
-const meldkop=vercel.headers.find(h=>h.source==='/(.*)').headers.find(h=>h.key==='Content-Security-Policy-Report-Only')?.value||'';
-export const STRENGE_KOP=(meldkop.split(';').map(d=>d.trim()).find(d=>d.startsWith('script-src '))||(()=>{throw new Error('vercel.json heeft geen script-src in meldmodus');})());
+// Sinds fase 2 (22/12/2026) staat de strenge script-src in de echte kop; de tests nemen die regel over.
+const kop=vercel.headers.find(h=>h.source==='/(.*)').headers.find(h=>h.key==='Content-Security-Policy')?.value||'';
+export const STRENGE_KOP=(kop.split(';').map(d=>d.trim()).find(d=>d.startsWith('script-src '))||(()=>{throw new Error('vercel.json heeft geen script-src');})());
 if(!http.createServer.mdkStreng){
  const echt=http.createServer;
  http.createServer=function(...args){

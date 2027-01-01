@@ -2,6 +2,7 @@
 //   - het doel van een oefening in één zin ("3 sets van 6 tot 8, met 85 kg");
 //   - een set waar een vak van ontbreekt: die verdwijnt nooit stil, de app vraagt ernaar;
 //   - een oefening die in een schema enkel een getypte naam heeft, op die naam herkennen;
+//   - het schema dat wijzigt terwijl een training loopt: de sets blijven bij hun oefening;
 //   - "vorige keer", "zelfde invullen", de volgende training en wanneer je een training laatst deed.
 // De oudere regels (historiek, records, wat er bewaard wordt) staan in WorkoutModel.swift.
 import Foundation
@@ -296,6 +297,66 @@ extension TrainingRegels {
     /// De dag waarop de klant deze training laatst deed.
     static func laatst(_ training: Workout, _ logs: [TrainingLog]) -> String? {
         logs.filter { $0.programId == training.programId && $0.workoutId == training.workoutId }.map(\.datum).max()
+    }
+}
+
+// MARK: - Het schema wijzigt terwijl een training loopt
+
+extension Concept.Plaats {
+    init(_ oefening: JSON) {
+        self.init(id: (oefening["exercise_id"].idTekst ?? "").trimmingCharacters(in: .whitespaces), naam: (oefening["exercise_name"].tekst ?? "").trimmingCharacters(in: .whitespacesAndNewlines))
+    }
+    /// Zoals een oefening in een schema staat.
+    var alsOefening: JSON { ["exercise_id": .tekst(id), "exercise_name": .tekst(naam), "sets": .getal(Double(sets ?? 1))] }
+}
+
+extension Concept {
+    /// De oefeningen zoals de klant ze ziet: die van het schema, en daaronder wat de coach er intussen uithaalde maar de klant al
+    /// deed. Hun plaats is de sleutel van hun sets.
+    func oefeningen(_ workout: Workout) -> [JSON] { workout.oefeningen + (plaatsen ?? []).filter { $0.sets != nil }.map(\.alsOefening) }
+
+    /// Legt de training naast het schema van nu. De sets, de notitie en de wissel hangen aan een plaats ("0", "1"). Zette de coach
+    /// er een oefening voor, wisselde hij er twee van plaats of haalde hij er een weg, dan verhuist alles wat bij een oefening hoort
+    /// met haar mee. Haalde hij een oefening weg waar de klant al sets van deed, dan blijft ze onderaan staan met die sets: wat
+    /// gedaan is, verdwijnt nooit. Zelfde regels als `volgSchema` op web (training-staat.js) en `volg` op Android.
+    /// `opLijst` geeft het id van de oefening die de app erin herkent, ook op een getypte naam.
+    func volg(_ workout: Workout, opLijst: (JSON) -> String = { _ in "" }) -> Concept {
+        let nu = workout.oefeningen.map { Plaats($0) }
+        var uit = self
+        // Van voor de app de plaatsen bijhield: dan geldt het schema zoals het nu is.
+        guard let toen = plaatsen else { uit.plaatsen = nu; return uit }
+        guard toen.filter({ $0.sets == nil }) != nu else { return self }
+
+        // Waar staat elke oefening nu? Staat dezelfde er twee keer in, dan in dezelfde volgorde.
+        var naar = [Int?](repeating: nil, count: toen.count), vrij = Array(nu.indices)
+        func koppel(_ van: (Int) -> String, _ kenmerk: (Plaats) -> String) {
+            for i in toen.indices where naar[i] == nil {
+                let wie = van(i)
+                if !wie.isEmpty, let v = vrij.firstIndex(where: { kenmerk(nu[$0]) == wie }) { naar[i] = vrij.remove(at: v) }
+            }
+        }
+        // Eerst op haar id, dan op de oefening die de lijst erbij kent (vroeger getypt, nu uit de lijst gekozen), dan op haar naam.
+        koppel({ toen[$0].id }, { $0.id })
+        koppel({ opLijst(toen[$0].alsOefening) }, { opLijst($0.alsOefening) })
+        koppel({ OefeningExtra.norm(toen[$0].naam) }, { OefeningExtra.norm($0.naam) })
+        // En dan op de wissel: de coach zette in het schema waar de klant zelf al naar wisselde.
+        koppel({ wissels?[String($0)]?.id ?? "" }, { $0.id })
+
+        var plaatsen = nu, wisselsNu: [String: Wissel] = [:]
+        uit.sets = sets.filter { Int($0.key) == nil }; uit.notities = notities.filter { Int($0.key) == nil }
+        for (i, plek) in toen.enumerated() {
+            let oud = String(i), nieuw: String
+            var eigen = sets[oud]
+            if let plaats = naar[i] { nieuw = String(plaats) }
+            else if let gedaan = eigen, let laatste = gedaan.lastIndex(where: \.begonnen) {
+                // De lege sets op het einde vragen niets meer: de coach haalde de oefening weg.
+                eigen = Array(gedaan[...laatste]); nieuw = String(plaatsen.count)
+                plaatsen.append(Plaats(id: plek.id, naam: plek.naam, sets: laatste + 1))
+            } else { continue }
+            uit.sets[nieuw] = eigen; uit.notities[nieuw] = notities[oud]; wisselsNu[nieuw] = wissels?[oud]
+        }
+        uit.plaatsen = plaatsen; uit.wissels = wisselsNu
+        return uit
     }
 }
 

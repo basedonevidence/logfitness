@@ -361,6 +361,32 @@ class TrainingSchermTest : SchermProef() {
         tik("Training afronden"); zie("Training afgerond"); val s = geschreven("workout_logs save").single()["data"]["sets"].lijst.single(); assertEquals("[Gewisseld van: Back Squat]", s["notes"].tekst); assertEquals("ex_119", s["exercise_id"].tekst); assertEquals("ex_025", s["original_exercise_id"].tekst)
     }
 
+    /** Wens Max 26/12/2026: hoog op een telefoon, breed op een groot scherm en in een laag venster. Een video zonder hoge versie blijft breed. */
+    @Test fun `een telefoon krijgt de hoge uitlegvideo, een tablet de brede`() {
+        fun pad(heeftHoog: Boolean, breedte: Int, hoogte: Int) = OefenVideo("mdk-a", heeftUitleg = true, heeftHoog = heeftHoog, eigen = true, tekst = null).let { it.uitlegPad(it.hoog(breedte, hoogte)) }
+        assertEquals("data/exercise-video/uitleg-hoog/mdk-a.mp4", pad(true, 411, 891))
+        listOf(pad(true, 800, 1280), pad(true, 411, 440), pad(false, 411, 891)).forEach { assertEquals("data/exercise-video/uitleg/mdk-a.mp4", it) }
+    }
+
+    @Test fun `de hoge uitlegvideo past helemaal in het blad, met de naam erboven`() {
+        metLogs(); toon(klaar(kracht)); openA(); tik("Begin met Back Squat"); tikNaam("Uitleg bij Back Squat"); zie("Zo doe je het"); beeld("t62-uitleg-hoog")
+        val film = regel.onNode(hasContentDescription("Uitlegvideo afspelen")).fetchSemanticsNode().boundsInRoot; val scherm = regel.onRoot().fetchSemanticsNode().size
+        assertEquals("negen op zestien", 9f / 16, film.width / film.height, 0.01f); assertTrue("onder de naam", film.top > 0f); assertTrue("de bediening staat in beeld: ${film.bottom} van ${scherm.height}", film.bottom <= scherm.height)
+        assertEquals("in het midden", scherm.width / 2f, film.center.x, 2f)
+    }
+
+    /** De noot zegt wat er anders is aan een geleende beweging. Bij een video van de oefening zelf klopt ze niet meer. */
+    @Test fun `de noot staat bij een geleende video, niet bij een eigen`() {
+        val noot = "Neem de stang breed vast."
+        fun eigen(id: String, naam: String) = """{"id":"$id","data":{"id":"$id","name_nl":"$naam","image_note":"$noot"}}"""
+        fun film(van: String, stap: String) = """{"van":"$van","tekst":{"naam":"Bench press","cues":["$stap"]}}"""
+        val k = klaar(programma("p", "Kort", training("a", "Kort", "Borst", 20, oefening("eigen-1", "Brede bench press", "8", null), oefening("eigen-2", "Smalle bench press", "8", null))))
+        tabel("custom_exercises") { "[${eigen("eigen-1", "Brede bench press")},${eigen("eigen-2", "Smalle bench press")}]" }
+        nep.bij("/data/exercise-video/index.json") { json("""{"oefeningen":{"eigen-1":"mdk-a","eigen-2":"mdk-b"},"videos":{"mdk-a":${film("ex_001", "Duw de stang recht omhoog.")},"mdk-b":${film("eigen-2", "Hou je ellebogen dicht bij je.")}}}""") }
+        toon(k); naarTraining(); tik("Start"); tik("Begin met Brede bench press"); tikNaam("Uitleg bij Brede bench press"); zie("Duw de stang recht omhoog."); assertTrue(ziet(noot)); tikNaam("Sluiten")
+        tik("Volgende: Smalle bench press"); tikNaam("Uitleg bij Smalle bench press"); zie("Hou je ellebogen dicht bij je."); assertFalse(ziet(noot))
+    }
+
     /** Nooit de film of de tekst van de vorige onder een nieuwe naam. Goblet Squat heeft geen eigen film: die doet een figuur voor. */
     @Test fun `na een wissel horen het vakje en de uitleg meteen bij de nieuwe oefening`() {
         metLogs(); val films = java.util.concurrent.CopyOnWriteArrayList<String>(); val k = klaar(kracht); nep.bij("/data/exercise-video/mdk-") { r -> films += r.url.encodedPath.substringAfterLast('/'); json("{}", 503) }
@@ -374,8 +400,8 @@ class TrainingSchermTest : SchermProef() {
     @Test fun `terugzetten, en zoeken in de volledige lijst`() {
         metLogs(); val k = toon(klaar(kracht)); openA(); tik("Begin met Back Squat"); zie("87,5 kg × 7"); tik("Wissel oefening"); zie("Lijkt hierop")
         vul("Zoek een oefening op naam, spier of materiaal", "goblet"); wachtWeg("Lijkt hierop"); doe(knop("Goblet Squat")); beeld("t55-zoeken"); vul("Zoek een oefening op naam, spier of materiaal", "zzzz"); zie("Niets gevonden."); tikNaam("Zoekveld leegmaken")
-        // Enkel wat een eigen video heeft, staat in de lijst (ex_119), en voorlopig ook wat uit Workout Guide komt (ex_165). Zelfde regel als teKiezen op web.
-        val lijst = kotlinx.coroutines.runBlocking { k.oefenlijst.kiesbaar() }!!.map { it.id }; assertEquals(listOf(true, true, false), listOf("ex_119", "ex_165", "ex_585").map(lijst::contains))
+        // Enkel wat een eigen video heeft, staat in de lijst (ex_119). Zelfde regel als teKiezen op web.
+        val lijst = kotlinx.coroutines.runBlocking { k.oefenlijst.kiesbaar() }!!.map { it.id }; assertEquals(listOf(true, false), listOf("ex_119", "ex_585").map(lijst::contains))
         vul("Zoek een oefening op naam, spier of materiaal", "goblet squat"); doe(knop("Goblet Squat")).performClick(); zie("In plaats van Back Squat"); tik("Terugzetten"); wachtWeg("In plaats van Back Squat"); zie("87,5 kg × 7")
     }
 
@@ -393,7 +419,8 @@ class TrainingSchermTest : SchermProef() {
     }
 
     @Test fun `een video die niet laadt, zegt het en laat het opnieuw proberen`() {
-        toon(klaar(programma("p", "Kort", training("a", "Kort", "Buik", 20, oefening("ex_352", "Ab Crunch Machine", "12", 20.0))))); var pogingen = 0; nep.bij("/data/exercise-video/mdk-ab-crunch-machine.mp4") { pogingen++; json("{}", 503) }
+        val k = klaar(programma("p", "Kort", training("a", "Kort", "Buik", 20, oefening("ex_352", "Ab Crunch Machine", "12", 20.0)))); var pogingen = 0; nep.bij("/data/exercise-video/mdk-ab-crunch-machine.mp4") { pogingen++; json("{}", 503) }
+        nep.bij("/data/exercise-video/index.json") { json("""{"oefeningen":{"ex_352":"mdk-ab-crunch-machine"},"videos":{"mdk-ab-crunch-machine":{"uitleg":false,"tekst":{"naam":"Ab Crunch Machine","cues":["Krul je romp."]}}}}""") }; toon(k)
         naarTraining(); tik("Start"); tik("Begin met Ab Crunch Machine"); doe(hasContentDescription("Uitleg bij Ab Crunch Machine")); beeld("t45-vakje-zonder-film"); tot("het vakje probeerde het") { pogingen == 1 }
         tikNaam("Uitleg bij Ab Crunch Machine"); zie("De uitleg laadt niet. Kijk je verbinding na en probeer opnieuw."); assertTrue("de tekst staat er wel", ziet("Zo doe je het")); beeld("t59-uitleg-laadt-niet"); assertEquals(2, pogingen)
         tik("Opnieuw proberen"); tot("nog eens geprobeerd") { pogingen == 3 }; zie("De uitleg laadt niet.")

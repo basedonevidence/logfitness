@@ -24,6 +24,8 @@ const op=(page,pad)=>expect(page).toHaveURL(new RegExp(`/app/${pad.replace(/[.?]
 const x=(page,wat)=>page.locator(wat).evaluate(el=>el.getBoundingClientRect().left);
 async function ga(page,pad){await page.goto(`${bank.origin}/app/${pad}`);await veegKlaar(page);}
 const naarTab=async(page,pad)=>{await page.locator(`.mdk-navigation a[href="/app/${pad}"]`).click();await op(page,pad);await veegKlaar(page);};
+// Bij de titel, boven een grafiek: over een grafiek schuif je met je duim, daar begint geen veeg terug.
+const BOVEN={y:140};
 const terug=async(page,pad)=>{await veeg(page);await op(page,pad);await veegKlaar(page);await allesTerug(page);};
 
 test('van elk scherm één stap terug: een deel, zijn tabblad, het vorige tabblad, en bij Vandaag houdt het op',async({page})=>{
@@ -32,7 +34,7 @@ test('van elk scherm één stap terug: een deel, zijn tabblad, het vorige tabbla
  await naarTab(page,'voeding.html');await naarTab(page,'progressie.html');
  await page.locator('[data-kaart="gewicht"]').click();await op(page,'progressie.html?deel=gewicht');await expect(page.locator('main h1')).toHaveText('Gewicht');
  // Half: het scherm hangt aan de vinger, en links komt Progressie tevoorschijn, met haar titel waar die straks staat.
- await veeg(page,{dx:150,los:false});
+ await veeg(page,{...BOVEN,dx:150,los:false});
  expect(Math.abs(await x(page,'main')-150)).toBeLessThan(25);
  const strook=page.locator('.mdk-veeg-strook');await expect(strook.locator('h1')).toHaveText('Progressie');expect(await strook.locator('i').count()).toBeGreaterThan(0);
  await expect(strook).toHaveAttribute('aria-hidden','true');
@@ -52,7 +54,10 @@ test('na een veeg terug staat de aandacht op de rij waar de klant op tikte, zond
  await bank.login(page,ana);await ga(page,'progressie.html');
  const kaart=page.locator('[data-kaart="gewicht"]'),rand=()=>kaart.evaluate(el=>[document.activeElement===el,getComputedStyle(el).outlineStyle]);
  await kaart.tap();await op(page,'progressie.html?deel=gewicht');await expect(page.locator('main h1')).toHaveText('Gewicht');
- await veeg(page);await op(page,'progressie.html');await allesTerug(page);await expect.poll(rand).toEqual([true,'none']);
+ // Over de grafiek schuiven (26/12/2026, schets van Max) veegt het scherm niet weg.
+ await expect(page.locator('.prog-plaat')).toBeVisible();expect(await page.evaluate(()=>Boolean(document.elementFromPoint(190,420).closest('.prog-plaat')))).toBe(true);
+ await veeg(page);await page.waitForTimeout(400);await op(page,'progressie.html?deel=gewicht');await allesTerug(page);
+ await veeg(page,BOVEN);await op(page,'progressie.html');await allesTerug(page);await expect.poll(rand).toEqual([true,'none']);
  await page.keyboard.press('Tab');await page.evaluate(()=>document.activeElement.blur());await kaart.focus();expect(await rand()).toEqual([true,'solid']);
 });
 
@@ -65,7 +70,7 @@ test('uit "Mijn voeding-data" en "Mijn training-data" terug naar Voeding en Trai
   await page.evaluate(()=>sessionStorage.removeItem('test-links'));
   // Eén keer antwoordt de server traag: ook dan schuift het oude scherm niet terug.
   if(pagina==='programma.html')await page.route('**/app/programma.html',async route=>{await new Promise(r=>setTimeout(r,2300));return route.continue();});
-  await veeg(page);await op(page,pagina);
+  await veeg(page,BOVEN);await op(page,pagina);
   expect(Number(await page.evaluate(()=>sessionStorage.getItem('test-links'))),pagina).toBeGreaterThan(300);await allesTerug(page);
  }
  expect(fouten).toEqual([]);
