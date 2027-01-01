@@ -18,7 +18,7 @@
 .prog-main #content>.error-state:first-child{margin:8px 0 12px}
 .prog-deel{flex:none;display:grid;place-items:center;width:44px;height:44px;margin-right:-8px;border:0;border-radius:50%;background:none;color:var(--zacht);cursor:pointer}
 .prog-deel svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-.prog-main :is(a,button):focus-visible,.progress-dialog :is(a,button):focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.prog-main :is(a,button,label):focus-visible,.progress-dialog :is(a,button):focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 
 /* ---- het hoofdscherm ---- */
 .prog-coach,.prog-kaart,.prog-vak,.prog-tegel,.prog-nieuw{border:1px solid var(--rand);border-radius:16px;background:var(--vak)}
@@ -27,7 +27,6 @@
 .prog-coach-tekst{flex:1;min-width:0}
 .prog-coach-kop{display:block;font-size:.875rem;line-height:1.4;color:var(--zacht)}
 .prog-coach-regel{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:1rem;line-height:1.4;overflow-wrap:anywhere}
-.prog-zin{margin:14px 2px 4px;font-size:1.3125rem;line-height:1.35;font-weight:600;text-wrap:pretty}
 .prog-kaarten{display:grid;gap:8px;margin-top:8px}
 .prog-kaart{display:flex;align-items:center;min-height:5.75rem;padding:8px 14px 8px 16px;color:inherit;text-decoration:none}
 .prog-kaart-tekst{flex:1;min-width:0}
@@ -118,7 +117,7 @@
 .prog-grafiek--staven{margin-top:2px}
 .prog-grafiek figcaption{display:flex;justify-content:space-between;gap:12px;margin-top:8px;font-size:.8125rem;line-height:1.4;color:var(--zacht)}
 .prog-grafiek figcaption span:last-child{text-align:right}
-.prog-plaat{position:relative;padding-top:var(--hoofd);cursor:pointer;touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+.prog-plaat{position:relative;padding-top:var(--hoofd);cursor:pointer;touch-action:pan-y;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
 .prog-stap{position:absolute;inset:0;border-radius:8px;pointer-events:none;outline:none}
 .prog-stap:focus-visible:not(.is-geklikt){outline:2px solid var(--accent);outline-offset:4px}
 .prog-vlak{position:relative;isolation:isolate;height:174px;margin:0 8px 0 5px}
@@ -327,3 +326,124 @@
 .prog-paneel .mdk-dp-spin{display:inline-block;width:14px;height:14px;margin-right:8px;border:2px solid #555;border-top-color:var(--accent);border-radius:50%;animation:prog-draai .8s linear infinite}
 @keyframes prog-draai{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.prog-paneel .mdk-dp-spin{animation-duration:3s}}
+
+/* ---- Kaart Voeding: gemiddeld per dag naast je doel -------------------------------------------------------------- */
+.prog-kaart-kop{display:block;font-size:.875rem;line-height:1.35;color:var(--zacht)}
+.prog-inname{display:grid;gap:3px;margin-top:6px;max-width:15rem}
+.prog-inname>span{display:flex;flex-wrap:wrap;justify-content:space-between;column-gap:10px;font-size:.9375rem;line-height:1.35}
+.prog-inname b{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.prog-inname i{font-style:normal;font-weight:400;color:var(--zacht)}
+
+/* ---- De kalender (26/12/2026, progressie-kalender.js): strook, maand en jaar ------------------------------------- */
+.kal{margin-top:10px;padding:8px 12px 14px;overflow:hidden}
+.kal-kop{display:flex;flex-wrap:wrap;align-items:center;gap:0 4px;min-height:48px}
+.kal-kop h2{flex:1;min-width:min-content;padding-left:4px;font-size:1.1875rem;line-height:1.25;font-weight:700;letter-spacing:0}
+.kal-wissel{flex:none;display:grid;place-items:center;width:44px;height:44px;padding:0;border:0;border-radius:12px;background:none;color:var(--accent);cursor:pointer}
+.kal-wissel:disabled{color:#555;cursor:default}
+.kal-wissel svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.kal-dag{position:relative;display:flex;flex-direction:column;align-items:center;gap:5px;min-width:0;padding:6px 0;border:1px solid transparent;border-radius:14px;background:none;font:inherit;color:inherit;text-decoration:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.kal-dag b{display:grid;place-items:center;width:32px;height:32px;border-radius:50%;font-size:min(1rem,20px);font-weight:600;line-height:1;font-variant-numeric:tabular-nums}
+.kal-dag.is-vandaag b{box-shadow:inset 0 0 0 1.5px var(--accent)}
+.kal-dag.is-gekozen b{background:var(--accent);color:#131313;font-weight:700}
+.kal-dag.is-later{color:#6f6f6f;cursor:default}
+.kal-punten{display:flex;justify-content:center;gap:3px}
+.kal-punten i{width:6px;height:6px;border-radius:50%;background:#383838}
+.kal-punten i.is-gelogd{background:var(--accent)}
+.kal-punten svg{display:none}
+/* De strook: een rij dagen waar je doorheen veegt, met altijd een hele week in beeld. Ze liggen als balletjes op een wiel (opWiel):
+   klein aan de kant, en groter als ze door het midden komen. Wie op een dag landt, ziet hem naar boven springen, op de plaats van
+   de weekdag: die staat al voluit in de kop. Een dag die nog niet op het wiel ligt, ziet eruit zoals aan de rand. */
+.kal-strook{--dag:50px;position:relative;display:flex;margin:0 -12px;padding:2px 0 6px;overflow:auto hidden;overscroll-behavior-x:contain;scroll-snap-type:x mandatory;scrollbar-width:none;-webkit-mask-image:linear-gradient(90deg,transparent,#000 14%,#000 86%,transparent);mask-image:linear-gradient(90deg,transparent,#000 14%,#000 86%,transparent)}
+@supports(width:1cqi){.kal{container-type:inline-size}.kal-strook{--dag:min((100cqi + 24px)/7,60px)}}
+.kal-strook::-webkit-scrollbar{display:none}
+.kal-strook::before,.kal-straks{content:'';flex:0 0 calc(50% - var(--dag)/2)}
+.kal-straks{display:flex;overflow:hidden}
+/* Elke dag even breed, ook een eerste van de maand met een jaartal erbij: het schuiven rekent met die breedte. */
+.kal-plek{flex:0 0 var(--dag);min-width:0;scroll-snap-align:center}
+.kal-strook .kal-dag{width:100%;padding:0;border:0;border-radius:0;transform-origin:50% calc(100% - 20px);translate:calc(var(--schuif,0)*var(--dag)) 0;scale:var(--diep,.6);opacity:var(--zicht,.5)}
+/* Hoe klein hij ook is: tikken kan over de volle hoogte van de strook. */
+.kal-strook .kal-dag::after{content:'';position:absolute;inset:-30px 0 -20px}
+.kal-strook small{font-size:min(.8125rem,16px);line-height:1.3;color:var(--zacht);white-space:nowrap;translate:0 calc((1 - var(--bol,.64))*14px)}
+.kal-strook .kal-dag b{width:40px;height:40px;font-size:min(1.25rem,22px);background:#242424;scale:var(--bol,.64)}
+.kal-strook b span{scale:var(--cijfer,1.09)}
+.kal-strook .is-vandaag b{box-shadow:inset 0 0 0 2px var(--accent)}
+.kal-strook .kal-dag.is-gekozen b{background:#2e2b20;color:var(--text)}
+.kal:not(.is-onderweg) .kal-strook .is-gekozen b{transform:translateY(-12px) scale(1.2);background:var(--accent);color:#131313}
+.kal:not(.is-onderweg) .kal-strook .is-gekozen small{opacity:0}
+/* De maand */
+.kal-maand{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));margin-top:2px}
+.kal-weekdagen{display:grid;grid-column:1/-1;grid-template-columns:subgrid;padding-bottom:2px;text-align:center}
+.kal-weekdagen small{font-size:min(.8125rem,15px);color:var(--zacht)}
+.kal-maand .kal-dag{min-height:50px;padding:3px 0}
+/* Het jaar */
+.kal-jaar{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:6px}
+.kal-maandvak{min-height:52px;padding:0;border:1px solid var(--rand);border-radius:12px;background:none;font:inherit;font-size:min(1rem,20px);font-weight:600;color:#8d8d8d;cursor:pointer;transition:transform .2s cubic-bezier(.16,1,.3,1),background-color .15s ease}
+.kal-maandvak.is-gelogd{border-color:#5a5231;color:var(--text)}
+.kal-maandvak:disabled{color:#565656;cursor:default}
+.kal-maandvak[aria-pressed="true"]{transform:scale(1.08);border-color:var(--accent);background:var(--accent);color:#131313}
+/* Onder de kalender: training, voeding en beweging naast elkaar, en de knop. Onderweg zitten ze achter het bolletje. */
+.kal-wanneer{margin:12px 4px 0;font-size:1rem;font-weight:600}
+.kal-som{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:10px 0 0;text-align:center}
+.kal-som dt{font-size:.8125rem;line-height:1.35;color:var(--zacht)}
+.kal-som i{display:grid;place-items:center;width:40px;height:40px;margin:0 auto 5px;border-radius:50%;background:#242424;color:#7a7a7a}
+.kal-som i.is-gelogd{background:var(--accent);color:#131313}
+.kal-som svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.kal-som dd{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;min-height:2.7em;margin:0;font-size:.9375rem;font-size:clamp(.8125rem,4.6cqi,.9375rem);line-height:1.35;font-weight:600;overflow-wrap:break-word;hyphens:auto}
+.kal-som .is-leeg{font-weight:400;color:var(--zacht)}
+/* Met grote letters passen er geen drie naast elkaar. */
+@container (max-width:16.2rem){
+ .kal-som{grid-template-columns:1fr;gap:10px;text-align:left}
+ .kal-som>div{position:relative;min-height:40px;padding-left:52px}
+ .kal-som i{position:absolute;top:50%;left:0;margin:-20px 0 0}
+ .kal-som dd{min-height:0;font-size:.9375rem}
+}
+.is-onderweg .kal-som>div{opacity:0;transform:translateY(-26px) scale(.4)}
+.is-onderweg .kal-som>div:first-child{transform:translate(70%,-26px) scale(.4)}
+.is-onderweg .kal-som>div:last-child{transform:translate(-70%,-26px) scale(.4)}
+.mdk-shell--client .kal-meer{display:block;margin-top:12px;padding-block:13px;text-align:center;text-decoration:none}
+/* Het aparte scherm: wat je die dag logde */
+#dag-inhoud .prog-kopje::first-letter{text-transform:uppercase}
+.kal-deel{padding-bottom:2px}
+.kal-deel h3{display:flex;align-items:center;gap:10px;min-height:52px;font-size:1.0625rem;line-height:1.3;font-weight:600;letter-spacing:0}
+.kal-deel h3 i{flex:none;display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--accent);color:#131313}
+.kal-deel h3 svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.kal-deel--leeg h3{font-weight:400;color:var(--zacht)}
+.kal-deel--leeg h3 i{background:#242424;color:#7a7a7a}
+.kal-uitklap{border-top:1px solid #2a2a2a}
+.kal-uitklap summary{display:flex;align-items:center;gap:10px;min-height:56px;padding:8px 0;list-style:none;cursor:pointer}
+.kal-uitklap summary::-webkit-details-marker{display:none}
+.kal-pijl{flex:none;width:24px;height:24px;fill:none;stroke:var(--accent);stroke-width:2;stroke-linecap:round;stroke-linejoin:round;transition:transform .2s ease}
+.kal-uitklap[open] .kal-pijl{transform:rotate(180deg)}
+.kal-uitklap ul{margin:0;padding:0 0 10px;list-style:none}
+.kal-uitklap li{display:flex;flex-wrap:wrap;justify-content:space-between;column-gap:14px;padding:8px 0;font-size:.9375rem;line-height:1.4}
+.kal-uitklap li>span{min-width:0;overflow-wrap:anywhere}
+.kal-uitklap li>span:first-child{flex:1 1 9rem}
+.kal-uitklap li b{display:block;font-weight:600}
+.kal-uitklap li small{display:block;font-size:.875rem;color:var(--zacht);white-space:pre-line}
+@media(prefers-reduced-motion:no-preference){
+ /* Opspringen gaat verend, weggaan meteen: onderweg telt enkel de strook. */
+ .kal-strook b{transition:transform .44s cubic-bezier(.34,1.75,.5,1),background-color .16s ease,color .16s ease}
+ .kal-strook .is-gekozen small{transition:opacity .16s ease}
+ .kal-som>div{transition:transform .46s cubic-bezier(.34,1.45,.5,1),opacity .2s ease}
+ .kal-som>div:nth-child(2){transition-delay:.05s}
+ .kal-som>div:nth-child(3){transition-delay:.1s}
+ .is-onderweg :is(.kal-strook b,.kal-som>div){transition-duration:.15s;transition-timing-function:ease-out;transition-delay:0s}
+ .kal-in{animation:kal-in .24s cubic-bezier(.16,1,.3,1)}
+ @keyframes kal-in{from{opacity:.35;transform:translateY(5px)}}
+}
+
+/* ---- Zoeken onder "Van begin tot nu", en het blad van een oefening ----------------------------------------------- */
+.prog-zoek{margin-top:16px}
+.prog-zoek label{position:relative;display:block;border-radius:14px}
+.prog-zoek label svg{position:absolute;left:14px;top:50%;width:20px;height:20px;transform:translateY(-50%);fill:none;stroke:var(--zacht);stroke-width:2;stroke-linecap:round;pointer-events:none}
+.prog-zoek input{width:100%;min-height:50px;padding:0 14px 0 44px;border:1px solid #3a3a3a;border-radius:14px;background:var(--vak);font:inherit;font-size:max(1rem,16px);color:var(--text)}
+.prog-voorstellen{margin-top:8px}
+.prog-voorstellen .prog-stil{padding:16px 0}
+.prog-programma-kop{display:flex;align-items:center;gap:8px;margin-top:14px}
+.prog-programma-kop h3{flex:1;min-width:0;font-size:1.0625rem;font-weight:600;letter-spacing:0;overflow-wrap:anywhere}
+.prog-programma-weg{flex:none;width:44px;height:44px;border:0;background:none;font:inherit;font-size:1.5rem;line-height:1;color:var(--zacht);cursor:pointer}
+.mdk-shell--client .prog-historiek-knop{width:100%;margin-top:16px;scroll-margin-top:12px}
+.prog-keren{margin:8px 0 0;padding:0;list-style:none}
+.prog-keren li{padding:10px 0;border-top:1px solid #2a2a2a}
+.prog-keren b{display:block;font-size:.9375rem;font-weight:600}
+.prog-keren span{display:block;margin-top:2px;font-size:.9375rem;line-height:1.45;color:var(--zacht)}

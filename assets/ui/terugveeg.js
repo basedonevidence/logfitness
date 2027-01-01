@@ -15,7 +15,7 @@
 //                zodat eerst de vraag komt (stop-vraag.js);
 //   disabled     op de knop: nu even niet, want er wordt iets bewaard.
 import {TABS,SLEUTEL,plek} from './overgang.js';
-import {VEEG,VANDAAG,richting,snelheid,gaatWeg,duur,hoever,vorigeX,naarTab,vorigeTab,scherm,zelfdeScherm,vorigScherm} from './terugveeg-model.js';
+import {VEEG,VANDAAG,opSpelerbalk,richting,snelheid,gaatWeg,duur,hoever,vorigeX,naarTab,vorigeTab,scherm,zelfdeScherm,vorigScherm} from './terugveeg-model.js';
 
 const LAAG='dialog[open],.modal-achter.actief,.modal-achtergrond.actief';
 // Een keuze die de klant moet maken, en de vraag of hij wil stoppen: die schuift hij niet weg.
@@ -291,10 +291,13 @@ export function startTerugveeg({ouder='',inlog=false}={}){
  }
 
  // ---- de vinger -------------------------------------------------------------------------------------------------------
- // Iets anders wil de vinger zelf: een schuifknop, het streepje in een tekst (dat versleep je traag, een veeg gaat meteen),
- // geselecteerde tekst, een lijst die opzij staat.
- function vanIemandAnders(doel,na){
-  if(doel.closest('input[type="range"],.mdk-navigation'))return true;
+ // Iets anders wil de vinger zelf: een schuifknop, een grafiek waar je met je duim over schuift (data-schuif), de tijdsbalk van
+ // een video, het streepje in een tekst (dat versleep je traag, een veeg gaat meteen), geselecteerde tekst, een lijst die opzij staat.
+ function vanIemandAnders({doel,y,rand},na){
+  if(doel.closest('input[type="range"],.mdk-navigation,[data-schuif]'))return true;
+  // Wat er in een speler zit, ziet de pagina op een iPhone niet: onder de vinger ligt enkel de video. Dus telt waar hij begint.
+  const speler=rand?null:doel.closest('video[controls]');
+  if(speler&&opSpelerbalk(y,speler.getBoundingClientRect().bottom))return true;
   const veld=doel.closest('input,textarea');
   if(veld&&veld===document.activeElement&&veld.value&&na>VEEG.meteen)return true;
   if((getSelection()?.type==='Range'&&!document.activeElement?.matches('input,textarea'))||(visualViewport?.scale||1)>1.01)return true;
@@ -310,6 +313,8 @@ export function startTerugveeg({ouder='',inlog=false}={}){
   el.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true,view:window,clientX:x,clientY:y}));
  }
  function begin(event){
+  // Staat er een video op volledig scherm (Android), dan is elke aanraking van de speler: de pagina eronder ziet niemand.
+  if(document.fullscreenElement)return;
   if(bezig){stop(event);return;}
   // Een tweede vinger: een veeg die bezig is, trekt er zich niets van aan; anders is het geen veeg meer.
   if(v){if(v.plan)stop(event);else laatLos();return;}
@@ -342,7 +347,7 @@ export function startTerugveeg({ouder='',inlog=false}={}){
   if(!v.plan){
    const wat=richting(dx,dy);
    if(wat==='wacht')return;
-   const plan=wat==='veeg'&&event.cancelable&&event.touches.length===1&&!vanIemandAnders(v.doel,event.timeStamp-v.punten[0][0])?maakPlan(v.doel):null;
+   const plan=wat==='veeg'&&event.cancelable&&event.touches.length===1&&!vanIemandAnders(v,event.timeStamp-v.punten[0][0])?maakPlan(v.doel):null;
    if(!plan){
     const el=v.rand?schuiver(v.doel):null;
     if(el)v.schuift={el,van:el.scrollTop};else laatLos();

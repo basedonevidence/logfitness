@@ -31,8 +31,9 @@ npm run build
 ```
 
 If your change touches `assets/ui/shell.js` or `assets/stijl.css`, it touches every page: run the browser tests too
-(`npx playwright install webkit`, then `npm run test:browser`). Seven of those tests are known to fail in this open
-version; the README says which kind.
+(`npx playwright install webkit`, then `npm run test:browser`). They need a local Supabase; see
+[docs/local-development.md](docs/local-development.md). If one already failed before your change, say so in the pull
+request.
 
 ## House rules for the code
 

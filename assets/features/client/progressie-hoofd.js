@@ -1,18 +1,22 @@
-// Het hoofdscherm van Progressie (22/12/2026, werklijst nr. 16, variant A): de laatste regel van je coach, één zin
-// over jou en vier kaarten met elk één getal, één korte zin en een kleine lijn, altijd over 90 dagen. Een tik op een
-// kaart opent de rest. Alles tot daar rekent de server uit (actie progressie); dit bestand toont het. Onder de kaarten komen
-// sinds 23/12/2026 je lijn van begin tot nu, je spieren en je deelkaarten (progressie-onder.js).
+// Het hoofdscherm van Progressie (22/12/2026, werklijst nr. 16, variant A): de laatste regel van je coach, een kalender
+// (26/12/2026, schets van Max: progressie-kalender.js) en vier kaarten met elk één getal en een kleine lijn, altijd over
+// 90 dagen. Een tik op een kaart opent de rest. Alles tot daar rekent de server uit (actie progressie); dit bestand toont
+// het. Onder de kaarten komen sinds 23/12/2026 je lijn van begin tot nu, je spieren en je deelkaarten (progressie-onder.js).
 import {t} from '../../ui/taal.js';
 import {dagTekst} from '../../ui/datum.js';
 import {escapeHtml as e} from '../../ui/shell.js';
 import {adresVan} from './progressie-detail-model.js';
 import {kleineGrafiek} from './progressie-grafiek.js';
-import {pijl} from './progressie-tekst.js';
+import {cijfer,pijl} from './progressie-tekst.js';
 import {onderKaarten} from './progressie-onder.js';
+import {kalenderBlok} from './progressie-kalender.js';
 
 const coachHtml=(coach,vandaag)=>coach?.regel?`<a class="prog-coach" href="/app/feedback.html"><span class="prog-coach-tekst"><span class="prog-coach-kop">${t('Van je coach')}${coach.datum?`, ${e(dagTekst(coach.datum,vandaag))}`:''}</span><span class="prog-coach-regel">${e(coach.regel)}</span></span>${pijl}</a>`:'';
 // Een kaart zonder gegevens komt niet: een leeg vak zegt niets.
-const kaartHtml=(deel,naam,kaart)=>kaart?`<a class="prog-kaart" href="${e(adresVan({deel}))}" data-kaart="${deel}"><span class="prog-kaart-tekst"><span class="prog-kaart-naam">${e(naam)}</span><strong>${e(kaart.getal)}</strong><span class="prog-kaart-zin">${e(kaart.zin||'')}</span></span>${kleineGrafiek(kaart.grafiek)}${pijl}</a>`:'';
+const kaartHtml=(deel,naam,kaart)=>kaart?`<a class="prog-kaart" href="${e(adresVan({deel}))}" data-kaart="${deel}"><span class="prog-kaart-tekst"><span class="prog-kaart-naam">${e(naam)}</span>${innameHtml(kaart.inname)||`<strong>${e(kaart.getal)}</strong><span class="prog-kaart-zin">${e(kaart.zin||'')}</span>`}</span>${kleineGrafiek(kaart.grafiek)}${pijl}</a>`:'';
+// Bij Voeding staat wat je gemiddeld per dag eet naast je doel, per stof: "1.300 / 2.000".
+const STOF={kcal:()=>t('Kcal'),eiwit:()=>t('Eiwitten'),kh:()=>t('Koolhydraten'),vet:()=>t('Vet'),vezels:()=>t('Vezels')};
+const innameHtml=inname=>Array.isArray(inname)&&inname.length?`<span class="prog-kaart-kop">${t('Gem. inname per dag')}</span><span class="prog-inname">${inname.filter(rij=>STOF[rij.stof]).map(rij=>`<span><span>${STOF[rij.stof]()}</span><b>${e(cijfer(rij.gemiddeld,0))}${rij.doel===null?'':`<i> / ${e(cijfer(rij.doel,0))}</i>`}</b></span>`).join('')}</span>`:'';
 // De kleine rijen onder de kaarten: wat maar enkelen nodig hebben, blijft zo één tik ver.
 const kleineRij=(adres,tekst)=>`<a class="prog-klein-rij" href="${e(adres)}">${e(tekst)}${pijl}</a>`;
 
@@ -45,13 +49,14 @@ export async function hoofdScherm({bron,vandaag,venster,acties}){
   verborgen?kleineRij('/app/metingen.html',t('Metingen')):'',
   verborgen?`<button type="button" class="prog-klein-rij" id="gewicht-terug">${t('Kaart Gewicht terugzetten')}</button>`:'',
  ].join('');
+ const kalender=kalenderBlok({bron,vandaag});
  // De kaarten staan er eerst; wat eronder komt, wacht niemand op.
  const onder=await onderKaarten({bron,vandaag,venster,acties,verborgen});
  return {
   delen:true,
-  html:`${coachHtml(stand.coach,vandaag)}${stand.zin?.tekst?`<p class="prog-zin">${e(stand.zin.tekst)}</p>`:''}<div class="prog-kaarten">${kaarten}</div>${onder.html}${klein?`<nav class="prog-klein" aria-label="${t('Meer van jou')}">${klein}</nav>`:''}`,
+  html:`${coachHtml(stand.coach,vandaag)}${kalender.html}<div class="prog-kaarten">${kaarten}</div>${onder.html}${klein?`<nav class="prog-klein" aria-label="${t('Meer van jou')}">${klein}</nav>`:''}`,
   klaar(root,signal){
-   onder.klaar(root,signal);
+   kalender.klaar(root,signal);onder.klaar(root,signal);
    root.querySelector('#gewicht-terug')?.addEventListener('click',event=>acties.gewichtVerbergen(false,event.currentTarget));
   },
  };

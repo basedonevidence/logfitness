@@ -1,16 +1,25 @@
 // De beveiligingskop voor scripts (doorlichting M2, 27/11/2026): geen scriptblok en geen handler meer in een
-// pagina, op de twee vaste stukjes in de kop van de klantpagina's na, en die staan met hun vingerafdruk in
+// pagina, op de drie vaste stukjes in de kop van de klantpagina's na, en die staan met hun vingerafdruk in
 // vercel.json. De meldroute bewaart niets en laat geen zoekdeel van een adres door.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync,readdirSync} from 'node:fs';
 import {Readable} from 'node:stream';
-import {paginas,scriptblokken,handlers,vingerafdruk,vingerafdrukken,scriptSrc,meldbeleid,zetMeldkop,MELDKOP,MELDADRES} from '../scripts/sync-csp.mjs';
+import {paginas,scriptblokken,handlers,vingerafdruk,vingerafdrukken,scriptSrc,zetScriptSrc,KOP,MELDKOP,MELDADRES} from '../scripts/sync-csp.mjs';
 import {VROEG_SCRIPT,INVOER_SCRIPT,LETTER_PAGINAS,klantPaginas} from '../scripts/sync-klant-schil.mjs';
 import {letterScript} from '../assets/ui/letters.js';
 import {createCspMeldingHandler,leesMeldingen,zonderZoekdeel} from '../lib/server/csp-melding.mjs';
 const lees=pad=>readFileSync(new URL(`../${pad}`,import.meta.url),'utf8');
 const vercel=JSON.parse(lees('vercel.json')),koppen=Object.fromEntries(vercel.headers.find(h=>h.source==='/(.*)').headers.map(h=>[h.key,h.value]));
+
+test('de bewaking kijkt naar elke pagina die gepubliceerd wordt',()=>{
+ // De lijst komt uit de bouw zelf. Een pagina die daar bijkomt en hier ontbreekt, zou een script kunnen krijgen dat de
+ // browser weigert zonder dat een test het zegt.
+ const namen=JSON.parse(lees('scripts/build.mjs').match(/for\(const name of (\[[^\]]+\])\)/)[1].replaceAll("'",'"'));
+ const gepubliceerd=namen.flatMap(naam=>naam.endsWith('.html')?[naam]:naam.includes('.')?[]:readdirSync(new URL(`../${naam}/`,import.meta.url),{recursive:true}).filter(pad=>pad.endsWith('.html')).map(pad=>`${naam}/${pad}`));
+ assert.ok(gepubliceerd.length>=33,`${gepubliceerd.length} pagina's in de bouw`);
+ assert.deepEqual([...paginas()].sort(),gepubliceerd.sort());
+});
 
 test('geen pagina heeft nog een eigen scriptblok of een handler in de opmaak; alleen de drie vaste stukjes in de kop van de klantpagina\'s, waarvan één ook op het inlogscherm',()=>{
  assert.ok(paginas().length>=33,`${paginas().length} pagina's`);
@@ -33,21 +42,29 @@ test('ook de code zelf zet geen script of handler in een pagina',()=>{
  const loop=map=>readdirSync(new URL(`../${map}/`,import.meta.url),{withFileTypes:true}).flatMap(e=>e.isDirectory()?(e.name==='vendor'?[]:loop(`${map}/${e.name}`)):/\.js$/.test(e.name)?[`${map}/${e.name}`]:[]);
  for(const pad of loop('assets')){
   const bron=lees(pad);
-  assert.doesNotMatch(bron,/\son(?:click|change|input|submit|load|error|keydown|keyup|focus|blur|touchstart|pointerdown)\s*=\s*\\?["']/,`${pad}: een handler in opmaak die de code bouwt`);
-  assert.doesNotMatch(bron,/createElement\(\s*['"]script['"]\s*\)|\bnew Function\(|\beval\(|document\.write\(/,pad);
+  // Elke naam telt, want de browser weigert ze allemaal. Een gewone variabele (const onbekend='...') is geen handler.
+  assert.doesNotMatch(bron,/(?<!\b(?:const|let|var))\son[a-z]+\s*=\s*\\?["']/,`${pad}: een handler in opmaak die de code bouwt`);
+  assert.doesNotMatch(bron,/setAttribute\(\s*['"]on|createElement\(\s*['"]script['"]\s*\)|\bnew Function\(|\beval\(|document\.write\(/,pad);
  }
 });
-test('vercel.json: de strenge regel staat in meldmodus, met de vingerafdrukken van vandaag; de echte kop is nog niet gewijzigd',()=>{
- assert.equal(koppen[MELDKOP],meldbeleid(),'draai node scripts/sync-csp.mjs');
- assert.deepEqual(JSON.parse(JSON.stringify(zetMeldkop(structuredClone(vercel)))),vercel,'opnieuw draaien verandert niets');
+test('vercel.json: de strenge script-src staat in de echte kop (fase 2), met de vingerafdrukken van vandaag',()=>{
+ const regels=koppen[KOP].split(';').map(d=>d.trim());
+ assert.deepEqual(regels.filter(d=>d.startsWith('script-src ')),[`script-src ${scriptSrc()}`],'draai node scripts/sync-csp.mjs');
+ assert.deepEqual(JSON.parse(JSON.stringify(zetScriptSrc(structuredClone(vercel)))),vercel,'opnieuw draaien verandert niets');
  const src=scriptSrc().split(' ');
  assert.deepEqual(src.slice(0,2),["'self'","'wasm-unsafe-eval'"]);
  assert.ok(!src.includes("'unsafe-inline'")&&!src.includes("'unsafe-eval'")&&!src.some(w=>/^https?:|^\*$|^data:|^blob:/.test(w)));
  assert.ok(src.slice(2).every(w=>/^'sha256-[A-Za-z0-9+/]{43}='$/.test(w)));
- assert.ok(koppen[MELDKOP].endsWith(`; report-uri ${MELDADRES}`));
  assert.equal(vingerafdruk('a'),"'sha256-ypeBEsobvcr6wjGzmiPcTaeG7/gUfE5yuYB3ha/uSLs='");
- // Fase 2 vervangt deze regel: dan staat dezelfde script-src in de echte kop.
- assert.match(koppen['Content-Security-Policy'],/script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval';/);
+ // Nergens in de kop nog 'unsafe-inline' voor scripts; voor stijlen blijft het (buiten deze stap).
+ assert.doesNotMatch(regels.find(d=>d.startsWith('script-src ')),/unsafe-inline/);
+ assert.ok(regels.some(d=>d.startsWith('style-src ')&&d.includes("'unsafe-inline'")));
+ // Geweigerde scripts worden gemeld; de oude meldkop is weg, dus er is maar één script-src die telt.
+ assert.equal(regels.at(-1),`report-uri ${MELDADRES}`);
+ assert.equal(koppen[MELDKOP],undefined);
+ for(const blok of vercel.headers)assert.ok(!blok.headers.some(h=>/^Content-Security-Policy/i.test(h.key))||blok.source==='/(.*)',`${blok.source}: een tweede CSP-kop`);
+ // De andere regels van de kop blijven ongemoeid.
+ for(const regel of ["default-src 'self'","object-src 'none'","frame-ancestors 'none'","base-uri 'self'"])assert.ok(regels.includes(regel),regel);
  assert.ok(lees('api/v2/csp-melding.js').includes('createCspMeldingHandler'));
 });
 test('de testen en de lokale server gebruiken dezelfde regel als echte kop',()=>{

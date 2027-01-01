@@ -203,7 +203,8 @@ private struct ChatOefeningVak: View {
 
     var body: some View {
         let schema = training.slots.filter { !$0.extra }
-        if training.afgerond {
+        // Staat er nog iets op het toestel dat niet bewaard is, dan kan de klant het hier gewoon bewaren.
+        if training.afgerond, !training.heeftWijzigingen {
             ChatKaartKop(tekst: keuze.naam)
             ChatKaartRegel(tekst: t("Deze training is vandaag al afgerond."))
             ChatKaartLink(tekst: t("Open de training"), actie: open)

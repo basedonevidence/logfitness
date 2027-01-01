@@ -6,8 +6,10 @@
 let bibliotheek = null;
 async function laadBibliotheek() {
   if (!bibliotheek) {
+    // Eerst aanvullen wat een oudere Safari mist; pdf.js vraagt het al bij het laden.
+    await import('./pdf-aanvulling.js');
     const pdfjs = await import('/assets/vendor/pdfjs.mjs');
-    pdfjs.GlobalWorkerOptions.workerSrc = '/assets/vendor/pdfjs.worker.mjs';
+    pdfjs.GlobalWorkerOptions.workerSrc = '/assets/features/coach/pdf-werker.mjs';
     bibliotheek = pdfjs;
   }
   return bibliotheek;

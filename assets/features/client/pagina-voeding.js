@@ -17,6 +17,7 @@
     import { somVan, dagStand } from '/assets/services/voeding-rekenen.js';
     import { mountShell } from '/assets/ui/shell.js';
     import { vloeiWissel, vloeiWacht, markeerNieuw } from '/assets/ui/vloei.js';
+    import { bijTikNaast } from '/assets/ui/tik-naast.js';
     import { startSessie } from '/assets/features/client/start.js';
     import { verstuurWachtende, wachtenden, toonWachtrij } from '/assets/features/client/wachtrij.js';
     import { savePersonalMeal } from '/assets/services/meals.js';
@@ -955,8 +956,9 @@
     document.querySelectorAll('.modal-achter').forEach(modal=>{
       modal.querySelector('.modal').setAttribute('role','dialog');
       modal.querySelector('.modal').setAttribute('aria-label',t(modalLabels[modal.id]));
+      bijTikNaast(modal,stapTerug);
       modal.addEventListener('click',event=>{
-        if(event.target===modal || event.target.closest('.blad-terug'))stapTerug();
+        if(event.target.closest('.blad-terug'))stapTerug();
         else if(event.target.closest('[data-sluit]'))kruis();
       });
     });

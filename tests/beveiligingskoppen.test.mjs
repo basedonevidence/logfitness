@@ -17,5 +17,5 @@ test('de Content-Security-Policy: alleen de eigen site en de eigen Supabase, gee
 });
 test('de andere beveiligingskoppen blijven',()=>{
  assert.equal(koppen['X-Frame-Options'],'DENY');assert.equal(koppen['X-Content-Type-Options'],'nosniff');
- assert.match(koppen['Permissions-Policy'],/geolocation=\(\)/);
+ // De Permissions-Policy verschilt sinds 28/12/2026 per pagina (de microfoon): tests/inspreken.test.mjs.
 });

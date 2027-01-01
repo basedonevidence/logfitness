@@ -108,6 +108,20 @@ test('niets op Voeding onthoudt de dag van het openen nog apart',()=>{
 test('het beginscherm laadt de nieuwe dag, zonder de bevestiging van de training van gisteren',()=>{
  assert.match(lees('today.js'),/volgDag\(today\(\),\(\)=>\{history\.replaceState\(history\.state,'',location\.pathname\);load\(\);\}\);/);
 });
+// De apps hebben hier geen test die hun schermen opent. Dit bewaakt enkel dat het beginscherm op de terugkeer van de app let.
+test('ook in de iPhone- en de Android-app leest het beginscherm opnieuw als de app terugkomt',()=>{
+ const app=pad=>readFileSync(new URL(`../${pad}`,import.meta.url),'utf8');
+ const iphone=app('ios/MDKLoggen/BeginScherm.swift'),terug=iphone.split('UIApplication.willEnterForegroundNotification')[1]?.slice(0,260)??'';
+ assert.match(terug,/nieuweDag\(\)\s+if navigatie\.tab == \.vandaag[\s\S]*await laad\(\)/);
+ // Op een andere dag gaat gisteren meteen weg, op de tegels en bij de kleine doelen op de kaart.
+ assert.match(iphone,/if dag\.datum != vandaag \{ dag = BeginDag\(datum: vandaag\) \}/);
+ assert.match(iphone,/HoofddoelKaart\(stand: stand, vandaag: dag\.datum,/);
+ assert.match(iphone,/if !stand\.telt\(doel, op: vandaag\) \{ met\.huidig = nil \}/);
+ // Meer leest dan ook opnieuw: een bericht dat de coach intussen stuurde, staat meteen in de eerste rij.
+ const meer=app('ios/MDKLoggen/MeerScherm.swift').split('UIApplication.willEnterForegroundNotification')[1]?.slice(0,200)??'';
+ assert.match(meer,/if navigatie\.tab == \.meer, navigatie\.paden\[\.meer\]\?\.isEmpty \?\? true \{ Task \{ await laad\(\) \} \}/);
+ assert.match(app('android/app/src/main/kotlin/com/mdkpersonalcoaching/loggen/Schil.kt'),/LifecycleResumeEffect\(nav\.tab\) \{ if \(nav\.tab == Tab\.VANDAAG\) model\.laad\(\)/);
+});
 // Het echte stuk van de trainingspagina, met een nagebootste opslag: op welk adres staat de klant 's ochtends, en wat staat er
 // onder welke dag op het toestel? `gisteren`: hoe hij de training achterliet. `pagina`: waar de pagina mee bezig is.
 function ochtendInTraining(gisteren,{ligtEr={},vol=false,...pagina}={}){

@@ -21,6 +21,12 @@ const ROOT=join(dirname(fileURLToPath(import.meta.url)),'..');
 export const UIT_PAD=join(ROOT,'data','oefening-extra.json');
 export const VERSIE=1,MIN=3,MAX=5;
 
+// Per video welke video haar oefening tot dan leende (sinds 26/12/2026 krijgt elke oefening haar eigen video). Voor "Lijkt
+// hierop" blijft dat dezelfde beweging: zo hoeft een nieuwe video niet met de hand in een groep.
+export const LEENDE=JSON.parse(readFileSync(join(ROOT,'scripts','oefening-leende.json'),'utf8'));
+const beweging=video=>Object.hasOwn(LEENDE,video??'')?LEENDE[video]:video;
+const GELEEND=new Set(Object.values(LEENDE));
+
 // Zoals in het contract: kleine letters, spaties aan de randen weg, dubbele spaties één.
 export const normNaam=s=>String(s??'').toLowerCase().trim().replace(/\s+/g,' ');
 export const volId=n=>`ex_${String(n).padStart(3,'0')}`;
@@ -39,7 +45,7 @@ export const NAMEN={
 // De video die bij de naam hoort. De Workout Guide-oefeningen hebben nog geen eigen video; voor "is dit dezelfde oefening?"
 // telt de video met dezelfde naam.
 const slug=s=>String(s||'').toLowerCase().replace(/['’]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
-export const film=(o,index)=>videoNaam(index,o.id)??`mdk-wg-${slug(o.name_en||o.name_nl)}`;
+export const film=(o,index)=>beweging(videoNaam(index,o.id))??`mdk-wg-${slug(o.name_en||o.name_nl)}`;
 
 // Het soort toestel, grof genoeg om te zeggen "dit is iets anders dan wat bezet is". Elke machine is haar eigen toestel.
 export function toestel(o,index){
@@ -76,14 +82,14 @@ export function verdeelGroepen(lijst,index,families=FAMILIES){
   }
   for(const v of woorden(f.video)){
    const naam=`mdk-${v}`;
-   if(!Object.hasOwn(index.videos,naam))fouten.push(`${f.naam}: video ${naam} bestaat niet`);
+   if(!Object.hasOwn(index.videos,naam)&&!GELEEND.has(naam))fouten.push(`${f.naam}: video ${naam} bestaat niet`);
    if(opVideo.has(naam))fouten.push(`video ${naam} staat in "${opVideo.get(naam).naam}" en in "${f.naam}"`);
    opVideo.set(naam,f);
   }
  }
  const groep=new Map();
  for(const o of kiesbaar){
-  const f=los.get(o.id)??opVideo.get(videoNaam(index,o.id));
+  const f=los.get(o.id)??opVideo.get(beweging(videoNaam(index,o.id)));
   if(f)groep.set(o.id,f);else ontbreekt.push(`${o.id} ${o.name_en} (${videoNaam(index,o.id)??'geen video'}) hoort nog nergens bij`);
  }
  return {kiesbaar,opId,groep,fouten,ontbreekt};

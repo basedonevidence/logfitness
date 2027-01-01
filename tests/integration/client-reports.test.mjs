@@ -318,6 +318,14 @@ test('een mislukte verzending is herstelbaar en een onzekere niet blind herhaalb
     assert.equal(herhaling.status, 409);
     assert.equal(herhaling.body.error.code, 'REPORT_UNCERTAIN');
     assert.equal(verzonden.length, 1, 'er is niets extra vertrokken');
+
+    // De melding raadt een nieuwe voorvertoning aan. Die weg moet ook echt open zijn.
+    assert.match(herhaling.body.error.message, /nieuwe voorvertoning/);
+    gedrag = 'goed';
+    const id3 = (await roep('preview', verzoek(klantUser.id))).body.data.id;
+    await roep('approve', { report: id3 });
+    assert.equal((await roep('send', { report: id3 })).status, 200);
+    assert.equal(verzonden.length, 2);
   } finally {
     if (server) await new Promise(r => server.close(r));
     for (const user of users.reverse()) { try { await admin.auth.admin.deleteUser(user.id); } catch { /* al opgeruimd */ } }

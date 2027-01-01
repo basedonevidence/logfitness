@@ -26,8 +26,8 @@ import org.robolectric.annotation.Config
 class ProgressieTest : ProgressieProef() {
     // Het hoofdscherm
 
-    @Test fun `het hoofdscherm zegt in een zin hoe het gaat, met vier kaarten`() {
-        start(); naarProgressie(); wacht("Je back squat ging in drie maanden van 75 naar 87,5 kg."); listOf("81,3 kg", "Gaat vooruit", "3 per week", "142 g eiwit", "Jouw doelen", "Mijn dagboek-data").forEach(::wacht); beeld("60-progressie")
+    @Test fun `het hoofdscherm met de kalender en vier kaarten`() {
+        start(); naarProgressie(); wacht("Meer zien"); listOf("81,3 kg", "Gaat vooruit", "3 per week", "142 g eiwit", "Jouw doelen", "Mijn dagboek-data").forEach(::wacht); beeld("60-progressie")
         // Eén bericht volstaat voor dit scherm: de rest wordt pas daarna gehaald.
         assertTrue(nep.vragen.any { it.target.startsWith("/api/v2/log/progressie?") && "vandaag=$vandaag" in it.target && "taal=nl" in it.target })
         tik("Van je coach", true); wacht("Let onderaan de beweging op je knieën."); wacht("Jouw volgende stap"); wacht("Drie trainingen deze week."); wacht("Goed begin."); beeld("61-coach"); terug("Progressie"); wacht("Gaat vooruit")
@@ -58,7 +58,7 @@ class ProgressieTest : ProgressieProef() {
     }
 
     @Test fun `zonder verbinding staat de laatste stand er nog, op elke pagina`() {
-        val kern = start(); naarProgressie(); wacht("142 g eiwit"); tot("alles gelezen") { nep.vragen.any { it.target.startsWith("/db/rest/v1/nutrition_logs") } }; regel.waitForIdle()
+        val kern = start(); naarProgressie(); wacht("142 g eiwit"); allesGelezen(); regel.waitForIdle()
         listOf("/api/v2/log/progressie", "/api/v2/log/progressie-gewicht", "/api/v2/log/progressie-kracht", "/db/rest/v1/workout_logs", "/db/rest/v1/daily_logs", "/db/rest/v1/body_metrics", "/db/rest/v1/targets", "/db/rest/v1/nutrition_logs").forEach(::weg)
         kern.ververs.tryEmit(Unit); wacht("Je ziet de stand van vandaag om"); wacht("81,3 kg")
         tik("81,3 kg"); wacht("1,6 kg minder in 90 dagen"); wacht("Je ziet de stand van vandaag om"); terug("Progressie"); tik("Gaat vooruit"); wacht("Back Squat (barbell)")
@@ -104,7 +104,7 @@ class ProgressieTest : ProgressieProef() {
     @Test @Config(qualifiers = LANG) fun `kracht met alle oefeningen, een oefening en de records`() {
         start(); naarProgressie(); tik("Gaat vooruit"); wacht("Welke spieren je traint"); wacht("Blijft gelijk"); wacht("Iets minder"); beeld("64-kracht")
         tik("Alle 6 oefeningen"); wacht("Andere oefeningen"); wacht("Face Pull"); beeld("64-oefeningen")
-        tik("Back Squat (barbell)", true); wacht("Je zwaarste set, elke keer."); wacht("Geschat maximum"); wacht("Ooit"); beeld("65-oefening"); dicht(); terug("Kracht")
+        tik("Back Squat (barbell)", true); wacht("Je zwaarste set, elke keer."); tik("Volledige historiek"); wacht("Geschat maximum"); wacht("Ooit"); beeld("65-oefening"); dicht(); terug("Kracht")
         tik("Records"); wacht("Je vorige record was"); beeld("65-records"); tik("Je vorige record was 85 kg.", true); wacht("Zwaarste set"); dicht()
     }
 

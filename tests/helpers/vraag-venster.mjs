@@ -11,6 +11,8 @@ class Venster extends EventTarget{
  }
  querySelector(kies){if(!this.stukken.has(kies))this.stukken.set(kies,{value:'',setAttribute(){},removeAttribute(){},focus(){}});return this.stukken.get(kies);}
  setAttribute(){}
+ localName='dialog';
+ getBoundingClientRect(){return {left:0,right:390,top:300,bottom:800};}
  showModal(){}
  remove(){}
  close(){if(this.dicht)return;this.dicht=true;queueMicrotask(()=>this.dispatchEvent(new Event('close')));}
@@ -20,14 +22,15 @@ class Venster extends EventTarget{
  // van een dubbele tik, op een vraag die er net staat.
  #tik(doel,{op,verzend},{meteen=false}={}){
   klok+=meteen?100:1000;
-  let gestopt=false;const tik=Object.defineProperties(new Event('click',{cancelable:true}),{target:{value:doel},stopImmediatePropagation:{value(){gestopt=true;}}});
+  let gestopt=false;const tik=Object.defineProperties(new Event('click',{cancelable:true}),{target:{value:doel},clientX:{value:100},clientY:{value:50},stopImmediatePropagation:{value(){gestopt=true;}}});
   this.vangers.dispatchEvent(tik);
   if(!gestopt){op?.();this.dispatchEvent(tik);}
   if(!tik.defaultPrevented)verzend?.();
  }
  antwoord(getal,hoe){this.typ(getal);this.#tik('knop',{verzend:()=>this.querySelector('form').onsubmit({preventDefault(){}})},hoe);}
  laatWeg(hoe){this.#tik('weg',{op:()=>this.querySelector('.set-vraag-weg').onclick()},hoe);}
- naast(hoe){this.#tik(this,{},hoe);}
+ // Ernaast telt enkel als ook het indrukken daar was (assets/ui/tik-naast.js).
+ naast(hoe){this.dispatchEvent(Object.assign(new Event('pointerdown'),{clientX:100,clientY:50}));this.#tik(this,{},hoe);}
  sluit(){this.querySelector('[data-sluit]').onclick();}
  get fout(){return this.querySelector('.set-vraag-fout').textContent||'';}
 }

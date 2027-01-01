@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync,readdirSync} from 'node:fs';
+import {transform} from 'esbuild';
 import {gebruikTaal,t} from '../assets/ui/taal.js';
 // Het Engelse woordenboek in delen (fase 2 van de taalkeuze, 18/11/2026): taal.js legt ze samen. Dezelfde
 // Nederlandse tekst mag in twee delen staan, maar dan met dezelfde vertaling.
@@ -12,6 +13,14 @@ test('elk woordenboekbestand wordt door taal.js opgehaald, en taal.js haalt niet
  const opgehaald=[...bron.matchAll(/import\('\.\.\/i18n\/(en(?:-[a-z]+)?\.js)'\)/g)].map(m=>m[1]).sort();
  assert.deepEqual(opgehaald,bestanden);
  assert.ok(bestanden.includes('en.js'));
+});
+
+test('binnen een deel staat elke Nederlandse tekst maar één keer',async()=>{
+ // JavaScript zwijgt over een dubbele sleutel en houdt de laatste; de bundelaar van de build ziet ze wel.
+ for(const naam of bestanden){
+  const {warnings}=await transform(readFileSync(new URL(naam,map),'utf8'),{loader:'js',logLevel:'silent'});
+  assert.deepEqual(warnings.filter(w=>w.id==='duplicate-object-key').map(w=>`regel ${w.location.line}: ${w.text}`),[],naam);
+ }
 });
 
 test('dezelfde Nederlandse tekst heeft in elk deel dezelfde vertaling, en de delen liggen samen in het Engels',async()=>{

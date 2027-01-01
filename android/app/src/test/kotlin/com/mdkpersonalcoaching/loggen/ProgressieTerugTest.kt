@@ -51,7 +51,7 @@ class ProgressieTerugTest : ProgressieProef() {
         }
     }
     private fun stil(vanaf: Int) { Thread.sleep(300); regel.waitForIdle(); assertEquals("", nep.vragen.drop(vanaf).joinToString { it.target }); assertTrue(gegaan.isEmpty()) }
-    private fun rust() { regel.waitForIdle(); tot("alles gelezen") { nep.vragen.any { it.target.startsWith("/data/spierkaart/") } && nep.vragen.any { it.target.startsWith("/db/rest/v1/nutrition_logs") } }; Thread.sleep(300); regel.waitForIdle() }
+    private fun rust() { regel.waitForIdle(); allesGelezen(); tot("de spierkaart") { nep.vragen.any { it.target.startsWith("/data/spierkaart/") } }; Thread.sleep(300); regel.waitForIdle() }
 
     @Test fun `na een halve veeg die terugveert, werkt de knop terug nog altijd`() {
         toonSamen(); wacht("142 g eiwit"); rust(); boven = "kracht"; wacht("Alle 6 oefeningen")

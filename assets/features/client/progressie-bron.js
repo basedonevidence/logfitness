@@ -4,7 +4,7 @@
 //
 // Het hoofdscherm heeft enkel het antwoord van de server nodig. Zodra dat er staat, haalt `warmOp` de rest rustig op
 // de achtergrond. Zo blijven ook de kopieën op het toestel vers en werken de detailpagina's zonder verbinding.
-import {listAllRecords,listCustomExercises,today,getTargets,getKompasAccess,leesStand,metKopie,getProgressie,getProgressieGewicht,getProgressieKracht} from '../../services/index.js';
+import {listAllRecords,listCustomExercises,listPrograms,today,getTargets,getKompasAccess,leesStand,metKopie,getProgressie,getProgressieGewicht,getProgressieKracht} from '../../services/index.js';
 import {lijstBinnenGrenzen} from '../../services/kopie.js';
 import {doelenStand} from '../../services/doelen-rekenen.js';
 import {voegCatalogusSamen} from '../catalog-items.js';
@@ -44,6 +44,8 @@ export function maakBron(userId){
   gewicht:()=>eens('gewicht',()=>getProgressieGewicht()),
   kracht:()=>eens('kracht',()=>getProgressieKracht()),
   trainingen:()=>eens('trainingen',()=>alles('workout_logs')),
+  // Enkel voor de naam van het programma bij een training.
+  programmas:()=>eens('programmas',()=>listPrograms(userId)),
   metingen:()=>eens('metingen',()=>alles('body_metrics')),
   dagboek:()=>eens('dagboek',()=>listAllRecords('daily_logs',{userId,from:dagTerug(today(),DAGBOEK_DAGEN-1),to:today()})),
   heelDagboek:()=>eens('heelDagboek',()=>alles('daily_logs')),
@@ -80,7 +82,7 @@ export function maakBron(userId){
  // de kopie van het toestel, dan is er geen verbinding en stopt het: elke volgende aanvraag zou stranden, en haar melding
  // zou de balk "Geen verbinding" terugzetten op het moment dat daar net de knop om te verversen staat.
  bron.warmOp=async()=>{
-  for(const haal of [bron.kracht,bron.gewicht,bron.trainingen,bron.metingen,bron.dagboek,bron.doelRij,bron.catalogus,()=>bron.lichaam().then(bron.spierkaart),bron.voeding]){
+  for(const haal of [bron.kracht,bron.gewicht,bron.trainingen,bron.metingen,bron.dagboek,bron.heelDagboek,bron.programmas,bron.doelRij,bron.catalogus,()=>bron.lichaam().then(bron.spierkaart),bron.voeding]){
    if(Number.isFinite(globalThis.__mdkKopieOp))return;
    await Promise.resolve().then(()=>haal()).catch(()=>{});
   }

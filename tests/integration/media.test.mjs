@@ -96,7 +96,7 @@ test('real private Storage upload, lifecycle CAS and attachment authorization',{
    const newOp=randomUUID();assert.equal((await rpc('media_claim_complete',{p_asset_id:retry.id,p_owner_id:users.alice.id,p_operation_id:newOp})).claimed,true);
    assert.equal((await server.rpc('media_complete',{p_asset_id:retry.id,p_observed_size:changed.length,p_observed_type:'image/png',p_verified:true,p_operation_id:op})).error.message,'MEDIA_LEASE_REQUIRED');
    const ready=await rpc('media_complete',{p_asset_id:retry.id,p_observed_size:changed.length,p_observed_type:'image/png',p_verified:true,p_operation_id:newOp});assert.equal(ready.actual_bytes,changed.length);assert.equal(ready.state,'ready');
-   const attempts=await Promise.all([1,2].map(()=>alice.from('nutrition_logs').insert({user_id:users.alice.id,log_date:'2026-09-09',request_id:randomUUID(),data:{asset_id:ready.id,photoPath:ready.path}}).select()));
+   const attempts=await Promise.all([1,2].map(()=>alice.from('nutrition_logs').insert({user_id:users.alice.id,log_date:'2026-09-09',request_id:randomUUID(),data:{asset_id:ready.id,photoPath:ready.path,items:[]}}).select()));
    assert.equal(attempts.filter(r=>!r.error).length,1,'one asset creates exactly one meal across concurrent requests');
   });
   await t.test('email OTP coach reads assigned ready photo; unassigned coach and clients denied',async()=>{
@@ -110,8 +110,8 @@ test('real private Storage upload, lifecycle CAS and attachment authorization',{
   await t.test('same-owner confirmed meal attachment is immutable and excluded from deletion/cleanup',async()=>{
    const foreign=check(await server.from('nutrition_logs').insert({user_id:users.bob.id,log_date:'2026-09-09',request_id:randomUUID(),data:{items:[]}}).select().single());
    assert.equal((await server.rpc('media_attach',{p_asset_id:asset.id,p_nutrition_log_id:foreign.id})).error.message,'MEDIA_REFERENCE_INVALID');
-   assert.ok((await bob.from('nutrition_logs').insert({user_id:users.bob.id,log_date:'2026-09-09',request_id:randomUUID(),data:{asset_id:asset.id,photoPath:asset.path}})).error);
-   assert.ok((await alice.from('nutrition_logs').insert({user_id:users.alice.id,log_date:'2026-09-09',request_id:randomUUID(),data:{asset_id:asset.id.toUpperCase(),photoPath:asset.path}})).error,'canonical UUID text is required');
+   assert.equal((await bob.from('nutrition_logs').insert({user_id:users.bob.id,log_date:'2026-09-09',request_id:randomUUID(),data:{asset_id:asset.id,photoPath:asset.path,items:[]}})).error.message,'MEDIA_REFERENCE_INVALID');
+   assert.equal((await alice.from('nutrition_logs').insert({user_id:users.alice.id,log_date:'2026-09-09',request_id:randomUUID(),data:{asset_id:asset.id.toUpperCase(),photoPath:asset.path,items:[]}})).error.message,'MEDIA_REFERENCE_INVALID','canonical UUID text is required');
    const meal=check(await alice.from('nutrition_logs').insert({user_id:users.alice.id,log_date:'2026-09-09',request_id:randomUUID(),data:{asset_id:asset.id,photoPath:asset.path,items:[]}}).select().single());
    assert.equal((await server.rpc('media_begin_delete',{p_asset_id:asset.id})).error.message,'MEDIA_ATTACHED','persisted but not finalized reference protects cleanup');
    const attached=await rpc('media_attach',{p_asset_id:asset.id,p_nutrition_log_id:meal.id});assert.equal(attached.state,'attached');assert.deepEqual(await rpc('media_attach',{p_asset_id:asset.id,p_nutrition_log_id:meal.id}),attached);

@@ -1,6 +1,7 @@
 // De rekenregels van een training, zonder scherm en zonder netwerk. Zelfde regels als op web (set-regels.js,
 // oefening-op-naam.js, volgende-training.js) en iPhone (TrainingRegels.swift):
 //   - alleen ingevulde sets worden bewaard; een set waar een vak van ontbreekt, verdwijnt nooit stil: de app vraagt ernaar;
+//   - wijzigt de coach het schema terwijl een training loopt, dan blijven de sets bij hun oefening;
 //   - "vorige keer" is de laatste training waarin de oefening voorkomt, ook onder de naam die vroeger in het schema stond;
 //   - de volgende training is die na de laatst gelogde.
 package com.mdkpersonalcoaching.loggen
@@ -57,8 +58,62 @@ object TrainingRegels {
         return InSchema(Oefening(id, naam, spiergroep = o["spiergroep"].tekst ?: "overig", materiaal = o["equipment"].tekst), boek.kent(id))
     }
 
-    /** De oefeningen van vandaag: het schema met de wissels, en wat de klant zelf toevoegde. */
-    fun slots(workout: Workout, boek: Oefenboek, concept: Concept): List<Slot> = workout.oefeningen.mapIndexed { i, o ->
+    // --- het schema wijzigt terwijl een training loopt
+
+    /**
+     * De oefeningen zoals de klant ze ziet: die van het schema, en daaronder wat de coach er intussen uithaalde maar de klant al
+     * deed. Hun plaats is de sleutel van hun sets.
+     */
+    fun oefeningen(workout: Workout, concept: Concept): List<JsonElement> = workout.oefeningen + concept.plaatsen.orEmpty().filter { it.sets != null }.map { it.alsOefening }
+
+    /**
+     * Legt de training naast het schema van nu. De sets, de notitie en de wissel hangen aan een plaats ("0", "1"). Zette de coach
+     * er een oefening voor, wisselde hij er twee van plaats of haalde hij er een weg, dan verhuist alles wat bij een oefening hoort
+     * met haar mee. Haalde hij een oefening weg waar de klant al sets van deed, dan blijft ze onderaan staan met die sets: wat
+     * gedaan is, verdwijnt nooit. Zelfde regels als `volgSchema` op web (training-staat.js) en `volg` op iPhone.
+     */
+    fun volg(workout: Workout, concept: Concept, boek: Oefenboek = Oefenboek()): Concept {
+        val nu = workout.oefeningen.map { Plaats.van(it) }
+        // Van voor de app de plaatsen bijhield: dan geldt het schema zoals het nu is.
+        val toen = concept.plaatsen ?: return concept.copy(plaatsen = nu)
+        if (toen.filter { it.sets == null } == nu) return concept
+
+        // Waar staat elke oefening nu? Staat dezelfde er twee keer in, dan in dezelfde volgorde.
+        val naar = arrayOfNulls<Int>(toen.size); val vrij = nu.indices.toMutableSet()
+        fun koppel(van: (Int) -> String, kenmerk: (Plaats) -> String) {
+            for (i in toen.indices) {
+                val wie = van(i)
+                if (naar[i] != null || wie.isEmpty()) continue
+                naar[i] = vrij.firstOrNull { kenmerk(nu[it]) == wie }?.also { vrij -= it }
+            }
+        }
+        fun opLijst(plek: Plaats) = uitSchema(plek.alsOefening, boek).oefening.id
+        // Eerst op haar id, dan op de oefening die de lijst erbij kent (vroeger getypt, nu uit de lijst gekozen), dan op haar naam.
+        koppel({ toen[it].id }, { it.id })
+        koppel({ opLijst(toen[it]) }, { opLijst(it) })
+        koppel({ OefeningExtra.norm(toen[it].naam) }, { OefeningExtra.norm(it.naam) })
+        // En dan op de wissel: de coach zette in het schema waar de klant zelf al naar wisselde.
+        koppel({ concept.wissels["$it"]?.id.orEmpty() }, { it.id })
+
+        val plaatsen = nu.toMutableList(); val wissels = mutableMapOf<String, Wissel>()
+        val sets = concept.sets.filterKeys { it.toIntOrNull() == null }.toMutableMap(); val notities = concept.notities.filterKeys { it.toIntOrNull() == null }.toMutableMap()
+        for ((i, plek) in toen.withIndex()) {
+            var eigen = concept.sets["$i"]; var plaats = naar[i]
+            if (plaats == null) {
+                // De lege sets op het einde vragen niets meer: de coach haalde de oefening weg.
+                val gedaan = eigen.orEmpty().dropLastWhile { !it.begonnen }
+                if (gedaan.isEmpty()) continue
+                eigen = gedaan; plaats = plaatsen.size; plaatsen += plek.copy(sets = gedaan.size)
+            }
+            eigen?.let { sets["$plaats"] = it }
+            concept.notities["$i"]?.let { notities["$plaats"] = it }
+            concept.wissels["$i"]?.let { wissels["$plaats"] = it }
+        }
+        return concept.copy(sets = sets, notities = notities, wissels = wissels, plaatsen = plaatsen)
+    }
+
+    /** De oefeningen van vandaag (`oefeningen`) met de wissels, en wat de klant zelf toevoegde. */
+    fun slots(workout: Workout, boek: Oefenboek, concept: Concept): List<Slot> = oefeningen(workout, concept).mapIndexed { i, o ->
         val schema = uitSchema(o, boek); val wissel = concept.wissels["$i"]
         Slot(
             "$i", if (wissel == null) schema.oefening else boek.lijst[wissel.id] ?: Oefening(wissel.id, wissel.naam, spiergroep = "overig", cardio = wissel.cardio),
@@ -155,7 +210,23 @@ object TrainingRegels {
         }
     }
 
+    /**
+     * Zolang een bijwerking onderweg is, en ook als haar antwoord wegvalt, weet het toestel niet wat er op de server staat. Dan
+     * staat dit in `opgeslagen`: geen enkele training is eraan gelijk, dus er is altijd nog iets te bewaren. Dezelfde tekst als op
+     * web (ONBEKEND in training-staat.js).
+     */
+    const val ONBEKEND = "[\"onbekend\"]"
+
     fun vinger(sets: List<JsonElement>) = sets.joinToString("|") { vingerafdruk(it) }
+
+    /**
+     * Zijn dit de sets van die vingerafdruk, in om het even welke volgorde? Zet de coach de oefeningen anders, dan is er aan de
+     * sets niets gewijzigd.
+     */
+    fun zelfdeSets(sets: List<JsonElement>, afdruk: String?): Boolean {
+        fun los(tekst: String) = tekst.removeSurrounding("{", "}").split("}|{").sorted()
+        return afdruk != null && los(vinger(sets)) == los(afdruk)
+    }
 
     // --- welke training is de volgende
 

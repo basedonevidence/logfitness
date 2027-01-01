@@ -9,6 +9,7 @@
 import {requireSession,today,bewaarVoorkeur} from '../../services/index.js';
 import {mountShell,toast} from '../../ui/shell.js';
 import {vloeiWissel} from '../../ui/vloei.js';
+import {bijTikNaast} from '../../ui/tik-naast.js';
 import {t,taal} from '../../ui/taal.js';
 import {PAGINA,plaatsVan,adresVan,ouderVan} from './progressie-detail-model.js';
 import {maakBron} from './progressie-bron.js';
@@ -20,6 +21,7 @@ import {spierenScherm} from './progressie-spieren.js';
 import {trainingenPerWeekScherm} from './progressie-training.js';
 import {voedingScherm} from './progressie-voeding.js';
 import {doelenScherm} from './progressie-doelen.js';
+import {dagScherm} from './progressie-kalender.js';
 import {dagboekScherm} from './progressie-paneel.js';
 import {openDelen} from './progressie-delen.js';
 import {koppelGrafieken} from './progressie-tik.js';
@@ -39,7 +41,7 @@ const SCHERMEN={
  gewicht:[gewichtScherm,t('Gewicht')],'gewicht/metingen':[metingenScherm,t('Alle metingen')],
  kracht:[krachtScherm,t('Kracht')],'kracht/oefeningen':[oefeningenScherm,t('Alle oefeningen')],'kracht/records':[recordsScherm,t('Records')],'kracht/spieren':[spierenScherm,t('Spieren')],'kracht/trainingen':[trainingenScherm,t('Vorige trainingen')],'kracht/training':[trainingScherm,t('Training')],
  training:[trainingenPerWeekScherm,t('Training')],voeding:[voedingScherm,t('Voeding')],
- doelen:[doelenScherm,t('Jouw doelen')],dagboek:[dagboekScherm,t('Dagboek')],
+ doelen:[doelenScherm,t('Jouw doelen')],dagboek:[dagboekScherm,t('Dagboek')],dag:[dagScherm,t('Kalender')],
 };
 const schermVan=({deel='',toon='',training=''})=>SCHERMEN[training?`${deel}/training`:toon?`${deel}/${toon}`:deel];
 
@@ -60,10 +62,7 @@ koppelGrafieken();
 // Een tik naast het venster, Escape en de terugknop van het toestel drukken op het kruisje: een formulier vraagt daar eerst of
 // de klant wil stoppen. Een tik op de rand van het venster zelf doet niets. Escape bij een gekozen punt haalt eerst dat weg.
 const drukKruisje=event=>{event.preventDefault();dialoog.querySelector('[data-sluit]').click();};
-dialoog?.addEventListener('click',event=>{
- const vak=dialoog.getBoundingClientRect();
- if(event.target===dialoog&&(event.clientX<vak.left||event.clientX>vak.right||event.clientY<vak.top||event.clientY>vak.bottom))drukKruisje(event);
-});
+if(dialoog)bijTikNaast(dialoog,drukKruisje);
 dialoog?.addEventListener('cancel',drukKruisje);
 document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!event.defaultPrevented&&dialoog?.open&&dialoog.contains(event.target))drukKruisje(event);});
 
@@ -78,6 +77,8 @@ const acties={
   bron.vergeet('overzicht');
   if(plaats.deel)ga({deel:''},{vervang:true,richting:-1});else await toon();
  },
+ // Een andere dag op de kalender is geen stap verder: enkel het adres volgt, zodat herladen dezelfde dag toont.
+ verplaats(naar){plaats=naar;try{history.replaceState({...history.state},'',adresVan(naar));}catch{/* te veel stappen kort na elkaar */}},
  // Het blad met de deelkaarten: vanaf het pictogram bovenaan, of vanaf een kleine kaart op het hoofdscherm (`soort`).
  async delen(knop,soort){
   knop.disabled=true;

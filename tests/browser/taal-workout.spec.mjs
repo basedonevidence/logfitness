@@ -7,6 +7,7 @@ import {createClient} from '@supabase/supabase-js';
 import {testKlaar} from '../helpers/browser-accounts.mjs';
 import {localSettings} from '../../scripts/local-db.mjs';
 import {runtimeConfig} from '../../scripts/runtime.mjs';
+import {today} from '../../assets/services/core.js';
 
 // Taalkeuze Nederlands/Engels, fase 2 deel B (18/11/2026): Training, de training zelf en het blad na het afronden. Na
 // de keuze English staan ze in het Engels, terwijl de naam van het schema, de training en de oefeningen en de tip van de
@@ -17,8 +18,8 @@ let server,origin,nl,en;
 const opgevraagd=[];
 const COACH_NOTITIE='Schouders laag houden.\nTempo rustig, zoals afgesproken.';
 const eerder=new Date(Date.now()-3*864e5).toISOString().slice(0,10);
-// Zoals de app een dag schrijft: "19 december", of "19 December" in het Engels.
-const dagMaand=code=>new Date(`${eerder}T12:00:00`).toLocaleDateString(code,{day:'numeric',month:'long'});
+// Zoals de app een dag schrijft: "19 december", of "19 December" in het Engels, met het jaar erbij als het niet dit jaar was.
+const dagMaand=code=>new Date(`${eerder}T12:00:00`).toLocaleDateString(code,{day:'numeric',month:'long',...(eerder.slice(0,4)===today().slice(0,4)?{}:{year:'numeric'})});
 
 async function account(name){
  const email=`taal2-${name.toLowerCase()}-${randomUUID()}@mdk.example.test`,user=check(await admin.auth.admin.createUser({email,email_confirm:true,user_metadata:{synthetic:true,voornaam:name}})).user;users.push(user);
@@ -29,7 +30,7 @@ async function account(name){
  // krachtoefening met notitie en een cardio-oefening. Eén eerdere, lichtere training: vandaag wordt een record.
  const program={program_id:`taal2-${randomUUID()}`,program_name:'Schema van de coach',description:'',status:'actief',source:'coach',workouts:[{workout_id:'w1',workout_name:'Voeding',workout_focus:'Kracht en techniek',duration_min:45,rpe_range:'7',exercises:[
   {exercise_id:'ex_001',exercise_name:'Bench Press (Barbell)',sets:2,reps_target:'8',weight_target_kg:20,rest_seconds:60,rpe_target:7,notes:COACH_NOTITIE},
-  {exercise_id:'ex_338',exercise_name:'Lopen',sets:1,reps_target:'20',weight_target_kg:null,notes:''},
+  {exercise_id:'ex_10826',exercise_name:'Lopen (Duurloop)',sets:1,reps_target:'20',weight_target_kg:null,notes:''},
  ]}]};
  check(await admin.from('programs').insert({user_id:user.id,data:program}));
  check(await admin.from('workout_logs').insert({user_id:user.id,log_date:eerder,request_id:randomUUID(),data:{datum:eerder,program_id:program.program_id,workout_id:'w1',workout_name:'Voeding',sets:[{exercise_id:'ex_001',exercise_name:'Bench Press (Barbell)',set_num:1,reps:8,weight_kg:15,rpe:7}]}}));
@@ -126,7 +127,7 @@ test('Nederlands, ook in een Engelstalige browser: de volgende training, een tra
  await expect(blad.locator('#knop-zelfde')).toHaveText('Zelfde invullen');
  await expect(blad.locator('.set-rij.kop')).toHaveText('SetHerhalingenKgHoe zwaar');
  expect(await blad.locator('#set-lijst input').evaluateAll(n=>n.map(v=>v.getAttribute('aria-label')))).toEqual(['Set 1 herhalingen','Set 1 gewicht in kilogram','Set 1 hoe zwaar','Set 2 herhalingen','Set 2 gewicht in kilogram','Set 2 hoe zwaar']);
- await expect(blad.locator('#knop-volgende')).toHaveText('Volgende: Lopen');
+ await expect(blad.locator('#knop-volgende')).toHaveText('Volgende: Lopen (Duurloop)');
  await expect(blad.locator('.oefenblad-voet button')).toHaveText(['+ Set','Notitie','Wissel oefening','Overzicht']);
  // De notitie staat er pas na een tik, en heeft een naam voor wie de telefoon laat voorlezen.
  await expect(blad.locator('#oefening-notitie')).toBeHidden();
@@ -176,7 +177,7 @@ test('Nederlands, ook in een Engelstalige browser: de volgende training, een tra
  await page.getByLabel('Set 1 hoe zwaar',{exact:true}).focus();await rand(kg2).toBe('1px rgb(249, 212, 65) none');
  // Naar de cardio-oefening: minuten en kilometers, en geen kilo's.
  await blad.locator('#knop-volgende').click();
- await expect(blad.locator('.titel')).toHaveText('Lopen');
+ await expect(blad.locator('.titel')).toHaveText('Lopen (Duurloop)');
  await expect(blad.locator('.set-rij.kop')).toHaveText('SetMinutenKmHoe zwaar');
  await expect(blad.locator('.oefenblad-nog-niet')).toHaveText('Nog geen vorige keer.');
  await page.getByLabel('Set 1 minuten',{exact:true}).fill('20');await page.getByLabel('Set 1 kilometers',{exact:true}).fill('4,2');
@@ -266,7 +267,7 @@ test('na de keuze English: het programma, een training loggen, de historiek, afr
  await expect(kaart).toHaveAttribute('aria-label','Log Bench Press (Barbell), 2 sets of 8, at 20 kg, 0 of 2 sets done');
  await expect(kaart.locator('.naam')).toHaveText('Bench Press (Barbell)');
  await expect(kaart.locator('.doel')).toHaveText('2 sets of 8, at 20 kg');
- await expect(page.locator('[data-exercise-index="1"] .naam')).toHaveText('Lopen');
+ await expect(page.locator('[data-exercise-index="1"] .naam')).toHaveText('Lopen (Duurloop)');
  await expect(page.locator('#knop-verder')).toHaveText('Start with Bench Press (Barbell)');
  await expect(page.locator('#knop-afronden')).toBeHidden();
  expect(await page.locator('.modal-sluit').evaluateAll(n=>n.map(k=>k.getAttribute('aria-label')))).toEqual(Array(4).fill('Close'));
@@ -294,7 +295,7 @@ test('na de keuze English: het programma, een training loggen, de historiek, afr
  expect(await blad.locator('#set-lijst input').evaluateAll(n=>n.map(v=>v.getAttribute('aria-label')))).toEqual(['Set 1 reps','Set 1 weight in kilograms','Set 1 how hard','Set 2 reps','Set 2 weight in kilograms','Set 2 how hard']);
  // De grijze voorbeelden: de set van vorige keer, en waar die er toen niet was, de laatste van toen.
  expect(await blad.locator('#set-lijst input').evaluateAll(n=>n.map(v=>v.getAttribute('placeholder')))).toEqual(['8','15','1 to 10','8','15','1 to 10']);
- await expect(blad.locator('#knop-volgende')).toHaveText('Next: Lopen');
+ await expect(blad.locator('#knop-volgende')).toHaveText('Next: Lopen (Duurloop)');
  await expect(blad.locator('.oefenblad-voet button')).toHaveText(['+ Set','Note','Swap exercise','Overview']);
  await expect(blad.locator('#oefening-notitie')).toHaveAttribute('aria-label','Note for this exercise');
  await expect(blad.locator('#oefening-notitie')).toHaveAttribute('placeholder','For example: felt heavy');
@@ -386,7 +387,7 @@ test('na de keuze English: het programma, een training loggen, de historiek, afr
  await page.getByLabel('Set 2 reps',{exact:true}).fill('8');await page.getByLabel('Set 2 weight in kilograms',{exact:true}).fill('20');
  // Cardio: minuten en kilometers; de vorige keer is er nog niet.
  await blad.locator('#knop-volgende').click();
- await expect(blad.locator('.titel')).toHaveText('Lopen');
+ await expect(blad.locator('.titel')).toHaveText('Lopen (Duurloop)');
  await expect(blad.locator('.set-rij.kop')).toHaveText('SetMinutesKmHow hard');
  await expect(blad.locator('.oefenblad-nog-niet')).toHaveText('No earlier session yet.');
  await expect(blad.locator('#knop-volgende')).toHaveText('Finish workout');
@@ -401,7 +402,7 @@ test('na de keuze English: het programma, een training loggen, de historiek, afr
  await page.locator('#knop-afronden').click();
  const vraag=page.locator('dialog.set-vraag[open]');
  await expect(vraag.locator('h2')).toHaveText('Set 1 has no minutes yet');
- await expect(vraag.locator('.set-vraag-regel')).toHaveText('Lopen, 4.2 km.');
+ await expect(vraag.locator('.set-vraag-regel')).toHaveText('Lopen (Duurloop), 4.2 km.');
  await expect(vraag.locator('button')).toHaveText(['Close','Save and finish','Leave out this set']);
  await vraag.locator('input').fill('20');await vraag.getByRole('button',{name:'Save and finish',exact:true}).click();
 
@@ -442,7 +443,7 @@ test('na de keuze English: het programma, een training loggen, de historiek, afr
  const rijen=check(await en.db.from('workout_logs').select('log_date,data').order('log_date',{ascending:false}));
  expect(rijen.length).toBe(2);
  expect(rijen[0].data.workout_name).toBe('Voeding');
- expect(rijen[0].data.sets.map(s=>[s.exercise_name,s.set_num,s.reps??s.duration_min,s.weight_kg??s.distance_km,s.notes,s.original_exercise_name])).toEqual([['Bench Press (Barbell)',1,8,20,'',''],['Bench Press (Barbell)',2,8,20,'',''],['Lopen',1,20,4.2,'','']]);
+ expect(rijen[0].data.sets.map(s=>[s.exercise_name,s.set_num,s.reps??s.duration_min,s.weight_kg??s.distance_km,s.notes,s.original_exercise_name])).toEqual([['Bench Press (Barbell)',1,8,20,'',''],['Bench Press (Barbell)',2,8,20,'',''],['Lopen (Duurloop)',1,20,4.2,'','']]);
 
  // Terug op de training: bewaard, met de knop voor een tweede sessie.
  await page.goto(origin+en.workoutUrl);

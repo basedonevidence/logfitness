@@ -50,12 +50,12 @@ Good to know:
   Anthropic, in the US. In the chat and with advice, your goals and your log go along too. You pay Anthropic for what you use.
 - If you look up a branded product or scan a barcode, your search term or that code goes to Open Food Facts.
 - **Not in the phone version**: a coach who follows along, the same data on two devices, and the cookbook.
-- The first time, the app downloads about 35 MB. A video loads when you watch it.
+- The first time, the app downloads about 37 MB. A video loads when you watch it.
 - Your copy on GitHub is public, but it holds only the app. What you log never goes there.
 - This route is for yourself. A coach who wants the app for clients follows "Put it online": GitHub does not allow this
   free hosting for a business.
 
-Checked on 27 December 2026 in Chrome and in the engine of Safari, on a computer. Not yet on a real iPhone or Android
+Checked on 1 January 2027 in Chrome and in the engine of Safari, on a computer. Not yet on a real iPhone or Android
 phone. The steps on GitHub come from GitHub's own documentation and have not been followed from start to finish yet.
 
 ## Who this is for
@@ -118,11 +118,13 @@ the steps to put the app online yet; the guide says for each step what was check
 
 ## What differs from the app MDK runs
 
-- **Exercises**: the open list of 1,615 exercises. 1,613 of them come with a video made by MDK. "Similar exercises"
-  works for 1,555 of them; the groups in `scripts/oefening-families.mjs` were made for a larger list.
+- **Exercises**: the open list of 1,615 exercises. 1,613 of them come with a video made by MDK. For 661 of those you see
+  the exercise itself; the others show an exercise that looks like it, and "How to" gives its name. "Similar exercises"
+  works for 1,555 exercises; the groups in `scripts/oefening-families.mjs` were made for a larger list.
 - **Apps**: `ios/` (Swift) and `android/` (Kotlin) hold the source of the iPhone and Android apps. For your own app you
   need your own app id, your own developer accounts and your own server address; headings use Bebas Neue here.
-- **AI assistant**: `lib/server/vraag-masterprompt.mjs` holds a short example text. Write your own approach there.
+- **AI assistant**: `lib/server/vraag-masterprompt.mjs` holds a short example text. Write your own approach there. If you
+  mention the coach, write `Max`: the server puts the first name of the client's own coach there.
 - **Cookbook**: `lib/server/kookboek-recepten.mjs` is empty.
 - **Typeface**: Bebas Neue for headings.
 
@@ -134,9 +136,9 @@ npm run check
 npm run build
 ```
 
-The browser tests need `npx playwright install webkit` first. Of those tests (`npm run test:browser`), 214 of 221
-passed. The other seven expect a drawing where there is now a video, an exercise that is not in the open list, or a
-different spelling or count.
+The browser tests (`npm run test:browser`) need `npx playwright install webkit` and a local Supabase first; see
+[docs/local-development.md](docs/local-development.md). On 1 January 2027 all 319 passed, in Chromium and against an
+imitation of Supabase. We have not run this version of them in WebKit yet, the engine they are set up for.
 
 ## Contributing
 
@@ -172,3 +174,4 @@ Parts made by others keep their own licence:
 - line drawings: [data/exercise-art/ATTRIBUTION.md](data/exercise-art/ATTRIBUTION.md) (CC BY-SA 4.0)
 - muscle map: [data/spierkaart/LICENSE.md](data/spierkaart/LICENSE.md)
 - Bebas Neue: [assets/fonts/BEBAS-LICENSE.txt](assets/fonts/BEBAS-LICENSE.txt)
+- Hanken Grotesk: [assets/fonts/HANKEN-LICENSE.txt](assets/fonts/HANKEN-LICENSE.txt)

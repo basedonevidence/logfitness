@@ -1,7 +1,8 @@
 // De training die op dit toestel bezig is, voor de tegel Training op het beginscherm. Zelfde regel als op web
 // (open-training-model.js): minstens één ingevuld vak (herhalingen, kg, minuten of kilometers), laatst gewijzigd
 // minder dan 24 uur geleden en nog niet bewaard. Een training die zonder verbinding afgerond is, staat in de wachtrij
-// en is dus niet meer bezig, tenzij de klant er daarna nog iets aan wijzigde.
+// en is dus niet meer bezig, tenzij de klant er daarna nog iets aan wijzigde. Viel het antwoord op een bijwerking weg,
+// dan weet het toestel niet wat er bewaard is, en staat ze weer als bezig.
 //
 //     if let bezig = OpenTraining.zoek(voor: sessie.tokens?.userId) {
 //         tegel(bezig.naam, bezig.regel) { bezig.open(navigatie) }      // "Full Body B", "Bezig, 1 van 18 sets"
@@ -42,7 +43,7 @@ struct OpenTraining: Hashable, Identifiable {
         }
         // Van voor versie 1.1 weet een concept niet dat het zonder verbinding afgerond is: dan zegt de wachtrij het zelf,
         // zolang het wacht en ook nadat ze het verstuurde.
-        concepten.removeAll { !isOpen($0.concept, datum: $0.datum, nu: nu) || ($0.concept.ingediend == nil && Wachtrij.gedeeld.kent($0.concept.aanvraag)) }
+        concepten.removeAll { !isOpen($0.concept, datum: $0.datum, nu: nu) || ($0.concept.opgeslagen == nil && $0.concept.ingediend == nil && Wachtrij.gedeeld.kent($0.concept.aanvraag)) }
         // Geen begonnen training: de programma's hoeven niet gelezen te worden.
         return concepten.isEmpty ? nil : kies(concepten, programmas(voor: userId), nu: nu)
     }
@@ -50,8 +51,9 @@ struct OpenTraining: Hashable, Identifiable {
     /// Mag deze training verdergaan? Een concept van voor versie 1.1 heeft geen tijdstip: dan telt alleen dat van
     /// vandaag, want ouder dan een dag kan dat niet zijn.
     static func isOpen(_ concept: Concept, datum: String, nu: Date) -> Bool {
-        guard concept.begonnen, concept.afgerondId == nil else { return false }
-        if let op = concept.ingediend, (concept.gewijzigd ?? .distantPast) <= op { return false }
+        guard concept.begonnen else { return false }
+        if concept.afgerondId != nil { guard concept.opgeslagen == TrainingRegels.onbekend else { return false } }
+        else if let op = concept.ingediend, (concept.gewijzigd ?? .distantPast) <= op { return false }
         if let gewijzigd = concept.gewijzigd { return nu.timeIntervalSince(gewijzigd) < duur }
         return datum == Opmaak.iso(nu)
     }
@@ -69,13 +71,15 @@ struct OpenTraining: Hashable, Identifiable {
     }
 
     static func tel(_ workout: Workout, _ concept: Concept) -> (gedaan: Int, totaal: Int) {
+        // Wijzigde de coach het schema intussen, dan tellen de sets bij hun oefening, zoals op het scherm van de training zelf.
+        let concept = concept.volg(workout)
         var gedaan = 0, totaal = 0
         func neem(_ sleutel: String, _ schema: Int) {
             let sets = concept.sets[sleutel] ?? []
             gedaan += sets.filter(\.volledig).count
             totaal += max(schema, sets.count)
         }
-        for (i, oefening) in workout.oefeningen.enumerated() { neem(String(i), Slot.aantal(oefening)) }
+        for (i, oefening) in concept.oefeningen(workout).enumerated() { neem(String(i), Slot.aantal(oefening)) }
         for extra in concept.extra { neem("x-\(extra.id)", 1) }
         return (gedaan, totaal)
     }

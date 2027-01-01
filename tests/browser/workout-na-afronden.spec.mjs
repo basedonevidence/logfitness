@@ -129,7 +129,7 @@ test('de vraag bij een onvolledige set sluiten rondt niets af en houdt wat er al
  // Leeg of met iets wat geen gewicht is: de set staat er nog zoals ze was.
  for(const tekst of ['','veel']){
   await afronden.click();await expect(vraag.locator('h2')).toHaveText('Set 1 heeft nog geen gewicht');await vraag.locator('input').fill(tekst);
-  await vraag.locator('[data-sluit]').evaluate(knop=>knop.click());await expect(vraag).toHaveCount(0);
+  await page.waitForTimeout(400);await vraag.locator('[data-sluit]').evaluate(knop=>knop.click());await expect(vraag).toHaveCount(0);
   await kaart.click();await expect(kg).toHaveValue('');await expect(page.getByLabel('Set 1 herhalingen',{exact:true})).toHaveValue('3');await terug();
  }
  await afronden.click();await vraag.locator('input').fill('62,5');await page.keyboard.press('Escape');await expect(vraag).toHaveCount(0);

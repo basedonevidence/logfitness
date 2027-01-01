@@ -13,7 +13,8 @@ import {kcalTekst} from './macro-tekst.js';
 // Wat de klant typt en wat de AI terugstuurt, wordt niet vertaald.
 import {t, meervoud, locale} from '../../ui/taal.js';
 import {volgToetsenbord} from './sheet-keyboard.js';
-import {terugKnop, openBlad, sluitBlad, naastBlad} from './blad-stap.js';
+import {terugKnop, openBlad, sluitBlad} from './blad-stap.js';
+import {bijTikNaast} from '../../ui/tik-naast.js';
 import {eisMaaltijdAi} from './ai-toestemming.js';
 import {naMislukt} from './terugzetten.js';
 
@@ -61,8 +62,9 @@ export function createMealTextFlow({session, trigger = null, datum = null, maalt
   const opslagSleutel = `mdk2-maaltijdtekst-${session.user.id}`;
   // stap: 'tekst' of 'klopt'. maaltijd: de lijst die bij een beschrijving hoort, met haar eigen bewaarder; `bewaart` staat
   // erop zolang ze naar de dag gaat. ronde: de hoeveelste vraag aan de AI; enkel het antwoord op de laatste telt.
+  // opname: '' of 'loopt', of 'stopt' (de microfoon is uit, de laatste woorden komen nog). herkenner: wie voor de laatste opname luisterde.
   let stap = 'tekst', tekst = '', maaltijd = null, vraag = '', fout = '', bezig = false, ronde = 0, bij = null;
-  let aanvraagId = null, verwerkteTekst = '', luistert = false, herkenner = null, vorigeOverflow = '', vergrendeld = false, kiezend = false, plaats = false;
+  let aanvraagId = null, verwerkteTekst = '', herkenner = null, opname = '', vorigeOverflow = '', vergrendeld = false, kiezend = false, plaats = false;
   const vorm = {datum: today(), maaltijd: standaardMaaltijd(), remember: true};
   const dialog = document.createElement('dialog');
   dialog.id = 'meal-text-dialog';
@@ -122,15 +124,16 @@ export function createMealTextFlow({session, trigger = null, datum = null, maalt
   // Maakte het blad alleen plaats voor het zoekvenster (ingredientErbij), dan is het niet echt gesloten: het komt zo terug.
   dialog.addEventListener('close', () => { if (plaats) { plaats = false; return; } geefVrij(); stopLuisteren(); if (!trigger?.closest('.modal-achter:not(.actief)')) trigger?.focus({preventScroll: true}); onClosed(); });
   dialog.addEventListener('cancel', event => { if (event.target === dialog) { event.preventDefault(); stapTerug(); } });
-  dialog.addEventListener('click', event => { if (naastBlad(dialog, event) || event.target.closest('.blad-terug')) stapTerug(); });
+  bijTikNaast(dialog, stapTerug);
+  dialog.addEventListener('click', event => { if (event.target.closest('.blad-terug')) stapTerug(); });
 
   function invoerScherm() {
-    const motor = spraakMotor();
+    const motor = spraakMotor(), luistert = Boolean(opname);
     return `<form id="meal-text-form" novalidate>
       <label class="meal-text-label" for="meal-text-input">${t('Beschrijf wat je gegeten of gedronken hebt. Hoeveelheden mogen bij benadering.')}</label>
       <textarea id="meal-text-input" name="beschrijving" rows="4" maxlength="1000" placeholder="${e(t(VOORBEELDTEKST))}" ${bezig ? 'disabled' : ''} autocapitalize="sentences" autocorrect="on" spellcheck="true">${e(tekst)}</textarea>
-      ${motor ? `<button type="button" id="meal-text-mic" class="photo-action" aria-pressed="${luistert}">${luistert ? t('Stop met opnemen') : t('Inspreken')}</button>` : ''}
-      <button class="knop" id="meal-text-submit" type="submit" ${bezig ? 'disabled' : ''}>${bezig ? t('Bezig met verwerken…') : t('Verwerk mijn voeding')}</button>
+      ${motor ? `<button type="button" id="meal-text-mic" class="photo-action" aria-pressed="${luistert}" ${bezig || opname === 'stopt' ? 'disabled' : ''}>${luistert ? t('Stop met opnemen') : t('Inspreken')}</button>` : ''}
+      <button class="knop" id="meal-text-submit" type="submit" ${bezig || luistert ? 'disabled' : ''}>${bezig ? t('Bezig met verwerken…') : t('Verwerk mijn voeding')}</button>
     </form>`;
   }
 
@@ -166,7 +169,7 @@ export function createMealTextFlow({session, trigger = null, datum = null, maalt
     dialog.querySelector('[data-close]').onclick = kruis;
     $('meal-text-form')?.addEventListener('submit', event => { event.preventDefault(); verwerk(); });
     $('meal-text-input')?.addEventListener('input', event => { tekst = event.target.value; bewaar(); });
-    $('meal-text-mic')?.addEventListener('click', () => (luistert ? stopLuisteren(true) : startLuisteren()));
+    $('meal-text-mic')?.addEventListener('click', () => (opname ? rondLuisterenAf() : startLuisteren()));
     $('meal-text-review')?.addEventListener('submit', event => { event.preventDefault(); bewaarMaaltijd(); });
     $('meal-text-back')?.addEventListener('click', stapTerug);
     $('meal-text-remember')?.addEventListener('change', event => { vorm.remember = event.target.checked; });
@@ -219,6 +222,7 @@ export function createMealTextFlow({session, trigger = null, datum = null, maalt
     if (bezig) return;
     const invoer = String(tekst || '').trim();
     if (invoer.length < 3) { fout = t('Beschrijf eerst kort wat je gegeten hebt.'); teken(); $('meal-text-input')?.focus({preventScroll: true}); return; }
+    stopLuisteren();
     // Dezelfde beschrijving: haar lijst staat er nog, met de porties die de klant al aanpaste. Er gaat niets naar de AI.
     if (maaltijd?.beschrijving === invoer) { naarKlopt(); return; }
     // Een nieuwe beschrijving krijgt een nieuwe aanvraagcode; dezelfde beschrijving opnieuw
@@ -287,23 +291,44 @@ export function createMealTextFlow({session, trigger = null, datum = null, maalt
 
   function startLuisteren() {
     const Motor = spraakMotor();
-    if (!Motor || luistert) return;
-    // Gesproken tekst komt in hetzelfde bewerkbare veld terecht, nooit rechtstreeks naar de AI.
+    if (!Motor || opname) return;
+    // Gesproken tekst komt in hetzelfde bewerkbare veld terecht, nooit rechtstreeks naar de AI. Zolang de opname duurt, kan de klant dus
+    // niet verwerken; zolang de AI bezig is, kan hij niet inspreken (invoerScherm, 28/12/2026). Liet een vorige opname niets meer weten, dan
+    // breekt de app ze hier af: de standaard zegt niet of een browser dat zelf doet.
+    stopLuisteren();
     herkenner = new Motor();
     herkenner.lang = locale();/* de taal van de app: wie Engels koos, spreekt Engels in */ herkenner.interimResults = false; herkenner.continuous = false;
-    herkenner.onresult = event => {
-      const gezegd = Array.from(event.results).map(r => r[0]?.transcript || '').join(' ').trim();
-      if (gezegd) { tekst = `${tekst} ${gezegd}`.trim(); bewaar(); }
+    const dit = herkenner;
+    dit.onresult = event => {
+      const gezegd = Array.from(event.results).map(r => r[0]?.transcript || '').join(' ').trim(), veld = $('meal-text-input');
+      if (gezegd) { tekst = `${tekst} ${gezegd}`.trim(); bewaar(); if (veld) veld.value = tekst; }
     };
-    herkenner.onerror = () => { fout = t('Inspreken lukte niet. Typ je beschrijving of gebruik het dicteerknopje van je toetsenbord.'); stopLuisteren(); };
-    herkenner.onend = () => { luistert = false; herkenner = null; if (stap !== 'tekst') return; teken(); $('meal-text-input')?.focus({preventScroll: true}); };
-    try { herkenner.start(); luistert = true; teken(); }
-    catch { luistert = false; herkenner = null; fout = t('Inspreken lukte niet. Typ je beschrijving of gebruik het dicteerknopje van je toetsenbord.'); teken(); }
+    dit.onerror = () => { if (herkenner === dit) fout = t('Inspreken lukte niet. Typ je beschrijving of gebruik het dicteerknopje van je toetsenbord.'); };
+    dit.onend = () => opnameKlaar(dit);
+    fout = ''; opname = 'loopt';
+    try { dit.start(); teken(); } catch { dit.onerror(); dit.onend(); }
   }
-  function stopLuisteren(hertekenen = false) {
-    if (herkenner) { try { herkenner.stop(); } catch { /* al gestopt */ } }
-    herkenner = null; luistert = false;
-    if (hertekenen) teken();
+  // Een tik op Stop met opnemen: de microfoon gaat uit, de laatste woorden komen nog. Laat de browser niets meer weten, dan krijgt de klant
+  // zijn knoppen na drie seconden terug.
+  function rondLuisterenAf() {
+    const dit = herkenner;
+    opname = 'stopt'; teken();
+    try { dit.stop(); } catch { /* al gestopt */ }
+    setTimeout(opnameKlaar, 3000, dit);
+  }
+  // Een net getekend veld zet de cursor vooraan. Daarom komt hij achter de tekst, of blijft hij waar hij stond als de klant al in het veld was.
+  function opnameKlaar(dit) {
+    if (herkenner !== dit || !opname) return;
+    const actief = document.activeElement, plek = actief?.id === 'meal-text-input' ? actief.selectionStart : tekst.length;
+    opname = ''; teken();
+    const veld = $('meal-text-input');
+    veld?.focus({preventScroll: true}); veld?.setSelectionRange(plek, plek);
+  }
+  // Het blad gaat dicht, of de beschrijving gaat naar de AI: de microfoon gaat meteen uit, en wat hij nog hoorde, komt er niet meer bij.
+  function stopLuisteren() {
+    const dit = herkenner;
+    herkenner = null; opname = '';
+    try { dit?.abort(); } catch { /* al gestopt */ }
   }
 
   try { tekst = localStorage.getItem(opslagSleutel) || ''; } catch { tekst = ''; }

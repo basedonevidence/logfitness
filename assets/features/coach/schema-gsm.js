@@ -48,7 +48,8 @@ const hoofdletter=tekst=>tekst.charAt(0).toUpperCase()+tekst.slice(1);
 //                                  pagina verlaat met een open wijziging; zonder is het het gewone venster van de browser
 //  sluitNaam                       geeft het blad van onder een knop "Sluiten" die niet in beeld staat: voor een schermlezer, en
 //                                  bij de klant voor een veeg naar rechts. Ze sluit altijd, ook als er nog een vakje leeg is
-export function schemaGsm({root,taal=NEDERLANDS,klad,staat,gewijzigd,bewaar,terug,terugNaam,laatLos,naamloos,onder=()=>'',bibliotheek,index,schemaBlad,trainingBlad,nieuweTraining,rijen=()=>[],trainingRijen=()=>[],meld=tekst=>tekst,wisselNaam='Andere oefening',wissel=()=>{},vraagStoppen=null,sluitNaam=''}){
+//  tikNaast(blad,sluit)            wanneer een tik naast dat blad het sluit; zonder sluit elke klik erboven
+export function schemaGsm({root,taal=NEDERLANDS,klad,staat,gewijzigd,bewaar,terug,terugNaam,laatLos,naamloos,onder=()=>'',bibliotheek,index,schemaBlad,trainingBlad,nieuweTraining,rijen=()=>[],trainingRijen=()=>[],meld=tekst=>tekst,wisselNaam='Andere oefening',wissel=()=>{},vraagStoppen=null,sluitNaam='',tikNaast}){
  const {t,meervoud}=taal;
  // plek: null is het schema, een getal is die training. weg: wat je net verwijderde, tot de tijd om is.
  let aan=false,plek=null,volgorde=false,melding='',bezig=false,weg=null,scrollSchema=0,extra=[];
@@ -186,7 +187,8 @@ export function schemaGsm({root,taal=NEDERLANDS,klad,staat,gewijzigd,bewaar,teru
  // --- Het blad van onder ----------------------------------------------------------------------------------------------
  const blad=document.createElement('dialog');blad.className='bouw-blad';document.body.append(blad);
  let bijSluiten=null;
- blad.addEventListener('click',gebeurtenis=>{if(gebeurtenis.target===blad&&gebeurtenis.clientY<blad.getBoundingClientRect().top)blad.close();});
+ if(tikNaast)tikNaast(blad,()=>blad.close());
+ else blad.addEventListener('click',gebeurtenis=>{if(gebeurtenis.target===blad&&gebeurtenis.clientY<blad.getBoundingClientRect().top)blad.close();});
  blad.addEventListener('close',()=>{if(blad.open)return;const doe=bijSluiten;bijSluiten=null;blad.replaceChildren();doe?.();});
  const focusRij=kiezer=>root.querySelector(kiezer)?.focus({preventScroll:true});
  const vakje=({veld,label,soort='tekst',voorbeeld='',max=120,keuzes},object)=>{

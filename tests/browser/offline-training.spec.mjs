@@ -17,8 +17,8 @@ const settings=localSettings(),options={auth:{persistSession:false,autoRefreshTo
 const admin=createClient(settings.url,settings.serverKey,options),users=[];
 const check=r=>{if(r.error)throw Error(r.error.message);return r.data;};
 const eerder=today(new Date(Date.now()-3*24*3600*1000));
-// Zoals de app een dag schrijft: "19 december".
-const dagMaand=dag=>new Date(`${dag}T12:00:00`).toLocaleDateString('nl-BE',{day:'numeric',month:'long'});
+// Zoals de app een dag schrijft: "19 december", met het jaar erbij als het niet dit jaar was.
+const dagMaand=dag=>new Date(`${dag}T12:00:00`).toLocaleDateString('nl-BE',{day:'numeric',month:'long',...(dag.slice(0,4)===today().slice(0,4)?{}:{year:'numeric'})});
 let server,origin,sam,nieuw;
 
 async function account(name,{schema=true}={}){

@@ -23,6 +23,7 @@ import {volgDag} from './dagwissel.js';
 import {maakOefenzoeker,laadOefeningExtra,vorigeVan,metBekendeIds} from './oefening-op-naam.js';
 import {onvolledigeSets,zelfdeInvullen,voorbeeldVoor,doelZin,naarVak,uitVak,setInWoorden} from './set-regels.js';
 import {vraagOntbrekend,kijkVraagNa} from './set-vraag.js';
+import {bijTikNaast} from '../../ui/tik-naast.js';
 
 const opslag=()=>{try{return window.localStorage;}catch{return null;}};
 function el(tag,klasse,tekst){const n=document.createElement(tag);if(klasse)n.className=klasse;if(tekst!==undefined)n.textContent=tekst;return n;}
@@ -71,11 +72,11 @@ async function toonKlaar(rij,{historie,perId,zoeker,coach=null}){
  const stand=spierenVanWorkout(rij,[...perId.values()]);
  if(!kaart||!stand.getraind.length)return false;
  let records=[];try{records=recordsVanWorkout(metBekendeIds(historie,zoeker),rij);}catch{records=[];}
- venster??=(()=>{const d=document.createElement('dialog');d.id='mdktje-klaar';d.className='klaar-venster klaar-blad';d.setAttribute('aria-labelledby','klaar-titel');document.body.append(d);return d;})();
+ venster??=(()=>{const d=document.createElement('dialog');d.id='mdktje-klaar';d.className='klaar-venster klaar-blad';d.setAttribute('aria-labelledby','klaar-titel');bijTikNaast(d,()=>d.close());document.body.append(d);return d;})();
  const teken=(figuur,stil=false)=>{venster.classList.toggle('klaar-venster--stil',stil);venster.innerHTML=klaarHtml({naam:coach?`${rij.data?.workout_name||'Training'} · ${coach.naam}`:rij.data?.workout_name,kaart:figuur,...stand,records,oefeningen:oefeningenVanWorkout(rij),lichaam,volume:volumeVan(rij.data?.sets)});};
  teken(kaart);
  venster.onclick=async event=>{
-  if(event.target===venster||event.target.closest('[data-sluit]')){venster.close();return;}
+  if(event.target.closest('[data-sluit]')){venster.close();return;}
   const knop=event.target.closest('[data-lichaam]');if(!knop)return;
   const gekozen=knop.dataset.lichaam==='vrouw'?'vrouw':'man';if(gekozen===lichaam)return;
   const figuur=await laadSpierkaart(gekozen);if(!figuur)return;

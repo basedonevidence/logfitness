@@ -2,17 +2,20 @@
 // Maakt de oefenvideo's met uitleg voor achter de knop "Uitvoering" (wens Maxime, 14/12/2026), in data/exercise-video/:
 //   <video>.mp4          de korte video van de beweging: zwarte lijn op wit (keuze Max 16/12), vierkant rond de figuur, 480 px,
 //                        12 beelden per seconde, zonder geluid (de app speelt hem in een lus)
-//   uitleg/<video>.mp4   de gemonteerde uitlegvideo, waar die er is en goed is (zwart op wit zoals gemonteerd)
+//   uitleg/<video>.mp4   de gemonteerde uitlegvideo, waar die er is en goed is (zwart op wit zoals gemonteerd), breed
+//   uitleg-hoog/…        dezelfde uitlegvideo, hoog voor een telefoon rechtop (720x1280)
 //   index.json           per oefening-id de video, en per video de tekst die de app eronder toont
 // De video's zijn eigen werk: met Grok gemaakt en door Maxime nagekeken.
 //
 //   node scripts/maak-oefenvideos.mjs --lijst <app-lijst.json> --tekst <copy.json> --ruw <map ruwe video's> \
-//        [--uitleg <map gemonteerde uitlegvideo's>] [--opnieuw] [--meet <video> …]
+//        [--uitleg <map gemonteerde uitlegvideo's>] [--klaar <map>] [--opnieuw] [--meet <video> …]
 //
-//   --lijst    de nagekeken video's: { <video>: { tekst, uitlegvideo, oefeningen: [ex_…] } }; alleen die gaan mee
+//   --lijst    de nagekeken video's: { <video>: { tekst, uitlegvideo, oefeningen: [ex_…], van: ex_… } }; alleen die gaan mee.
+//              van = de oefening waarvoor de video gemaakt is (mag ontbreken); de andere lenen haar
 //   --tekst    de uitlegtekst per video: naam, intro, spieren, hulpspieren, materiaal, cues[].tekst, fouten
 //   --ruw      map met <video>.mp4 (de ruwe Grok-video, zwarte lijn op wit)
 //   --uitleg   map met <video>.mp4 (de gemonteerde uitlegvideo); zonder deze optie geen uitlegvideo's
+//   --klaar    map met breed/<video>.mp4 en hoog/<video>.mp4, al op maat gemaakt: die worden gekopieerd, niet omgezet
 //   --opnieuw  ook video's die al bestaan opnieuw omzetten (anders alleen wat ontbreekt)
 //   --meet     alleen deze uitlegvideo's omzetten naar een tijdelijke map en de grootte tonen, niets schrijven
 //
@@ -21,7 +24,7 @@
 // Alleen oefeningen die in data/exercises.json staan, komen in de index; de andere worden gemeld en overgeslagen.
 // Een video zonder één zo'n oefening wordt niet omgezet. Video's die niet meer in de lijst staan, worden gewist.
 // Nodig: ffmpeg (in PATH of via FFMPEG=<pad>).
-import {readFileSync,writeFileSync,mkdirSync,existsSync,readdirSync,statSync,rmSync,mkdtempSync} from 'node:fs';
+import {readFileSync,writeFileSync,mkdirSync,existsSync,copyFileSync,readdirSync,statSync,rmSync,mkdtempSync} from 'node:fs';
 import {join,dirname} from 'node:path';
 import {tmpdir} from 'node:os';
 import {fileURLToPath} from 'node:url';
@@ -46,36 +49,43 @@ export function appTekst(c){
  return Object.keys(uit).length?uit:null;
 }
 
-// De index: per oefening-id de video, per video of er een uitlegvideo is en de tekst. Zuiver: geen bestanden.
-export function maakIndex({lijst,teksten,bestaandeIds,metUitleg,vertaling={}}){
- const oefeningen={},videos={},overgeslagen=[];
+// De index: per oefening-id de video, per video of er een uitlegvideo is, of die ook hoog bestaat, voor welke oefening ze gemaakt
+// is en de tekst. Zuiver: geen bestanden.
+// los: de video's waar geen oefening uit de lijst (meer) bij hoort; koppelOpNaam kan ze nog nodig hebben.
+export function maakIndex({lijst,teksten,bestaandeIds,metUitleg,hoog=new Set(),vertaling={}}){
+ const oefeningen={},videos={},los={},overgeslagen=[];
  for(const [video,info] of Object.entries(lijst).sort(([a],[b])=>a.localeCompare(b))){
   if(!SLUG.test(video))throw new Error(`ongeldige videonaam: ${video}`);
   const ids=[...new Set((info.oefeningen||[]).map(id=>Object.hasOwn(vertaling,id)?vertaling[id]:id))].filter(id=>{const ok=bestaandeIds.has(id);if(!ok)overgeslagen.push({video,id});return ok;});
-  if(!ids.length)continue;
   const v={uitleg:Boolean(metUitleg&&info.uitlegvideo)};
+  if(v.uitleg&&hoog.has(video))v.hoog=true;
+  // Bij de oefeningen die de video lenen, toont de Android-app wat er anders is; bij de oefening zelf niet.
+  const van=Object.hasOwn(vertaling,info.van)?vertaling[info.van]:info.van;
+  if(van&&ids.includes(van))v.van=van;
   const tekst=info.tekst?appTekst(teksten[video]):null;
   if(tekst)v.tekst=tekst;
-  videos[video]=v;
+  (ids.length?videos:los)[video]=v;
   for(const id of ids){
    if(oefeningen[id]&&oefeningen[id]!==video)throw new Error(`${id} staat bij twee video's: ${oefeningen[id]} en ${video}`);
    oefeningen[id]=video;
   }
  }
- return {index:{versie:1,oefeningen,videos},overgeslagen};
+ return {index:{versie:1,oefeningen,videos},overgeslagen,los};
 }
 
 // De oefeningen van Workout Guide zonder video (nr. 32, 22/12/2026): draagt er een video exact hun naam, dan hoort die
 // erbij. Die drie niet: de video doet ze met een elastiek of met dumbbells, de oefening in de app is op een toestel.
 const ANDER_MATERIAAL=new Set(['ex_169','ex_173','ex_184']);
+// Dat geldt ook voor een losse video: haar oefening uit de lijst kreeg intussen een eigen video, maar deze heeft ze nog nodig.
 const naamSleutel=naam=>String(naam||'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
-export function koppelOpNaam(index,oefeningen){
- const opNaam=new Map(Object.entries(index.videos).filter(([,v])=>v.tekst?.naam).map(([video,v])=>[naamSleutel(v.tekst.naam),video])),erbij=[];
+export function koppelOpNaam(index,oefeningen,los={}){
+ const opNaam=new Map(Object.entries({...los,...index.videos}).filter(([,v])=>v.tekst?.naam).map(([video,v])=>[naamSleutel(v.tekst.naam),video])),erbij=[];
  for(const o of oefeningen){
   if(o.source!=='workout-guide'||Object.hasOwn(index.oefeningen,o.id)||ANDER_MATERIAAL.has(o.id))continue;
   const video=opNaam.get(naamSleutel(o.name_nl));
-  if(video){index.oefeningen[o.id]=video;erbij.push(o.id);}
+  if(video){index.videos[video]??=los[video];index.oefeningen[o.id]=video;erbij.push(o.id);}
  }
+ index.videos=Object.fromEntries(Object.entries(index.videos).sort(([a],[b])=>a.localeCompare(b)));
  return erbij;
 }
 
@@ -119,7 +129,7 @@ function opties(argv){
   const a=argv[i];
   if(a==='--opnieuw')o.opnieuw=true;
   else if(a==='--meet'){while(argv[i+1]&&!argv[i+1].startsWith('--'))o.meet.push(argv[++i]);}
-  else if(['--lijst','--tekst','--ruw','--uitleg'].includes(a))o[a.slice(2)]=argv[++i];
+  else if(['--lijst','--tekst','--ruw','--uitleg','--klaar'].includes(a))o[a.slice(2)]=argv[++i];
   else throw new Error(`onbekende optie: ${a}`);
  }
  return o;
@@ -139,30 +149,39 @@ function main(){
   }finally{rmSync(tmp,{recursive:true,force:true});}
   return;
  }
- if(!o.lijst||!o.tekst||!o.ruw)throw new Error('gebruik: --lijst <app-lijst.json> --tekst <copy.json> --ruw <map> [--uitleg <map>]');
+ if(!o.lijst||!o.tekst||!o.ruw)throw new Error('gebruik: --lijst <app-lijst.json> --tekst <copy.json> --ruw <map> [--uitleg <map>] [--klaar <map>]');
  const lijst=JSON.parse(readFileSync(o.lijst,'utf8')),teksten=JSON.parse(readFileSync(o.tekst,'utf8'));
  const appOefeningen=JSON.parse(readFileSync(join(ROOT,'data','exercises.json'),'utf8')).exercises,bestaandeIds=new Set(appOefeningen.map(x=>x.id));
  const vertaling=JSON.parse(readFileSync(join(ROOT,'scripts','open-oefenlijst-in-app.json'),'utf8')).zelfde;
- const {index,overgeslagen}=maakIndex({lijst,teksten,bestaandeIds,metUitleg:Boolean(o.uitleg),vertaling});
- koppelOpNaam(index,appOefeningen);
- mkdirSync(join(VIDEO_MAP,'uitleg'),{recursive:true});
+ // De hoge versies die er al staan, plus die uit --klaar.
+ const BREED=join(VIDEO_MAP,'uitleg'),HOOG=join(VIDEO_MAP,'uitleg-hoog');
+ for(const map of [BREED,HOOG])mkdirSync(map,{recursive:true});
+ const klaar=(vorm,v)=>o.klaar?join(o.klaar,vorm,`${v}.mp4`):null,namenIn=map=>existsSync(map)?readdirSync(map).filter(f=>f.endsWith('.mp4')).map(f=>f.slice(0,-4)):[];
+ const hoog=new Set([...namenIn(HOOG),...(o.klaar?namenIn(join(o.klaar,'hoog')):[])]);
+ const {index,overgeslagen,los}=maakIndex({lijst,teksten,bestaandeIds,metUitleg:Boolean(o.uitleg||o.klaar),hoog,vertaling});
+ koppelOpNaam(index,appOefeningen,los);
  const namen=Object.keys(index.videos);
  let n=0;
  for(const v of namen){
   const kort=join(VIDEO_MAP,`${v}.mp4`);
   if(o.opnieuw||!existsSync(kort)){maakKort(join(o.ruw,`${v}.mp4`),kort);n++;}
   if(index.videos[v].uitleg){
-   const uitleg=join(VIDEO_MAP,'uitleg',`${v}.mp4`);
-   if(o.opnieuw||!existsSync(uitleg)){maakUitleg(join(o.uitleg,`${v}.mp4`),uitleg);n++;}
+   const uitleg=join(BREED,`${v}.mp4`),af=klaar('breed',v);
+   if(o.opnieuw||!existsSync(uitleg)){if(af&&existsSync(af))copyFileSync(af,uitleg);else maakUitleg(join(o.uitleg,`${v}.mp4`),uitleg);n++;}
+  }
+  if(index.videos[v].hoog){
+   const doel=join(HOOG,`${v}.mp4`),af=klaar('hoog',v);
+   if(af&&existsSync(af)&&(o.opnieuw||!existsSync(doel))){copyFileSync(af,doel);n++;}
   }
   process.stdout.write(`\r${namen.indexOf(v)+1}/${namen.length}`);
  }
  // Wat niet meer in de lijst staat, gaat weg: de map bevat alleen wat de index kent.
  for(const f of readdirSync(VIDEO_MAP))if(f.endsWith('.mp4')&&!index.videos[f.slice(0,-4)])rmSync(join(VIDEO_MAP,f));
- for(const f of readdirSync(join(VIDEO_MAP,'uitleg')))if(f.endsWith('.mp4')&&!index.videos[f.slice(0,-4)]?.uitleg)rmSync(join(VIDEO_MAP,'uitleg',f));
+ for(const f of readdirSync(BREED))if(f.endsWith('.mp4')&&!index.videos[f.slice(0,-4)]?.uitleg)rmSync(join(BREED,f));
+ for(const f of readdirSync(HOOG))if(f.endsWith('.mp4')&&!index.videos[f.slice(0,-4)]?.hoog)rmSync(join(HOOG,f));
  writeFileSync(join(VIDEO_MAP,'index.json'),JSON.stringify(index)+'\n');
  let som=0;const tel=d=>{for(const f of readdirSync(d)){const p=join(d,f),s=statSync(p);if(s.isDirectory())tel(p);else som+=s.size;}};tel(VIDEO_MAP);
- console.log(`\n${n} video's omgezet. ${namen.length} video's voor ${Object.keys(index.oefeningen).length} oefeningen, ${namen.filter(v=>index.videos[v].uitleg).length} met uitlegvideo; samen ${(som/1048576).toFixed(1)} MB.`);
+ console.log(`\n${n} video's omgezet. ${namen.length} video's voor ${Object.keys(index.oefeningen).length} oefeningen, ${namen.filter(v=>index.videos[v].uitleg).length} met uitlegvideo, ${namen.filter(v=>index.videos[v].hoog).length} ook hoog; samen ${(som/1048576).toFixed(1)} MB.`);
  if(overgeslagen.length){
   const zonder=[...new Set(overgeslagen.map(x=>x.video))].filter(v=>!index.videos[v]);
   console.log(`${overgeslagen.length} oefening-id's staan niet in data/exercises.json en zijn overgeslagen (bv. ${overgeslagen.slice(0,3).map(x=>x.id).join(', ')}); ${zonder.length} video's hebben daardoor geen oefening in de app.`);

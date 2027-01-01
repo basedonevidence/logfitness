@@ -106,7 +106,9 @@
 
     // --- mini-markdown-renderer (alleen wat bouwMd genereert) ---------------
     function mdNaarHtml(md) {
-      const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+      // Klantgegevens komen hier ongefilterd binnen (namen, notities). Alle vijf de tekens, ook al komt de uitvoer
+      // nu alleen in tekstinhoud terecht: zo blijft het veilig als er ooit een attribuut bijkomt.
+      const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
       const inline = (s) => esc(s)
         .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
         .replace(/_(.+?)_/g, '<em>$1</em>');

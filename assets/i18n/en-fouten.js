@@ -14,7 +14,6 @@ export default {
  'Geen toegang.':'No access.',
  'Een coach of beheerder verwijdert zijn account niet via de app.':'A coach or administrator does not delete their account through the app.',
  'Je account kon nu niet verwijderd worden. Probeer later opnieuw.':'Your account could not be deleted right now. Please try again later.',
- 'Het verzoek is te groot.':'The request is too large.',
  'Typ VERWIJDER om te bevestigen.':'Type VERWIJDER to confirm.',
  // --- De kern van de datalaag (assets/services/core.js) ---
  'De actie is mislukt. Probeer opnieuw.':'That did not work. Please try again.',

@@ -3,8 +3,9 @@ import assert from 'node:assert/strict';
 import {
   reportPeriod, controleerPeriode, weekBuckets, weeklyAverage, weeklyCount,
   vergelijk, duiding, beschikbareGrafieken, kiesHoogtepunten, pasSelectieAan,
-  kernResultaten, bouwRapport, TEMPLATES, templateVan, herhalingenBewaakt,
+  kernResultaten, bouwRapport, TEMPLATES, templateVan, herhalingenBewaakt, bestandsnaamUitKop,
 } from '../assets/features/coach/report-model.js';
+import { bouwRapportVoorKlant, controleerRapportKeuze } from '../lib/server/report-model-server.mjs';
 
 const punt = (date, value) => ({ date, value, source: 'metrics' });
 
@@ -204,7 +205,9 @@ test('de kerncijfers vullen nooit een leeg vakje op', () => {
   // Sessies tonen het totaal aantal afgewerkte trainingen, geen verschil.
   assert.equal(kern[1].getal, '5');
   assert.equal(kern[1].bijschrift, 'TRAININGEN AFGEWERKT');
-  assert.equal(kern[2].getal, '-1,2 kg');
+  // Gewicht: het gemiddelde van de eerste week (82,3) tegen dat van de laatste (81,2), niet twee losse wegingen.
+  assert.equal(kern[2].getal, '-1,1 kg');
+  assert.equal(kern[2].bijschrift, 'GEWICHT · WEEKGEMIDDELDE');
   // Een selectie zonder betrouwbare vergelijking levert minder cijfers, geen verzonnen vakjes.
   const mager = kernResultaten(lijst.map(i => ({ ...i, vergelijking: { betrouwbaar: false } })), ['strength', 'weight']);
   assert.deepEqual(mager, []);
@@ -231,6 +234,23 @@ test('het rapport bundelt alles in een vaste vorm voor de PDF', () => {
   assert.equal(rapport.grafieken[0].vorm, 'oefening');
   assert.throws(() => bouwRapport({ klant: {}, periode, template: 'bestaatniet', grafieken: lijst, selectie: ['weight'] }), /bekend sjabloon/);
   assert.throws(() => bouwRapport({ klant: {}, periode, template: 'highlights', grafieken: lijst, selectie: [] }), /minstens één grafiek/);
+});
+
+test('het rapport noemt de coach, en zonder naam "Je coach": nooit de naam van een andere coach', () => {
+  const periode = { van: '2026-08-24', tot: '2026-09-20', dagen: 28 };
+  const lijst = beschikbareGrafieken(voortgang(), periode, { gepland: 3 });
+  const coachIn = coach => bouwRapport({ klant: { naam: 'Testklant Sam' }, periode, template: 'highlights', grafieken: lijst, selectie: ['weight'], coach }).coach;
+  assert.deepEqual(coachIn({ naam: 'Lotte' }), { naam: 'Lotte', initiaal: 'L' });
+  for (const coach of [undefined, {}, { naam: '' }, { naam: '   ' }]) assert.deepEqual(coachIn(coach), { naam: 'Je coach', initiaal: 'J' }, JSON.stringify(coach));
+});
+
+test('ook het rapport van de server noemt de coach uit het profiel, en zonder naam "Je coach"', () => {
+  const vandaag = '2026-09-21';
+  const keuze = controleerRapportKeuze({ periode: { van: '2026-08-24', tot: '2026-09-20' }, template: 'highlights', selectie: ['weight'] }, { vandaag });
+  const metrics = [['2026-08-25', 84], ['2026-09-01', 83.5], ['2026-09-08', 83.1], ['2026-09-15', 82.6]].map(([log_date, gewicht_kg], id) => ({ id, log_date, data: { gewicht_kg } }));
+  const coachVan = voornaam => bouwRapportVoorKlant({ keuze, bronnen: { metrics }, vandaag, klant: { voornaam: 'Testklant Sam' }, coach: { voornaam } }).coach;
+  assert.deepEqual(coachVan('Lotte'), { naam: 'Lotte', initiaal: 'L' });
+  for (const voornaam of [null, '', '   ']) assert.deepEqual(coachVan(voornaam), { naam: 'Je coach', initiaal: 'J' }, JSON.stringify(voornaam));
 });
 
 test('de drie sjablonen zijn beschreven zoals de werkruimte ze toont', () => {
@@ -300,4 +320,18 @@ test('de rapportgeschiedenis toont per stand het juiste label en de juiste knopp
   assert.equal((html.match(/data-rapport-pdf=/g) || []).length, 4);
   // En zonder rapporten blijft het bij een nette lege melding.
   assert.match(historyHtml([], { klantId: 'klant-1' }), /Nog geen rapport voor deze klant\./);
+});
+
+test('het coachscherm neemt de bestandsnaam van de server over, ook die zonder MDK', () => {
+  const naam = 'voortgangsrapport-sam-2026-08-21-tot-2026-09-17.pdf';
+  for (const kop of [`attachment; filename="${naam}"`, `inline; filename="${naam}"`]) assert.equal(bestandsnaamUitKop(kop), naam, kop);
+  assert.equal(bestandsnaamUitKop(`attachment; filename="mdk-${naam}"`), `mdk-${naam}`);
+  // Zonder bruikbare kop een neutrale naam: het scherm kent de zaak niet en mag dus geen MDK verzinnen.
+  for (const kop of [null, '', 'attachment']) assert.equal(bestandsnaamUitKop(kop), 'voortgangsrapport.pdf', String(kop));
+});
+
+test('het coachscherm verzint nergens zelf een bestandsnaam met MDK', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const scherm = await readFile(new URL('../assets/features/coach/report.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(scherm, /mdk-voortgangsrapport/);
 });

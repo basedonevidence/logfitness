@@ -2,6 +2,7 @@
 // afgeronde training.
 package com.mdkpersonalcoaching.loggen
 
+import android.os.Build
 import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
@@ -10,12 +11,15 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -27,6 +31,7 @@ import androidx.compose.foundation.background
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -40,6 +45,8 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -91,7 +98,8 @@ fun UitlegBlad(model: TrainingModel, o: Oefening, video: OefenVideo?, sluit: () 
         }
         video?.cues?.let { Lijst(t("Zo doe je het"), it) { i -> "${i + 1}" } }
         video?.fouten?.let { Lijst(t("Let op"), it) { "•" } }
-        o.noot?.ifEmpty { null }?.let { Tekst(it, 15.sp, kleur = Kleur.dim, regel = 21.sp) }
+        // De noot zegt wat er anders is aan een geleende beweging ("neem de stang breed vast"); bij een video van de oefening zelf hoort ze niet.
+        if (video?.eigen != true) o.noot?.ifEmpty { null }?.let { Tekst(it, 15.sp, kleur = Kleur.dim, regel = 21.sp) }
     }
 }
 
@@ -103,7 +111,19 @@ fun UitlegBlad(model: TrainingModel, o: Oefening, video: OefenVideo?, sluit: () 
 private fun Beweging(model: TrainingModel, video: OefenVideo) {
     var poging by remember(video) { mutableIntStateOf(0) }
     var zonderUitleg by remember(video, poging) { mutableStateOf(!video.heeftUitleg) }
-    if (!zonderUitleg) { Film(model.adres(video.uitlegPad), false, Modifier.padding(top = 14.dp).fillMaxWidth().aspectRatio(16f / 9).clip(RoundedCornerShape(14.dp))) { zonderUitleg = true }; return }
+    // Vanaf Android 15 telt de schermhoogte de balken boven en onder mee.
+    val balken = if (Build.VERSION.SDK_INT >= 35) WindowInsets.systemBars.asPaddingValues().run { calculateTopPadding() + calculateBottomPadding() } else 0.dp
+    val scherm = LocalConfiguration.current; val hoogte = scherm.screenHeightDp.dp - balken; val hoog = video.hoog(scherm.screenWidthDp, hoogte.value.toInt())
+    // Boven de video: het kruisje, de randen en de naam, tot drie regels in de letter van de klant.
+    val erboven = with(LocalDensity.current) { 120.dp + 120.sp.toDp() }
+    if (!zonderUitleg) {
+        // De hoge past in het blad, met de bediening in beeld.
+        Box(Modifier.padding(top = 14.dp).fillMaxWidth(), Alignment.TopCenter) {
+            // De andere vorm (een vouwtelefoon gaat open) is een ander bestand: dat krijgt een eigen speler.
+            key(hoog) { Film(model.adres(video.uitlegPad(hoog)), false, Modifier.heightIn(max = (hoogte - erboven).coerceAtLeast(240.dp)).aspectRatio(if (hoog) 9f / 16 else 16f / 9).clip(RoundedCornerShape(14.dp))) { zonderUitleg = true } }
+        }
+        return
+    }
     /** `null` terwijl ze laadt, leeg als dat niet lukte. */
     var kort by remember(video, poging) { mutableStateOf<String?>(null) }
     LaunchedEffect(video, poging) { kort = model.film(video.kortPad)?.let { "file://${it.path}" }.orEmpty() }

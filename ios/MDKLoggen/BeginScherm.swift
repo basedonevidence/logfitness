@@ -15,6 +15,8 @@ struct BeginScherm: View {
     /// De training die op dit toestel bezig is (OpenTraining.swift).
     @State private var bezig: OpenTraining?
     @State private var botje: MDKtjeSpeler?
+    /// Voor welke dag en welk deel ervan het figuurtje zijn stand koos.
+    @State private var botjeVan = ""
     /// Zonder verbinding: van wanneer de doelen en de stand van de dag zijn (kopie op het toestel). Nil = vers.
     @State private var standVan: Date?
     /// Hoe hoog de kaart vorige keer was: zolang ze laadt, houdt ze die plaats vrij. Zo staan de tegels bij het openen
@@ -45,7 +47,7 @@ struct BeginScherm: View {
                         if let fout, stand == nil {
                             PaginaFout(tekst: fout) { Task { await laad() } }
                         } else {
-                            Button { navigatie.ga(.progressie) } label: { HoofddoelKaart(stand: stand, kcal: dag.kcal, geladen: geladen, vrij: kaartHoogte) }
+                            Button { navigatie.ga(.progressie) } label: { HoofddoelKaart(stand: stand, vandaag: dag.datum, kcal: dag.kcal, geladen: geladen, vrij: kaartHoogte) }
                                 .buttonStyle(.plain).accessibilityHint(t("Opent je progressie"))
                                 .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { if stand != nil { kaartHoogte = $0 } }
                         }
@@ -67,6 +69,12 @@ struct BeginScherm: View {
         // De wachtrij verstuurde iets, of de verbinding is terug en de klant tikte op verversen: de stand opnieuw lezen.
         .naVersturen(Wachtrij.tabellen) { await laad() }
         .onReceive(NotificationCenter.default.publisher(for: .verbindingVerversen)) { _ in Task { await laad() } }
+        // De app komt terug, misschien pas de volgende ochtend. Op een ander tabblad of met een pagina bovenop gaat enkel gisteren
+        // weg (bij terugvegen schuift dit scherm al mee in beeld); opnieuw lezen volgt als de klant hier weer staat.
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)) { _ in
+            _ = nieuweDag()
+            if navigatie.tab == .vandaag, navigatie.paden[.vandaag]?.isEmpty ?? true { Task { await laad() } }
+        }
     }
 
     /// In beeld: het tabblad is gekozen, de app is actief (`inBeeld` van de schil) en er staat geen pagina bovenop.
@@ -114,11 +122,19 @@ struct BeginScherm: View {
 
     // MARK: laden
 
+    /// Vandaag. Is dat een andere dag dan op het scherm, dan gaan de regels van gisteren meteen weg, niet pas als alles geladen is.
+    private func nieuweDag() -> String {
+        let vandaag = Opmaak.iso(Date())
+        if dag.datum != vandaag { dag = BeginDag(datum: vandaag) }
+        return vandaag
+    }
+
     private func laad() async {
         kopieStand = nil
+        let vandaag = nieuweDag()
         bezig = OpenTraining.zoek(voor: sessie.tokens?.userId)
-        async let d: Void = laadDoelen()
-        async let s: Void = laadDag()
+        async let d: Void = laadDoelen(vandaag)
+        async let s: Void = laadDag(vandaag)
         _ = await (d, s)
         standVan = kopieStand
         // De namen van de trainingen staan nu zeker op het toestel, ook bij de allereerste keer.
@@ -136,11 +152,13 @@ struct BeginScherm: View {
         return uit.waarde
     }
 
-    private func laadDoelen() async {
+    private func laadDoelen(_ vandaag: String) async {
         do {
             // DoelenStand is alleen Decodable: de kopie bewaart het antwoord als JSON.
-            let ruw = try await metKopie("doelen") { () async throws -> JSON in try await LogAPI(sessie: sessie).lees("doelen", ["vandaag": Opmaak.iso(Date())]) }
+            let ruw = try await metKopie("doelen") { () async throws -> JSON in try await LogAPI(sessie: sessie).lees("doelen", ["vandaag": vandaag]) }
             let nieuw = try JSONDecoder().decode(DoelenStand.self, from: JSONEncoder().encode(ruw))
+            // Een antwoord dat van gisteravond bleef hangen, hoort niet meer op het scherm.
+            guard vandaag == dag.datum else { return }
             stand = nieuw; fout = nil
         } catch let f as AppFout where f.status == 401 {
             return
@@ -151,10 +169,10 @@ struct BeginScherm: View {
     }
 
     /// De stand van de dag voor de tegels. Lukt een deel niet, dan toont de tegel zijn gewone regel, nooit een nul.
-    private func laadDag() async {
+    private func laadDag(_ vandaag: String) async {
         guard let wie = sessie.tokens?.userId else { return }
-        let vandaag = Opmaak.iso(Date()), rest = Rest(sessie: sessie)
-        var nieuw = BeginDag(geladen: true)
+        let rest = Rest(sessie: sessie)
+        var nieuw = BeginDag(datum: vandaag, geladen: true)
         var overzicht = MDKtjeOverzicht()
         if let rijen = try? await metKopie("daily", { try await rest.lees("daily_logs", ["select": "id,log_date,data", "user_id": "eq.\(wie)", "order": "log_date.desc", "limit": "30"]) }) {
             // Een dag waarop alleen het toestel iets schreef (stappen uit Apple Gezondheid), is nog niet ingevuld.
@@ -177,9 +195,14 @@ struct BeginScherm: View {
                 nieuw.volgende = BeginRegels.volgende(programmas, logs)
             }
         }
+        guard vandaag == dag.datum else { return }
         dag = nieuw
         // Het figuurtje op zijn tegel: zijn stand volgens het uur en de dag, en één keer een animatie bij wat er net gebeurde.
-        if botje == nil {
+        // Op een ander deel van de dag kiest hij opnieuw: wie 's avonds sliep, is 's ochtends wakker.
+        let deel = vandaag + MDKtjeScenario.dagdeel(Calendar.current.component(.hour, from: Date()))
+        if deel != botjeVan {
+            botjeVan = deel
+            botje?.stop()
             let keuze = MDKtjeScenario.kies(voor: wie, overzicht: overzicht)
             let speler = MDKtjeSpeler(basis: keuze.basis)
             botje = speler
@@ -192,6 +215,8 @@ struct BeginScherm: View {
 
 /// De stand van vandaag op de tegels, zoals de web-app (today-model.js). Zolang er niets geladen is, blijft de regel leeg.
 struct BeginDag {
+    /// Van welke dag deze stand is.
+    var datum = ""
     var geladen = false
     var ingevuld = false
     var getraind = false
@@ -316,6 +341,8 @@ struct BeginTegel: View {
 
 struct HoofddoelKaart: View {
     let stand: DoelenStand?
+    /// De dag die het scherm toont (BeginDag.datum).
+    let vandaag: String
     /// De kcal van vandaag zoals op de tegel Voeding: daar telt ook mee wat nog op verbinding wacht.
     let kcal: Double?
     let geladen: Bool
@@ -323,10 +350,14 @@ struct HoofddoelKaart: View {
     var vrij: CGFloat = 0
     @Environment(\.dynamicTypeSize) private var letters
 
+    /// Wat van gisteren is, of van vorige week, telt niet meer: dan staat er "Nog niets" tot de nieuwe stand er is.
     private var klein: [KleinDoel] {
-        (stand?.beginscherm?.klein ?? []).map { doel in
-            guard doel.soort == "voeding", let kcal else { return doel }
-            var met = doel; met.huidig = kcal; return met
+        guard let stand else { return [] }
+        return (stand.beginscherm?.klein ?? []).map { doel in
+            var met = doel
+            if !stand.telt(doel, op: vandaag) { met.huidig = nil }
+            if doel.soort == "voeding", let kcal { met.huidig = kcal }
+            return met
         }
     }
 

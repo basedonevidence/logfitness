@@ -96,23 +96,52 @@ data class SetInvoer(val reps: String = "", val kg: String = "", val rpe: String
 data class Extra(val id: String, val naam: String, val cardio: Boolean)
 data class Wissel(val id: String, val naam: String, val cardio: Boolean, val origineelId: String, val origineelNaam: String)
 
+/**
+ * De oefening op een plaats, zoals ze in het schema geschreven staat. `sets` staat er enkel bij een oefening die de coach er
+ * intussen uithaalde: zoveel sets had de klant er al van.
+ */
+data class Plaats(val id: String, val naam: String, val sets: Int? = null) {
+    /** Zoals een oefening in een schema staat. */
+    val alsOefening get() = buildJsonObject { put("exercise_id", id); put("exercise_name", naam); put("sets", sets ?: 1) }
+
+    companion object {
+        fun van(oefening: JsonElement?) = Plaats(oefening["exercise_id"].id.orEmpty().trim(), oefening["exercise_name"].tekst.orEmpty().trim())
+    }
+}
+
 /** Wat er van een training op het toestel staat tot ze afgerond is, en daarna om wijzigingen te kunnen bewaren. */
 data class Concept(
     val sets: Map<String, List<SetInvoer>> = emptyMap(), val notities: Map<String, String> = emptyMap(), val extra: List<Extra> = emptyList(),
     val wissels: Map<String, Wissel> = emptyMap(),
     /** Eén aanvraag-id per training: opnieuw proberen na een mislukte verbinding maakt geen dubbele rij. */
     val aanvraag: String = UUID.randomUUID().toString(),
-    val afgerondId: String? = null, val opgeslagen: String? = null,
+    val afgerondId: String? = null,
+    /**
+     * De vingerafdruk van wat er van deze training in het logboek staat, of `TrainingRegels.ONBEKEND`. Zolang ze nog geen
+     * `afgerondId` heeft: van wat er het laatst vertrok.
+     */
+    val opgeslagen: String? = null,
     /** Wanneer de klant laatst iets invulde of weghaalde (OpenTraining.kt). Leeg bij een concept van voor versie 1.1. */
     val gewijzigd: Long? = null,
     /** Wanneer hij afrondde terwijl er geen verbinding was: de training wacht dan in de wachtrij, met `aanvraag`. */
     val ingediend: Long? = null,
+    /** Welke oefening op welke plaats staat (TrainingRegels.volg). Leeg bij een concept van voor 27/12/2026. */
+    val plaatsen: List<Plaats>? = null,
+    /**
+     * Het blad na de training moet nog komen. Kwam er iets bij terwijl ze voor het eerst bewaard werd, dan komt het pas als ook dat
+     * bewaard is, ook als de app intussen opnieuw openging.
+     */
+    val bladVolgt: Boolean = false,
 ) {
     /** Er staat minstens één ingevuld vak. */
     val begonnen get() = sets.values.any { l -> l.any(SetInvoer::begonnen) }
 
-    /** Vulde de klant hetzelfde in? Lege sets die het scherm klaarzet, tellen niet mee. */
+    /**
+     * Vulde de klant hetzelfde in? Lege sets die het scherm klaarzet, tellen niet mee. Zijn de plaatsen anders, dan verhuisde er
+     * iets met het schema van de coach mee en vulde de klant niets in.
+     */
     fun zelfdeInvoer(ander: Concept): Boolean {
+        if (plaatsen != ander.plaatsen) return true
         fun gevuld(c: Concept) = c.sets.filterValues { l -> l.any { it != SetInvoer() } }
         return gevuld(this) == gevuld(ander) && notities == ander.notities && extra == ander.extra && wissels == ander.wissels
     }
@@ -123,7 +152,8 @@ data class Concept(
         putJsonArray("extra") { extra.forEach { e -> addJsonObject { put("id", e.id); put("naam", e.naam); put("cardio", e.cardio) } } }
         putJsonObject("wissels") { wissels.forEach { (k, w) -> putJsonObject(k) { put("id", w.id); put("naam", w.naam); put("cardio", w.cardio); put("origineelId", w.origineelId); put("origineelNaam", w.origineelNaam) } } }
         put("aanvraag", aanvraag); afgerondId?.let { put("afgerondId", it) }; opgeslagen?.let { put("opgeslagen", it) }
-        gewijzigd?.let { put("gewijzigd", it) }; ingediend?.let { put("ingediend", it) }
+        gewijzigd?.let { put("gewijzigd", it) }; ingediend?.let { put("ingediend", it) }; if (bladVolgt) put("bladVolgt", true)
+        plaatsen?.let { alle -> putJsonArray("plaatsen") { alle.forEach { p -> addJsonObject { put("id", p.id); put("naam", p.naam); if (p.sets != null) put("sets", p.sets) } } } }
     }.toString()
 
     companion object {
@@ -136,6 +166,7 @@ data class Concept(
                 j["extra"].lijst.mapNotNull { Extra(it["id"].tekst ?: return@mapNotNull null, it["naam"].tekst.orEmpty(), it["cardio"].waar == true) },
                 velden("wissels").mapNotNull { (k, w) -> k to Wissel(w["id"].tekst ?: return@mapNotNull null, w["naam"].tekst.orEmpty(), w["cardio"].waar == true, w["origineelId"].tekst.orEmpty(), w["origineelNaam"].tekst.orEmpty()) }.toMap(),
                 j["aanvraag"].tekst ?: return null, j["afgerondId"].tekst, j["opgeslagen"].tekst, j["gewijzigd"].getal?.toLong(), j["ingediend"].getal?.toLong(),
+                j["plaatsen"]?.lijst?.map { Plaats(it["id"].tekst.orEmpty(), it["naam"].tekst.orEmpty(), it["sets"].getal?.toInt()) }, j["bladVolgt"].waar == true,
             )
         }
 
@@ -145,8 +176,8 @@ data class Concept(
     }
 }
 
-/** De eigen video van een oefening met haar tekst (data/exercise-video/index.json). */
-class OefenVideo(val naam: String, val heeftUitleg: Boolean, tekst: JsonElement?) {
+/** De video van een oefening met haar tekst (data/exercise-video/index.json). `eigen`: voor deze oefening gemaakt, niet geleend van een andere. */
+class OefenVideo(val naam: String, val heeftUitleg: Boolean, val heeftHoog: Boolean, val eigen: Boolean, tekst: JsonElement?) {
     private fun regels(j: JsonElement?) = j.lijst.mapNotNull { it.tekst?.trim()?.ifEmpty { null } }
     val titel = tekst["naam"].tekst.orEmpty().trim()
     val intro = tekst["intro"].tekst.orEmpty()
@@ -156,7 +187,10 @@ class OefenVideo(val naam: String, val heeftUitleg: Boolean, tekst: JsonElement?
     val cues = regels(tekst["cues"])
     val fouten = regels(tekst["fouten"])
     val kortPad = "data/exercise-video/$naam.mp4"
-    val uitlegPad = "data/exercise-video/uitleg/$naam.mp4"
+
+    /** Een telefoon krijgt de hoge uitlegvideo (9:16) waar die bestaat; een tablet en een laag venster (gesplitst scherm) de brede (16:9). */
+    fun hoog(breedteDp: Int, hoogteDp: Int) = heeftHoog && breedteDp < 600 && hoogteDp >= 560
+    fun uitlegPad(hoog: Boolean) = "data/exercise-video/uitleg${if (hoog) "-hoog" else ""}/$naam.mp4"
 
     companion object {
         private val vorm = Regex("[a-z0-9]+(-[a-z0-9]+)*")

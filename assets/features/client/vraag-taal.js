@@ -12,9 +12,16 @@
 import {t,taal,heeftVertaling} from '../../ui/taal.js';
 import {VOORSTEL_SLOT,VOORSTEL_AFGEWEZEN} from './mdktje-voorstel.js';
 
-// Redenen met een wisselend stuk (de naam van een oefening of een workout, zoals het model of de coach ze schreef).
-// De volgorde telt: de zin over de oefenlijst past ook op het ruimere patroon eronder.
+// De coach in een vaste zin: zijn voornaam blijft staan. Heeft hij geen naam in zijn profiel, dan schrijft de server "je coach".
+const coach=naam=>naam==='je coach'?t('je coach'):naam;
+// Redenen met een wisselend stuk (de naam van een oefening of een workout, zoals het model of de coach ze schreef, of
+// de voornaam van de coach: één woord, zoals coachVoornaam in lib/server/vraag-coach.mjs ze geeft, of "je coach"). De
+// volgorde telt: de zin over de oefenlijst past ook op het ruimere patroon eronder.
 const PATRONEN=[
+ [/^Vraag het opnieuw of bespreek het met (je coach|[\p{L}'’-]+)\.$/u,m=>t('Vraag het opnieuw of bespreek het met {coach}.',{coach:coach(m[1])})],
+ [/^Een doel onder 1200 of boven 6000 kcal stel ik hier niet voor\. Bespreek dat met (je coach|[\p{L}'’-]+)\.$/u,m=>t('Een doel onder 1200 of boven 6000 kcal stel ik hier niet voor. Bespreek dat met {coach}.',{coach:coach(m[1])})],
+ [/^Meer dan 750 kcal verschil in één keer stel ik hier niet voor\. Bespreek dat met (je coach|[\p{L}'’-]+)\.$/u,m=>t('Meer dan 750 kcal verschil in één keer stel ik hier niet voor. Bespreek dat met {coach}.',{coach:coach(m[1])})],
+ [/^Dat schema komt van je coach\. Een aanpassing daaraan bespreek je met (je coach|[\p{L}'’-]+)\.$/u,m=>t('Dat schema komt van je coach. Een aanpassing daaraan bespreek je met {coach}.',{coach:coach(m[1])})],
  [/^"(.+)" staat niet in de oefenlijst\.$/,m=>t('"{naam}" staat niet in de oefenlijst.',{naam:m[1]})],
  [/^"(.+)" past bij meerdere oefeningen, bijvoorbeeld (.+)\. Zeg welke je bedoelt\.$/,m=>t('"{naam}" past bij meerdere oefeningen, bijvoorbeeld {voorbeelden}. Zeg welke je bedoelt.',{naam:m[1],voorbeelden:m[2]})],
  [/^"(.*)" staat niet in (.+)\.$/,m=>t('"{oefening}" staat niet in {workout}.',{oefening:m[1],workout:m[2]})],

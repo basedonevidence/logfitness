@@ -9,6 +9,7 @@ import {readFile,mkdir} from 'node:fs/promises';
 import {randomUUID} from 'node:crypto';
 import {createClient} from '@supabase/supabase-js';
 import {testKlaar} from '../helpers/browser-accounts.mjs';
+import {veeg,laatLos} from '../helpers/vinger.mjs';
 import {localSettings} from '../../scripts/local-db.mjs';
 import {runtimeConfig} from '../../scripts/runtime.mjs';
 import {createLogHandler} from '../../lib/server/log-handler.mjs';
@@ -117,11 +118,13 @@ const gebroken=(page,letters)=>page.evaluate(maat=>{
  while(loper.nextNode()){
   const knoop=loper.currentNode,ouder=knoop.parentElement;
   if(!ouder.checkVisibility()||ouder.closest('option,svg'))continue;
+  // De dagen in de strook van de kalender liggen voor een deel naast het scherm: daar veeg je doorheen.
+  const strook=Boolean(ouder.closest('.kal-strook'));
   for(const woord of knoop.data.matchAll(/[\p{L}\p{N}.,×’]+/gu)){
    const stuk=document.createRange();stuk.setStart(knoop,woord.index);stuk.setEnd(knoop,woord.index+woord[0].length);
    const vakken=[...stuk.getClientRects()].filter(vak=>vak.width);
    if(new Set(vakken.map(vak=>Math.round(vak.top))).size>1)fout.add(`breekt: ${woord[0]}`);
-   if(vakken.some(vak=>vak.left<-1||vak.right>innerWidth+1))fout.add(`naast het scherm: ${woord[0]}`);
+   if(!strook&&vakken.some(vak=>vak.left<-1||vak.right>innerWidth+1))fout.add(`naast het scherm: ${woord[0]}`);
   }
  }
  return [...fout];
@@ -140,14 +143,18 @@ test('het eerste scherm: je coach, één zin over jou en vier kaarten met elk é
  await expect(page.locator('.prog-coach-regel')).toContainText('Sterke week, Sam.');await expect(page.locator('main')).not.toContainText('Nog niet gedeeld.');
  // Een lang bericht blijft bij twee regels; het hele bericht staat achter een tik.
  expect((await page.locator('.prog-coach-regel').boundingBox()).height).toBeLessThanOrEqual(2*16*1.4+1);
- await expect(page.locator('.prog-zin')).toHaveText('Je dumbbell curl ging in negen weken van 10 naar 16 kg.');
+ // Geen zin meer onder de coach (schets van Max, 26/12/2026): daar staat de kalender, met vandaag gekozen.
+ await expect(page.locator('.prog-zin')).toHaveCount(0);
+ await expect(page.locator('#kalender .is-gekozen')).toHaveAttribute('data-dag',today());await expect(page.locator('#kalender .is-gekozen')).toBeInViewport();
+ await expect(page.locator('.kal-som dt')).toHaveText(['Training','Voeding','Beweging']);
  await expect(page.locator('.prog-kaart-naam')).toHaveText(['Gewicht','Kracht','Training','Voeding']);
- await expect(page.locator('.prog-kaart strong')).toHaveText(['81,3 kg','Gaat vooruit','3 per week','150 g eiwit']);
- await expect(page.locator('.prog-kaart-zin')).toHaveText([`3,7 kg minder sinds ${voluit(dag(60))}`,'8 van je 12 oefeningen','30 trainingen in 90 dagen','gemiddeld per dag']);
+ await expect(page.locator('.prog-kaart strong')).toHaveText(['81,3 kg','Gaat vooruit','3 per week']);
+ await expect(page.locator('.prog-kaart-zin')).toHaveText([`3,7 kg minder sinds ${voluit(dag(60))}`,'8 van je 12 oefeningen','30 trainingen in 90 dagen']);
+ await expect(page.locator('[data-kaart="voeding"] .prog-inname>span>span')).toHaveText(['Kcal','Eiwitten','Koolhydraten','Vet','Vezels']);await expect(page.locator('[data-kaart="voeding"] .prog-inname b').nth(1)).toHaveText('150');
  await expect(page.locator('.prog-kaart .prog-mini')).toHaveCount(4);
- // Het eerste scherm van een gewone iPhone: de laatste kaart staat volledig boven het menu, zonder te rollen.
- const menu=await page.locator('.mdk-navigation').boundingBox(),laatste=await page.locator('.prog-kaart').last().boundingBox();
- expect(laatste.y+laatste.height).toBeLessThanOrEqual(menu.y);
+ // Het eerste scherm van een gewone iPhone: de hele kalender met zijn knop staat boven het menu, zonder te rollen.
+ const menu=await page.locator('.mdk-navigation').boundingBox(),kalender=await page.locator('#kalender').boundingBox();
+ expect(kalender.y+kalender.height).toBeLessThanOrEqual(menu.y);
  // Een klant in begeleiding zonder doelen heeft geen kleine rijen: alles zit achter de vier kaarten.
  await expect(page.locator('.prog-klein-rij')).toHaveCount(0);
  expect(await nakijken(page)).toEqual(GOED);
@@ -163,8 +170,8 @@ test('onder de kaarten: je lijn van begin tot nu, je spieren en je deelkaarten',
  expect((await begin.boundingBox()).y).toBeGreaterThan(await page.locator('.prog-kaart').last().evaluate(el=>el.getBoundingClientRect().bottom));
 
  // Eén lijn over alles wat er ooit gelogd is. Een tik toont de waarde en de dag; nog eens tikken haalt ze weg.
- await expect(begin.locator('[data-lijn]')).toHaveText(['Gewicht','Volume','Trainingen']);await expect(begin.locator('[data-lijn="gewicht"]')).toHaveAttribute('aria-pressed','true');
- await expect(begin.locator('.prog-eenheid')).toHaveText('kg');await expect(begin.locator('figcaption span')).toHaveText([/\d/,'vandaag']);
+ await expect(begin.locator('[data-lijn]')).toHaveText(['Volume','Trainingen','Gewicht']);await expect(begin.locator('[data-lijn="volume"]')).toHaveAttribute('aria-pressed','true');
+ await expect(begin.locator('.prog-eenheid')).toHaveText('kg per week');await expect(begin.locator('figcaption span')).toHaveText([/\d/,'vandaag']);
  const {volume,aantal}=langTraining(logs,today()),plek=(punten,i)=>i/(punten.length-1),wolk=begin.locator('.prog-wolk');
  for(const [soort,punten,eenheid,tekst] of [['volume',volume,'kg per week',w=>`${getal(w)} kg per week`],['trainingen',aantal,'per week',w=>`${getal(w)} per week`]]){
   await begin.locator(`[data-lijn="${soort}"]`).click();await expect(begin.locator('.prog-eenheid')).toHaveText(eenheid);await expect(wolk).toHaveCount(0);
@@ -197,6 +204,16 @@ test('onder de kaarten: je lijn van begin tot nu, je spieren en je deelkaarten',
  await expect(page.locator('#deelkaart')).toHaveAttribute('aria-label',/^Nieuwe records, /);
  await venster.locator('[data-sluit]').click();await expect(klein.nth(1)).toBeFocused();
  await page.screenshot({path:'.local/ui-proof/progressie-onder-de-kaarten.png'});
+ expect(fouten).toEqual([]);
+});
+
+test('zoeken onder je lijn: een oefening opent haar blad, en na het sluiten staat de pagina er zoals je ze verliet',async({page})=>{
+ const fouten=await open(page,sam),zoek=page.locator('[data-onder="begin"] .prog-zoek'),veld=zoek.locator('input'),venster=page.locator('#oefening-venster');
+ await veld.tap();const rij=zoek.locator('[data-zoek="oefening"]').first(),naam=await rij.locator('b').innerText();await rij.tap();
+ await expect(venster.locator('h2')).toHaveText(naam);await venster.locator('[data-sluit]').tap();await expect(venster).toBeHidden();
+ // De voorstellen blijven dicht en het toetsenbord komt niet terug. De aandacht is wel weer bij de zoekbalk.
+ await page.waitForTimeout(300);await expect(zoek.locator('.prog-voorstellen')).toBeHidden();
+ expect(await page.evaluate(()=>{const nu=document.activeElement;return {veld:nu.tagName==='INPUT',zoekbalk:Boolean(nu.closest('.prog-zoek'))};})).toEqual({veld:false,zoekbalk:true});
  expect(fouten).toEqual([]);
 });
 
@@ -335,6 +352,8 @@ test('Kracht: gewone woorden bij elke oefening, records in een zin, en elke vori
  await expect(venster.locator('h2')).toHaveText('Lat Pulldown');
  await expect(venster.locator('.prog-verloop')).toHaveText(/^Iets minder\s*Van 60 kg × 10 naar 55 kg × 10\.$/);
  await expect(venster.locator('.prog-vlak')).toBeVisible();
+ // De beste sets en elke keer zitten achter een knop.
+ await expect(venster.locator('.prog-tabel--beste')).toHaveCount(0);await venster.locator('.prog-historiek-knop').click();await expect(venster.locator('.prog-keren li').first()).toBeVisible();
  await expect(venster.locator('.prog-tabel--beste tbody th')).toHaveText(['Zwaarste set','Geschat maximum','Meeste volume']);
  // De lijn is tikbaar: de set en de dag. Esc haalt eerst het vakje weg en sluit pas daarna het blad.
  await tik(venster,0);await expect(venster.locator('.prog-wolk')).toHaveText(`60 kg × 10${kort(dag(67))}`);
@@ -390,17 +409,17 @@ test('Training: per week en het volume, met een vakje bij elke staaf waar je op 
  // Geen afspraak met een coach: geen stippellijn.
  await expect(page.locator('.prog-staaflijn')).toHaveCount(0);
  // Een tik op een staaf: die wordt vol geel en de laatste niet meer. Op de hele kolom, dus ook boven een lage staaf.
- const kleur=(blok,nr)=>blok.locator('.prog-staaf i').nth(nr).evaluate(el=>getComputedStyle(el).backgroundColor),GEEL='rgb(249, 212, 65)',GEDEMPT='rgb(133, 117, 58)',plek=nr=>(nr+.5)/weken.length;
+ const kleur=(blok,nr)=>blok.locator('.prog-staaf i').nth(nr).evaluate(el=>getComputedStyle(el).backgroundColor),GEEL='rgb(249, 212, 65)',GEDEMPT='rgb(133, 117, 58)',plek=nr=>(nr+.5)/weken.length,LEEG='rgb(51, 51, 51)',nuLeeg=!weken.at(-1).volume;
  const wolk=volume.locator('.prog-wolk'),kg=w=>`${getal(Math.round(w.volume))} kg`;
- expect([await kleur(volume,1),await kleur(volume,weken.length-1)]).toEqual([GEDEMPT,GEEL]);
+ expect([await kleur(volume,1),await kleur(volume,weken.length-1)]).toEqual([GEDEMPT,nuLeeg?LEEG:GEEL]);
  await tik(volume,plek(1));await expect(wolk).toHaveText(`${kg(weken[1])}week van ${kort(weken[1].start)}`);
- await expect.poll(async()=>[await kleur(volume,1),await kleur(volume,weken.length-1)]).toEqual([GEEL,GEDEMPT]);
+ await expect.poll(async()=>[await kleur(volume,1),await kleur(volume,weken.length-1)]).toEqual([GEEL,nuLeeg?LEEG:GEDEMPT]);
  // De andere grafiek blijft zoals ze was.
  await expect(aantal.locator('.prog-wolk')).toHaveCount(0);
  await tik(volume,plek(2));await expect(wolk).toHaveCount(1);await expect(wolk).toContainText(kg(weken[2]));await expect(volume.locator('.is-gekozen')).toHaveCount(1);
  // Nog eens op dezelfde staaf: niets gekozen, en de laatste is weer geel.
  await tik(volume,plek(2));await expect(wolk).toHaveCount(0);await expect(volume.locator('.is-gekozen')).toHaveCount(0);
- await expect.poll(()=>kleur(volume,weken.length-1)).toBe(GEEL);
+ await expect.poll(()=>kleur(volume,weken.length-1)).toBe(nuLeeg?LEEG:GEEL);
  // Aan de randen blijft het vakje binnen de grafiek.
  for(const nr of [0,weken.length-1]){
   await tik(volume,plek(nr));await expect(wolk).toContainText(kg(weken[nr]));
@@ -442,7 +461,7 @@ test('Voeding: kies een periode en een tegel, met je macro’s als vier lijnen',
  await tegel('Eiwit').click();
  await expect(kop).toHaveText('Eiwit per dag, week per week');await expect(tegel('Eiwit')).toHaveAttribute('aria-pressed','true');await expect(tegel('Calorieën')).toHaveAttribute('aria-pressed','false');
  await expect(tegel('Eiwit')).toHaveCSS('border-top-color','rgb(58, 141, 240)');
- expect(await page.locator('#voeding-beeld .prog-staaf--nu i').evaluate(el=>getComputedStyle(el).backgroundColor)).toBe('rgb(58, 141, 240)');
+ expect(await page.locator('#voeding-beeld .prog-staaf--nu i').evaluate(el=>getComputedStyle(el).backgroundColor)).toBe(new Date(`${today()}T12:00:00Z`).getUTCDay()===1?'rgb(51, 51, 51)':'rgb(58, 141, 240)');
  await expect(macros.locator('.prog-reeks.is-licht')).toHaveAttribute('data-reeks','eiwit');await expect(macros.locator('.prog-reeks.is-dof')).toHaveCount(3);
  await tegel('Eiwit').click();await expect(kop).toHaveText('Calorieën per dag, week per week');await expect(macros.locator('.is-licht,.is-dof')).toHaveCount(0);
 
@@ -494,6 +513,45 @@ test('Voeding: is deze week enkel vandaag gelogd, dan zegt de lege staaf dat van
  expect(await nakijken(page)).toEqual(GOED);expect(fouten).toEqual([]);
 });
 
+// Wens van Max (26/12/2026): door de dagen vegen als over een wiel (klein ernaast, groot in het midden), en pas waar je landt
+// springt het bolletje op met wat er gelogd is. Playwright
+// kan in WebKit niet vegen; hier schuift de test de strook zelf op, terwijl er een nagebootste vinger op ligt.
+test('de strook van de kalender: onderweg enkel dagen, en waar je landt springt de dag op met wat er gelogd is',async({page})=>{
+ const fouten=await open(page,sam),vak=page.locator('#kalender'),strook=vak.locator('.kal-strook'),gekozen=strook.locator('.is-gekozen');
+ const schuif=dagen=>strook.evaluate((el,dagen)=>{el.style.scrollSnapType='none';el.scrollLeft+=dagen*el.querySelector('.kal-plek').getBoundingClientRect().width;},dagen);
+ const stand=()=>strook.evaluate(el=>{const midden=el.getBoundingClientRect().left+el.clientWidth/2,vakVan=x=>x.querySelector('b').getBoundingClientRect(),nu=el.querySelector('.is-gekozen'),buur=nu.closest('.kal-plek').previousElementSibling,a=vakVan(nu),b=vakVan(buur);return {midden:Math.abs(a.left+a.width/2-midden)<=1,op:a.top+a.height/2<b.top+b.height/2-6,buur:b.width<a.width*.7};});
+ await expect(vak).not.toHaveClass(/is-onderweg/);await expect(strook.locator('i')).toHaveCount(0);await expect(gekozen).toHaveAttribute('data-dag',today());
+ await expect.poll(stand).toEqual({midden:true,op:true,buur:true});
+ // Tussen twee dagen, met de vinger erop: er staat niets onder de dagen, en er springt niets op.
+ const {x,y,width,height}=await strook.boundingBox();await veeg(page,{x:x+width/2,y:y+height*.6,dx:-4,los:false});
+ await schuif(-1.6);await expect(vak).toHaveClass(/is-onderweg/);await expect.poll(()=>vak.locator('.kal-som>div').evaluateAll(els=>els.map(el=>getComputedStyle(el).opacity))).toEqual(['0','0','0']);
+ await page.waitForTimeout(600);await expect(vak).toHaveClass(/is-onderweg/);expect((await stand()).op).toBe(false);
+ // De vinger laat los: ze gaat naar de dichtste dag, en daar land je. De datum, de knop en wat er gelogd is horen bij die dag.
+ await laatLos(page);await expect(vak).not.toHaveClass(/is-onderweg/);await expect(gekozen).toHaveAttribute('data-dag',dag(2));await expect.poll(stand).toEqual({midden:true,op:true,buur:true});
+ await expect(vak.locator('.kal-meer')).toHaveAttribute('href',`/app/progressie.html?deel=dag&dag=${dag(2)}`);await expect(vak.locator('.kal-kop h2')).toContainText(voluit(dag(2)));
+ await expect(vak.locator('.kal-som dt')).toHaveText(['Training','Voeding','Beweging']);
+ // Met het toetsenbord gaat een pijltje een dag verder.
+ await gekozen.focus();await page.keyboard.press('ArrowRight');await expect(vak).not.toHaveClass(/is-onderweg/);await expect(gekozen).toHaveAttribute('data-dag',dag(1));await expect(strook.locator('[data-dag][tabindex="0"]')).toHaveCount(1);
+ // En wie daarmee van stand wisselt, blijft in de kalender.
+ for(const stand of ['maand','jaar','week']){await vak.locator(`[data-weergave="${stand}"]`).press('Enter');await expect(vak.locator('button:focus')).toHaveCount(1);}
+ expect(fouten).toEqual([]);
+});
+
+// Net na nieuwjaar draagt een eerste van de maand van vorig jaar haar jaartal ("1 nov 2025"). Dat vakje mag niet breder zijn dan
+// de andere: dan schuift de strook naast vandaag, en opende Progressie in januari op een dag in december. De klok staat op
+// 5 januari van vorig jaar: altijd in het verleden.
+test('ook net na nieuwjaar opent de strook op vandaag: een dag met een jaartal erbij is even breed als de andere',async({page})=>{
+ const jaar=Number(today().slice(0,4))-1,nieuwjaar=`${jaar}-01-05`;await page.clock.setFixedTime(new Date(`${nieuwjaar}T12:00:00Z`));
+ for(const width of [390,320]){
+  const fouten=await open(page,sam,'',{width,height:844}),strook=page.locator('#kalender .kal-strook'),gekozen=strook.locator('.is-gekozen');
+  await expect(strook.locator('small').first()).toHaveText(`1 nov ${jaar-1}`);
+  expect(new Set(await strook.locator('.kal-plek').evaluateAll(els=>els.map(el=>Math.round(el.getBoundingClientRect().width)))).size).toBe(1);
+  await expect(gekozen).toHaveAttribute('data-dag',nieuwjaar);
+  await expect.poll(()=>strook.evaluate(el=>{const vak=el.getBoundingClientRect(),dag=el.querySelector('.is-gekozen b').getBoundingClientRect();return Math.abs(dag.left+dag.width/2-vak.left-vak.width/2);})).toBeLessThan(2);
+  await expect(page.locator('#kalender')).not.toHaveClass(/is-onderweg/);expect(fouten).toEqual([]);
+ }
+});
+
 test('op 320 breed loopt geen enkel scherm over, met letters vanaf 13 px en knoppen vanaf 44 px',async({page})=>{
  test.setTimeout(90000);
  const fouten=await open(page,sam,'',{width:320,height:640});
@@ -532,9 +590,9 @@ test('zonder gewicht komt die kaart niet; een nieuwe klant ziet één kaart die 
  await metTraining.page.goto(`${origin}/app/progressie.html?deel=voeding`);await klaar(metTraining.page);
  await expect(metTraining.page.locator('.prog-stil')).toHaveText('Geen eten gelogd in deze periode.');
  await metTraining.page.locator('.prog-keuze[data-periode="0"]').click();await expect(metTraining.page.locator('.prog-tegel').first()).toHaveText(/^Calorieën\s*1\.900 kcal$/);
- // Twee trainingen zijn nog geen lijn van begin tot nu; haar spieren en haar deelkaarten staan er wel.
+ // Twee trainingen zijn nog geen lijn van begin tot nu, maar zoeken kan al; haar spieren en haar deelkaarten staan er ook.
  await metTraining.page.goto(`${origin}/app/progressie.html`);await klaar(metTraining.page);
- await expect(metTraining.page.locator('[data-onder="delen"]')).toBeVisible();await expect(metTraining.page.locator('[data-onder="spieren"]')).toBeVisible();await expect(metTraining.page.locator('[data-onder="begin"]')).toBeHidden();
+ await expect(metTraining.page.locator('[data-onder="delen"]')).toBeVisible();await expect(metTraining.page.locator('[data-onder="spieren"]')).toBeVisible();await expect(metTraining.page.locator('[data-onder="begin"] .prog-zoek input')).toBeVisible();await expect(metTraining.page.locator('[data-onder="begin"] :is(.prog-grafiek,[data-lijn])')).toHaveCount(0);
  expect(metTraining.fouten).toEqual([]);await metTraining.context.close();
 
  const leeg=await bekijk(noor);

@@ -93,7 +93,7 @@ test('Progressie: elk doel met zijn stand, en als stippellijn bij het gewicht, d
  // De kaarten noemen het doel, en één rij eronder opent alle doelen.
  await expect(page.locator('[data-kaart="gewicht"] .prog-kaart-zin')).toHaveText(/, doel 78$/);
  await expect(page.locator('[data-kaart="training"] .prog-kaart-zin')).toHaveText('zoals afgesproken');
- await expect(page.locator('[data-kaart="voeding"] .prog-kaart-zin')).toHaveText('gemiddeld per dag, doel 160');
+ await expect(page.locator('[data-kaart="voeding"] .prog-inname b').nth(1)).toHaveText(/ \/ 160$/);
  await expect(page.locator('.prog-kaart .mini-doel')).toHaveCount(3);
  await page.locator('.prog-klein-rij',{hasText:'Jouw doelen'}).click();await titel(page,'Jouw doelen');
  const doelen=page.locator('.prog-vak--doelen');

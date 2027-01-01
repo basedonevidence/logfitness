@@ -2,12 +2,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {ALLE_AI_JA} from './toestemming-hulp.mjs';
 import {Readable} from 'node:stream';
-import {readFileSync} from 'node:fs';
+import {readFileSync,readdirSync} from 'node:fs';
 import {VRAAG_GRENZEN,VRAAG_SCHERM,schoonBericht,leesVraag,knipGesprek,geldigGesprek,leesBewaard,leesBewaardId,bewaarbaar,vraagPlaats,veegMag,welkomBericht,WELKOM_MERK,WELKOM_ZINNEN,GESPREK_GRENZEN,gesprekTitel,voorOpslag,uitOpslag,gesprekDatum,restTekst,leesOpeningen,kiesOpening,leesGetoond,metGetoond,openingBijVraag} from '../assets/features/client/vraag-model.js';
 import {createVraagHandler,leesIdLijst,leesKlantFeiten,krimpFeiten,totLaatsteZin,DEEPSEEK_URL,STANDAARD_MODEL,STANDAARD_LIMIETEN} from '../lib/server/vraag-handler.mjs';
 import {systeemprompt,standNu,voorBegeleiding,MASTERPROMPT,MASTERPROMPT_VERSIE,MASTERPROMPT_BEGELEIDING,BEGELEIDING_PLAATSEN,GRENZEN_ZONDER_FEITEN,GRENZEN_MET_FEITEN,GRENZEN_VOORSTEL,GRENZEN_GEEN_VOORSTEL,GRENZEN_BEGELEIDING,GRENZEN_OPZOEKEN,PRIVACY_ZIN,PRIVACY_ZIN_EN,PRIVACY_ZIN_FR,CONTROLE_VOOR_ANTWOORD} from '../lib/server/vraag-masterprompt.mjs';
 import {canCacheRequest} from '../assets/ui/pwa-policy.js';
-import {AI_SCOPES} from '../assets/features/client/consent-model.js';
+import {AI_SCOPES,aiToestemmingUit} from '../assets/features/client/consent-model.js';
+import EN from '../assets/i18n/en.js';
 
 // --- gedeelde regels ---------------------------------------------------------
 test('gesprekken: titel, datum, wat naar de databank gaat en het aantal vragen dat nog kan',()=>{
@@ -261,20 +262,21 @@ test('een vraag gaat met de regels naar DeepSeek en het antwoord komt terug',asy
 // Vierde meting van 17/11/2026: op "waar gaan die gegevens naartoe?" zei het model één keer dat ze binnen de app en
 // bij Max blijven. De app geeft het antwoord nu zelf mee, in elke variant van de regels.
 test('de vraag waar de gegevens naartoe gaan heeft een vast antwoord in de vaste grenzen',()=>{
- assert.equal(PRIVACY_ZIN,'Om je te antwoorden gaan je vraag en, als je dat niet uitzette, je doelen en logboek naar een AI-dienst buiten de app, zonder de naam of het e-mailadres van je account. Stuur je een foto of schermafbeelding, dan bekijkt dezelfde AI-dienst ze één keer. De app bewaart ze niet: in je gesprek blijft alleen een beschrijving staan. Een foto van eten die je aan je dag toevoegt, blijft wel bij die maaltijd. Je gesprekken blijven hoogstens 90 dagen in je eigen lijst staan. Daar leest Max niet in mee. Als je dat niet uitzette, bewaart MDK ook een jaar lang een kopie zonder je naam, met enkele kenmerken zoals je leeftijd en gewicht, om het MDK’tje te verbeteren. Die kopie kan Max lezen. Bij Meer, onder Toestemmingen, zie je welke diensten het zijn en zet je elk van de drie uit.');
+ assert.equal(PRIVACY_ZIN,'Wat jij of je coach het MDK’tje vraagt, gaat met je doelen, schema en logboek naar een Amerikaanse AI-dienst, zonder naam of e-mailadres van je account. Foto’s en schermafbeeldingen die je stuurt, gaan ook mee. In je gesprek blijft alleen een beschrijving. Een maaltijdfoto kan bewaard blijven, ook als je niets logt. Je coach en MDK zien je logboek en maaltijdfoto’s, niet je gesprekken, al kan MDK daar technisch wel bij. Een gesprek dat 90 dagen stilligt, verdwijnt zodra je een nieuw begint. Alleen met jouw toestemming bewaart MDK een kopie van je gesprekken, zonder je naam erbij, met bijvoorbeeld leeftijd, gewicht en beroep, om het MDK’tje te verbeteren. Max kan die kopie lezen; ze wordt niet gewist. Bij Meer, onder Wat het MDK’tje mag zien, staat welke AI-dienst het is en zet je alles aan of uit. Onder Privacy staat wat die dienst bewaart en wie nog gegevens krijgt.');
  // Na de publicatie kwam de Nederlandse zin ook op een Engelse of Franse vraag: de app geeft de vertaling nu zelf mee.
- assert.equal(PRIVACY_ZIN_EN,'To answer you, your question and, unless you turned that off, your goals and logbook go to an AI service outside the app, without the name or email address of your account. If you send a photo or screenshot, the same AI service looks at it once. The app does not keep it: only a description stays in your conversation. A photo of food that you add to your day does stay with that meal. Your conversations stay in your own list for at most 90 days. Max does not read along there. Unless you turned that off, MDK also keeps a copy for one year without your name, with a few details such as your age and weight, to improve the MDK’tje. Max can read that copy. Under Meer, in Toestemmingen, you can see which services they are and turn each of the three off.');
- assert.equal(PRIVACY_ZIN_FR,'Pour te répondre, ta question et, si tu ne l’as pas désactivé, tes objectifs et ton journal sont envoyés à un service d’IA en dehors de l’app, sans le nom ni l’adresse e-mail de ton compte. Si tu envoies une image, le même service d’IA la regarde une seule fois. L’app ne la garde pas : seule une description reste dans ta conversation. Une photo de nourriture que tu ajoutes à ta journée reste, elle, avec ce repas. Tes conversations restent au maximum 90 jours dans ta propre liste. Max ne les y lit pas. Si tu ne l’as pas désactivé, MDK garde aussi pendant un an une copie sans ton nom, avec quelques caractéristiques comme ton âge et ton poids, pour améliorer le MDK’tje. Max peut lire cette copie. Sous Meer, dans Toestemmingen, tu vois de quels services il s’agit et tu peux désactiver chacun des trois.');
- for(const [taal,zin] of [['Nederlands',PRIVACY_ZIN],['Engels',PRIVACY_ZIN_EN],['Frans',PRIVACY_ZIN_FR]]){
+ assert.equal(PRIVACY_ZIN_EN,'What you or your coach asks MDK’tje goes to an American AI service together with your goals, programme and logbook, without your account’s name or email address. Photos and screenshots you send go there too. Only a description stays in your conversation. A meal photo can be kept, even if you log nothing. Your coach and MDK see your logbook and meal photos, not your conversations, though MDK technically can. A conversation left untouched for 90 days disappears once you start a new one. Only with your permission does MDK keep a copy of your conversations, without your name attached but including age, weight and occupation, to improve MDK’tje. Max can read that copy; it isn’t deleted. Under More (Meer), What MDK’tje can see shows which service it is and lets you turn everything on or off. Under Privacy you see what that service keeps and who else gets data.');
+ assert.equal(PRIVACY_ZIN_FR,'Ta question au MDK’tje, ou celle du coach, va à un service d’IA américain, avec tes objectifs, programme et journal, sans le nom ni l’e-mail de ton compte. Les photos et captures d’écran envoyées aussi. Ta conversation n’en garde qu’une description. Une photo de repas peut être gardée, même si tu n’enregistres rien. Ton coach et MDK voient ton journal et tes photos de repas, pas tes conversations, mais MDK peut techniquement y accéder. Une conversation inactive depuis 90 jours disparaît quand tu en commences une autre. Avec ton accord seulement, MDK garde une copie de tes conversations, sans y joindre ton nom, avec notamment âge, poids et profession, pour améliorer le MDK’tje. Max peut lire cette copie, jamais effacée. Dans Meer, sous Wat het MDK’tje mag zien, tu vois quel service c’est et peux tout désactiver. Sous Privacy, tu vois ce qu’il conserve et qui d’autre reçoit des données.');
+ const BLOK='Wat het MDK’tje mag zien';
+ for(const [taal,zin,blok] of [['Nederlands',PRIVACY_ZIN,BLOK],['Engels',PRIVACY_ZIN_EN,EN[BLOK]],['Frans',PRIVACY_ZIN_FR,BLOK]]){
   // Sinds 18/11/2026 zegt de tekst ook hoe lang gesprekken blijven en dat er een kopie zonder naam is, en sinds
   // 25/11/2026 wat er met een doorgestuurde foto gebeurt: langer dan de gewone grens van 60 woorden, maar ruim
   // binnen wat het model in één antwoord mag schrijven.
   assert.ok(zin.split(/\s+/).length<=150,`${taal}: hoogstens 150 woorden`);
   assert.match(zin,/foto|photo/,`${taal}: zegt wat er met een doorgestuurde foto gebeurt`);
-  assert.match(zin,/90/,`${taal}: zegt hoe lang een gesprek in de lijst van de klant blijft`);
-  assert.doesNotMatch(zin,/deepseek|openai/i,`${taal}: de naam van de dienst staat naast de schakelaar, niet in het antwoord`);
+  assert.match(zin,/90/,`${taal}: zegt wanneer een oud gesprek uit de lijst van de klant gaat`);
+  assert.doesNotMatch(zin,/anthropic|claude|deepseek|openai/i,`${taal}: de naam van de dienst staat naast de schakelaar, niet in het antwoord`);
   assert.doesNotMatch(zin,/[\u{1F300}-\u{1FAFF}]|—|["“”]/u,`${taal}: geen emoji, geen em-dash, geen aanhalingstekens`);
-  assert.match(zin,/Meer/,taal);assert.match(zin,/Toestemmingen/,`${taal}: de namen van de pagina staan er zoals in de app`);
+  assert.match(zin,/Meer/,taal);assert.ok(blok&&zin.includes(blok),`${taal}: de namen van de pagina staan er zoals in de app`);
   assert.match(zin,/Max /,taal);
  }
  const regel=`zonder aanhalingstekens en zonder iets toe te voegen. Kijk eerst in welke taal de laatste vraag van de klant geschreven is en neem de tekst in die taal: op een Engelse vraag de Engelse tekst, op een Franse vraag de Franse tekst, anders de Nederlandse. Zeg nooit dat gegevens binnen de app blijven en noem de dienst niet bij naam.\n  Vaste tekst in het Nederlands: ${PRIVACY_ZIN}\n  Vaste tekst in het Engels: ${PRIVACY_ZIN_EN}\n  Vaste tekst in het Frans: ${PRIVACY_ZIN_FR}\n- Hou het kort`;
@@ -285,13 +287,51 @@ test('de vraag waar de gegevens naartoe gaan heeft een vast antwoord in de vaste
  for(const grenzen of [GRENZEN_ZONDER_FEITEN,GRENZEN_MET_FEITEN])assert.ok(grenzen.indexOf(PRIVACY_ZIN)<grenzen.indexOf('- Hou het kort'),'de lengtegrens blijft de laatste regel');
  // Wat de zin belooft, moet in de app ook zo staan: de schakelaar noemt de dienst, de zin doet dat niet.
  assert.match(AI_SCOPES.find(s=>s.key==='ai_vraag').title,/ook voor mijn coach\) en AI-advies gebruiken mijn logboek \(Anthropic, VS\)/);
- // De tekst spreekt van drie dingen die de klant bij Meer kan uitzetten: voor de foto's en voor de kopie zonder naam
- // staat er ook een schakelaar.
- assert.match(PRIVACY_ZIN,/elk van de drie uit/);assert.equal(AI_SCOPES.length,3);
+ // De klant zet alles bij Meer aan of uit: drie schakelaars, ook een voor de foto's en een voor de kopie zonder naam.
+ assert.match(PRIVACY_ZIN,/zet je alles aan of uit/);assert.equal(AI_SCOPES.length,3);
  assert.match(AI_SCOPES.find(s=>s.key==='ai_maaltijd').title,/foto’s .*\(via Anthropic, VS\)/);
- assert.match(PRIVACY_ZIN,/kopie zonder je naam/);assert.match(PRIVACY_ZIN,/Die kopie kan Max lezen/);
- assert.doesNotMatch(PRIVACY_ZIN,/Max leest je gesprekken met mij niet/,'die belofte klopt niet meer nu er een kopie is');
+ assert.match(PRIVACY_ZIN,/een kopie van je gesprekken, zonder je naam erbij/);assert.match(PRIVACY_ZIN,/Max kan die kopie lezen/);
+ // Wie de kopie aanzette, laat Max zijn gesprekken nalezen, en wie bij de databank kan, kan ook de gewone gesprekken
+ // openen. Dat niemand ze leest, mag de tekst dus niet beloven.
+ for(const zin of [PRIVACY_ZIN,PRIVACY_ZIN_EN,PRIVACY_ZIN_FR])assert.doesNotMatch(zin,/leest je gesprekken|leest niet mee|not read your conversations|lit pas tes conversations/,'die belofte klopt niet meer nu er een kopie is');
+ for(const [zin,stuk] of [[PRIVACY_ZIN,'Je coach en MDK zien je logboek en maaltijdfoto’s, niet je gesprekken, al kan MDK daar technisch wel bij.'],[PRIVACY_ZIN_EN,'Your coach and MDK see your logbook and meal photos, not your conversations, though MDK technically can.'],[PRIVACY_ZIN_FR,'Ton coach et MDK voient ton journal et tes photos de repas, pas tes conversations, mais MDK peut techniquement y accéder.']])assert.ok(zin.includes(stuk),stuk);
  assert.match(AI_SCOPES.find(s=>s.key==='mdktje_bewaren').title,/bewaart mijn gesprekken .* zonder mijn naam/);
+});
+
+// Tot 28/12/2026 zei het vaste antwoord nog dat de kopie standaard aan stond en een jaar bleef, terwijl de app dat op
+// 26/11/2026 wijzigde. Wijzigt er nog iets aan deze regels, dan valt deze test en moet het antwoord mee.
+test('het vaste antwoord over gegevens zegt wat de app en de databank echt doen',()=>{
+ const teksten=[PRIVACY_ZIN,PRIVACY_ZIN_EN,PRIVACY_ZIN_FR];
+ // Zonder keuze staat elke schakelaar uit: de tekst mag dus niet zeggen dat de klant iets moet uitzetten.
+ for(const {key} of AI_SCOPES)assert.equal(aiToestemmingUit([])[key].aan,false,`${key} staat uit tot de klant het aanzet`);
+ for(const tekst of teksten)assert.doesNotMatch(tekst,/uitzette|unless|pas désactivé/i);
+ // Eén Amerikaanse AI-dienst voor de vraag, de foto en de coach.
+ assert.deepEqual([...new Set(AI_SCOPES.flatMap(s=>s.title.match(/Anthropic|OpenAI|DeepSeek/g)||[]))],['Anthropic']);
+ // De laatste versie van een functie in de migraties is die van de databank.
+ const map=new URL('../supabase/migrations/',import.meta.url),sql=readdirSync(map).filter(naam=>naam.endsWith('.sql')).sort().map(naam=>readFileSync(new URL(naam,map),'utf8')).join('\n');
+ const functie=naam=>{const uit=sql.match(new RegExp(`create (?:or replace )?function private\\.${naam}\\(\\)[\\s\\S]*?end; \\$\\$;`,'g'));assert.ok(uit,naam);return uit.at(-1);};
+ // Na een nieuw gesprek gaat weg wat 90 dagen stilligt en wat buiten de 50 recentste valt.
+ assert.match(functie('mdktje_gesprekken_opruimen'),/delete from public\.mdktje_gesprekken where user_id=new\.user_id and updated_at<now\(\)-interval '90 days'/);
+ assert.match(functie('mdktje_gesprekken_opruimen'),/order by updated_at desc,id offset 50\)/);
+ assert.match(sql,/create trigger mdktje_gesprekken_opruimen after insert on public\.mdktje_gesprekken/);
+ // De kopie zonder naam wordt nooit gewist, ook niet na een jaar.
+ assert.doesNotMatch(functie('mdktje_anoniem_opruimen'),/delete/i);
+ for(const tekst of teksten)assert.doesNotMatch(tekst,/een jaar|one year|un an\b/);
+ // Het logboek en de maaltijdfoto's zien de coaches van de klant en elke beheerder van MDK. De gesprekken leest in de
+ // app alleen de klant (zie de test over de gesprekken), maar de servicesleutel van de databank mag eraan.
+ const beheren=sql.match(/create or replace function private\.can_manage\(owner uuid\)[\s\S]*?\$\$;/g).at(-1);
+ for(const wie of ["actor.role='admin'",'actor.platformbeheerder','client.coach_id=actor.id','kc.coach_id=actor.id'])assert.ok(beheren.includes(wie),wie);
+ assert.match(sql,/grant select,insert,update,delete on public\.mdktje_gesprekken to authenticated,service_role;/);
+ // Een foto van eten staat al in de opslag voor de klant iets toevoegt. De databank kan een lijst maken van foto's die
+ // nergens bij horen, maar geen code op de server gebruikt die om op te ruimen.
+ assert.doesNotMatch(PRIVACY_ZIN,/één keer|bewaart ze niet/);
+ for(const [zin,stuk] of [[PRIVACY_ZIN,'Een maaltijdfoto kan bewaard blijven, ook als je niets logt.'],[PRIVACY_ZIN_EN,'A meal photo can be kept, even if you log nothing.'],[PRIVACY_ZIN_FR,'Une photo de repas peut être gardée, même si tu n’enregistres rien.']])assert.ok(zin.includes(stuk),stuk);
+ const lees=pad=>readFileSync(new URL(pad,import.meta.url),'utf8');
+ for(const pad of ['../api/','../lib/'])for(const naam of readdirSync(new URL(pad,import.meta.url),{recursive:true}))if(/\.m?js$/.test(naam))assert.doesNotMatch(lees(pad+naam),/media_cleanup_candidates/,'ruimt de server losse foto’s op, dan moet het antwoord mee');
+ // De tekst stuurt door naar Privacy, bij Meer. Daar moet het dan ook staan, op de Nederlandse en de Engelse pagina.
+ assert.match(lees('../privacy.html'),/bewaart ze hoogstens 30 dagen/);assert.match(lees('../privacy.html'),/<td>Google<\/td><td>Back-up voor je coach, e-mail<\/td>/);
+ assert.match(lees('../privacy-en.html').replace(/\s+/g,' '),/keeps it for 30 days at most/);assert.match(lees('../privacy-en.html'),/<td>Google<\/td><td>Backup for your coach, email<\/td>/);
+ assert.equal(EN.Privacy,'Privacy');for(const tekst of teksten)assert.match(tekst,/Privacy/);
 });
 
 test('naar DeepSeek gaat geen naam, e-mail of gebruikers-id',async()=>{

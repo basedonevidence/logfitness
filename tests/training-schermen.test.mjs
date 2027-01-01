@@ -64,6 +64,14 @@ test('in een set is het voorbeeld duidelijk zachter dan wat je typt, met dezelfd
  assert.match(lees(SETVAK.iphone),/Text\(voorbeeld\)\.font\(\.tekst\(19\)\)/,'de iPhone');
  assert.match(lees(SETVAK.android),/if \(grijs\) Tekst\(voorbeeld, 19\.sp,(?!.*FontWeight)/,'Android');
 });
+// 28/12/2026: zonder verbinding verdween "Uitleg" in de iPhone-app bij een oefening zonder noot, en in de andere twee niet.
+test('de knop "Uitleg" blijft staan zolang er een tekening bij de oefening hoort, ook als er niets laadt: web, iPhone en Android',()=>{
+ assert.match(lees('assets/features/client/pagina-workout.js'),/if \(beeldAdres\(videoIndex, ex\.id\) \|\| ex\.art\) return `<button type="button" class="oefenblad-uitleg"/,'het web');
+ const iphone=lees(SETVAK.iphone);
+ assert.match(iphone,/var heeftUitleg: Bool \{ heeftBeeld \|\| heeftNoot \|\| !\(oefening\.art \?\? ""\)\.isEmpty \}/,'de iPhone');
+ assert.match(iphone,/if heeftUitleg \|\| !gezocht \{/,'de iPhone: ze staat er');assert.match(iphone,/\.disabled\(!heeftUitleg\)/,'de iPhone: ze werkt');
+ assert.match(lees(SETVAK.android),/if \(!venster && video == null && o\.tekening\.isNullOrEmpty\(\) && o\.noot\.isNullOrEmpty\(\)\) return\n/,'Android');
+});
 test('een getypt cijfer in een set staat even groot als het voorbeeld: de gedeelde regel van 16 pixels wint niet',()=>{
  // Hoe zwaar een kiezer weegt: eerst de klassen, attributen en pseudoklassen, dan de elementen.
  const gewicht=kiezer=>{const plat=kiezer.replace(/:(?:not|is|has)\(/g,' ').replace(/\)/g,' '),klassen=plat.match(/\.[\w-]+|\[[^\]]*\]|(?<!:):[\w-]+/g)||[],rest=plat.replace(/\.[\w-]+|\[[^\]]*\]|::?[\w-]+/g,' ').match(/[a-z][\w-]*/gi)||[];return klassen.length*100+rest.length;};

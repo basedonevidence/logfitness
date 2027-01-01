@@ -101,7 +101,7 @@ test('de knop in het klantprofiel opent de rapportwerkruimte voor die klant', as
   await expect(page).toHaveURL(new RegExp(`/coach/rapport\\.html\\?id=${klant.user.id}$`));
   await expect(page.locator('#klant-naam')).toHaveText('Sam');
   // Naam, periode en e-mailadres staan meteen in beeld.
-  await expect(page.locator('.rapport-ontvanger')).toContainText(klant.email);
+  await expect(page.locator('#klant-regel')).toHaveText(klant.email);
   await expect(page.locator('#periode-van')).toHaveValue(/\d{4}-\d{2}-\d{2}/);
   await expect(page.locator('.rapport-periode-uitkomst')).toContainText('28 dagen');
 });
@@ -116,7 +116,7 @@ test('periode, sjablonen en grafiekkeuze werken samen zonder iets stil te schrap
   // Vandaag mag niet als einddatum: die dag is nog niet voorbij.
   await page.locator('#periode-tot').fill(today());
   await expect(page.locator('.melding--fout')).toContainText('al helemaal voorbij');
-  await page.getByRole('button', { name: 'Laatste 28 dagen', exact: true }).click();
+  await page.getByRole('button', { name: '4 weken', exact: true }).click();
   await expect(page.locator('.rapport-periode-uitkomst')).toContainText('28 dagen');
 
   // Een groter sjabloon houdt de keuze en vult aan.
@@ -127,7 +127,7 @@ test('periode, sjablonen en grafiekkeuze werken samen zonder iets stil te schrap
   // Terug naar kleiner: er verdwijnt niets vanzelf. De coach ziet welke grafieken buiten het
   // sjabloon vallen en kiest zelf wat hij uitvinkt; tot dan is er geen voorvertoning mogelijk.
   await page.getByRole('button', { name: /Highlights/ }).click();
-  await expect(page.locator('.rapport-waarschuwing')).toContainText('Er wordt niets vanzelf geschrapt');
+  await expect(page.locator('.rapport-waarschuwing')).toContainText('Vink 4 grafieken uit');
   await expect(page.locator('.rapport-teller')).toHaveText('7 van 3 geselecteerd · vink er 4 uit');
   await expect(page.locator('.gekozen-lijst .rapport-grafiek.valt-weg')).toHaveCount(4);
   await expect(page.getByRole('button', { name: 'Maak voorvertoning', exact: true })).toBeDisabled();
@@ -159,8 +159,8 @@ test('periode, sjablonen en grafiekkeuze werken samen zonder iets stil te schrap
   await page.locator('.gekozen-lijst .rapport-greep').last().dragTo(page.locator('.gekozen-lijst .rapport-greep').first());
   await expect(page.locator('.gekozen-lijst .rapport-grafiek').first()).toHaveAttribute('data-key', laatsteKey);
   await page.setViewportSize(maat);
-  // Het doel staat in beeld, zodat de coach weet waartegen de cijfers gelegd worden.
-  await expect(page.locator('.rapport-doel')).toBeVisible();
+  // Deze klant heeft geen doel of fase: dan staat er geen regel, ook geen uitleg dat er geen is.
+  await expect(page.locator('.rapport-doel')).toHaveCount(0);
 
   await geenOverloop(page);
   expect(fouten).toEqual([]);
@@ -187,7 +187,10 @@ test('de voorvertoning toont de echte PDF en die wordt daarna eenmaal verstuurd'
   await expect(kader.locator('.pdf-viewer-stand')).toContainText(/Pagina 1 van \d+/);
   expect(await kader.locator('canvas').evaluate(c => c.width > 0 && c.height > 0)).toBe(true);
   await expect(page.locator('.rapport-voorvertoning .stil').first()).toContainText('pagina');
-  await expect(page.getByRole('link', { name: 'PDF downloaden', exact: true })).toBeVisible();
+  // Eén knop om te downloaden (onderaan, bij de andere acties) en één om de PDF apart te openen.
+  await expect(page.getByRole('button', { name: 'PDF downloaden', exact: true })).toHaveCount(1);
+  await expect(page.getByRole('link', { name: 'PDF downloaden', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'In nieuw tabblad', exact: true })).toBeVisible();
   // De bevestiging noemt klant, adres, periode en sjabloon.
   await expect(page.locator('.rapport-bevestiging')).toContainText('Sam');
   await expect(page.locator('.rapport-bevestiging')).toContainText(klant.email);
@@ -255,7 +258,7 @@ test('een concept kan later vanuit het klantprofiel worden hervat', async ({ pag
   await expect(page.locator('#rapport-pdf[data-bewaard="ja"] canvas')).toBeVisible({ timeout: 30000 });
   // Zonder ?hervat toont de werkruimte het concept als aanbod, niet als verrassing.
   await page.goto(`${origin}/coach/rapport.html?id=${klant.user.id}`);
-  await expect(page.locator('.rapport-hervat')).toContainText('Er staat nog een concept klaar');
+  await expect(page.locator('.rapport-hervat')).toContainText('Concept van');
   await page.getByRole('button', { name: 'Nieuw beginnen', exact: true }).click();
   await expect(page.locator('.rapport-hervat')).toHaveCount(0);
   await geenOverloop(page);
@@ -355,5 +358,46 @@ test('een wijziging maakt de voorvertoning ongeldig en ordenen wijst de juiste g
   const buitenNa = await page.locator('.gekozen-lijst .rapport-grafiek.valt-weg').first().getAttribute('data-key');
   expect(buitenNa, 'de waarschuwing wijst na het ordenen andere grafieken aan').not.toBe(sleutel);
   expect(buitenVoor).not.toBe(null);
+  expect(fouten).toEqual([]);
+});
+
+test('een concept in de oude vorm (oefening van voor de periode, 55 dagen) gaat open en kan nog verstuurd worden', async ({ page }) => {
+  test.setTimeout(120000);
+  const fouten = []; page.on('pageerror',x=>{if(!/access control checks/.test(x.message))fouten.push(x.message);});
+  // Een Back Squat van lang voor de periode: tot 28/12/2026 was dat de oefening die het rapport vanzelf koos.
+  check(await admin.from('workout_logs').insert({ user_id: klant.user.id, log_date: datum(80), request_id: randomUUID(), data: { status: 'done', workout_name: 'Oud', sets: [{ exercise_id: 'ex_oud', exercise_name: 'Back Squat', set_num: 1, reps: 5, weight_kg: 80 }] } }));
+  await login(page);
+  await page.goto(`${origin}/coach/rapport.html?id=${klant.user.id}`);
+  await expect(page.locator('.rapport-teller')).toHaveText('3 van 3 geselecteerd');
+  await page.getByRole('button', { name: 'Maak voorvertoning', exact: true }).click();
+  await expect(page.locator('#rapport-pdf canvas')).toBeVisible({ timeout: 45000 });
+
+  // Het bewaarde concept terugzetten naar de vorm van voor de wijziging: de oude oefenkeuze, 55 dagen, en
+  // vergelijkingen van de eerste tegen de laatste dag (zonder het veld perWeek).
+  const rij = check(await admin.from('client_reports').select('id,spec').eq('user_id', klant.user.id).eq('status', 'concept').is('superseded_at', null).order('created_at', { ascending: false }).limit(1))[0];
+  const oud = { ...rij.spec, oefeningId: 'ex_oud', grafieken: (rij.spec.grafieken || []).map(g => { const v = { ...(g.vergelijking || {}) }; delete v.perWeek; return { ...g, vergelijking: v, ...(g.key === 'strength' ? { label: 'Back Squat' } : {}) }; }) };
+  check(await admin.from('client_reports').update({ spec: oud, period_from: datum(55), period_to: datum(1) }).eq('id', rij.id));
+
+  await page.goto(`${origin}/coach/rapport.html?id=${klant.user.id}&hervat=${rij.id}`);
+  await expect(page.locator('.melding--ok')).toContainText('hervat', { timeout: 30000 });
+  await expect(page.locator('#periode-van')).toHaveValue(datum(55));
+  await expect(page.locator('#periode-tot')).toHaveValue(datum(1));
+  await expect(page.locator('.rapport-periode-uitkomst')).toHaveText('55 dagen');
+  // De bewaarde PDF staat in beeld en de grafieken van het concept staan er nog.
+  await expect(page.locator('#rapport-pdf[data-bewaard="ja"] canvas')).toBeVisible({ timeout: 30000 });
+  expect(await page.locator('.gekozen-lijst .rapport-grafiek').evaluateAll(n => n.map(x => x.dataset.key))).toEqual(oud.grafieken.map(g => g.key));
+  // De oude oefening viel buiten de periode: het scherm toont de oefening die de klant in de periode deed.
+  await expect(page.locator('#rapport-inhoud')).not.toContainText('Back Squat');
+  await expect(page.locator('.gekozen-lijst')).toContainText('Leg press');
+
+  // Versturen kan zonder eerst iets te wijzigen: de bewaarde PDF gaat mee als bijlage.
+  const voor = verzonden.length;
+  await page.getByRole('button', { name: 'Akkoord & versturen', exact: true }).click();
+  await expect(page.locator('.melding--ok')).toContainText('Verstuurd naar', { timeout: 30000 });
+  expect(verzonden.length - voor).toBe(1);
+  expect(verzonden.at(-1).ontvanger).toBe(klant.email);
+  expect(Buffer.isBuffer(verzonden.at(-1).pdf)).toBe(true);
+  expect(verzonden.at(-1).pdf.subarray(0, 5).toString()).toBe('%PDF-');
+  await geenOverloop(page);
   expect(fouten).toEqual([]);
 });

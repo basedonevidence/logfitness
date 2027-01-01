@@ -80,12 +80,12 @@ test('de klant zoekt een alternatief op naam, spier en materiaal, in het Nederla
  const duur=await page.evaluate(async()=>{const veld=document.getElementById('wissel-zoek'),start=performance.now();for(const vraag of ['p','pr','pre','pres','press','press d','press du','press dum','press dumb','press dumbbell']){veld.value=vraag;veld.dispatchEvent(new Event('input',{bubbles:true}));}return performance.now()-start;});
  expect(duur,`tien zoekvragen duurden ${Math.round(duur)} ms`).toBeLessThan(500);
  await page.screenshot({path:'.local/ui-proof/oefening-zoek-wisselvenster.png'});
- // Een oefening uit openGym kiezen: ze staat op de kaart. Haar notitie staat bij de uitleg, niet op het blad (22/12/2026).
- await zoek.fill('archer pull up');expect((await namen(page))[0]).toBe('Archer Pull Up');
+ // Een oefening uit de lijst kiezen: ze staat op de kaart. Haar notitie staat bij de uitleg, niet op het blad (22/12/2026).
+ await zoek.fill('archer pull up');expect((await namen(page))[0]).toBe('Archer Pull-up');
  await page.locator('#wissel-lijst .wissel-item').first().click();
  // Het blad van de oefening staat meteen op de nieuwe oefening.
- await expect(page.locator('[data-exercise-index="0"]')).toHaveAttribute('aria-label',/^Archer Pull Up loggen/);
- await expect(page.locator('#oefening-body .titel')).toHaveText('Archer Pull Up');
+ await expect(page.locator('[data-exercise-index="0"]')).toHaveAttribute('aria-label',/^Archer Pull-up loggen/);
+ await expect(page.locator('#oefening-body .titel')).toHaveText('Archer Pull-up');
  // Het gewicht hoorde bij de oefening van het schema; de sets en de herhalingen blijven.
  await expect(doel.first()).toHaveText('2 sets van 8');expect(await vakken()).toEqual(['8','','1 tot 10','8','','1 tot 10']);
  await page.locator('#knop-oefenbeeld').click();
@@ -96,7 +96,7 @@ test('de klant zoekt een alternatief op naam, spier en materiaal, in het Nederla
  await page.locator('#oefening-body #knop-wissel').click();
  await page.locator('#wissel-zoek').fill("Boxing Jab");
  expect(await namen(page)).not.toContain("Boxing Jab");
- await page.locator('#wissel-zoek').fill('burpee');expect((await namen(page))[0]).toBe('Burpee');
+ await page.locator('#wissel-zoek').fill('burpee');expect((await namen(page))[0]).toBe('Burpee Pull-up');
  // Geen zijdelingse overloop op een smal scherm.
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
 });

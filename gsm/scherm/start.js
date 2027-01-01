@@ -52,8 +52,9 @@ addEventListener('beforeinstallprompt', gebeurtenis => {
 });
 $('knop-nu-niet').onclick = () => { $('stap-installeer').hidden = $('stap-browser').hidden = $('knop-nu-niet').hidden = true; meld(''); $('stap-begin').hidden = false; klaarzetten(); };
 $('knop-opnieuw').onclick = () => location.reload();
-// Al binnenhalen terwijl iemand zijn naam typt. Lukt dat niet, dan zegt het scherm waarom na een tik op Beginnen.
-const klaarzetten = () => { dienstKlaar().catch(fout => { if (fout.code === 'GEEN_DIENST' && !wat.alsApp) toonAndereBrowser(); }); };
+// Al binnenhalen terwijl iemand zijn naam typt. Lukt dat niet, dan zegt het scherm waarom na een tik op Beginnen. Kent de
+// browser de app niet meer maar staan haar gegevens er nog, dan gaat het scherm vanzelf verder zodra ze weer klaarstaat.
+const klaarzetten = () => { dienstKlaar().then(async () => { if (await toestel.gebruiker() && !$('knop-begin').disabled) location.replace('/app/'); }).catch(fout => { if (fout.code === 'GEEN_DIENST' && !wat.alsApp) toonAndereBrowser(); }); };
 
 const mislukt = fout => meld(t('Dit lukte niet: {fout}', { fout: t(fout.message) }), true);
 // Van taal wisselen herlaadt het scherm. Dat en beginnen sluiten elkaar uit.
@@ -62,7 +63,8 @@ async function doe(werk) {
   for (const knop of knoppen) knop.disabled = true;
   talen.inert = true;
   meld(t('App klaarzetten…'));
-  try { await wachtOpDienst(() => meld(t('Dit duurt lang. Sluit de app en open ze opnieuw.'))); await werk(); } catch (fout) { for (const knop of knoppen) knop.disabled = false; talen.inert = false; mislukt(fout); }
+  // Staan er toch al gegevens, dan gaat het verder in de app. Een back-up terugzetten kan pas als die gewist zijn.
+  try { await wachtOpDienst(() => meld(t('Dit duurt lang. Sluit de app en open ze opnieuw.'))); await werk(); } catch (fout) { if (await toestel.gebruiker().catch(() => null)) return location.replace('/app/'); for (const knop of knoppen) knop.disabled = false; talen.inert = false; mislukt(fout); }
 }
 $('stap-begin').onsubmit = gebeurtenis => { gebeurtenis.preventDefault(); void doe(() => begin($('voornaam').value, new FormData($('stap-begin')).get('schema'))); };
 // Eerst leegmaken: Safari zegt niets als iemand na een mislukte poging hetzelfde bestand nog eens kiest.

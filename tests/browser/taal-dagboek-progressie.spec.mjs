@@ -99,7 +99,7 @@ test('Nederlands blijft zoals het was: Progressie en het Dagboek, zonder dat het
  expect(await page.locator('main').getAttribute('lang')).toBeNull();
  await expect(page.locator('.prog-kop h1')).toHaveText('Progressie');await expect(page.locator('.prog-deel')).toHaveAttribute('aria-label','Delen');
  await expect(page.locator('.prog-coach-kop')).toHaveText('Van je coach, vandaag');await expect(page.locator('.prog-coach-regel')).toHaveText('Sterker dan vorige week. Hou dit vol.');
- await expect(page.locator('.prog-zin')).toHaveText('Je bench press ging in vier weken van 70 naar 82,5 kg.');
+ await expect(page.locator('.kal-som dt')).toHaveText(['Training','Voeding','Beweging']);
  // Sam logt geen eten: een kaart zonder gegevens staat er niet.
  await expect(page.locator('.prog-kaart-naam')).toHaveText(['Gewicht','Kracht','Training']);
  await expect(page.locator('.prog-kaart strong')).toHaveText(['80,7 kg','Gaat vooruit',/^1(,5)? per week$/]);
@@ -159,7 +159,7 @@ test('English: Progressie en al haar pagina’s staan in het Engels; de feedback
  await expect(kop).toHaveText('Progress');
  // De regel van de coach: de vaste tekst is Engels, wat de coach schreef niet.
  await expect(page.locator('.prog-coach-kop')).toHaveText('From your coach, today');await expect(page.locator('.prog-coach-regel')).toHaveText('Sterker dan vorige week. Hou dit vol.');
- await expect(page.locator('.prog-zin')).toHaveText('Your bench press went from 70 to 82.5 kg in four weeks.');
+ await expect(page.locator('.kal-som dt')).toHaveText(['Training','Nutrition','Activity']);
  await expect(page.locator('.prog-kaart-naam')).toHaveText(['Weight','Strength','Training']);
  await expect(page.locator('.prog-kaart strong')).toHaveText(['80.7 kg','Improving',/^1(\.5)? per week$/]);
  await expect(page.locator('.prog-kaart-zin')).toHaveText([`0.2 kg less since ${gisteren}`,'2 of your 3 exercises','5 workouts in 90 days']);
@@ -207,6 +207,7 @@ test('English: Progressie en al haar pagina’s staan in het Engels; de feedback
  await expect(venster.locator('.prog-verloop b')).toHaveText('Improving');await expect(venster.locator('.prog-verloop span')).toHaveText('From 77.5 kg × 5 to 82.5 kg × 5.');
  await expect(venster.locator('.prog-uitleg')).toHaveText('Your heaviest set, each time.');
  await expect(venster.locator('.prog-stap')).toHaveAttribute('aria-label',`${BENCH}: from 70 kg × 5 (${voluit(dag(28),'en-GB')}) to 82.5 kg × 5 (${laatst})`);
+ await venster.locator('.prog-historiek-knop').click();
  await expect(venster.locator('thead th')).toHaveText(['All time','30 days']);
  await expect(venster.locator('tbody th')).toHaveText(['Heaviest set','Estimated max','Most volume']);
  await expect(venster.locator('tbody tr').nth(1).locator('td strong').first()).toHaveText('96.3 kg');
@@ -263,7 +264,7 @@ test('English: Progressie en al haar pagina’s staan in het Engels; de feedback
  // Terug naar Nederlands: Progressie staat er weer zoals voorheen.
  await page.evaluate(()=>localStorage.setItem('mdk2-taal','nl'));
  await open();
- await expect(page.locator('.prog-kaart-naam')).toHaveText(['Gewicht','Kracht','Training']);await expect(page.locator('.prog-zin')).toHaveText('Je bench press ging in vier weken van 70 naar 82,5 kg.');
+ await expect(page.locator('.prog-kaart-naam')).toHaveText(['Gewicht','Kracht','Training']);await expect(page.locator('.kal-som dt')).toHaveText(['Training','Voeding','Beweging']);
  await expect(page).toHaveTitle('Progressie | MDK');expect(await page.locator('main').getAttribute('lang')).toBeNull();
  await open('?deel=kracht&toon=records');await expect(page.locator('.prog-record-zin').first()).toHaveText('82,5 kg, 5 keer. Je vorige record was 80 kg.');
  expect(fouten).toEqual([]);

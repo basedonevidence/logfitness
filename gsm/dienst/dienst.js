@@ -1,7 +1,7 @@
 // De service worker van de telefoonversie. Hij doet twee dingen:
 //   1. de databank op het toestel en alles wat anders de server doet (server.js);
 //   2. de voorraad: de app werkt daarna zonder internet. De tekeningen volgen op de achtergrond, in pakketjes; een
-//      video komt binnen als je ze bekijkt en blijft dan staan.
+//      video komt binnen als je ze bekijkt en blijft dan staan, tot een versie met andere video's.
 // gsm/bouw.mjs bundelt dit bestand tot /sw.js en zet er de lijst met bestanden voor.
 import { createClient } from '/assets/vendor/supabase-js.mjs';
 import { createLogHandler } from '../../lib/server/log-handler.mjs';
@@ -13,8 +13,8 @@ import { gewoon, haalBestand } from './haal.js';
 import { nietHier } from './handler.js';
 import { ruimOp } from './opruimen.js';
 
-const { versie, beeld, kern, pakken } = self.__BOUW__;
-const KERN_KAST = `logfit-kern-${versie}`, BEELD_KAST = `logfit-beeld-${beeld}`, VIDEO_KAST = 'logfit-video', FOTO_KAST = 'logfit-fotos';
+const { versie, beeld, video: reeks, kern, pakken } = self.__BOUW__;
+const KERN_KAST = `logfit-kern-${versie}`, BEELD_KAST = `logfit-beeld-${beeld}`, VIDEO_KAST = `logfit-video-${reeks}`, FOTO_KAST = 'logfit-fotos';
 const kasten = new Map();
 const kast = naam => kasten.get(naam) || kasten.set(naam, caches.open(naam).catch(fout => { kasten.delete(naam); throw fout; })).get(naam);
 const pauze = ms => new Promise(klaar => setTimeout(klaar, ms));
@@ -81,16 +81,22 @@ self.addEventListener('message', gebeurtenis => {
   if (gebeurtenis.data === 'neem-over') gebeurtenis.waitUntil(self.clients.claim());
 });
 
-const uitKast = async (naam, pad) => {
+const uitKast = async (naam, pad, adres = pad) => {
   try { const er = await (await kast(naam)).match(pad); if (er) return er; }
-  catch { kasten.delete(naam); return gewoon(await fetch(pad)); }
+  catch { kasten.delete(naam); return gewoon(await fetch(adres)); }
   // Lukt het bewaren niet, bijvoorbeeld omdat de telefoon vol is, dan zie je het nog altijd.
-  const antwoord = gewoon(await fetch(pad)); if (antwoord.ok) await (await kast(naam)).put(pad, antwoord.clone()).catch(() => {});
+  const antwoord = gewoon(await fetch(adres)); if (antwoord.ok) await (await kast(naam)).put(pad, antwoord.clone()).catch(() => {});
   return antwoord;
 };
+// Een uitlegvideo is rechtop een ander bestand dan gekanteld. Zonder internet is de vorm die je al bekeek beter dan niets.
+const inVoorraad = async pad => (await kast(VIDEO_KAST)).match(pad);
+const andereVorm = pad => pad.includes('/uitleg/') ? pad.replace('/uitleg/', '/uitleg-hoog/') : pad.replace('/uitleg-hoog/', '/uitleg/');
+// Een opnieuw gemaakte video heeft dezelfde naam, en de browser en de servers van de website onthouden de vorige nog even.
+// Met de reeks erachter is het een nieuw adres.
+const haalVideo = pad => uitKast(VIDEO_KAST, pad, `${pad}?${reeks}`).catch(async fout => { const er = await inVoorraad(andereVorm(pad)); if (er) return er; throw fout; });
 // Safari vraagt een video in stukjes. Uit de voorraad moet dat stukje dus zelf geknipt worden.
 async function video(vraag, pad) {
-  const antwoord = await uitKast(VIDEO_KAST, pad), stuk = /bytes=(\d*)-(\d*)/.exec(vraag.headers.get('range') || '');
+  const antwoord = await haalVideo(pad), stuk = /bytes=(\d*)-(\d*)/.exec(vraag.headers.get('range') || '');
   if (!antwoord.ok || !stuk) return antwoord;
   const alles = await antwoord.blob(), van = stuk[1] ? Number(stuk[1]) : Math.max(0, alles.size - Number(stuk[2])), tot = stuk[1] && stuk[2] ? Math.min(Number(stuk[2]), alles.size - 1) : alles.size - 1;
   return new Response(alles.slice(van, tot + 1), { status: 206, headers: { 'Content-Type': 'video/mp4', 'Accept-Ranges': 'bytes', 'Content-Range': `bytes ${van}-${tot}/${alles.size}`, 'Content-Length': String(tot - van + 1) } });
@@ -100,10 +106,11 @@ self.addEventListener('fetch', gebeurtenis => {
   if (url.origin !== self.location.origin) return;
   if (url.pathname.startsWith(`${VOOR}/`) || /^\/api\/v2\/(log|account|media)(\/|$)/.test(url.pathname)) return gebeurtenis.respondWith(server.antwoord(verzoek));
   if (url.pathname.startsWith('/api/')) return gebeurtenis.respondWith(nietHier('Dit zit niet in de versie op je toestel.'));
+  const pad = url.pathname.endsWith('/') ? `${url.pathname}index.html` : url.pathname, isVideo = /^\/data\/exercise-video\/.+\.mp4$/.test(pad);
+  if (isVideo && verzoek.method === 'HEAD') return gebeurtenis.respondWith(inVoorraad(pad).then(er => er ? new Response(null) : fetch(verzoek)));
   if (verzoek.method !== 'GET') return;
-  const pad = url.pathname.endsWith('/') ? `${url.pathname}index.html` : url.pathname;
   if (Object.hasOwn(kern, pad)) gebeurtenis.respondWith(uitKast(KERN_KAST, pad));
   else if (pad.startsWith('/foto/')) gebeurtenis.respondWith(fotos.haal(pad.slice(6)).then(er => er || new Response(null, { status: 404 })));
   else if (/^\/data\/(exercise-(art|anim)|oefening-beeld)\//.test(pad)) gebeurtenis.respondWith(uitKast(BEELD_KAST, pad));
-  else if (/^\/data\/exercise-video\/.+\.mp4$/.test(pad)) gebeurtenis.respondWith(video(verzoek, pad));
+  else if (isVideo) gebeurtenis.respondWith(video(verzoek, pad));
 });

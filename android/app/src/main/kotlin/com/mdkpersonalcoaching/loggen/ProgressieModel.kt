@@ -58,8 +58,11 @@ suspend fun Rest.alles(tabel: String, wie: String, vraag: Map<String, String>): 
 
 // --- wat de server zegt; zijn teksten staan letterlijk op het scherm
 
+class Inname(val stof: String, val gemiddeld: Double, val doel: Double?)
 /** Eén kaart op het hoofdscherm: een getal, een korte zin en een kleine lijn of staven. */
 class ProgKaart(j: JsonElement) {
+    /** Bij Voeding: hoeveel je gemiddeld per dag eet van elke stof, naast je doel als dat er is. Een oudere kopie heeft dit niet. */
+    val inname = j["inname"].lijst.mapNotNull { rij -> Inname(rij["stof"].tekst ?: return@mapNotNull null, rij["gemiddeld"].getal ?: return@mapNotNull null, rij["doel"].getal) }
     val getal = j["getal"].tekst.orEmpty(); val zin = j["zin"].tekst.orEmpty()
     val staven = j["grafiek"]["vorm"].tekst == "staaf"; val punten = j["grafiek"]["punten"].lijst.mapNotNull { it.getal }; val doel = j["grafiek"]["doel"].getal
 }
@@ -68,7 +71,6 @@ class ProgOverzicht(j: JsonElement?) {
     /** Er valt nog niets te tonen: dan staat er één kaart die zegt wat er komt. */
     val nieuw = j["nieuw"].waar == true
     val coachDatum = j["coach"]["datum"].tekst; val coachRegel = j["coach"]["regel"].tekst.orEmpty()
-    val zin = j["zin"]["tekst"].tekst.orEmpty()
     private val kaarten = j["kaarten"]
     val gewicht = kaarten["gewicht"]?.let(::ProgKaart); val kracht = kaarten["kracht"]?.let(::ProgKaart); val training = kaarten["training"]?.let(::ProgKaart); val voeding = kaarten["voeding"]?.let(::ProgKaart)
     val gewichtVerborgen = j["gewicht_verborgen"].waar == true
@@ -188,6 +190,8 @@ class ProgressieModel(private val kern: Kern) : ViewModel() {
     val voeding = bron { rijen("nutrition_logs", "progressie-voeding", "id,log_date,data", 90).let { it.waarde.lijst to it.standVan } }
     /** Alles wat je ooit logde. Dat is veel, dus enkel als je erom vraagt. */
     val voedingHeel = bron { rijen("nutrition_logs", "progressie-voeding-heel", "id,log_date,data").let { it.waarde.lijst to it.standVan } }
+    /** Enkel voor de naam van het programma bij een training. */
+    val programmas = bron { kern.kopie.met(wie, "progressie-programmas") { rest.alles("programs", wie, mapOf("select" to "id,data", "order" to "id.desc")) }.let { it.waarde.lijst to it.standVan } }
     /** De laatste rij met doelen, ook die voor de voeding; JsonNull als er geen is. */
     val doelRij = bron { kern.kopie.met(wie, "progressie-doelrij") { doelRij() ?: JsonNull }.let { it.waarde to it.standVan } }
     val doelen = bron { kern.kopie.met(wie, "progressie-doelen") { Api(kern.sessie).get("log/doelen", mapOf("vandaag" to vandaag)) }.let { it.waarde["doelen"].lijst.mapNotNull(Doel::lees) to it.standVan } }
@@ -200,7 +204,7 @@ class ProgressieModel(private val kern: Kern) : ViewModel() {
     // Koos de klant een ander lichaam terwijl we het nog aan het vragen waren, dan geldt zijn keuze.
     val figuur = bron { val w = leesLichaam().let { if (kern.geheugen.lees("lichaam-wacht") != null) hier() ?: it else it }; Figuur(w, leesKaart(w) ?: throw AppFout(geenSpieren())) to null }
     private fun geenSpieren() = t("De spieren laden lukt even niet. Controleer je verbinding en probeer opnieuw.")
-    private val alle = listOf(overzicht, gewicht, kracht, trainingen, maten, voeding, voedingHeel, doelRij, doelen, coach)
+    private val alle = listOf(overzicht, gewicht, kracht, trainingen, maten, voeding, voedingHeel, programmas, doelRij, doelen, coach)
     private var opgewarmd = false
     private var ledenOp = 0L
     private var stuurt: Job? = null
@@ -234,12 +238,23 @@ class ProgressieModel(private val kern: Kern) : ViewModel() {
         opgewarmd = true
         viewModelScope.launch {
             // Komt er iets van een kopie, dan is er geen verbinding: de rest zou ook stranden.
-            for (bron in listOf(kracht, gewicht, trainingen, maten, doelRij, catalogus, figuur, voeding)) { if (overzicht.standVan != null) { opgewarmd = false; return@launch }; bron.wacht(); if (bron.standVan != null) { opgewarmd = false; return@launch } }
+            for (bron in listOf(kracht, gewicht, trainingen, maten, doelRij, catalogus, figuur, voeding, programmas)) { if (overzicht.standVan != null) { opgewarmd = false; return@launch }; bron.wacht(); if (bron.standVan != null) { opgewarmd = false; return@launch } }
         }
     }
 
     // --- wat onder de vier kaarten staat. Het zijn extra's: lukt er een niet, dan blijft dat deel weg.
 
+    /** Waar de klant in de kalender op het hoofdscherm gebleven is, en wat er per dag gelogd is. */
+    var kalender by mutableStateOf(KalStand(vandaag))
+    var kalenderDagen by mutableStateOf<Map<String, KalDag>>(emptyMap()); private set
+    /** De voeding van voor de laatste 90 dagen is ook gelezen: pas dan mag de kalender zeggen dat er toen niets gelogd werd. */
+    var voedingBekend by mutableStateOf(false); private set
+    /** Er is geweten wat er per dag gelogd is. */
+    var kalenderBekend by mutableStateOf(false); private set
+    /** De kalender hoeft nergens meer op te wachten: het is geweten, of het lukte niet. */
+    val kalenderKlaar get() = kalenderBekend || listOf(trainingen, maten, voeding).any { it.waarde == null && it.klaar }
+    /** Waarop je kunt zoeken: de programma's waarmee je trainde, en dan je oefeningen, telkens het laatst gedane eerst. */
+    var zoekbaar by mutableStateOf<List<Zoekbaar>>(emptyList()); private set
     /** Je lijnen van begin tot nu. Leeg: te weinig punten. */
     var langGewicht by mutableStateOf<List<PLang>>(emptyList()); private set
     var langTraining by mutableStateOf(LangTraining(emptyList(), emptyList())); private set
@@ -251,9 +266,14 @@ class ProgressieModel(private val kern: Kern) : ViewModel() {
 
     /** De kaarten staan er: vraag nu wat eronder hoort. Verandert er iets, dan rekenen de delen zichzelf opnieuw uit. */
     fun vraagOnder(context: Context) {
-        listOf(trainingen, maten, catalogus, figuur).forEach { it.vraag() }
+        listOf(trainingen, maten, voeding, programmas, catalogus, figuur).forEach { it.vraag() }
         if (volgt) return
         volgt = true
+        volg({
+            val r = trainingen.waarde?.rijen; val m = maten.waarde?.dagboek; val heel = voedingHeel.waarde; val v = heel ?: voeding.waarde
+            if (r == null || m == null || v == null) null else Triple(vandaag, heel != null, listOf(r, v, m))
+        }, { (dag, heel, l) -> Triple(dag, heel, KalenderRekenen.perDag(l[0], l[1], l[2], dag)) }) { (dag, heel, dagen) -> kalenderDagen = dagen; voedingBekend = heel; kalender = kalender.ververs(dagen, dag); kalenderBekend = true }
+        volg({ trainingen.waarde?.let { Triple(it, programmas.waarde.orEmpty(), vandaag) } }, { (r, p, dag) -> KalenderRekenen.programmas(r.rijen, p, dag) + r.oefeningen.map { Zoekbaar(false, it.sleutel, it.naam, it.laatste) } }) { zoekbaar = it }
         volg({ maten.waarde?.let { it.gewicht to vandaag } }, { (reeks, dag) -> Progressie.langGewicht(reeks, dag) }) { langGewicht = it }
         volg({ trainingen.waarde?.let { it.rijen to vandaag } }, { (rijen, dag) -> Progressie.langTraining(rijen, dag) }) { langTraining = it }
         // De spierenkaart heeft de oefenlijst en de tekening nodig. Lukt dat niet, dan staan de twee andere er gewoon.

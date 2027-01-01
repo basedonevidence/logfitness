@@ -150,9 +150,10 @@ function trainingSeries(rows,series) {
       if (amount===null) missing++; else {valid++;total+=amount;}
       if (!identity) continue;
       exercises.set(identity.id,identity);
-      if (!groups.has(identity.id)) groups.set(identity.id,{sets:[],valid:0,missing:0,volume:0});
+      if (!groups.has(identity.id)) groups.set(identity.id,{sets:[],valid:0,missing:0,volume:0,herh:null});
       const group=groups.get(identity.id);
       if(amount===null)group.missing++;else{group.valid++;group.volume+=amount;}
+      if(reps!==null&&(group.herh===null||reps>group.herh))group.herh=reps;
       if(kg!==null&&reps!==null)group.sets.push({kg,reps,setNum:set.set_num??null,e1rm:estimateOneRepMax(kg,reps)});
     }
     const sessionId=row.id??row.request_id??`${row.date}:${sessions.length}`,sessionName=data.workout_name||data.training||'Workout';
@@ -160,12 +161,13 @@ function trainingSeries(rows,series) {
     const volumePoint=point(row,valid?round(total):null,{...common,partial:missing>0||!sets.length});
     series.sessionVolume.push(volumePoint);sessions.push({...volumePoint,name:sessionName});
     for (const [id,group] of groups) {
-      if (!strength[id])strength[id]={topSet:[],e1rm:[],volume:[]};
+      if (!strength[id])strength[id]={topSet:[],e1rm:[],volume:[],herh:[]};
       const top=[...group.sets].sort((a,b)=>b.kg-a.kg||b.reps-a.reps)[0];
       const estimate=[...group.sets].filter(set=>set.e1rm!==null).sort((a,b)=>b.e1rm-a.e1rm)[0];
       const extra={sessionId,sessionName,partial:group.missing>0,exerciseId:id};
       if (top)strength[id].topSet.push(point(row,top.kg,{...extra,reps:top.reps,setNum:top.setNum}));
       if (estimate)strength[id].e1rm.push(point(row,estimate.e1rm,{...extra,reps:estimate.reps,weight:estimate.kg,setNum:estimate.setNum,estimated:true,formula:estimate.reps===1?'Gelogde enkele herhaling':'Epley: gewicht × (1 + reps / 30)'}));
+      if (group.herh!==null)strength[id].herh.push(point(row,group.herh,extra));
       strength[id].volume.push(point(row,group.valid?round(group.volume):null,{...extra,knownSets:group.valid,unknownSets:group.missing}));
     }
   }

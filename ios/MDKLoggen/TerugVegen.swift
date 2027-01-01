@@ -115,12 +115,12 @@ final class TerugVeeg: NSObject, UIGestureRecognizerDelegate {
         return boven === begin ? nil : boven
     }
 
-    /// Een schuif, een veld waarin je net tekst typte, of iets wat zelf opzij beweegt en nog niet aan zijn begin staat:
+    /// Een grafiek waar je met je vinger over schuift, een schuif, een veld waarin je net tekst typte, of iets wat zelf opzij beweegt en nog niet aan zijn begin staat:
     /// daar is vegen al iets anders.
     private static func eigenBeweging(_ vlak: UIView?) -> Bool {
         var hier = vlak
         while let nu = hier {
-            if nu is UISlider || (nu.isFirstResponder && (nu as? UIKeyInput)?.hasText == true) { return true }
+            if nu is ProgressieSchuifVlak || nu is UISlider || (nu.isFirstResponder && (nu as? UIKeyInput)?.hasText == true) { return true }
             if let rol = nu as? UIScrollView, rol.isScrollEnabled, rol.contentSize.width > rol.bounds.width + 1, rol.contentOffset.x > 1 - rol.adjustedContentInset.left { return true }
             hier = nu.superview
         }

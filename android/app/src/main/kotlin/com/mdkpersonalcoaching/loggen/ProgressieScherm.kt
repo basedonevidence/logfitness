@@ -1,5 +1,5 @@
-// Progressie (22/12/2026, werklijst nrs. 16 en 26, zelfde opbouw als app/progressie.html): een hoofdscherm dat in één zin
-// zegt hoe het gaat, met vier kaarten eronder. Een tik op een kaart opent de rest: Gewicht, Kracht, Training en Voeding.
+// Progressie (22/12/2026, werklijst nrs. 16 en 26, zelfde opbouw als app/progressie.html): een hoofdscherm met een kalender
+// (ProgressieKalender.kt, schets van Max van 26/12/2026) en vier kaarten eronder. Een tik op een kaart opent de rest: Gewicht, Kracht, Training en Voeding.
 // Onder de kaarten staan je lijn van begin tot nu, je spieren en je deelkaarten (ProgressieOnder.kt). Dit bestand is de
 // wijzer (welk pad welke pagina is, en waar de weg terug heen gaat) met het hoofdscherm, Jouw doelen en Van je coach. Wat de
 // kaarten zeggen, rekent de server uit.
@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -47,8 +48,11 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -59,10 +63,13 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonElement
 
+/** Het pad van het aparte scherm van één dag: "dag/2026-12-26". */
+const val KALENDERDAG = "dag"
+
 /** De naam van een pagina: haar titel, en wat er staat bij de weg terug ernaartoe. */
 fun progressieNaam(pad: String) = when (pad) {
     "" -> t("Progressie"); "gewicht" -> t("Gewicht"); "kracht" -> t("Kracht"); "kracht/oefeningen" -> t("Alle oefeningen"); "kracht/records" -> t("Records"); "spieren", "kracht/spieren" -> t("Spieren")
-    "kracht/trainingen" -> t("Vorige trainingen"); "voeding" -> t("Voeding"); "doelen" -> t("Jouw doelen"); "dagboek" -> t("Dagboek"); "feedback" -> t("Van je coach"); else -> t("Training")
+    "kracht/trainingen" -> t("Vorige trainingen"); "voeding" -> t("Voeding"); "doelen" -> t("Jouw doelen"); "dagboek" -> t("Dagboek"); "feedback" -> t("Van je coach"); else -> if (pad.startsWith("$KALENDERDAG/")) t("Kalender") else t("Training")
 }
 
 /**
@@ -72,6 +79,7 @@ fun progressieNaam(pad: String) = when (pad) {
 fun progressieOuder(pad: String): String? {
     if (pad.isEmpty()) return null
     if (pad.startsWith("kracht/training/")) return "kracht/trainingen"
+    if (pad.startsWith("$KALENDERDAG/")) return ""
     val delen = pad.split('/')
     // Een dag uit "Alle metingen" gaat terug naar de lijst. Een andere dag bij "Meting" is nog altijd diezelfde pagina.
     val weg = if (isMeting(pad) && Progressie.geldig(delen.last()) && delen[delen.size - 2] == METING) 2 else 1
@@ -111,7 +119,7 @@ fun ProgressieTab(kern: Kern, pad: String, ga: (String) -> Unit, naar: (Tab) -> 
                 "doelen" -> DoelenPagina(model, weg)
                 "dagboek" -> DagboekPagina(kern, model, weg)
                 "feedback" -> CoachPagina(model, weg)
-                else -> if (pad.startsWith("kracht/training/")) EenTraining(model, weg, pad.substringAfterLast('/')) else Hoofdscherm(model, weg)
+                else -> if (pad.startsWith("kracht/training/")) EenTraining(model, weg, pad.substringAfterLast('/')) else if (pad.startsWith("$KALENDERDAG/")) DagPagina(model, weg, pad.substringAfterLast('/').takeIf(Progressie::geldig) ?: model.vandaag) else Hoofdscherm(model, weg)
             }
         }
     }
@@ -131,7 +139,7 @@ private fun Hoofdscherm(model: ProgressieModel, weg: Weg) {
         val doelen = model.lid || model.doelRij.waarde?.let(ProgressieDetail::heeftDoelen) == true
         if (stand.nieuw) { NieuweKlant(weg); if (model.lid) KleineRijen(4.dp) { KleineRij(t("Jouw doelen")) { weg.ga("doelen") } }; return@ProgPagina }
         if (stand.coachRegel.isNotEmpty()) CoachKaart(stand) { weg.ga("feedback") }
-        if (stand.zin.isNotEmpty()) Zin(stand.zin, 21.sp, Modifier.padding(start = 2.dp, end = 2.dp, top = 14.dp, bottom = 4.dp), gewicht = FontWeight.SemiBold, regel = 28.5.sp)
+        KalenderBlok(model, weg)
         Column(Modifier.padding(top = 8.dp), Arrangement.spacedBy(8.dp)) {
             // Een kaart zonder gegevens komt niet: een leeg vak zegt niets.
             if (!model.verborgen) stand.gewicht?.let { Kaart(t("Gewicht"), it) { weg.ga("gewicht") } }
@@ -139,7 +147,7 @@ private fun Hoofdscherm(model: ProgressieModel, weg: Weg) {
             stand.training?.let { Kaart(t("Training"), it) { weg.ga("training") } }
             stand.voeding?.let { Kaart(t("Voeding"), it) { weg.ga("voeding") } }
         }
-        VanBegin(model)
+        VanBegin(model, weg)
         SpierDeel(model, weg)
         DeelKaarten(model) { delen = it }
         // Wat maar enkelen nodig hebben, staat klein onderaan en blijft zo één tik ver.
@@ -173,12 +181,30 @@ private fun Kaart(naam: String, kaart: ProgKaart, tik: () -> Unit) = Row(
 ) {
     Column(Modifier.weight(1f)) {
         Tekst(naam, 14.sp, kleur = Vlak.dim, regel = 19.sp)
+        if (kaart.inname.isNotEmpty()) { InnameLijst(kaart.inname); return@Column }
         Tekst(kaart.getal, 23.sp, gewicht = FontWeight.Bold, regel = 28.5.sp)
         if (kaart.zin.isNotEmpty()) Zin(kaart.zin, 13.5.sp, kleur = Vlak.dim, regel = 18.sp)
     }
     // Bij heel grote letters gaat de zin voor op de tekening.
     if (!krap()) MiniGrafiek(kaart.staven, kaart.punten, kaart.doel, Modifier.padding(start = 8.dp))
     Box(Modifier.padding(start = 8.dp)) { VlakPijl() }
+}
+
+/** Bij Voeding staat wat je gemiddeld per dag eet naast je doel, per stof: "1.300 / 2.000". */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun InnameLijst(inname: List<Inname>) = Column(Modifier.widthIn(max = 250.dp), Arrangement.spacedBy(3.dp)) {
+    fun stof(id: String) = when (id) { "kcal" -> t("Kcal"); "eiwit" -> t("Eiwitten"); "kh" -> t("Koolhydraten"); "vet" -> t("Vet"); "vezels" -> t("Vezels"); else -> null }
+    Tekst(t("Gem. inname per dag"), 14.sp, Modifier.padding(bottom = 3.dp), Vlak.dim, regel = 19.sp)
+    inname.forEach { rij ->
+        FlowRow(Modifier.fillMaxWidth().semantics(mergeDescendants = true) { }, Arrangement.SpaceBetween) {
+            Tekst(stof(rij.stof) ?: return@FlowRow, 15.sp, Modifier.padding(end = 10.dp), regel = 20.sp)
+            Tekst(buildAnnotatedString {
+                withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(ProgressieDetail.heel(rij.gemiddeld)) }
+                rij.doel?.let { withStyle(SpanStyle(Vlak.dim)) { append(" / ${ProgressieDetail.heel(it)}") } }
+            }, 15.sp, regel = 20.sp, regels = 1)
+        }
+    }
 }
 
 @OptIn(ExperimentalLayoutApi::class)

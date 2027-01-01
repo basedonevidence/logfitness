@@ -31,3 +31,5 @@ export const MENU_ICONEN=Object.freeze({
  zaken:klein('<path d="M5 20V5.4a1 1 0 0 1 1-1h7a1 1 0 0 1 1 1V20M14 10h4a1 1 0 0 1 1 1v9M3.5 20h17M8 8.4h3M8 12h3M8 15.6h3"/>'),
  terug:klein('<path d="M9.4 5.6 4 11l5.4 5.4M4 11h10.4a5.6 5.6 0 0 1 5.6 5.6v2"/>'),
 });
+// Iemand die stapt: beweging op de doelkaart van het beginscherm en op de kalender van Progressie.
+export const WANDELAAR='<svg viewBox="0 0 24 24" focusable="false" aria-hidden="true"><circle cx="13.2" cy="3.9" r="1.9"/><path d="M12.4 8.6 10.8 14l3.4 2.9 1.2 4.6M10.8 14l-1.2 4-2.9 3.2M8 12.4l.9-3 3.5-.8 2.2 2.9 2.8 1"/></svg>';

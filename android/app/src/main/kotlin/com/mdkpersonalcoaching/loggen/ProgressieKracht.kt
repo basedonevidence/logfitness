@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -26,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -77,15 +79,19 @@ fun OefeningenPagina(model: ProgressieModel, weg: Weg) {
 }
 
 /** Eén oefening: hoe het gaat, de beste set van elke keer als lijn, en het beste ooit en van de laatste 30 dagen. */
+/**
+ * Boven de grafiek kies je je zwaarste set of je volume (schets van Max, 26/12/2026). Je beste sets en elke keer dat je de
+ * oefening deed, zitten achter de knop "Volledige historiek".
+ */
 @Composable
-private fun OefeningBlad(model: ProgressieModel, sleutel: String, sluit: () -> Unit) {
+fun OefeningBlad(model: ProgressieModel, sleutel: String, sluit: () -> Unit) {
     // Waar de sets staan, is een andere bron dan de lijst op de pagina.
     LaunchedEffect(Unit) { model.trainingen.vraag(); model.doelRij.vraag() }
     val o = model.trainingen.waarde?.oefeningen?.firstOrNull { it.sleutel == sleutel }
     val naam = o?.naam ?: model.kracht.waarde?.alle?.firstOrNull { it.id == sleutel }?.naam ?: t("Oefening")
     VlakBlad(sluit, naam) {
         when {
-            o != null -> OefeningInhoud(o, model.doelRij.waarde)
+            o != null -> OefeningInhoud(o, model.doelRij.waarde, remember(model.trainingen.waarde, sleutel) { KalenderRekenen.historiek(model.trainingen.waarde?.rijen.orEmpty(), sleutel) })
             model.trainingen.waarde != null -> Stil(t("Van deze oefening staan er nog geen sets."), 0.dp)
             model.trainingen.klaar -> VlakMelding(model.trainingen.fout.orEmpty(), t("Opnieuw proberen")) { model.trainingen.laad() }
             else -> Stil(t("Progressie laden…"), 0.dp)
@@ -95,7 +101,7 @@ private fun OefeningBlad(model: ProgressieModel, sleutel: String, sluit: () -> U
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ColumnScope.OefeningInhoud(o: OefenOverzicht, doelen: JsonElement?) {
+private fun ColumnScope.OefeningInhoud(o: OefenOverzicht, doelen: JsonElement?, keren: List<OefenKeer>) {
     o.verloop?.let { v ->
         FlowRow(Modifier.fillMaxWidth().semantics(mergeDescendants = true) { }, Arrangement.spacedBy(10.dp)) {
             Tekst(ProgressieDetail.groep(ProgressieDetail.groepVan(v.status)), 16.sp, Modifier.alignByBaseline(), if (v.status == "sterker") Kleur.accent else Kleur.tekst, FontWeight.SemiBold, regel = 24.sp)
@@ -103,17 +109,48 @@ private fun ColumnScope.OefeningInhoud(o: OefenOverzicht, doelen: JsonElement?) 
             Tekst(if (v.status == "plateau") t("Je beste set blijft {recent}.", "recent" to recent) else t("Van {eerder} naar {recent}.", "eerder" to Progressie.setTekst(v.eerderKg, v.eerderReps), "recent" to recent), 16.sp, Modifier.alignByBaseline(), Vlak.dim, regel = 24.sp)
         }
     }
-    val doel = DoelenRegels.van(doelen, "doel_oefening_kg")?.takeIf { o.gewogen && ProgressieDetail.zelfdeNaam(o.naam, DoelenRegels.oefening(doelen)) }
-    val lijn = ProgressieDetail.lijn(o)
-    ProgressieDetail.waardeVlak(lijn.map { ProgressieDetail.waarde(o, it) }, doel)?.let { vlak ->
-        val eerste = lijn.first(); val laatste = lijn.last(); val van = Opmaak.datumInZin(eerste.datum); val tot = Opmaak.datumInZin(laatste.datum)
-        fun waarde(s: OefenSessie) = if (o.gewogen) "${Progressie.nl(s.topKg)} kg" else Progressie.herhalingen(s.topReps)
-        Uitleg(if (o.gewogen) t("Je zwaarste set, elke keer.") else t("Je beste set, elke keer."), if (o.verloop == null) 0.dp else 6.dp)
+    val dagen = remember(o) { o.reeks.map { it.datum }.toSet() }
+    val sets = ProgressieDetail.lijn(o).map { LijnPunt(it.datum, ProgressieDetail.waarde(o, it), Progressie.setTekst(it.topKg, it.topReps), if (o.gewogen) "${Progressie.nl(it.topKg)} kg" else Progressie.herhalingen(it.topReps)) }
+    val volume = keren.reversed().filter { it.datum in dagen && it.volume > 0 }.map { k -> "${ProgressieDetail.heel(k.volume)} kg".let { LijnPunt(k.datum, k.volume, it, it) } }
+    // Zonder kilo's is er geen volume: dan valt er niets te kiezen.
+    val kiezen = volume.size > 1 && sets.size > 1; var opVolume by rememberSaveable { mutableStateOf(false) }; var historiek by rememberSaveable { mutableStateOf(false) }
+    if (kiezen) ProgKeuzes(t("Wat je wil zien"), listOf(false to t("Gewicht"), true to t("Volume")), opVolume, boven = if (o.verloop == null) 0.dp else 12.dp) { opVolume = it }
+    key(kiezen && opVolume) {
+        if (kiezen && opVolume) OefenLijn(o, volume, t("Alles wat je optilde, elke keer."), null)
+        else OefenLijn(o, sets, if (o.gewogen) t("Je zwaarste set, elke keer.") else t("Je beste set, elke keer."), DoelenRegels.van(doelen, "doel_oefening_kg")?.takeIf { o.gewogen && ProgressieDetail.zelfdeNaam(o.naam, DoelenRegels.oefening(doelen)) })
+    }
+    VlakRandKnop(t("Volledige historiek"), Modifier.padding(top = 16.dp).semantics { stateDescription = if (historiek) t("Open") else t("Dicht") }) { historiek = !historiek }
+    if (!historiek) return
+    BesteSets(o)
+    Column(Modifier.padding(top = 14.dp)) {
+        keren.forEachIndexed { i, k ->
+            Column(Modifier.fillMaxWidth().rijLijn(i == keren.lastIndex).semantics(mergeDescendants = true) { }.padding(vertical = 10.dp)) {
+                Tekst(ProgressieDetail.dag(k.datum), 15.sp, gewicht = FontWeight.SemiBold, regel = 20.sp)
+                Tekst(k.sets.joinToString(", ") { samen(Progressie.setTekst(it.first, it.second)) }, 15.sp, Modifier.padding(top = 2.dp), Vlak.dim, regel = 21.5.sp)
+            }
+        }
+    }
+}
+
+/** Een punt op de lijn van een oefening: `lees` staat in het vakje, `kort` naast de lijn. */
+private class LijnPunt(val datum: String, val waarde: Double, val lees: String, val kort: String)
+
+@Composable
+private fun OefenLijn(o: OefenOverzicht, punten: List<LijnPunt>, zin: String, doel: Double?) {
+    val vlak = ProgressieDetail.waardeVlak(punten.map { it.waarde }, doel) ?: return
+    val eerste = punten.first(); val laatste = punten.last(); val van = Opmaak.datumInZin(eerste.datum); val tot = Opmaak.datumInZin(laatste.datum)
+    Column {
+        Uitleg(zin)
         GroteLijn(
-            vlak, t("{naam}: van {eerste} ({van}) naar {laatste} ({tot})", "naam" to o.naam, "eerste" to Progressie.setTekst(eerste.topKg, eerste.topReps), "van" to van, "laatste" to Progressie.setTekst(laatste.topKg, laatste.topReps), "tot" to tot), van, tot,
-            lijn.map { Lees(Progressie.setTekst(it.topKg, it.topReps), ProgressieDetail.kort(it.datum)) }, doel = vlak.doel?.let { t("doel {doel}", "doel" to Opmaak.getal(it.first)) }.orEmpty(), waarden = waarde(eerste) to waarde(laatste), achter = Vlak.kaart,
+            vlak, t("{naam}: van {eerste} ({van}) naar {laatste} ({tot})", "naam" to o.naam, "eerste" to eerste.lees, "van" to van, "laatste" to laatste.lees, "tot" to tot), van, tot,
+            punten.map { Lees(it.lees, ProgressieDetail.kort(it.datum)) }, doel = vlak.doel?.let { t("doel {doel}", "doel" to Opmaak.getal(it.first)) }.orEmpty(), waarden = eerste.kort to laatste.kort, achter = Vlak.kaart,
         )
     }
+}
+
+/** Je beste sets, ooit en de laatste 30 dagen. */
+@Composable
+private fun BesteSets(o: OefenOverzicht) {
     // Een geschat maximum is een schatting: één cijfer na de komma volstaat.
     fun waarde(soort: String, w: Top?) = if (w == null) t("nog niets") else if (soort == "e1rm") "${Opmaak.getal(w.waarde)} kg" else Progressie.recordTekst(soort, w)
     fun wanneer(w: Top?) = w?.let { Opmaak.datumInZin(it.datum) }.orEmpty()

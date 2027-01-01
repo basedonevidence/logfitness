@@ -10,7 +10,7 @@ import {isLaadtekst} from '../assets/ui/vloei.js';
 import {VASTE_ATTRIBUTEN} from '../assets/features/client/vaste-tekst.js';
 import {antwoordInTaal} from '../assets/features/client/vraag-taal.js';
 import {VRAAG_GRENZEN,WELKOM_ZINNEN,ANTWOORD_GEFILTERD,INGEKORT_NOTITIE,welkomBericht,restTekst,gesprekDatum,leesVraag,geldigGesprek,knipGesprek} from '../assets/features/client/vraag-model.js';
-import {VOORSTEL_SLOT,VOORSTEL_ZONDER_TEKST,VOORSTEL_AFGEWEZEN,VOORSTEL_AFGEWEZEN_ZONDER_REDEN,VOORSTEL_NIET_GELEZEN,VOORSTEL_GRENZEN,voorstelDoelen,voorstelSchema,zoekOefening,voorstelRegel} from '../assets/features/client/mdktje-voorstel.js';
+import {VOORSTEL_SLOT,VOORSTEL_ZONDER_TEKST,VOORSTEL_AFGEWEZEN,VOORSTEL_NIET_GELEZEN,VOORSTEL_GRENZEN,afgewezenZonderReden,voorstelDoelen,voorstelSchema,zoekOefening,voorstelRegel} from '../assets/features/client/mdktje-voorstel.js';
 import {createVraagHandler,zinBijVoorstel} from '../lib/server/vraag-handler.mjs';
 import {ACTIE_ZIN} from '../assets/features/client/mdktje-actie.js';
 import {FOTO_TEKST} from '../assets/features/client/mdktje-foto.js';
@@ -39,16 +39,18 @@ const schema=(extra={})=>({program_id:'p-eigen',program_name:'Upper Lower',descr
 const RIJEN=[{id:12,data:schema()},{id:11,data:schema({program_id:'p-twee',program_name:'Upper Lower Plus'})},{id:5,data:{program_id:'p-coach',program_name:'Push Pull Legs',status:'actief',workouts:[{workout_id:'c1',workout_name:'Push',exercises:[oef('ex_001','Bench Press (Barbell)')]}]}}];
 const DOELEN={target_kcal:2300,target_eiwit_g:160,target_kh_g:250,target_vet_g:70};
 const w=[{oefening:'Bench Press (Barbell)',sets:4}];
+// Vier zinnen noemen de coach. Met deze invulplaats als naam zijn ze letter voor letter de sleutel in het woordenboek.
+const COACH={coach:'{coach}'};
 function redenen(){
  const fout=uit=>{assert.equal(uit.ok,false,JSON.stringify(uit));return uit.fout;};
- const S=(args)=>fout(voorstelSchema({reden:'x',schema:'Upper Lower Plus',workout:'Upper A',wijzigingen:w,...args},RIJEN,CATALOGUS));
+ const S=(args)=>fout(voorstelSchema({reden:'x',schema:'Upper Lower Plus',workout:'Upper A',wijzigingen:w,...args},RIJEN,CATALOGUS,COACH));
  return {
   vast:[
    fout(voorstelDoelen(null,DOELEN)),
    ...[['kcal'],['eiwit_g'],['koolhydraten_g'],['vet_g'],['vezels_g']].map(([veld])=>fout(voorstelDoelen({[veld]:-5,reden:'x'},DOELEN))),
    fout(voorstelDoelen({kcal:2300,reden:'x'},DOELEN)),
-   fout(voorstelDoelen({kcal:900,reden:'x'},{target_kcal:1500})),
-   fout(voorstelDoelen({kcal:1500,reden:'x'},DOELEN)),
+   fout(voorstelDoelen({kcal:900,reden:'x'},{target_kcal:1500},COACH)),
+   fout(voorstelDoelen({kcal:1500,reden:'x'},DOELEN,COACH)),
    fout(voorstelDoelen({kcal:2200,eiwit_g:300,koolhydraten_g:400,vet_g:150,reden:'x'},DOELEN)),
    fout(zoekOefening(CATALOGUS,'  ')),
    S({wijzigingen:[]}),
@@ -121,7 +123,7 @@ function dynamischeSleutels(){
  const kaart=voorstelDoelen({kcal:2200,eiwit_g:170,koolhydraten_g:240,vet_g:62,vezels_g:30,reden:'x'},DOELEN);assert.equal(kaart.ok,true);
  assert.deepEqual(kaart.voorstel.regels.map(r=>r.label),['Energie','Eiwit','Koolhydraten','Vet','Vezels']);
  uit.push(...kaart.voorstel.regels.map(r=>r.label));
- uit.push(VOORSTEL_SLOT,VOORSTEL_ZONDER_TEKST,VOORSTEL_AFGEWEZEN,VOORSTEL_AFGEWEZEN_ZONDER_REDEN,VOORSTEL_NIET_GELEZEN);
+ uit.push(VOORSTEL_SLOT,VOORSTEL_ZONDER_TEKST,VOORSTEL_AFGEWEZEN,VOORSTEL_NIET_GELEZEN,afgewezenZonderReden(COACH.coach));
  uit.push(...redenen().vast);
  // De meldingen van de chatroute.
  for(const [pad,teksten] of Object.entries(MELDINGEN)){const bron=lees(pad);for(const tekst of teksten){assert.ok(bron.includes(`'${tekst}'`),`${pad} bevat niet meer: ${tekst}`);uit.push(tekst);}}
@@ -154,7 +156,7 @@ test('volledigheid van de server: elke melding die de route kan sturen staat in 
  // Elke reden in mdktje-voorstel.js: de vaste staan in het woordenboek, die met een wisselend stuk herkent
  // vraag-taal.js aan hun patroon. Komt er een reden bij, dan faalt deze telling tot de test en het woordenboek volgen.
  const voorstel=lees(`${C}mdktje-voorstel.js`),letterlijk=[...voorstel.matchAll(/\bfout\('([^']+)'\)/g)].map(m=>m[1]),sjabloon=[...voorstel.matchAll(/\bfout\(`([^`]+)`\)/g)].map(m=>m[1]);
- assert.equal(new Set(letterlijk).size,12);assert.equal(sjabloon.length,9);
+ assert.equal(new Set(letterlijk).size,11);assert.equal(sjabloon.length,10);
  assert.equal((voorstel.match(/\bfout\(/g)||[]).length,letterlijk.length+sjabloon.length+1,'elke fout(...) is een letterlijke tekst of een sjabloon (plus de fout van het schema zelf)');
  const {vast,wisselend}=redenen();
  for(const tekst of new Set(letterlijk))assert.ok(vast.includes(tekst),`niet in de test: ${tekst}`);
@@ -276,7 +278,7 @@ test('de vaste zinnen van de server bij een voorstel: in het Nederlands onaanger
   assert.equal(antwoordInTaal(halfStil.antwoord),'More protein helps. Check it and tap Apply if it is right.\n\n("Deadlift" is not in Upper A.)');
   assert.equal(antwoordInTaal(nietGelezen.antwoord),'I cannot propose that here. I could not read your targets and programmes just now. Please try again in a moment.');
   assert.equal(antwoordInTaal(gefilterd.antwoord),'I cannot answer this question here. Feel free to ask your coach.');
-  assert.equal(antwoordInTaal(`${VOORSTEL_AFGEWEZEN} ${VOORSTEL_AFGEWEZEN_ZONDER_REDEN}`),'I cannot propose that here. Ask again or discuss it with Max.');
+  assert.equal(antwoordInTaal(`${VOORSTEL_AFGEWEZEN} ${afgewezenZonderReden()}`),'I cannot propose that here. Ask again or discuss it with Max.');
   // Elke reden waarom een voorstel niet kan: geen Nederlands meer, alleen de naam die het model of de coach schreef.
   for(const reden of vast){const en=antwoordInTaal(`${VOORSTEL_AFGEWEZEN} ${reden}`);assert.equal(en,`I cannot propose that here. ${woordenboek[reden]}`);}
   for(const [reden,en] of wisselend){

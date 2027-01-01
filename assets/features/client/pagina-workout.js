@@ -39,6 +39,7 @@ import { volgZoekBladen } from '/assets/features/client/zoek-blad.js';
 import { mountShell, escapeHtml } from '/assets/ui/shell.js';
 import { t, meervoud, vertaalPagina } from '/assets/ui/taal.js';
 import { markeerNieuw } from '/assets/ui/vloei.js';
+import { bijTikNaast } from '/assets/ui/tik-naast.js';
 
 await mountShell({active:'training'});
 // Taalkeuze (fase 2, 18/11/2026): alle tekst gaat door t(), die in het Nederlands exact de Nederlandse tekst teruggeeft.
@@ -561,7 +562,7 @@ const modalTriggers = new Map();
 const previousInert = new Map();
 let previousOverflow = '';
 const modalLabels = {'modal-oefening': 'Oefening loggen', 'modal-wissel': 'Wissel oefening', 'modal-historiek': 'Historiek van deze oefening', 'modal-oefenbeeld': 'Uitleg bij deze oefening', 'modal-klaar': 'Training afgerond'};
-const focusable = modal => [...modal.querySelectorAll('button:not([disabled]),a[href],input:not([disabled]):not([type="hidden"]),select:not([disabled]),textarea:not([disabled]),[tabindex="0"]')].filter(el => el.getClientRects().length);
+const focusable = modal => [...modal.querySelectorAll('button:not([disabled]),a[href],input:not([disabled]):not([type="hidden"]),select:not([disabled]),textarea:not([disabled]),video[controls],[tabindex="0"]:not([data-wachter])')].filter(el => el.getClientRects().length);
 function syncModals() {
   const top = modalStack.at(-1);
   document.querySelectorAll('.modal-achtergrond').forEach(modal => {
@@ -634,9 +635,10 @@ volgToetsenbord(oefenLaag.querySelector('.modal'), { laag: oefenLaag, attribuut:
 document.querySelectorAll('.modal-achtergrond').forEach(modal=>{
   modal.querySelector('.modal').setAttribute('role','dialog');
   modal.querySelector('.modal').setAttribute('aria-label',t(modalLabels[modal.id]));
-  modal.addEventListener('click',event=>{
-    if(event.target===modal || event.target.closest('[data-sluit]'))sluitBlad(modal.id);
-  });
+  bijTikNaast(modal,()=>sluitBlad(modal.id));
+  modal.addEventListener('click',event=>{if(event.target.closest('[data-sluit]'))sluitBlad(modal.id);});
+  // De wachter staat onderaan in het blad, en de browser schuift ernaartoe: het blad moet mee terug, dus zonder preventScroll.
+  modal.querySelector('[data-wachter]')?.addEventListener('focus',()=>focusable(modal)[0]?.focus());
 });
 document.addEventListener('keydown',event=>{
   const id=modalStack.at(-1);if(!id)return;
@@ -644,7 +646,11 @@ document.addEventListener('keydown',event=>{
   if(event.key!=='Tab')return;
   const modal=document.getElementById(id);const items=focusable(modal);
   if(!items.length){event.preventDefault();focusModal(modal);return;}
-  const first=items[0],last=items.at(-1);
+  const first=items[0],last=items.at(-1),nu=document.activeElement;
+  // De knoppen in een video (spelen, tijdsbalk, volledig scherm) kent de pagina niet: vooruit stapt de browser daar zelf door,
+  // en wie er voorbij is, komt bij de wachter en begint weer vooraan. Achteruit gaat de pagina zelf naar wat voor de video
+  // staat: Safari slaat gewone knoppen over, en zou zo uit het venster lopen.
+  if(nu?.matches('video[controls]')){if(event.shiftKey){event.preventDefault();items.at(items.indexOf(nu)-1).focus();}return;}
   if(event.shiftKey && (document.activeElement===first || !modal.contains(document.activeElement))){event.preventDefault();last.focus();}
   else if(!event.shiftKey && (document.activeElement===last || !modal.contains(document.activeElement))){event.preventDefault();first.focus();}
 });

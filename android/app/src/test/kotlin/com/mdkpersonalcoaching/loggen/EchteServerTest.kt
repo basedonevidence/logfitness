@@ -174,7 +174,7 @@ class EchteServerTest {
             kotlinx.coroutines.withTimeout(60_000) { for ((naam, bron) in bronnen) { bron.wacht(); assertNull(naam, bron.fout); assertNotNull(naam, bron.waarde); assertNull(naam, bron.standVan) } }
             // De tekening van de spieren zelf heeft Android nodig (ProgressieTest tekent ze); hier enkel of de bestanden er staan.
             for (w in listOf("man", "vrouw")) assertTrue(w, Statisch(http, map.resolve("figuur")).haal("data/spierkaart/$w.json")!!.length() > 10_000)
-            val kaarten = model.overzicht.waarde!!; println("progressie: nieuw ${kaarten.nieuw}, ${kaarten.zin}, " + listOf(kaarten.gewicht, kaarten.kracht, kaarten.training, kaarten.voeding).map { it?.let { k -> "${k.getal} (${k.zin}), ${k.punten.size} punten" } })
+            val kaarten = model.overzicht.waarde!!; println("progressie: nieuw ${kaarten.nieuw}, " + listOf(kaarten.gewicht, kaarten.kracht, kaarten.training, kaarten.voeding).map { it?.let { k -> "${k.getal} (${k.zin}), ${k.punten.size} punten" } })
             println("gewicht ${model.gewicht.waarde!!.punten.size} punten, kracht ${model.kracht.waarde!!.alle.size} oefeningen, ${model.trainingen.waarde!!.rijen.size} trainingen, ${model.voeding.waarde!!.size} rijen voeding")
             assertTrue(model.trainingen.waarde!!.rijen.isNotEmpty())
             assertNotNull(Rest(s).gebruiker()["id"]); Rest(s).zetVoorkeur("lichaam", "vrouw"); assertEquals("vrouw", Rest(s).gebruiker()["user_metadata"]["lichaam"].tekst)

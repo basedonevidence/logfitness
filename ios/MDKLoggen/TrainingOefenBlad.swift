@@ -206,7 +206,7 @@ private struct TrainingOefenInhoud<Voet: View>: View {
                 .font(.tekst(15)).foregroundStyle(Kleur.dim).fixedSize(horizontal: false, vertical: true)
             }
             // Na een wissel een nieuw vakje: anders staat de vorige uitvoering er nog, of geen.
-            TrainingUitvoeringVak(oefening: slot.oefening) { toonUitleg = true }.id(slot.oefening.id)
+            TrainingUitvoeringVak(oefening: slot.oefening, bedekt: toonUitleg) { toonUitleg = true }.id(slot.oefening.id)
         }
     }
 
@@ -281,6 +281,8 @@ private struct TrainingOefenInhoud<Voet: View>: View {
 /// toont ze in het groot, met de tekst. Heeft de oefening geen beeld, dan blijft alleen de knop, of niets.
 private struct TrainingUitvoeringVak: View {
     let oefening: Oefening
+    /// Staat de uitleg er nu in het groot boven?
+    let bedekt: Bool
     let open: () -> Void
     @State private var video: URL?
     @State private var beeld: OefenBeeld?
@@ -292,10 +294,13 @@ private struct TrainingUitvoeringVak: View {
     private var heeftVideo: Bool { OefenVideos.naam(oefening.id) != nil }
     private var heeftNoot: Bool { !(oefening.image_note ?? "").isEmpty }
     private var heeftBeeld: Bool { heeftVideo || beeld != nil }
+    /// Laadt het beeld niet (geen verbinding), dan blijft de knop staan zodra er een tekening bij de oefening hoort, zoals in de
+    /// web-app en op Android: in het groot staat dan "Opnieuw proberen".
+    private var heeftUitleg: Bool { heeftBeeld || heeftNoot || !(oefening.art ?? "").isEmpty }
     private var vorm: RoundedRectangle { RoundedRectangle(cornerRadius: 14, style: .continuous) }
 
     var body: some View {
-        if heeftBeeld || heeftNoot || !gezocht {
+        if heeftUitleg || !gezocht {
             Button(action: open) {
                 VStack(spacing: 0) {
                     HStack(spacing: 7) {
@@ -308,26 +313,30 @@ private struct TrainingUitvoeringVak: View {
                 .frame(width: zijde).background(Color(hex: 0x2a2a2a)).clipShape(vorm)
                 .overlay(vorm.stroke(Color(hex: 0x3d3d3d), lineWidth: 1)).contentShape(Rectangle())
             }
-            .buttonStyle(.plain).disabled(!heeftBeeld && !heeftNoot).accessibilityLabel(t("Uitleg bij {naam}", ["naam": oefening.name_nl]))
-            .task(id: oefening.id) { await laad() }
+            .buttonStyle(.plain).disabled(!heeftUitleg).accessibilityLabel(t("Uitleg bij {naam}", ["naam": oefening.name_nl]))
+            // Lukte het niet, of liep het nog, dan probeert het vakje opnieuw zodra het blad erboven weer dicht is.
+            .task(id: bedekt) { if !bedekt, video == nil, beeld == nil { await laad() } }
         }
     }
 
-    /// De korte video in een lus. Tot ze er is, en zonder verbinding, staat haar eerste beeld er stil.
+    /// De korte video in een lus. Tot ze er is, en zonder verbinding, staat haar eerste beeld er stil. Een tekening is wit en staat
+    /// dus altijd op donker, ook als de lijst met video's pas later binnenkomt.
     private var venster: some View {
         ZStack {
             if let video { OefenKorteVideo(bestand: video) }
             else if let foto { Image(uiImage: foto).resizable().scaledToFit() }
             else if let beeld { AansluitenOefenBeeld(beeld: beeld).padding(8) }
         }
-        .frame(width: zijde, height: zijde).background(heeftVideo ? Color.white : TrainingKleur.vak).clipped()
+        .frame(width: zijde, height: zijde).background(heeftVideo && beeld == nil ? Color.white : TrainingKleur.vak).clipped()
     }
 
     private func laad() async {
-        foto = await OefenBeeldjes.haal(oefening.id)
-        if let gevonden = await OefenVideos.voor(oefening.id) { video = await OefenVideos.kortBestand(gevonden) }
-        else { beeld = await OefenBeelden.haal(oefening.art) }
-        gezocht = true
+        foto = await OefenBeeldjes.haal(oefening.id) ?? foto
+        let eigen = await OefenVideos.voor(oefening.id)
+        // Ging het blad intussen open, dan is deze poging gestopt: dat ze niets vond, zegt niets.
+        guard !Task.isCancelled else { return }
+        if let eigen { video = await OefenVideos.kortBestand(eigen) } else { beeld = await OefenBeelden.haal(oefening.art) }
+        if !Task.isCancelled { gezocht = true }
     }
 }
 
@@ -513,6 +522,11 @@ struct TrainingUitvoeringBlad: View {
     @State private var gezocht = false
     /// De uitlegvideo komt rechtstreeks van de server. Lukt dat niet, dan blijft de korte video, als die op het toestel staat.
     @State private var geenUitleg = false
+    /// Hoeveel van het blad in beeld is: daar past de uitlegvideo in, onder de naam.
+    @State private var vak = CGSize.zero
+    @State private var kopHoogte: CGFloat = 94
+    /// Elke tik op "Opnieuw proberen" is een nieuwe poging: alles wordt opnieuw opgehaald, te beginnen met de uitlegvideo.
+    @State private var poging = 0
 
     /// Een tekening van Workout Guide vraagt een zichtbare bronvermelding (CC BY-SA 4.0); een eigen figuur niet.
     private var bron: Bool { video == nil && beeld?.soort == .tekening && !(oefening.art ?? "").hasPrefix("mdk-") }
@@ -520,10 +534,10 @@ struct TrainingUitvoeringBlad: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                TrainingBladKop(label: t("Uitleg"), titel: oefening.name_nl)
+                TrainingBladKop(label: t("Uitleg"), titel: oefening.name_nl).onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { kopHoogte = $0 }
                 if let video {
                     if video.uitleg, !geenUitleg {
-                        OefenUitlegVideo(adres: video.uitlegAdres) { gezocht = false; geenUitleg = true; Task { await haalKort(video) } }.padding(.top, 14)
+                        OefenUitlegVideo(video: video, ruimte: CGSize(width: vak.width - 36, height: vak.height - kopHoogte - 56)) { gezocht = false; geenUitleg = true; Task { await haalKort(video) } }.padding(.top, 14)
                     } else if let kort {
                         vierkant { OefenKorteVideo(bestand: kort) }
                     } else if gezocht {
@@ -533,7 +547,8 @@ struct TrainingUitvoeringBlad: View {
                     }
                     if let tekst = video.tekst, !tekst.leeg { OefenUitlegTekst(tekst: tekst, titel: oefening.name_nl).padding(.top, 18) }
                 } else {
-                    if gezocht, beeld == nil { if (oefening.image_note ?? "").isEmpty { laadtNiet } }
+                    // Heeft een oefening van de coach enkel een noot en geen tekening, dan valt er niets op te halen: de noot volstaat.
+                    if gezocht, beeld == nil { if (oefening.image_note ?? "").isEmpty || !(oefening.art ?? "").isEmpty { laadtNiet } }
                     else { vierkant { if let beeld { AansluitenOefenBeeld(beeld: beeld).padding(12) } else { ProgressView().tint(Kleur.accent) } } }
                     if let spieren = TrainingTekst.spieren(oefening) {
                         OefenUitlegTekst(tekst: .init(spieren: [spieren]), titel: oefening.name_nl).padding(.top, 18)
@@ -551,9 +566,11 @@ struct TrainingUitvoeringBlad: View {
             }
             .padding(.horizontal, 18).padding(.top, 20).padding(.bottom, 28)
         }
+        .background(GeometryReader { g in Color.clear.onAppear { vak = g.size }.onChange(of: g.size) { _, maat in vak = maat } })
         // Het blad staat boven het tabblad: wat erin beweegt, mag bewegen.
         .environment(\.inBeeld, true)
-        .task {
+        .task(id: poging) {
+            geenUitleg = false; kort = nil; gezocht = false
             if let gevonden = await OefenVideos.voor(oefening.id) {
                 video = gevonden
                 if !gevonden.uitleg { await haalKort(gevonden) }
@@ -567,8 +584,7 @@ struct TrainingUitvoeringBlad: View {
     private func haalKort(_ video: OefenVideo) async { kort = await OefenVideos.kortBestand(video); gezocht = true }
 
     private var laadtNiet: some View {
-        Text(t("De uitleg laadt niet. Kijk je verbinding na en probeer opnieuw.")).font(.tekst(16)).foregroundStyle(Kleur.dim)
-            .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading).padding(.top, 14)
+        PaginaFout(tekst: t("De uitleg laadt niet. Kijk je verbinding na en probeer opnieuw.")) { poging += 1 }.padding(.top, 14)
     }
 
     /// Het vierkante kader van de korte video of de tekening.

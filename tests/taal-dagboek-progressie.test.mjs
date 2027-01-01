@@ -26,7 +26,7 @@ const inEngels=async werk=>{await gebruikTaal('en');try{return await werk();}fin
 const DAGBOEK_SCRIPTS=['assets/features/client/journal.js','assets/features/client/dagboek-kaart-model.js','assets/features/client/dagboek-blad.js','assets/features/client/dagboek-advies.js','assets/features/client/metingen-blad.js'];
 const DAGBOEK_PAGINAS=['app/dagboek.html','app/daglog.html','app/weeklog.html','app/metingen.html'];
 // Sinds 22/12/2026 (werklijst nr. 16) is Progressie een hoofdscherm met een pagina per onderwerp, elk in een eigen bestand.
-const PROGRESSIE_SCRIPTS=['progress','progressie-tekst','progressie-hoofd','progressie-onder','progressie-gewicht','progressie-kracht','progressie-spieren','progressie-training','progressie-voeding','progressie-doelen','progressie-delen','progressie-paneel','progressie-bron','records-model','deelkaart','deelkaart-model','coach-blok','doelen-kaart'].map(naam=>`assets/features/client/${naam}.js`);
+const PROGRESSIE_SCRIPTS=['progress','progressie-tekst','progressie-hoofd','progressie-onder','progressie-kalender','progressie-gewicht','progressie-kracht','progressie-spieren','progressie-training','progressie-voeding','progressie-doelen','progressie-delen','progressie-paneel','progressie-bron','records-model','deelkaart','deelkaart-model','coach-blok','doelen-kaart'].map(naam=>`assets/features/client/${naam}.js`);
 
 // --- Tekst die via een variabele door t() gaat: uit haar bron gehaald ------------------------------------------
 // Eerdere dagen: de titels van de groepen en de namen van de velden (KAART en GROUPS in journal.js).

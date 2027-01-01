@@ -4,10 +4,9 @@
 // bestand maakt er opmaak van. Een tik opent Progressie. De schakelaar staat in today.js.
 import {t,getal} from '../../ui/taal.js';
 import {escapeHtml as e} from '../../ui/shell.js';
-import {MENU_ICONEN,HOME_ICONEN} from '../../ui/iconen.js';
+import {MENU_ICONEN,HOME_ICONEN,WANDELAAR} from '../../ui/iconen.js';
 import {waardeTekst} from './doelen-kaart.js';
 
-const WANDELAAR='<svg viewBox="0 0 24 24" focusable="false" aria-hidden="true"><circle cx="13.2" cy="3.9" r="1.9"/><path d="M12.4 8.6 10.8 14l3.4 2.9 1.2 4.6M10.8 14l-1.2 4-2.9 3.2M8 12.4l.9-3 3.5-.8 2.2 2.9 2.8 1"/></svg>';
 const ICOON={stappen:WANDELAAR,voeding:MENU_ICONEN.voeding,workouts:MENU_ICONEN.training,checkin:HOME_ICONEN.dagboek};
 const NAAM={gewicht:()=>t('Gewicht'),vet:()=>t('Vetpercentage'),spier:()=>t('Spiermassa'),workouts:()=>t('Trainingen'),stappen:()=>t('Stappen')};
 const NAAM_KLEIN={stappen:()=>t('Stappen'),voeding:()=>t('Voeding'),workouts:()=>t('Training'),checkin:()=>t('Dagboek')};
